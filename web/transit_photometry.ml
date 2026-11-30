@@ -27,13 +27,13 @@ let render_timing id estimate =
   set (id ^ "-range") (Option.fold ~none:""
     ~some:(fun (fit : Photometry.timing_fit) -> String.concat ", " (List.map times fit.ranges)) estimate)
 
-let start ~initial ~current_setup (observation : Transit.result) ~on_change =
+let start ?coverage_trial ~initial ~current_setup (observation : Transit.result) ~on_change =
   let observation = ref observation in
   let options = ref (Option.value initial ~default:Photometry.default) in
   let active = ref (Option.is_some initial) in
   let panel = get "transit-photometry" in
   let measurement = ref None in
-  let update_coverage = Transit_coverage.bind ~current_setup ~on_level_change:(fun level ->
+  let update_coverage = Transit_coverage.bind ?coverage_trial ~current_setup ~on_level_change:(fun level ->
     options := Photometry.with_coverage_level level !options;
     on_change (if !active then Some !options else None)) () in
   let noise = "transit-photometry-noise" and visits = "transit-photometry-visits" in

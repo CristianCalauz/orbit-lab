@@ -124,6 +124,21 @@ let from_query search =
          ; frame = read "frame" (index_of_string ~last:intervals)
          }
 
+let valid_coverage_trial setup number =
+  match setup.photometry with
+  | Some photo -> photo.noise_ppm > 0 && number >= 1 && number <= photo.coverage_trials
+  | None -> false
+
+let coverage_trial_query setup ~number =
+  if valid_coverage_trial setup number then
+    Some (Printf.sprintf "%s&coverageTrial=%d" (query { setup with frame = None }) number)
+  else None
+
+let coverage_trial_from_query setup search =
+  match Option.bind (List.assoc_opt "coverageTrial" (Query.parse search)) canonical_int with
+  | Some number when valid_coverage_trial setup number -> Some number
+  | _ -> None
+
 let acos_unit value = acos (max (-1.) (min 1. value))
 
 let covered_fraction ~planet_ratio:r ~separation:d =

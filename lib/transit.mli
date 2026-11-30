@@ -26,6 +26,11 @@ val hours : int -> float
 val query : setup -> string
 val from_query : string -> setup option
 
+(** A bookmark identifies a one-based trial in a seeded coverage experiment.
+    The link records the experiment settings and omits the animation frame. *)
+val coverage_trial_query : setup -> number:int -> string option
+val coverage_trial_from_query : setup -> string -> int option
+
 (** Fraction of a uniform stellar disc covered by an opaque planet. Radius and separation
     are expressed in stellar radii. *)
 val covered_fraction : planet_ratio:float -> separation:float -> float

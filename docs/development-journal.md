@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Shareable coverage trials
+
+In `v1.35.0`, **Share this trial** links to a specific draw in a seeded coverage experiment. The URL carries its one-based trial number and the analysis settings. On opening, the browser runs the experiment in batches, restores the trial, and moves focus to the inspector. The bookmark omits the animation frame so its URL stays stable while the light curve plays.
+
+The portfolio bookmark opens trial 25 of 512 at nominal 95%. The simulated midpoint is +30.0 minutes. The matching fit estimates +24.0 minutes with an interval from +19.5 to +31.5. The selected independent fit estimates +28.5 minutes with an interval from +25.5 to +31.5. Both intervals cover the simulated midpoint.
+
+Native tests checked the first and last draw, invalid indices, and zero noise. Edge checked automatic opening, equal results from a local file, keyboard copying and its manual fallback, mobile layout, and cancellation when a setting changes during startup.
+
 ## 2026-11-30 Coverage trial CSV export
 
 In `v1.34.0`, **Download trials CSV** exports every completed trial at the displayed nominal level. The file includes both estimates and intervals, coverage and search-limit flags, the paired outcome, noise assumptions, and the setup query. The export reads the same saved trials as the inspector, so changing level uses the same estimates and updates the interval bounds and coverage flags.

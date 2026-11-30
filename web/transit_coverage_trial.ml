@@ -4,6 +4,16 @@ open Browser
 
 let filter_id = "transit-trial-filter"
 let trial_id = "transit-trial-number"
+let share_button = "transit-trial-share"
+let share_panel = "transit-trial-share-box"
+let share_url = "transit-trial-url"
+let share_status = "transit-trial-share-status"
+
+let reveal () =
+  attribute (get "transit-trial-inspector") "open" "";
+  let summary = get "transit-trial-summary" in
+  summary##scrollIntoView Js._true;
+  summary##focus
 
 let axis_bounds (trial : Photometry.inspected_trial) =
   match trial.target with
@@ -64,20 +74,30 @@ let render level trial =
   render_fit "transit-trial-matching" trial.matching_interval;
   render_fit "transit-trial-selected" trial.selected_interval
 
-let bind () =
-  let data = ref None in
+let bind ~current_setup () =
+  let data = ref None and sharing = ref false in
   let menu = select trial_id in
   let render_selected () =
     let selected =
       Option.bind !data (fun (level, trials) ->
         Option.bind (int_of_string_opt (get_select trial_id)) (fun number ->
-          if number >= 1 && number <= Array.length trials then Some (level, trials.(number - 1)) else None))
+          if number >= 1 && number <= Array.length trials then Some (level, number, trials.(number - 1)) else None))
     in
     hide "transit-trial-detail" (Option.is_none selected);
-    Option.iter (fun (level, trial) -> render level trial) selected
+    Option.iter (fun (level, _, trial) -> render level trial) selected;
+    if Option.is_none selected then sharing := false;
+    let url =
+      if !sharing then Option.bind selected (fun (_, number, _) ->
+        Option.map Share_link.absolute (Transit.coverage_trial_query (current_setup ()) ~number))
+      else None in
+    hide share_panel (Option.is_none url);
+    attribute (get share_button) "aria-expanded" (string_of_bool (Option.is_some url));
+    let value = Option.value url ~default:"" in
+    if Js.to_string (input share_url)##.value <> value then set share_status "";
+    set_input share_url value
   in
-  let refresh () =
-    let previous = get_select trial_id in
+  let refresh ?trial () =
+    let previous = match trial with Some number -> string_of_int number | None -> get_select trial_id in
     let filter = get_select filter_id in
     let count = ref 0 and retained = ref false in
     text menu "";
@@ -99,4 +119,9 @@ let bind () =
   in
   on (get filter_id) Dom_html.Event.change (fun _ -> refresh ());
   on menu Dom_html.Event.change (fun _ -> render_selected ());
-  fun updated -> data := updated; refresh ()
+  click share_button (fun () -> sharing := not !sharing; render_selected ());
+  click "transit-trial-copy" (Share_link.copy ~input_id:share_url ~panel_id:share_panel ~status_id:share_status);
+  fun ?trial updated ->
+    data := updated;
+    Option.iter (fun _ -> set_select filter_id "all") trial;
+    refresh ?trial ()

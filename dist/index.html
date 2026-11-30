@@ -970,7 +970,7 @@
                     <a id="transit-coverage-download" hidden download></a>
                   </div>
                   <details id="transit-trial-inspector" class="transit-coverage-card transit-trial-inspector">
-                    <summary>Inspect a trial</summary>
+                    <summary id="transit-trial-summary">Inspect a trial</summary>
                     <div class="transit-coverage-action">
                       <label class="field">Outcome
                         <select id="transit-trial-filter">
@@ -1001,6 +1001,14 @@
                         <p id="transit-trial-selected-interval"></p>
                       </div>
                       <div class="transit-trial-axis"><span id="transit-trial-low"></span><span id="transit-trial-high"></span></div>
+                      <div class="transit-coverage-export">
+                        <button id="transit-trial-share" class="button small" type="button" aria-expanded="false" aria-controls="transit-trial-share-box">Share this trial</button>
+                      </div>
+                      <div id="transit-trial-share-box" class="compare-share-box" hidden>
+                        <label class="field">Link to this trial<input id="transit-trial-url" type="text" readonly></label>
+                        <button id="transit-trial-copy" class="button small" type="button">Copy link</button>
+                        <p id="transit-trial-share-status" class="field-note" role="status"></p>
+                      </div>
                     </div>
                   </details>
                 </div>

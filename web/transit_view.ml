@@ -24,7 +24,7 @@ let comparison (setup : Transit.setup) (observation : Transit.result) ~best ~tri
     Some ("Limb darkening", "Uniform disc", uniform)
   | _ -> None
 
-let start (setup : Transit.setup) =
+let start ?coverage_trial (setup : Transit.setup) =
   let trajectory = Transit.trajectory () in
   let selection = ref setup in
   let observe (setup : Transit.setup) =
@@ -148,7 +148,7 @@ let start (setup : Transit.setup) =
   in
   hide "sandbox" true;
   hide "transit" false;
-  let update_photometry = Transit_photometry.start ~initial:setup.photometry ~current_setup (fst !measurement)
+  let update_photometry = Transit_photometry.start ?coverage_trial ~initial:setup.photometry ~current_setup (fst !measurement)
     ~on_change:(fun photometry ->
       selection := { !selection with photometry };
       render ()) in

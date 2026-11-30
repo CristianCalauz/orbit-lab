@@ -32,9 +32,10 @@ let render_paired level same_model (report : Photometry.coverage_result) =
   in
   set "transit-paired-confidence" confidence
 
-let bind ~current_setup ~on_level_change () =
+let bind ?coverage_trial ~current_setup ~on_level_change () =
   let input = ref None and completed = ref None and version = ref 0 in
-  let update_trials = Transit_coverage_trial.bind () in
+  let pending_trial = ref coverage_trial in
+  let update_trials = Transit_coverage_trial.bind ~current_setup () in
   let run_button = "transit-coverage-run" and status = "transit-coverage-status" in
   let export_button = "transit-coverage-export" in
   let results = "transit-coverage-results" in
@@ -77,13 +78,13 @@ let bind ~current_setup ~on_level_change () =
     set (id ^ "-confidence") confidence;
     attribute (get (id ^ "-bar")) "style" (bar_style ^ whisker_style)
   in
-  let render_completed () =
+  let render_completed ?trial () =
     let selected_level = level () in
     Option.iter (fun (same_model, (report : Photometry.coverage_result), trials) ->
       render "transit-coverage-matching" selected_level report.trials report.matching;
       render "transit-coverage-selected" selected_level report.trials report.selected;
       render_paired selected_level same_model report;
-      update_trials (Some (selected_level, trials));
+      update_trials ?trial (Some (selected_level, trials));
       let nominal = Photometry.coverage_level_key selected_level in
       set "transit-coverage-note" (Printf.sprintf
         "Whiskers show 95%% confidence intervals for the measured coverage rates. The dashed line marks the nominal %s%% reference." nominal);
@@ -103,7 +104,7 @@ let bind ~current_setup ~on_level_change () =
           target nominal photo.seed photo.coverage_trials in
         Option.iter (download_csv ~link_id:"transit-coverage-download" ~filename)
           (Transit_csv.render_coverage setup trials)) setup.Transit.photometry) !completed);
-  click run_button (fun () ->
+  let run ?trial () =
     Option.iter (fun (setup, ideal) ->
       Option.iter (fun run ->
         let started = !version in
@@ -123,15 +124,18 @@ let bind ~current_setup ~on_level_change () =
             else (
               let selected_model = Photometry.assumed_noise_model setup in
               completed := Some (selected_model = setup.Photometry.noise_model, report, Photometry.coverage_history report);
-              render_completed ();
+              render_completed ?trial ();
               set "transit-coverage-matching-label" ("Matching fit · " ^ model_label setup.Photometry.noise_model);
               set "transit-coverage-selected-label" ("Selected fit · " ^ model_label selected_model);
               hide results false;
               set status "";
               disable export_button false;
-              disable run_button false))
+              disable run_button false;
+              Option.iter (fun _ -> Transit_coverage_trial.reveal ()) trial))
         in
-        schedule (advance trial_count)) (Photometry.start_coverage setup ~flux:ideal)) !input);
+        schedule (advance trial_count)) (Photometry.start_coverage setup ~flux:ideal)) !input
+  in
+  click run_button (fun () -> run ());
   fun ~trials data ->
     incr version;
     input := data;
@@ -143,4 +147,7 @@ let bind ~current_setup ~on_level_change () =
       "Count how often the fitted depth interval includes the true depth. Both fits use the same seeded stack, with shape and timing supplied.");
     set run_button (Printf.sprintf "Run %d trials" trials);
     disable run_button (Option.is_none data);
-    set status (if Option.is_some data then "" else "Choose a transit with a positive noise level.")
+    set status (if Option.is_some data then "" else "Choose a transit with a positive noise level.");
+    let trial = !pending_trial in
+    pending_trial := None;
+    Option.iter (fun number -> run ~trial:number ()) trial

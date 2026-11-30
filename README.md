@@ -26,6 +26,8 @@ Under **Interval coverage**, choose **Transit depth** or **Transit midpoint** an
 
 Open **Inspect a trial** after a run to compare the two estimates and their intervals against the simulated value. Filter by outcome and choose a trial by its draw number. Changing the nominal level updates the intervals and the filtered list. The inspector keeps the current trial selected when it still matches the filter.
 
+Choose **Share this trial** to copy a link to the selected draw. Opening the link reruns the seeded experiment, opens the inspector, and selects that trial. The link saves the analysis settings and trial number independently of the light-curve playhead.
+
 **Download trials CSV** exports every trial at the displayed nominal level. Each row records the simulated value, both estimates and intervals, their coverage and search-limit flags, the paired outcome, and the setup query. Depth is in ppm and midpoint timing is in seconds relative to nominal. Each interval field is a JSON array of `[start, end]` pairs, so separate timing bands retain their gaps. A missing midpoint has a blank estimate and an empty interval array.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
@@ -408,6 +410,10 @@ Count agreements and disagreements on the shared stacks. Show the signed coverag
 
 Inspect the fitted estimates, intervals, and known value for a specific stack. Use the paired outcomes to filter the seeded trial list. Verify depth bounds, separate timing bands, missing timing estimates, and offline reproduction.
 
-### v1.34 · Coverage trial CSV export (current)
+### v1.34 · Coverage trial CSV export
 
 Download one row per completed trial at the displayed nominal level. Verify that the exported bounds reproduce the coverage and endpoint counts, and that the embedded setup query reproduces the same file.
+
+### v1.35 · Shareable coverage trials (current)
+
+Link to a specific draw in a seeded coverage run. Verify that the link restores the trial, reveals its interval comparison, and opens from a local copy. Check cancellation and out-of-range trial numbers.

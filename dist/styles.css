@@ -400,7 +400,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .transit-paired-counts dd { margin: 0; font: 0.875rem var(--mono); }
 .transit-coverage-export { display: flex; justify-content: flex-end; margin-top: 0.75rem; }
 .transit-trial-inspector { margin-top: 0.85rem; }
-.transit-trial-inspector summary { cursor: pointer; font-size: 0.9rem; font-weight: 650; }
+.transit-trial-inspector summary { scroll-margin-top: 1rem; cursor: pointer; font-size: 0.9rem; font-weight: 650; }
 .transit-trial-inspector summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .transit-trial-truth { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; margin-top: 1rem; }
 .transit-trial-truth strong { color: #edf2f7; font-size: 0.875rem; }

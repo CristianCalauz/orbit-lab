@@ -847,6 +847,24 @@ let test_query () =
   require (Transit.from_query (Transit.query extended) = Some extended
            && Transit.from_query (Transit.query timing ^ "&coverageTrials=10000") = Some timing)
     "the extended repeat count should round trip, with unsupported counts falling back";
+  List.iter (fun number ->
+    let bookmark = Option.get (Transit.coverage_trial_query extended ~number) in
+    let restored = Option.get (Transit.from_query bookmark) in
+    require (restored = { extended with frame = None }
+             && Transit.coverage_trial_from_query restored bookmark = Some number
+             && Transit.coverage_trial_from_query restored (Transit.query restored) = None)
+      "a coverage bookmark should retain the analysis settings and its one-based trial number")
+    [ 1; 512 ];
+  require (Transit.coverage_trial_query timing ~number:129 = None
+           && Transit.coverage_trial_query Transit.default ~number:1 = None)
+    "links require a trial within the configured run";
+  List.iter (fun value ->
+    require (Transit.coverage_trial_from_query extended (Transit.query extended ^ "&coverageTrial=" ^ value) = None)
+      "invalid coverage trial numbers should leave the manual run available")
+    [ "0"; "025"; "513"; "-1"; "1.5"; "unknown" ];
+  let noiseless = { extended with photometry = Photometry.make ~noise_ppm:0 ~visits:1 ~seed:1 ~timing_offset:None } in
+  require (Transit.coverage_trial_from_query noiseless (Transit.query noiseless ^ "&coverageTrial=1") = None)
+    "a zero-noise setup should not launch a coverage trial";
   List.iter (fun fields ->
     require (Transit.from_query ("?transit=light-curve-v1&" ^ fields) = Some Transit.default)
       "partial and invalid photometry settings should leave the panel closed")
