@@ -24,6 +24,8 @@ Under **Interval coverage**, choose **Transit depth** or **Transit midpoint** an
 
 **Paired outcomes** shows how many stacks were covered by both fits, each fit alone, or neither fit. The coverage gap subtracts the selected fit’s rate from the matching fit’s rate.
 
+Open **Inspect a trial** after a run to compare the two estimates and their intervals against the simulated value. Filter by outcome and choose a trial by its draw number. Changing the nominal level updates the intervals and the filtered list. The inspector keeps the current trial selected when it still matches the filter.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -396,6 +398,10 @@ Compare nominal 68.3%, 90%, and 95% intervals on the same seeded trials for both
 
 Show 95% Wilson confidence intervals for the empirical rates. Offer 128- and 512-trial runs to compare sampling precision on the same seeded stream. Verify the bounds at both extremes, layout of the whiskers, cancellation on trial count changes, and reproduction from a shared setup.
 
-### v1.32 · Paired coverage differences (current)
+### v1.32 · Paired coverage differences
 
 Count agreements and disagreements on the shared stacks. Show the signed coverage gap with a 95% paired confidence interval. Verify the published numerical examples, agreement for identical fits, and instantaneous updates when switching levels.
+
+### v1.33 · Coverage trial inspector (current)
+
+Inspect the fitted estimates, intervals, and known value for a specific stack. Use the paired outcomes to filter the seeded trial list. Verify depth bounds, separate timing bands, missing timing estimates, and offline reproduction.

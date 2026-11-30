@@ -965,6 +965,40 @@
                       <div class="transit-paired-neither"><dt>Neither covered</dt><dd id="transit-paired-neither"></dd></div>
                     </dl>
                   </section>
+                  <details id="transit-trial-inspector" class="transit-coverage-card transit-trial-inspector">
+                    <summary>Inspect a trial</summary>
+                    <div class="transit-coverage-action">
+                      <label class="field">Outcome
+                        <select id="transit-trial-filter">
+                          <option value="all">All outcomes</option>
+                          <option value="both">Both covered</option>
+                          <option value="matching">Matching fit only</option>
+                          <option value="selected">Selected fit only</option>
+                          <option value="neither">Neither covered</option>
+                        </select>
+                      </label>
+                      <label class="field">Trial
+                        <select id="transit-trial-number"></select>
+                      </label>
+                      <output id="transit-trial-filter-status"></output>
+                    </div>
+                    <div id="transit-trial-detail" hidden>
+                      <p class="transit-trial-truth"><strong id="transit-trial-truth"></strong><span>Dashed line</span></p>
+                      <div class="transit-trial-fit">
+                        <h4>Matching fit</h4>
+                        <div id="transit-trial-matching-track" class="transit-trial-track" aria-hidden="true"></div>
+                        <p id="transit-trial-matching-estimate"></p>
+                        <p id="transit-trial-matching-interval"></p>
+                      </div>
+                      <div class="transit-trial-fit transit-trial-selected">
+                        <h4>Selected fit</h4>
+                        <div id="transit-trial-selected-track" class="transit-trial-track" aria-hidden="true"></div>
+                        <p id="transit-trial-selected-estimate"></p>
+                        <p id="transit-trial-selected-interval"></p>
+                      </div>
+                      <div class="transit-trial-axis"><span id="transit-trial-low"></span><span id="transit-trial-high"></span></div>
+                    </div>
+                  </details>
                 </div>
               </section>
             </details>

@@ -34,6 +34,7 @@ let render_paired level same_model (report : Photometry.coverage_result) =
 
 let bind ~on_level_change () =
   let input = ref None and completed = ref None and version = ref 0 in
+  let update_trials = Transit_coverage_trial.bind () in
   let run_button = "transit-coverage-run" and status = "transit-coverage-status" in
   let results = "transit-coverage-results" in
   let schedule advance =
@@ -72,10 +73,11 @@ let bind ~on_level_change () =
   in
   let render_completed () =
     let selected_level = level () in
-    Option.iter (fun (same_model, (report : Photometry.coverage_result)) ->
+    Option.iter (fun (same_model, (report : Photometry.coverage_result), trials) ->
       render "transit-coverage-matching" selected_level report.trials report.matching;
       render "transit-coverage-selected" selected_level report.trials report.selected;
       render_paired selected_level same_model report;
+      update_trials (Some (selected_level, trials));
       let nominal = Photometry.coverage_level_key selected_level in
       set "transit-coverage-note" (Printf.sprintf
         "Whiskers show 95%% confidence intervals for the measured coverage rates. The dashed line marks the nominal %s%% reference." nominal);
@@ -91,6 +93,7 @@ let bind ~on_level_change () =
         let started = !version in
         let trial_count = setup.Photometry.coverage_trials in
         completed := None;
+        update_trials None;
         let batch_size = if setup.Photometry.coverage_target = Photometry.Midpoint then 4 else 8 in
         disable run_button true;
         hide results true;
@@ -104,7 +107,7 @@ let bind ~on_level_change () =
               schedule (advance (remaining - count)))
             else (
               let selected_model = Photometry.assumed_noise_model setup in
-              completed := Some (selected_model = setup.Photometry.noise_model, report);
+              completed := Some (selected_model = setup.Photometry.noise_model, report, Photometry.coverage_history report);
               render_completed ();
               set "transit-coverage-matching-label" ("Matching fit · " ^ model_label setup.Photometry.noise_model);
               set "transit-coverage-selected-label" ("Selected fit · " ^ model_label selected_model);
@@ -117,6 +120,7 @@ let bind ~on_level_change () =
     incr version;
     input := data;
     completed := None;
+    update_trials None;
     hide results true;
     set "transit-coverage-intro" (if timing () then
       "Count how often the fitted timing bands contain the simulated midpoint. Both fits use the same seeded stack and search the same time grid."

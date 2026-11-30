@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Coverage trial inspector
+
+In `v1.33.0`, **Inspect a trial** shows both estimates and intervals against the known depth or midpoint. The filter uses the same coverage decision as the aggregate report. Trials keep their original draw numbers as the filter and nominal level change. Completed runs retain fit summaries and timing profiles, so the inspector can regroup timing bands without generating another stack or fitting it again.
+
+At nominal 95% in the saved timing run, trial 1 has a true midpoint of +30.0 minutes. The matching fit reports +30.0 minutes with an interval from +24.0 to +37.5 minutes. The independent fit reports −60.0 minutes and an interval from −60.0 to −58.5 minutes that reaches the search limit. In the one-visit run at 68.3%, the selected fit has two separate bands in trial 17 and no midpoint estimate in trial 115.
+
+Native tests compared inspected bounds with the live timing fitter and checked that the four outcome filters reproduce all paired totals. Edge checked keyboard access, separate bands, empty filters, missing estimates, mobile layout, and identical inspection results from a local file.
+
 ## 2026-11-30 Paired coverage differences
 
 In `v1.32.0`, the coverage report counts how often both fits, each fit alone, or neither fit covers the true value on the same simulated stack. The run tracks the overlap at all three levels along with the existing totals. The panel derives the four counts and the signed gap from those totals, so switching levels reuses the same run.

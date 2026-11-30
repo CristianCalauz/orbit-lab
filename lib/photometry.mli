@@ -87,8 +87,27 @@ val coverage_errors : coverage_summary -> coverage_errors
 val coverage_confidence_interval : covered:int -> trials:int -> (float * float) option
 
 type coverage_overlap
+type coverage_history
 type coverage_result = private
-  { trials : int; matching : coverage_summary; selected : coverage_summary; overlap : coverage_overlap }
+  { trials : int; matching : coverage_summary; selected : coverage_summary
+  ; overlap : coverage_overlap; history : coverage_history }
+
+type coverage_trial
+type coverage_outcome = Both_cover | Matching_only | Selected_only | Neither_covers
+
+type inspected_fit =
+  { estimate : float; intervals : (float * float) list; covers_truth : bool; at_limit : bool }
+
+type inspected_trial =
+  { target : coverage_target; truth : float
+  ; matching_interval : inspected_fit option; selected_interval : inspected_fit option }
+
+(** Completed trials in draw order. Inspection values are in ppm for depth
+    and in samples relative to nominal midpoint for timing. *)
+val coverage_history : coverage_result -> coverage_trial array
+val coverage_outcome : coverage_level -> coverage_trial -> coverage_outcome
+val inspect_coverage_trial : coverage_level -> coverage_trial -> inspected_trial
+val timing_limit : int
 
 type paired_counts =
   { both_covered : int; matching_only : int; selected_only : int; neither_covered : int }

@@ -623,6 +623,7 @@ let test_depth_coverage () =
   let partial = Photometry.advance_coverage run ~count:17 in
   let final = Photometry.advance_coverage run ~count:111 in
   require (partial.trials = 17 && final.trials = 128
+           && Array.length (Photometry.coverage_history partial) = 17
            && final = Photometry.advance_coverage (start experiment) ~count:128)
     "split batches must reproduce the same seeded coverage run";
   let extended = start (Photometry.with_coverage_trials 512 experiment) in
@@ -636,6 +637,18 @@ let test_depth_coverage () =
   let matched_rmse, matched_se = errors final.matching
   and selected_rmse, selected_se = errors final.selected in
   let covered level summary = (Photometry.counts_at level summary).covered in
+  let first = (Photometry.coverage_history final).(0) in
+  let inspect level =
+    let trial = Photometry.inspect_coverage_trial level first in
+    let fit = Option.get trial.matching_interval in
+    let low, high = List.hd fit.intervals in
+    require (trial.target = Depth && near 1e-6 (2. *. fit.estimate) (low +. high)
+             && fit.covers_truth = (low <= trial.truth && trial.truth <= high) && not fit.at_limit)
+      "the inspected depth interval should reproduce the coverage decision";
+    high -. low
+  in
+  require (inspect Ninety_five > inspect One_sigma)
+    "changing level should widen the interval on the same inspected trial";
   require (covered One_sigma final.matching = 85 && covered One_sigma final.selected = 22
            && selected_se < selected_rmse
            && matched_rmse /. matched_se > 0.7 && matched_rmse /. matched_se < 1.3)
@@ -688,8 +701,16 @@ let test_timing_coverage () =
     let selected = Photometry.observe setup ~flux in
     let matching = Photometry.observe (Photometry.with_fit_noise_model None setup) ~flux in
     let report = Photometry.advance_coverage (start setup) ~count:1 in
-    let check (summary : Photometry.coverage_summary) (result : Photometry.result) =
+    let trial = Photometry.inspect_coverage_trial One_sigma (Photometry.coverage_history report).(0) in
+    require (trial.target = Midpoint && trial.truth = float_of_int offset)
+      "the inspected trial should use the injected midpoint";
+    let check (summary : Photometry.coverage_summary) (result : Photometry.result) inspected =
       let timing = (Option.get result.depths).first_depth.timing in
+      let expected : Photometry.inspected_fit option = Option.map (fun (fit : Photometry.timing_fit) ->
+        let intervals = List.map (fun (range : Photometry.timing_range) ->
+          float_of_int range.first_offset, float_of_int range.last_offset) fit.ranges in
+        let covers_truth = List.exists (fun (lo, hi) -> lo <= trial.truth && trial.truth <= hi) intervals in
+        { Photometry.estimate = float_of_int fit.midpoint_offset; intervals; covers_truth; at_limit = fit.reaches_limit }) timing in
       let hits, estimates, edge_intervals, rmse_samples =
         match timing with
         | None -> 0, 0, 0, None
@@ -700,11 +721,13 @@ let test_timing_coverage () =
           Some (float_of_int (abs (fit.midpoint_offset - offset)))
       in
       require (Photometry.counts_at One_sigma summary = { covered = hits; edge_intervals }
-               && Photometry.coverage_errors summary = Midpoint_errors { rmse_samples; estimates })
+               && Photometry.coverage_errors summary = Midpoint_errors { rmse_samples; estimates }
+               && inspected = expected)
         "the first one-visit trial should count the actual saved timing bands and their edge flags";
       hits
     in
-    let match_hit = check report.matching matching and selected_hit = check report.selected selected in
+    let match_hit = check report.matching matching trial.matching_interval
+    and selected_hit = check report.selected selected trial.selected_interval in
     let both_covered = match_hit * selected_hit in
     require (Photometry.paired_counts_at One_sigma report =
       { both_covered; matching_only = match_hit - both_covered
@@ -716,6 +739,19 @@ let test_timing_coverage () =
   require (Photometry.advance_coverage run ~count:5 = Photometry.advance_coverage (start setup) ~count:8)
     "timing batches should preserve the seeded paired result";
   let single_visit = Photometry.advance_coverage (start setup) ~count:128 in
+  List.iter (fun level ->
+    let both, matched, selected, neither =
+      Array.fold_left (fun (both, matched, selected, neither) trial ->
+        match Photometry.coverage_outcome level trial with
+        | Both_cover -> both + 1, matched, selected, neither
+        | Matching_only -> both, matched + 1, selected, neither
+        | Selected_only -> both, matched, selected + 1, neither
+        | Neither_covers -> both, matched, selected, neither + 1)
+        (0, 0, 0, 0) (Photometry.coverage_history single_visit)
+    in
+    require (Photometry.paired_counts_at level single_visit =
+      { both_covered = both; matching_only = matched; selected_only = selected; neither_covered = neither })
+      "the inspector filters should reconstruct every paired total") [ One_sigma; Ninety; Ninety_five ];
   require ((Photometry.counts_at One_sigma single_visit.selected) = { covered = 15; edge_intervals = 41 })
     "the original timing counts should still use the one-sigma cutoff";
   List.iter (fun summary ->

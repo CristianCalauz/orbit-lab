@@ -96,9 +96,7 @@ type template =
   { offset : int; shape : float array; centered : float array
   ; mean_shape : float; power : float }
 
-let timing_fit ~noise_ppm ~midpoint_offset profile =
-  (* A difference of one noise variance corresponds to one chi-square unit. *)
-  let tolerance = (noise_ppm *. 1e-6) ** 2. in
+let timing_bands ~tolerance ~midpoint_offset profile =
   let offsets = List.filter_map (fun (offset, loss) ->
     if loss <= tolerance then Some offset else None) profile
     |> List.sort Int.compare in
@@ -110,6 +108,10 @@ let timing_fit ~noise_ppm ~midpoint_offset profile =
     |> List.rev in
   { midpoint_offset; ranges
   ; reaches_limit = List.exists (fun offset -> abs offset = timing_limit) offsets }
+
+let timing_fit ~noise_ppm =
+  (* A difference of one noise variance corresponds to one chi-square unit. *)
+  timing_bands ~tolerance:((noise_ppm *. 1e-6) ** 2.)
 
 let dot first second =
   let sum = ref 0. in
@@ -270,8 +272,28 @@ type coverage_errors =
 type coverage_counts = { covered : int; edge_intervals : int }
 type coverage_summary = { counts : coverage_counts array; errors : coverage_errors }
 type coverage_overlap = int array
+
+type trial_fit =
+  { estimate : float; loss_at_truth : float; loss_at_limit : float
+  ; uncertainty_scale : float; profile : (int * float) list }
+
+type coverage_trial =
+  { trial_target : coverage_target; true_value : float
+  ; matching_fit : trial_fit option; selected_fit : trial_fit option }
+
+type coverage_history = coverage_trial list
 type coverage_result =
-  { trials : int; matching : coverage_summary; selected : coverage_summary; overlap : coverage_overlap }
+  { trials : int; matching : coverage_summary; selected : coverage_summary
+  ; overlap : coverage_overlap; history : coverage_history }
+
+type coverage_outcome = Both_cover | Matching_only | Selected_only | Neither_covers
+
+type inspected_fit =
+  { estimate : float; intervals : (float * float) list; covers_truth : bool; at_limit : bool }
+
+type inspected_trial =
+  { target : coverage_target; truth : float
+  ; matching_interval : inspected_fit option; selected_interval : inspected_fit option }
 
 type paired_counts =
   { both_covered : int; matching_only : int; selected_only : int; neither_covered : int }
@@ -280,6 +302,41 @@ let level_index = function One_sigma -> 0 | Ninety -> 1 | Ninety_five -> 2
 let multipliers = Array.map coverage_multiplier [| One_sigma; Ninety; Ninety_five |]
 let counts_at level summary = summary.counts.(level_index level)
 let coverage_errors summary = summary.errors
+let coverage_history result = Array.of_list (List.rev result.history)
+
+let threshold target z (fit : trial_fit) =
+  match target with
+  | Depth -> z *. fit.uncertainty_scale
+  | Midpoint -> z *. z *. fit.uncertainty_scale
+
+let contains_truth target z fit = fit.loss_at_truth <= threshold target z fit
+
+let coverage_outcome level trial =
+  let covers = contains_truth trial.trial_target (coverage_multiplier level) in
+  match Option.fold ~none:false ~some:covers trial.matching_fit,
+        Option.fold ~none:false ~some:covers trial.selected_fit with
+  | true, true -> Both_cover
+  | true, false -> Matching_only
+  | false, true -> Selected_only
+  | false, false -> Neither_covers
+
+let inspect_coverage_trial level trial =
+  let target = trial.trial_target and z = coverage_multiplier level in
+  let inspect (fit : trial_fit) =
+    let tolerance = threshold target z fit in
+    let intervals, at_limit =
+      match target with
+      | Depth -> [ fit.estimate -. tolerance, fit.estimate +. tolerance ], false
+      | Midpoint ->
+        let timing = timing_bands ~tolerance ~midpoint_offset:(int_of_float fit.estimate) fit.profile in
+        List.map (fun range -> float_of_int range.first_offset, float_of_int range.last_offset) timing.ranges,
+        timing.reaches_limit
+    in
+    { estimate = fit.estimate; intervals; covers_truth = contains_truth target z fit; at_limit }
+  in
+  { target; truth = trial.true_value
+  ; matching_interval = Option.map inspect trial.matching_fit
+  ; selected_interval = Option.map inspect trial.selected_fit }
 
 let paired_counts_at level result =
   let both_covered = result.overlap.(level_index level) in
@@ -343,6 +400,7 @@ type coverage_run =
   ; selected_tally : coverage_tally
   ; both_covered_counts : int array
   ; mutable completed : int
+  ; mutable history : coverage_history
   }
 
 let start_coverage setup ~flux =
@@ -377,38 +435,38 @@ let start_coverage setup ~flux =
            ; noise_variance = (sigma_ppm *. 1e-6) ** 2.
            ; matching_tally = tally matching; selected_tally = tally selected
            ; both_covered_counts = Array.make (Array.length multipliers) 0
-           ; completed = 0 }
+           ; completed = 0; history = [] }
     | _ -> None
 
 let advance_coverage run ~count =
+  let truth = match run.target with Depth -> run.truth_ppm | Midpoint -> float_of_int run.truth_offset in
   let score (tally : coverage_tally) fit =
-    let record error ~loss ~edge_loss ~threshold =
+    let record (trial : trial_fit) =
+      let error = trial.estimate -. truth in
       tally.estimates <- tally.estimates + 1;
       tally.squared_error <- tally.squared_error +. error *. error;
-      loss, edge_loss, threshold
+      trial
     in
     match run.target with
     | Depth ->
-      let error = 1e6 *. fit.depth -. run.truth_ppm in
-      Some (record error ~loss:(abs_float error) ~edge_loss:infinity
-        ~threshold:(fun z -> z *. tally.standard_error_ppm))
+      let estimate = 1e6 *. fit.depth in
+      Some (record { estimate; loss_at_truth = abs_float (estimate -. truth); loss_at_limit = infinity
+                   ; uncertainty_scale = tally.standard_error_ppm; profile = [] })
     | Midpoint ->
       Option.map (fun profile ->
         let loss_at offset = Option.value (List.assoc_opt offset profile) ~default:infinity in
-        let edge_loss = min (loss_at (-timing_limit)) (loss_at timing_limit) in
-        record (float_of_int (fit.template.offset - run.truth_offset))
-          ~loss:(loss_at run.truth_offset) ~edge_loss
-          ~threshold:(fun z -> z *. z *. run.noise_variance)) fit.profile
+        record { estimate = float_of_int fit.template.offset; loss_at_truth = loss_at run.truth_offset
+               ; loss_at_limit = min (loss_at (-timing_limit)) (loss_at timing_limit)
+               ; uncertainty_scale = run.noise_variance; profile }) fit.profile
   in
   let tally_level (tally : coverage_tally) index z = function
     | None -> false
-    | Some (loss, edge_loss, threshold) ->
-      let limit = threshold z in
-      let covered = loss <= limit in
+    | Some fit ->
+      let covered = contains_truth run.target z fit in
       let previous = tally.counts.(index) in
       tally.counts.(index) <-
         { covered = previous.covered + Bool.to_int covered
-        ; edge_intervals = previous.edge_intervals + Bool.to_int (edge_loss <= limit) };
+        ; edge_intervals = previous.edge_intervals + Bool.to_int (fit.loss_at_limit <= threshold run.target z fit) };
       covered
   in
   for _ = 1 to count do
@@ -421,6 +479,8 @@ let advance_coverage run ~count =
       if matched && chosen then
         run.both_covered_counts.(index) <- run.both_covered_counts.(index) + 1)
       multipliers;
+    run.history <- { trial_target = run.target; true_value = truth
+                   ; matching_fit = matching; selected_fit = selected } :: run.history;
     run.completed <- run.completed + 1
   done;
   let summarize tally =
@@ -433,4 +493,4 @@ let advance_coverage run ~count =
     { counts = Array.copy tally.counts; errors }
   in
   { trials = run.completed; matching = summarize run.matching_tally; selected = summarize run.selected_tally
-  ; overlap = Array.copy run.both_covered_counts }
+  ; overlap = Array.copy run.both_covered_counts; history = run.history }
