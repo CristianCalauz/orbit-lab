@@ -362,10 +362,6 @@
                   <div class="orbit-classification">
                     <strong id="orbit-conic"></strong><span id="orbit-sense"></span>
                   </div>
-                  <figure id="orbit-estimate-figure" class="orbit-preview">
-                    <canvas id="orbit-estimate-canvas" width="320" height="156" aria-hidden="true"></canvas>
-                    <figcaption><span id="orbit-estimate-primary"></span><span class="start-point">Current position</span></figcaption>
-                  </figure>
                   <dl class="stats-grid">
                     <div class="stat"><dt>Eccentricity</dt><dd id="estimated-eccentricity"></dd></div>
                     <div class="stat"><dt>Period</dt><dd id="estimated-orbit-period"></dd></div>
@@ -374,7 +370,48 @@
                     <div class="stat orbit-energy"><dt>Specific orbital energy</dt><dd id="estimated-orbit-energy"></dd></div>
                   </dl>
                   <p class="field-note">The estimate fits a two-body orbit to this frame. The simulation includes every body and uses softened gravity.</p>
+                  <figure id="orbit-estimate-figure" class="orbit-preview">
+                    <canvas id="orbit-estimate-canvas" width="320" height="156" aria-hidden="true"></canvas>
+                    <figcaption>
+                      <span id="orbit-estimate-primary"></span>
+                      <span class="start-point">Current position</span>
+                      <span id="maneuver-current-key" hidden>Current orbit</span>
+                      <span id="maneuver-path-key" hidden>Proposed orbit</span>
+                    </figcaption>
+                  </figure>
                 </div>
+                <details id="maneuver-planner" class="maneuver-planner" hidden>
+                  <summary>Plan a velocity change</summary>
+                  <form id="maneuver-form" class="maneuver-content">
+                    <p id="maneuver-help" class="field-note">Change this body’s velocity at the start of the run. Direction is relative to the body chosen above.</p>
+                    <label class="field">Direction
+                      <select id="maneuver-direction">
+                        <option value="along">Along relative velocity</option>
+                        <option value="against">Against relative velocity</option>
+                        <option value="outward">Radially outward</option>
+                        <option value="inward">Radially inward</option>
+                      </select>
+                    </label>
+                    <label class="field">Speed change (km/s)
+                      <input id="maneuver-delta" type="number" min="0" step="any" value="3" placeholder="e.g. 3" aria-describedby="maneuver-help maneuver-error">
+                    </label>
+                    <p id="maneuver-error" class="error" role="status" hidden></p>
+                    <div id="maneuver-forecast" class="maneuver-forecast" hidden>
+                      <strong id="maneuver-conic"></strong>
+                      <dl class="stats-grid">
+                        <div class="stat"><dt>Relative speed</dt><dd id="maneuver-speed"></dd></div>
+                        <div class="stat"><dt>Proposed period</dt><dd id="maneuver-period"></dd></div>
+                        <div class="stat"><dt>Proposed periapsis</dt><dd id="maneuver-periapsis"></dd></div>
+                        <div class="stat"><dt>Proposed apoapsis</dt><dd id="maneuver-apoapsis"></dd></div>
+                      </dl>
+                    </div>
+                    <div class="maneuver-actions">
+                      <button id="maneuver-apply" class="button small" type="submit" disabled>Apply change</button>
+                      <button id="maneuver-undo" class="button small" type="button" hidden>Undo change</button>
+                    </div>
+                    <p id="maneuver-status" class="field-note" role="status" hidden></p>
+                  </form>
+                </details>
               </div>
             </details>
             <p class="coordinates" id="selected-position"></p>

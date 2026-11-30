@@ -39,6 +39,7 @@ val can_remove : system -> id:int -> bool
 val valid_name : string -> bool
 val valid_mass : float -> bool
 val valid_radius : float -> bool
+val velocity_component_limit : float
 val radius_of_size : mass:float -> size -> float
 val orbit_primary : system -> parent:int -> radius:float -> distance:float -> phase:float -> (Physics.body, string) result
 val add : ?shape:Orbit_shape.t -> ?magnetism:Magnetism.settings -> system -> planet -> (system, string) result

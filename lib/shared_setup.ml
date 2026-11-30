@@ -136,7 +136,8 @@ let read_body value =
   let body =
     { id = int (read fields "id"); name = string (read fields "name")
     ; mass = float (read fields "mass"); radius = float (read fields "radius")
-    ; position = read_vector 1e4 (read fields "position"); velocity = read_vector 1e6 (read fields "velocity")
+    ; position = read_vector 1e4 (read fields "position")
+    ; velocity = read_vector Scenario.velocity_component_limit (read fields "velocity")
     ; spin = float (read fields "spin"); phase = float (read fields "phase")
     }
   in

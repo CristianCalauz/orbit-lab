@@ -47,3 +47,8 @@
  (name orbit_estimate_test)
  (modules orbit_estimate_test)
  (libraries orbit))
+
+(test
+ (name maneuver_test)
+ (modules maneuver_test)
+ (libraries orbit))

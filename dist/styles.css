@@ -181,6 +181,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .orbit-preview figcaption span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .orbit-preview figcaption span::before { content: ""; width: 0.52rem; height: 0.52rem; border-radius: 50%; background: #ffd27f; }
 .orbit-preview figcaption .start-point::before { background: var(--accent); }
+.orbit-preview figcaption #maneuver-current-key::before { width: 0.85rem; height: 2px; border-radius: 0; background: #6c9fb3; }
+.orbit-preview figcaption #maneuver-path-key::before { width: 0.85rem; height: 0; border-top: 2px dashed #c7b9ff; border-radius: 0; }
 .orbit-inspector { margin-top: 0.8rem; border: 1px solid var(--border); border-radius: 0.58rem; background: #0d1620; }
 .orbit-inspector summary { padding: 0.6rem 0.7rem; cursor: pointer; color: #e0eaf3; font-size: 0.875rem; }
 .orbit-inspector summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -190,6 +192,14 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .orbit-classification strong { color: var(--accent); font-size: 0.9rem; }
 .orbit-classification span { color: var(--muted); font-size: 0.8rem; }
 .orbit-energy { grid-column: 1 / -1; }
+.maneuver-planner { min-width: 0; border: 1px solid #4c426d; border-radius: 0.52rem; background: #181b31; }
+.maneuver-planner > summary, .maneuver-forecast strong { color: #d8cdff; }
+.maneuver-content { display: grid; gap: 0.6rem; min-width: 0; padding: 0 0.65rem 0.65rem; }
+.maneuver-forecast { display: grid; gap: 0.45rem; min-width: 0; }
+.maneuver-forecast strong { font-size: 0.875rem; }
+.maneuver-forecast .stat { min-width: 0; }
+.maneuver-forecast .stat dd { overflow-wrap: anywhere; }
+.maneuver-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .interior-panel { display: grid; gap: 0.65rem; margin-top: 0.85rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
 .interior-panel h4 { margin: 0; font-size: 0.9rem; }
 .interior-figure { margin: 0; border: 1px solid var(--border); border-radius: 0.6rem; overflow: hidden; background: #0d1722; }

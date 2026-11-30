@@ -44,6 +44,7 @@ type t =
   ; draft : draft
   ; form_open : bool
   ; error : string option
+  ; undo_velocity : (int * vector) option
   ; speed : int
   ; trails : bool
   ; followed : int option
@@ -60,6 +61,8 @@ type action =
   | Change of field * string
   | Add
   | Remove of int
+  | Change_velocity of int * Maneuver.direction * float
+  | Undo_velocity
   | Set_collision of collision_rule
   | Start
   | Receive of int * Replay.buffer * (int * Physics.impact) list
@@ -123,6 +126,7 @@ let make_system preset (system : Scenario.system) =
   ; draft = default_draft ~kind:(if lunar then Scenario.Moon else Scenario.Planet) bodies
   ; form_open = false
   ; error = None
+  ; undo_velocity = None
   ; speed = 1
   ; trails = true
   ; followed = (if lunar then Some selected else None)
@@ -247,7 +251,23 @@ let draft_magnetism draft =
     Ok { Magnetism.field; core = if draft.sizing = Layered then Some draft.core_assumptions else None }
 
 let set_system model (system : Scenario.system) =
-  { model with system; timeline = Scenario.timeline model.preset system; initial = initial_sample system.bodies }
+  { model with system; timeline = Scenario.timeline model.preset system
+  ; initial = initial_sample system.bodies; undo_velocity = None }
+
+let set_velocity model ~id velocity =
+  let bodies =
+    Array.map (fun body -> if body.id = id then { body with velocity } else body) model.initial.bodies
+  in
+  set_system model { model.system with bodies }
+
+let change_velocity model reference direction delta_km_s =
+  let find id = Array.find_opt (fun body -> body.id = id) model.initial.bodies in
+  match find model.selected, find reference with
+  | Some body, Some reference ->
+    (match Maneuver.change ~reference body ~direction ~delta_km_s with
+     | Ok velocity -> { (set_velocity model ~id:body.id velocity) with undo_velocity = Some (body.id, body.velocity) }
+     | Error _ -> model)
+  | _ -> model
 
 let change_kind model kind =
   let draft = model.draft in
@@ -349,6 +369,12 @@ let update model action =
   | Set_kind kind, Setup -> change_kind model kind
   | Change (field, value), Setup -> { model with draft = edit_draft model.draft field value; error = None }
   | Add, Setup -> submit model
+  | Change_velocity (reference, direction, delta_km_s), Setup ->
+    change_velocity model reference direction delta_km_s
+  | Undo_velocity, Setup ->
+    (match model.undo_velocity with
+     | Some (id, velocity) when id = model.selected -> set_velocity model ~id velocity
+     | _ -> model)
   | Set_collision collision, Setup -> { model with collision; error = None }
   | Remove id, Setup when Scenario.can_remove model.system ~id ->
     let system = Scenario.remove model.system ~id in

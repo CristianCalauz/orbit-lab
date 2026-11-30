@@ -25,7 +25,9 @@ type impact =
   }
 
 val norm : vector -> float
+val add : vector -> vector -> vector
 val subtract : vector -> vector -> vector
+val scale : float -> vector -> vector
 val distance : vector -> vector -> float
 val momentum : body array -> vector
 val angular_momentum : body array -> float

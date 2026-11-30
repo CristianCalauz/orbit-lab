@@ -16,6 +16,8 @@ With **Body separation** selected, open **Find close approaches** and enter a di
 
 Open **Orbit estimate** in the Inspector to read the selected body’s instantaneous orbit relative to a massive body. The estimate follows the playhead and draws a bound ellipse or a portion of an open path.
 
+In setup, expand **Plan a velocity change** under **Orbit estimate**. Enter a speed change in km/s and choose a direction to see the proposed orbit alongside the current one. In **Sun & Earth**, try adding 3 km/s along Earth’s velocity relative to the Sun. **Apply change** updates the starting setup, which you can run or share. **Undo change** restores the latest edit to the selected body’s velocity.
+
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
 To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
@@ -106,6 +108,8 @@ The inspector subtracts the reference body's position and velocity from the sele
 
 Each estimate describes one frame and one choice of reference. The simulation continues to integrate all bodies with softened forces. Open paths display a finite arc around the encounter. Period and apoapsis are available for closed orbits. [JPL Horizons on osculating elements](https://ssd.jpl.nasa.gov/horizons/manual.html)
 
+The planner uses an instantaneous velocity increment. Its direction follows the relative velocity vector or the line between the two bodies. It converts the requested magnitude from km/s to AU/year and adds the increment to the selected body’s starting velocity at its original position. The forecast reuses the two-body estimate. Shared setups store the resulting velocity and can be opened using the existing setup format. [NASA on velocity changes during navigation](https://science.nasa.gov/learn/basics-of-space-flight/chapter13-1/)
+
 ## Impact outcomes
 
 **Merge bodies** makes a remnant that carries the incoming mass, linear and angular momentum, and material inventory. The inspector accounts for the signed energy change at contact when calculating drift.
@@ -186,6 +190,10 @@ Compare any two saved frames using a pinned reference in the telemetry chart. Ex
 
 Inspect the instantaneous two-body orbit around a chosen reference. Read its classification, direction, eccentricity, apsides, period, and specific orbital energy while setting up or replaying a system.
 
-### v1.5 · Encounter finder (current)
+### v1.5 · Encounter finder
 
 Find every interval where a pair of bodies is within a chosen distance in the saved replay. The separation chart marks each pass and links to its closest frame, with the relative speed at that moment.
+
+### v1.6 · Starting velocity planner (current)
+
+Preview a velocity change along or against a body’s motion relative to its reference, or toward or away from the reference. Apply the change to the starting setup, undo the latest edit, or run and share the modified system.

@@ -6,15 +6,11 @@ let n = Js.number_of_float
 let green = "#79f2c1"
 let amber = "#ffd27f"
 
-let dash ctx pattern =
-  let lengths = Js.array (Array.map n pattern) in
-  ignore (Js.Unsafe.meth_call ctx "setLineDash" [| Js.Unsafe.inject lengths |])
-
 let path ctx view track ~until ~color ~pattern ~opacity =
   ctx##.strokeStyle := Js.string color;
   ctx##.globalAlpha := n opacity;
   ctx##.lineWidth := n 2.;
-  dash ctx pattern;
+  Plot.set_dash ctx pattern;
   ctx##beginPath;
   let connected = ref false in
   for frame = 0 to until do
@@ -26,7 +22,7 @@ let path ctx view track ~until ~color ~pattern ~opacity =
       connected := true
   done;
   ctx##stroke;
-  dash ctx [||];
+  Plot.set_dash ctx [||];
   ctx##.globalAlpha := n 1.
 
 let draw ~reference ~variant ~extent ~frame =

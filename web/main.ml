@@ -7,12 +7,12 @@ let sandbox preset =
   let render_pending = ref false in
   let reconcile_share = ref (fun _ -> ()) in
   let render_telemetry = ref (fun _ -> ()) in
-  let render_orbit = Orbit_inspector.bind ~model:(fun () -> !model) in
+  let render_orbit = ref (fun _ -> ()) in
   let render () =
     Browser.render !model;
     !reconcile_share !model;
     !render_telemetry !model;
-    render_orbit !model
+    !render_orbit !model
   in
   let schedule_render () =
     if not !render_pending then (
@@ -46,6 +46,7 @@ let sandbox preset =
       | _ -> ())
   in
   Browser.bind ~model:(fun () -> !model) dispatch;
+  render_orbit := Orbit_inspector.bind ~model:(fun () -> !model) dispatch;
   render_telemetry := Telemetry_view.bind ~model:(fun () -> !model) dispatch;
   render ();
   reconcile_share := Share_setup.bind ~model:(fun () -> !model) dispatch;

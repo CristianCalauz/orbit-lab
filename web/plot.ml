@@ -57,6 +57,10 @@ let line ctx from_x from_y to_x to_y =
   ctx##lineTo (n to_x) (n to_y);
   ctx##stroke
 
+let set_dash ctx pattern =
+  let lengths = Js.array (Array.map n pattern) in
+  ignore (Js.Unsafe.meth_call ctx "setLineDash" [| Js.Unsafe.inject lengths |])
+
 let grid ctx view =
   let cx, cy = screen view view.center in
   ctx##.strokeStyle := Js.string "#233241";

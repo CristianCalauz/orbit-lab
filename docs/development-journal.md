@@ -6,6 +6,16 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Starting velocity planner
+
+In `v1.6.0`, **Plan a velocity change** overlays a proposed orbit on the current estimate while editing initial conditions. The user chooses a positive speed change and a direction relative to the selected reference body. The proposal shows the new relative speed, orbital classification, periapsis, apoapsis, and period where defined.
+
+The OCaml model adds one velocity vector to the selected body and recalculates starting energy before the ordinary solver runs. Because a setup already records each initial velocity, existing file and link formats carry the change. The latest edit can be undone until the body list or setup changes. [NASA on velocity changes during navigation](https://science.nasa.gov/learn/basics-of-space-flight/chapter13-1/)
+
+Native checks covered all four directions with a moving reference, invalid inputs, closed and escaping orbits, composition and field retention, and undo. In **Sun & Earth**, adding 3 km/s along Earth’s relative velocity kept periapsis at 1 AU and gave an ideal apoapsis of 1.53674 AU. Edge measured 1.53677 AU at the farthest saved frame. Both browser solvers agreed, and setup links and files restored the new orbit.
+
+With the orbit inspector open during playback, the 532-body benchmark measured a 16.7 ms 95th-percentile display interval and made all frames available in 1.23 seconds.
+
 ## 2026-11-30 Encounter finder
 
 In `v1.5.0`, **Find close approaches** searches the active separation trace. Consecutive readings within the chosen distance form a pass. Blue bands mark the saved ranges, and each result jumps to the earliest frame with the smallest distance. The display reports relative speed at that frame and indicates when a pass extends to a replay boundary or ends because a body disappears.
