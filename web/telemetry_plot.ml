@@ -70,7 +70,7 @@ let encounter_bands ctx view (threshold, passes) =
       column := !column +. 9.
     done)
 
-let background ctx view labels series impacts encounters maneuver =
+let background ctx view labels series impacts encounters maneuvers =
   Option.iter (encounter_bands ctx view) encounters;
   ctx##.font := Js.string Plot.label_font;
   ctx##.fillStyle := Js.string "#a6b6c6";
@@ -95,9 +95,8 @@ let background ctx view labels series impacts encounters maneuver =
     if event.frame <> !last_frame then (
       last_frame := event.frame;
       dashed_column ctx view (x view event.frame))) impacts;
-  Option.iter (fun frame ->
-    ctx##.strokeStyle := Js.string "#f2a9cc";
-    dashed_column ctx view (x view frame)) maneuver;
+  ctx##.strokeStyle := Js.string "#f2a9cc";
+  List.iter (fun frame -> dashed_column ctx view (x view frame)) maneuvers;
   ctx##.strokeStyle := Js.string "#79f2c1";
   ctx##.lineWidth := n 1.75;
   ctx##beginPath;
@@ -121,7 +120,7 @@ let bounds ~include_zero (points : Telemetry.bounds) =
   let half = if low = 0. && high = 0. then 0.001 else half in
   (if include_zero then midpoint -. half else max 0. (midpoint -. half)), midpoint +. half
 
-let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~include_zero ~impacts ~points ~series ~frame ~pinned ~encounters ~maneuver =
+let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~include_zero ~impacts ~points ~series ~frame ~pinned ~encounters ~maneuvers =
   let trace = canvas "telemetry-trace" and cursor = canvas "telemetry-cursor" in
   let width = float_of_int cursor##.clientWidth and height = float_of_int cursor##.clientHeight in
   let low, high = bounds ~include_zero points in
@@ -135,12 +134,12 @@ let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~incl
     let unchanged =
       match !cache with
       | Some (previous, frames, viewport, overlay, marker) ->
-        previous == series && frames = ready && viewport = view && overlay == encounters && marker = maneuver
+        previous == series && frames = ready && viewport = view && overlay == encounters && marker = maneuvers
       | None -> false
     in
     if not unchanged then (
-      cache := Some (series, ready, view, encounters, maneuver);
-      background (prepare trace view) view labels series impacts encounters maneuver);
+      cache := Some (series, ready, view, encounters, maneuvers);
+      background (prepare trace view) view labels series impacts encounters maneuvers);
     let ctx = prepare cursor view in
     let column = x view frame in
     ctx##.lineWidth := n 1.;

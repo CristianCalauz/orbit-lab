@@ -35,6 +35,14 @@ let valid_maneuver ~intervals (maneuver : maneuver) =
   && Float.is_finite maneuver.delta.x && Float.is_finite maneuver.delta.y
   && (maneuver.delta.x <> 0. || maneuver.delta.y <> 0.)
 
+let valid_maneuvers ~intervals maneuvers =
+  let rec ordered previous = function
+    | [] -> true
+    | (plan : maneuver) :: remaining ->
+      plan.frame > previous && valid_maneuver ~intervals plan && ordered plan.frame remaining
+  in
+  ordered 0 maneuvers
+
 let zero = { x = 0.; y = 0. }
 let add a b = { x = a.x +. b.x; y = a.y +. b.y }
 let subtract a b = { x = a.x -. b.x; y = a.y -. b.y }
@@ -425,22 +433,21 @@ type run =
   ; collision : collision_rule
   ; dt : float
   ; substeps : int
-  ; maneuver : maneuver option
+  ; mutable remaining_maneuvers : maneuver list
   ; mutable frame : int
   ; mutable time : float
   ; mutable impacts : impact list
-  ; mutable maneuver_event : maneuver_event option
+  ; mutable maneuver_events : maneuver_event list
   }
 
-let prepare ?(collision = Merge) ?maneuver ~duration ~intervals ~max_step initial =
-  Option.iter (fun plan ->
-    if not (valid_maneuver ~intervals plan) then invalid_arg "Invalid scheduled maneuver") maneuver;
+let prepare ?(collision = Merge) ?(maneuvers = []) ~duration ~intervals ~max_step initial =
+  if not (valid_maneuvers ~intervals maneuvers) then invalid_arg "Invalid scheduled maneuvers";
   let state = state initial in
   let sample_interval = duration /. float_of_int intervals in
   let substeps = max 1 (int_of_float (ceil (sample_interval /. max_step))) in
   accelerations state;
   { state; collision; dt = sample_interval /. float_of_int substeps; substeps
-  ; maneuver; frame = 0; time = 0.; impacts = []; maneuver_event = None }
+  ; remaining_maneuvers = maneuvers; frame = 0; time = 0.; impacts = []; maneuver_events = [] }
 
 let next_frame run =
   for _ = 1 to run.substeps do
@@ -448,9 +455,10 @@ let next_frame run =
     run.time <- run.time +. run.dt
   done;
   run.frame <- run.frame + 1;
-  match run.maneuver with
-  | Some maneuver when maneuver.frame = run.frame ->
-    run.maneuver_event <- Some { frame = run.frame; outcome = apply_maneuver run.state maneuver }
+  match run.remaining_maneuvers with
+  | maneuver :: remaining when maneuver.frame = run.frame ->
+    run.remaining_maneuvers <- remaining;
+    run.maneuver_events <- { frame = run.frame; outcome = apply_maneuver run.state maneuver } :: run.maneuver_events
   | _ -> ()
 
 let take_impacts run =
@@ -458,10 +466,10 @@ let take_impacts run =
   run.impacts <- [];
   impacts
 
-let take_maneuver run =
-  let event = run.maneuver_event in
-  run.maneuver_event <- None;
-  event
+let take_maneuvers run =
+  let events = List.rev run.maneuver_events in
+  run.maneuver_events <- [];
+  events
 
 let write_frame run write =
   let s = run.state in
@@ -474,8 +482,8 @@ let write_frame run write =
     write (offset + 3) s.vy.(i)
   done
 
-let trajectory ?(collision = Merge) ?maneuver ~duration ~intervals ~max_step initial =
-  let run = prepare ~collision ?maneuver ~duration ~intervals ~max_step initial in
+let trajectory ?(collision = Merge) ?maneuvers ~duration ~intervals ~max_step initial =
+  let run = prepare ~collision ?maneuvers ~duration ~intervals ~max_step initial in
   Array.init (intervals + 1) (fun index ->
     if index > 0 then next_frame run;
     { time = duration *. float_of_int index /. float_of_int intervals

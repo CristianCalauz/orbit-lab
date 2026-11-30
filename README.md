@@ -18,9 +18,9 @@ Open **Orbit estimate** in the Inspector to read the selected body’s instantan
 
 In setup, expand **Plan a velocity change** under **Orbit estimate**. Enter a speed change in km/s and choose a direction to see the proposed orbit alongside the current one. In **Sun & Earth**, try adding 3 km/s along Earth’s velocity relative to the Sun. **Apply change** updates the starting setup, which you can run or share. **Undo change** restores the latest edit to the selected body’s velocity.
 
-To change a velocity during a run, pause on a saved frame after the start and open the same planner. **Schedule maneuver** rebuilds the replay and pauses at the change. Use **Previous frame** and **Maneuver frame** to inspect the transition, or **Remove maneuver** to restore the original trajectory at the same playhead position.
+To change a velocity during a run, pause on a saved frame after the start and open the same planner. **Schedule maneuver** rebuilds the replay and pauses at the change. Pause at a later frame to add the next maneuver. Each row has **Previous frame** and **Maneuver frame** buttons. **Remove maneuver** drops the last change, while **Remove this and later** removes a suffix of the sequence and keeps the current playhead position.
 
-Open **Compare with original** below a scheduled maneuver to overlay both paths of the affected body. Their markers move with the playhead. **Largest separation** jumps to the saved frame where the maneuver changed the body’s position the most.
+Open **Compare with original** below a single maneuver, or **Compare maneuvers** for a sequence. Choose a maneuver to compare the full sequence to a reference run with only the earlier changes. The affected body’s two markers move with the playhead. **Largest separation** jumps to the widest gap from the chosen frame onward.
 
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
@@ -86,13 +86,13 @@ The share link records the experiment version, mass multiplier, and saved frame 
 
 The link encodes the same setup in the URL fragment. An unmodified preset can use its preset key in place of a body list. Files allow up to 512 KiB, enough for the sandbox’s 32 massive bodies and 500 tracers. After opening a replay frame, the browser recomputes the trajectory and pauses at that frame. Invalid input is reported before replacing the current run.
 
-Setups without a maneuver use version 1 for mergers and version 2 for elastic rebounds. Version 3 records the collision rule and the scheduled frame, target body ID, and velocity increment in AU/year. The playhead frame is stored separately, so a link can open at any saved point in the changed replay.
+Setups without a maneuver use version 1 for mergers and version 2 for elastic rebounds. Version 3 records a single planned maneuver. Version 4 stores several maneuvers in chronological order. Each entry records its saved frame, target body ID, and velocity increment in AU/year. The playhead frame is stored separately, so a link can open at any saved point in the changed replay.
 
 ## Replay telemetry
 
 The telemetry reads directly from the replay buffer as frames become available. **Orbital speed** is the magnitude of the selected body’s velocity in the simulation frame. **Body separation** is the distance between the selected body and its chosen reference. Each trace uses saved values for the named bodies, with gaps when either body is absent. Dashed lines mark the first saved frame after an impact. A merger remnant has its own trace.
 
-**Energy drift** is the signed percent change from the initial system energy after subtracting recorded changes at impacts and the scheduled maneuver. It uses the same calculation as the inspector and is undefined when the initial energy is zero. Extrema and chart jumps refer to saved frames. The chart fits its vertical scale to the data.
+**Energy drift** is the signed percent change from the initial system energy after subtracting recorded changes at impacts and maneuvers. It uses the same calculation as the inspector and is undefined when the initial energy is zero. Extrema and chart jumps refer to saved frames. The chart fits its vertical scale to the data.
 
 A pin marks a saved frame in violet and displays the playhead value minus the pinned value. Changing the measurement keeps the reference time. Energy drift changes are shown in percentage points. When either reading is missing, the comparison shows a gap.
 
@@ -116,11 +116,11 @@ The planner uses an instantaneous velocity increment. Its direction follows the 
 
 ### Scheduled maneuvers
 
-Each replay can contain one maneuver. The solver advances to its saved frame, resolves that interval’s contacts, and adds the planned vector to the target body’s velocity before writing the frame. Earlier frames match the original run. The target keeps its position at the scheduled frame. If the target is unavailable, the timeline shows why the change was skipped.
+Each saved frame can contain one maneuver. The solver advances to that frame, resolves the interval’s contacts, and adds the planned vector to the target body’s velocity before writing the frame. A later maneuver is drafted from the replay produced by the earlier ones. The target keeps its position at the scheduled frame. If a target is unavailable, the timeline shows why that change was skipped and the replay continues to the next maneuver.
 
-The maneuver changes kinetic energy at a fixed position. The solver records that signed change separately so the energy chart tracks numerical drift. A change to the starting conditions or collision rule clears the plan. The simulator keeps a fixed origin even when an impulse changes the system’s momentum.
+Each maneuver changes kinetic energy at a fixed position. The replay accumulates those signed changes so the energy chart tracks numerical drift. Changing the starting conditions or collision rule clears the sequence. Removing an earlier maneuver also removes its successors, as each was chosen using the trajectory left by its predecessors. The simulator keeps a fixed origin even when an impulse changes the system’s momentum.
 
-The comparison calculates the original trajectory on demand using the same starting setup, timeline, and collision rule. The distance readout measures the separation between the target’s two positions at the same saved frame. The largest value starts its search at the maneuver, and a tie uses the earliest frame. After the target merges in either run, that path ends and the comparison shows a gap. A finished original replay stays cached for the current run.
+The comparison calculates its reference trajectory on demand using the same starting setup, timeline, collision rule, and any maneuvers before the comparison point. The distance readout measures the separation between the target’s two positions at the same saved frame. The largest value starts its search at the chosen maneuver, and a tie uses the earliest frame. After the target merges in either run, that path ends and the comparison shows a gap. A finished reference replay stays cached until the run or comparison choice changes.
 
 ## Impact outcomes
 
@@ -214,6 +214,10 @@ Preview a velocity change along or against a body’s motion relative to its ref
 
 Schedule a velocity change from a paused replay, navigate to the frames around it, and remove or share the planned run. The timeline and telemetry mark the change, and corrected energy drift accounts for it.
 
-### v1.8 · Maneuver comparison (current)
+### v1.8 · Maneuver comparison
 
 Overlay the original and modified trajectories for the maneuver target. Compare their positions at the playhead or jump to the saved frame with the largest separation.
+
+### v1.9 · Maneuver sequences (current)
+
+Add velocity changes at successive saved frames and navigate their individual results. Compare the full sequence to a replay with only earlier maneuvers, or share the complete sequence as a link or setup file.

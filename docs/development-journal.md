@@ -6,6 +6,16 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Maneuver sequences
+
+In `v1.9.0`, a run can schedule velocity changes at successive saved frames. Every row has a result and a jump to the frame before and after the change. The reference in **Compare maneuvers** keeps the commands before the chosen frame. The modified path includes the whole sequence.
+
+We keep the plan chronological because the direction and target of a later maneuver depend on the state produced by the earlier ones. Removing a maneuver also removes its successors. Worker packets carry every result in the frame batch, and replay checks their order before accepting the batch. The energy correction accumulates each signed change from its own frame onward. Version 4 files and links carry the ordered sequence, and the original formats still open.
+
+Native checks covered missing and reordered results, cumulative energy changes, plan removal, old setups, and a skipped maneuver followed by a successful one. In Edge, adding 3 km/s to Earth at frame 240 and 2.7 km/s at frame 326 raised the orbit to 1.535–1.541 AU with an eccentricity of 0.002001. Both solver modes agreed and restored both commands from links and files.
+
+In the 532-body benchmark, the two-maneuver replay was ready in 1.44 seconds. Comparing from the second maneuver took 1.50 seconds to build the reference run. Playback with the comparison open measured a 16.7 ms 95th-percentile display interval.
+
 ## 2026-11-30 Maneuver comparison
 
 In `v1.8.0`, **Compare with original** overlays both trajectories of the maneuver target under the timeline. Both positions use the same saved time and scale. The comparison reports their distance at the playhead and can jump to the largest shared separation from the maneuver onward.

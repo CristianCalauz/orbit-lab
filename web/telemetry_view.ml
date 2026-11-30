@@ -161,21 +161,23 @@ let bind ~model dispatch =
       hide "telemetry-graph" (Option.is_none bounds);
       hide "telemetry-help" (Option.is_none bounds);
       hide "telemetry-empty" (Option.is_some bounds);
-      let maneuver =
-        match Replay.maneuver_event replay.track with
-        | Some { frame; outcome = Physics.Applied _ } -> Some frame
-        | _ -> None
+      let maneuvers =
+        List.filter_map (fun (plan : Physics.maneuver) ->
+          match Replay.maneuver_event replay.track ~frame:plan.frame with
+          | Some { frame; outcome = Physics.Applied _ } -> Some frame
+          | _ -> None) model.maneuvers
       in
       set "telemetry-help"
         ("Click the chart or use the timeline slider to seek."
          ^ (if events = [] then "" else " Amber lines mark the first saved frame after each impact.")
-         ^ (if Option.is_none maneuver then "" else " The pink line marks the velocity change."));
+         ^ (match maneuvers with [] -> "" | [ _ ] -> " The pink line marks the velocity change."
+            | _ -> " Pink lines mark the velocity changes."));
       match trace, bounds with
       | Some series, Some points ->
         attribute (get "telemetry-cursor") "aria-label"
           (scope ^ " over time. Use the timeline slider to seek.");
         Telemetry_plot.draw ~timeline:model.timeline ~time_unit:(time_unit model)
-          ~include_zero:(!measurement = Energy) ~impacts:events ~points ~series ~frame:replay.index ~pinned ~encounters ~maneuver
+          ~include_zero:(!measurement = Energy) ~impacts:events ~points ~series ~frame:replay.index ~pinned ~encounters ~maneuvers
       | _ ->
         Telemetry_plot.reset ();
         set "telemetry-empty"

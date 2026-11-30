@@ -385,51 +385,117 @@ let body_buttons = ref []
 let last_selected = ref None
 let last_impacts = ref (None, 0)
 
-let render_maneuver model =
-  hide "scheduled-maneuver" (Option.is_none model.maneuver);
-  hide "maneuver-marker" (Option.is_none model.maneuver);
-  Option.iter (fun (plan : Physics.maneuver) ->
-    let track = match model.mode with Setup -> None | Replay replay -> Some replay.track in
-    let ready = Option.fold ~none:(-1) ~some:Replay.available track in
-    let name =
-      match Array.find_opt (fun body -> body.id = plan.body_id) model.initial.bodies with
-      | Some body -> body.name
-      | None ->
-        let remnant = Option.bind track (fun track ->
-          Replay.events track |> List.find_map (fun event ->
-            match Replay.remnant event with Some body when body.id = plan.body_id -> Some body | _ -> None))
-        in
-        Option.fold ~none:(Printf.sprintf "Body %d" plan.body_id) ~some:(fun (body : Physics.body) -> body.name) remnant
+let same_track first second =
+  match first, second with None, None -> true | Some a, Some b -> a == b | _ -> false
+
+let maneuver_body_name model track id =
+  match Array.find_opt (fun body -> body.id = id) model.initial.bodies with
+  | Some body -> body.name
+  | None ->
+    let remnant = Option.bind track (fun track ->
+      Replay.events track |> List.find_map (fun event ->
+        match Replay.remnant event with Some body when body.id = id -> Some body | _ -> None))
     in
+    Option.fold ~none:(Printf.sprintf "Body %d" id) ~some:(fun (body : Physics.body) -> body.name) remnant
+
+let maneuver_rows = ref (None, [], [])
+let maneuver_ready = ref (-2)
+
+let build_maneuvers model track =
+  let rows = get "scheduled-maneuver-list" and markers = get "maneuver-markers" in
+  text rows "";
+  text markers "";
+  let count = List.length model.maneuvers in
+  hide "scheduled-maneuver" (count = 0);
+  set "scheduled-maneuver-heading" (if count = 1 then "Scheduled maneuver" else "Scheduled maneuvers");
+  let can_extend =
+    match List.rev model.maneuvers with
+    | (plan : Physics.maneuver) :: _ -> plan.frame < model.timeline.intervals
+    | [] -> false
+  in
+  hide "scheduled-maneuver-help" (Option.is_none track || not can_extend);
+  let make_row index (plan : Physics.maneuver) =
+    let identify node id = if index = 0 then attribute node "id" id in
+    let button id kind label action =
+      let node = Dom_html.createButton document in
+      identify node id;
+      attribute node "type" "button";
+      attribute node "class" kind;
+      text node label;
+      on node Dom_html.Event.click (fun _ -> !handler action);
+      node
+    in
+    let item = Dom_html.createLi document in
+    attribute item "data-frame" (string_of_int plan.frame);
+    attribute item "class" "scheduled-maneuver-row";
+    let detail = Dom_html.createP document and status = Dom_html.createP document in
+    identify detail "scheduled-maneuver-detail";
+    identify status "scheduled-maneuver-status";
+    attribute detail "class" "field-note";
+    attribute status "class" "field-note";
+    attribute status "role" "status";
+    add item detail;
+    add item status;
+    let actions = Dom_html.createDiv document in
+    attribute actions "class" "maneuver-actions";
+    let jump offset = Jump (plan.frame + offset, plan.body_id) in
+    let before = button "scheduled-maneuver-before" "button small" "Previous frame" (jump (-1)) in
+    let after = button "scheduled-maneuver-jump" "button small" "Maneuver frame" (jump 0) in
+    let remove = if index = count - 1 then "Remove maneuver" else "Remove this and later" in
+    if Option.is_none track then (
+      attribute before "hidden" "";
+      attribute after "hidden" "");
+    add actions before;
+    add actions after;
+    add actions (button "scheduled-maneuver-remove" "button small" remove (Remove_maneuvers_from plan.frame));
+    add item actions;
+    add rows item;
+    let marker = button "maneuver-marker" "maneuver-mark" "" (jump 0) in
     let progress = float_of_int plan.frame /. float_of_int model.timeline.intervals in
     let label = time model (model.timeline.duration *. progress) in
-    let detail = Printf.sprintf "%s · %s · frame %d · %s km/s Δv" name label plan.frame
-        (numeric (Maneuver.speed_km_s plan.delta)) in
-    set "scheduled-maneuver-detail" detail;
-    set "scheduled-maneuver-status"
-      (match track, Option.bind track Replay.maneuver_event with
-       | None, _ -> "Applies on the next run. Editing the starting setup clears this maneuver."
-       | Some _, None -> "Calculating the maneuver frame…"
-       | _, Some { outcome = Physics.Applied _; _ } -> "Velocity change applied."
-       | _, Some { outcome = Body_missing; _ } -> "Skipped. The body is unavailable at this frame."
-       | _, Some { outcome = Velocity_out_of_range; _ } -> "Skipped. The resulting velocity is out of range.");
-    let marker = get "maneuver-marker" in
     attribute marker "style" (Printf.sprintf "left:%.3f%%" (100. *. progress));
-    attribute marker "aria-label" ("Jump to scheduled maneuver for " ^ name ^ " at " ^ label);
-    attribute marker "title" detail;
-    disable "maneuver-marker" (ready < plan.frame);
-    hide "scheduled-maneuver-before" (Option.is_none track);
-    hide "scheduled-maneuver-jump" (Option.is_none track);
-    disable "scheduled-maneuver-before" (ready < plan.frame - 1);
-    disable "scheduled-maneuver-jump" (ready < plan.frame))
-    model.maneuver
+    add markers marker;
+    fun previous ready ->
+      before##.disabled := Js.bool (ready < plan.frame - 1);
+      after##.disabled := Js.bool (ready < plan.frame);
+      marker##.disabled := Js.bool (ready < plan.frame);
+      if previous = -2 || (previous < plan.frame && plan.frame <= ready) then (
+        let name = maneuver_body_name model track plan.body_id in
+        let summary = Printf.sprintf "%s · %s · frame %d · %s km/s Δv" name label plan.frame
+            (numeric (Maneuver.speed_km_s plan.delta)) in
+        text detail summary;
+        attribute marker "aria-label" ("Jump to scheduled maneuver for " ^ name ^ " at " ^ label);
+        attribute marker "title" summary;
+        text status
+          (match track, Option.bind track (fun track -> Replay.maneuver_event track ~frame:plan.frame) with
+           | None, _ -> "Applies on the next run. Editing the starting setup clears the sequence."
+           | Some _, None -> "Calculating the maneuver frame…"
+           | _, Some { outcome = Physics.Applied _; _ } -> "Velocity change applied."
+           | _, Some { outcome = Body_missing; _ } -> "Skipped. The body is unavailable at this frame."
+           | _, Some { outcome = Velocity_out_of_range; _ } -> "Skipped. The resulting velocity is out of range."))
+  in
+  List.mapi make_row model.maneuvers
+
+let render_maneuvers model =
+  let track = match model.mode with Setup -> None | Replay replay -> Some replay.track in
+  let previous, plans, updates = !maneuver_rows in
+  let updates =
+    if same_track track previous && plans == model.maneuvers then updates
+    else (
+      let updates = build_maneuvers model track in
+      maneuver_rows := (track, model.maneuvers, updates);
+      maneuver_ready := -2;
+      updates)
+  in
+  let ready = Option.fold ~none:(-1) ~some:Replay.available track in
+  if ready <> !maneuver_ready then (
+    List.iter (fun update -> update !maneuver_ready ready) updates;
+    maneuver_ready := ready)
 
 let render_impacts model =
   let track = match model.mode with Setup -> None | Replay value -> Some value.track in
   let old, count = !last_impacts in
-  let same_track =
-    match track, old with None, None -> true | Some a, Some b -> a == b | _ -> false
-  in
+  let same_track = same_track track old in
   let next_count = Option.fold ~none:0 ~some:Replay.event_count track in
   if not same_track || count <> next_count then (
     last_impacts := track, next_count;
@@ -549,7 +615,7 @@ let render model =
   render_form model setup;
   render_timeline model sample setup;
   render_inspector model sample setup;
-  render_maneuver model;
+  render_maneuvers model;
   render_impacts model;
   Plot.draw model
 
@@ -593,14 +659,6 @@ let bind ~model dispatch =
   click "play" (fun () -> dispatch (if (model ()).mode = Setup then Start else Toggle_play));
   click "restart" (fun () -> dispatch Restart);
   click "step" (fun () -> dispatch Step);
-  let maneuver_frame offset () =
-    Option.iter (fun (plan : Physics.maneuver) -> dispatch (Jump (plan.frame + offset, plan.body_id)))
-      (model ()).maneuver
-  in
-  click "maneuver-marker" (maneuver_frame 0);
-  click "scheduled-maneuver-before" (maneuver_frame (-1));
-  click "scheduled-maneuver-jump" (maneuver_frame 0);
-  click "scheduled-maneuver-remove" (fun () -> dispatch Remove_maneuver);
   click "trails" (fun () -> dispatch Toggle_trails);
   click "follow" (fun () -> dispatch Toggle_follow);
   click "zoom-out" (fun () -> dispatch (Zoom 0.8));

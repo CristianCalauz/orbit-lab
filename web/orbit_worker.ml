@@ -12,7 +12,7 @@ let () =
           val start = batch.start
           val values = values
           val events = events
-          val maneuverEvent = Solver_wire.encode_maneuver_event batch.maneuver_event
+          val maneuverEvents = Solver_wire.encode_maneuver_events batch.maneuver_events
           val solverMs = Js.number_of_float batch.elapsed
         end
       in

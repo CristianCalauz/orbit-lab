@@ -83,6 +83,9 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .maneuver-mark:disabled { opacity: 0.48; pointer-events: none; }
 .scheduled-maneuver { display: grid; gap: 0.5rem; min-width: 0; margin-top: 0.6rem; padding: 0.65rem; border: 1px solid #5d3e55; border-radius: 0.5rem; background: #221b2b; }
 .scheduled-maneuver h3 { margin-bottom: 0.22rem; font-size: 0.875rem; color: #f2a9cc; }
+.scheduled-maneuver-list { display: grid; gap: 0.6rem; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.scheduled-maneuver-row { display: grid; gap: 0.3rem; min-width: 0; }
+.scheduled-maneuver-row + .scheduled-maneuver-row { padding-top: 0.55rem; border-top: 1px solid #5d3e55; }
 .maneuver-comparison { min-width: 0; border: 1px solid #5d3e55; border-radius: 0.45rem; background: #151a27; }
 .maneuver-comparison > summary { padding: 0.58rem 0.65rem; color: #f4c3da; font-size: 0.875rem; font-weight: 650; cursor: pointer; }
 .maneuver-comparison > summary:focus-visible { outline: 2px solid #f2a9cc; outline-offset: 2px; border-radius: 0.45rem; }

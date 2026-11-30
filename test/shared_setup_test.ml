@@ -6,7 +6,7 @@ let valid = function Ok setup -> setup | Error message -> failwith message
 
 let compare (original : Shared_setup.t) (restored : Shared_setup.t) =
   require (original.preset = restored.preset && original.selected = restored.selected
-           && original.collision = restored.collision && original.maneuver = restored.maneuver
+           && original.collision = restored.collision && original.maneuvers = restored.maneuvers
            && original.frame = restored.frame)
     "setup metadata changed on restore";
   require (original.system.bodies = restored.system.bodies) "starting conditions changed on restore";
@@ -46,7 +46,7 @@ let test_roundtrip () =
   in
   let system = Scenario.remove (valid (Scenario.add ~magnetism:field base planet)) ~id:1 in
   let setup : Shared_setup.t =
-    { preset = Solar; system; collision = Merge; maneuver = None; selected = 2; frame = None }
+    { preset = Solar; system; collision = Merge; maneuvers = []; selected = 2; frame = None }
   in
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:true setup)));
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:false setup)));
@@ -82,13 +82,17 @@ let test_rejection () =
   reject_json (replace "bodies" (`List [ first; replace "position" center second ]) json);
   reject_json (replace "bodies" (`List (List.init (Scenario.tracer_limit + Scenario.massive_limit + 1) (fun _ -> first))) json);
   let encoded =
-    let maneuver = Some { frame = 24; body_id = 1; delta = { x = 0.; y = 0.1 } } in
-    Shared_setup.encode ~compact:false { setup with maneuver } |> Yojson.Safe.from_string
+    let maneuvers = [ { frame = 24; body_id = 1; delta = { x = 0.; y = 0.1 } } ] in
+    Shared_setup.encode ~compact:false { setup with maneuvers } |> Yojson.Safe.from_string
   in
   let maneuver = Yojson.Safe.Util.member "maneuver" encoded in
   List.iter (fun (key, value) -> reject_json (replace "maneuver" (replace key value maneuver) encoded))
     [ "frame", `Int 0; "frame", `Int 961; "body", `Int (-1)
-    ; "delta_velocity", `List [ `Int 0; `Int 0 ]; "delta_velocity", `List [ `Int 0 ] ]
+    ; "delta_velocity", `List [ `Int 0; `Int 0 ]; "delta_velocity", `List [ `Int 0 ] ];
+  let sequence = replace "version" (`Int 4) encoded in
+  let later = replace "frame" (`Int 25) maneuver in
+  List.iter (fun invalid_order -> reject_json (replace "maneuvers" (`List invalid_order) sequence))
+    [ []; [ maneuver; maneuver ]; [ later; maneuver ] ]
 
 let test_restore_replay () =
   let model = Session.make Scenario.Impact_demo in
@@ -109,7 +113,7 @@ let test_restore_replay () =
   let setup = { (Session.shared_setup model) with frame = Some intervals; selected = remnant } in
   let restored = Session.update (Session.make Scenario.Solar) (Load_shared setup) in
   require ((Session.current restored).time = 0.) "loading should wait for available data";
-  let restored = Session.update restored (Receive (1, buffer, List.rev !impacts, None)) in
+  let restored = Session.update restored (Receive (1, buffer, List.rev !impacts, [])) in
   let after = Session.update restored Tick in
   require (after == restored && after.selected = remnant
            && (Session.shared_setup after).frame = Some intervals

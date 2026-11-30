@@ -40,9 +40,9 @@ let sandbox preset =
       (match action with Session.Receive _ -> schedule_render () | _ -> render ());
       match next.mode with
       | Session.Replay run when run_changed ->
-        stop_work := Driver.start ~collision:next.collision ~maneuver:next.maneuver
+        stop_work := Driver.start ~collision:next.collision ~maneuvers:next.maneuvers
           ~timeline:next.timeline ~initial:next.initial.bodies ~track:run.track
-          ~receive:(fun start data impacts maneuver -> dispatch (Session.Receive (start, data, impacts, maneuver)))
+          ~receive:(fun start data impacts maneuvers -> dispatch (Session.Receive (start, data, impacts, maneuvers)))
           ~failed:(fun () -> dispatch Session.Calculation_failed)
       | Session.Replay run when Replay.complete run.track ->
         stop_work := (fun () -> ())

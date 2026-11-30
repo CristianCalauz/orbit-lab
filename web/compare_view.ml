@@ -97,8 +97,8 @@ let start (setup : Comparison.setup) =
       render ()
     in
     let run bodies track =
-      Driver.start ~collision:Physics.Merge ~maneuver:None ~timeline:Comparison.timeline ~initial:bodies ~track
-        ~receive:(fun start buffer impacts maneuver -> if Replay.append ?maneuver track ~start ~impacts buffer then received ())
+      Driver.start ~collision:Physics.Merge ~maneuvers:[] ~timeline:Comparison.timeline ~initial:bodies ~track
+        ~receive:(fun start buffer impacts maneuvers -> if Replay.append ~maneuvers track ~start ~impacts buffer then received ())
         ~failed:on_error
     in
     let stop_reference = run reference_bodies reference and stop_variant = run variant_bodies variant in

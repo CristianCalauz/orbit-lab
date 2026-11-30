@@ -113,6 +113,6 @@ let bind ~model dispatch =
     Option.iter (fun (previous : Shared_setup.t) ->
       let current = Session.shared_setup model in
       if previous.preset <> current.preset || previous.system != current.system
-         || previous.collision <> current.collision || previous.maneuver <> current.maneuver || previous.selected <> current.selected
+         || previous.collision <> current.collision || previous.maneuvers <> current.maneuvers || previous.selected <> current.selected
          || previous.frame <> current.frame then panel false)
       !captured

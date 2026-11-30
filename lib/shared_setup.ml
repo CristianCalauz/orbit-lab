@@ -4,7 +4,7 @@ type t =
   { preset : Scenario.preset
   ; system : Scenario.system
   ; collision : collision_rule
-  ; maneuver : maneuver option
+  ; maneuvers : maneuver list
   ; selected : int
   ; frame : int option
   }
@@ -67,11 +67,14 @@ let encode ~compact setup =
   in
   let json : Yojson.Safe.t =
     let version =
-      match setup.maneuver, setup.collision with
-      | None, Merge -> [ "version", `Int 1 ]
-      | None, Elastic -> [ "version", `Int 2; "collision", `String "elastic" ]
-      | Some maneuver, collision ->
+      match setup.maneuvers, setup.collision with
+      | [], Merge -> [ "version", `Int 1 ]
+      | [], Elastic -> [ "version", `Int 2; "collision", `String "elastic" ]
+      | [ maneuver ], collision ->
         [ "version", `Int 3; "collision", `String (collision_key collision); "maneuver", encode_maneuver maneuver ]
+      | maneuvers, collision ->
+        [ "version", `Int 4; "collision", `String (collision_key collision)
+        ; "maneuvers", `List (List.map encode_maneuver maneuvers) ]
     in
     `Assoc (version @
       [ "preset", `String (Scenario.key setup.preset)
@@ -194,7 +197,7 @@ let read_system preset = function
     { Scenario.bodies; recipes; magnetism; kinds }
   | _ -> invalid "Expected a list of bodies."
 
-let read_maneuver ~intervals value =
+let read_maneuver value =
   let fields = object_fields value in
   let plan : Physics.maneuver =
     { frame = int (read fields "frame")
@@ -202,7 +205,7 @@ let read_maneuver ~intervals value =
     ; delta = read_vector max_float (read fields "delta_velocity")
     }
   in
-  require (valid_maneuver ~intervals plan && plan.body_id <= max_body_id + Scenario.massive_limit)
+  require (plan.body_id <= max_body_id + Scenario.massive_limit)
     "The scheduled maneuver is out of range.";
   plan
 
@@ -215,10 +218,10 @@ let decode input =
       let collision =
         match version with
         | 1 -> Merge
-        | 2 | 3 ->
+        | 2 | 3 | 4 ->
           (match string (read fields "collision") with
            | "elastic" -> Elastic
-           | "merge" when version = 3 -> Merge
+           | "merge" when version >= 3 -> Merge
            | _ -> invalid "Unknown collision rule.")
         | _ -> invalid "This setup version is unsupported."
       in
@@ -227,17 +230,22 @@ let decode input =
       let selected = int (read fields "selected") in
       let frame = option int (read fields "frame") in
       let intervals = (Scenario.timeline preset system).intervals in
-      let maneuver =
-        if version = 3 then (
-          require (Array.length system.bodies >= 2) "A maneuver needs a runnable setup.";
-          Some (read_maneuver ~intervals (read fields "maneuver")))
-        else None
+      let maneuvers =
+        match version with
+        | 3 -> [ read_maneuver (read fields "maneuver") ]
+        | 4 ->
+          (match read fields "maneuvers" with
+           | `List values when values <> [] && List.length values <= intervals -> List.map read_maneuver values
+           | _ -> invalid "Expected a list of scheduled maneuvers.")
+        | _ -> []
       in
+      require (maneuvers = [] || Array.length system.bodies >= 2) "Maneuvers need a runnable setup.";
+      require (valid_maneuvers ~intervals maneuvers) "Maneuvers must use distinct saved frames in chronological order.";
       require (selected >= 0 && selected <= max_body_id + Scenario.massive_limit) "The selected body ID is out of range.";
       Option.iter (fun index ->
         require (Array.length system.bodies >= 2 && index >= 0 && index <= intervals)
           "This replay frame is unavailable.") frame;
-      Ok { preset; system; collision; maneuver; selected; frame }
+      Ok { preset; system; collision; maneuvers; selected; frame }
     with
     | Invalid message -> Error message
     | Yojson.Json_error _ | Stack_overflow -> Error "This file does not contain a valid Orbit Lab setup."

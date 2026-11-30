@@ -9,14 +9,14 @@ let solve (model : Session.t) =
   let { Scenario.duration; intervals; max_step } = model.timeline in
   let width = Replay.width (Array.length model.initial.bodies) in
   let data = Replay.buffer (width * intervals) in
-  let run = prepare ~collision:model.collision ?maneuver:model.maneuver ~duration ~intervals ~max_step model.initial.bodies in
+  let run = prepare ~collision:model.collision ~maneuvers:model.maneuvers ~duration ~intervals ~max_step model.initial.bodies in
   let impacts = ref [] in
   for frame = 1 to intervals do
     next_frame run;
     List.iter (fun impact -> impacts := (frame, impact) :: !impacts) (take_impacts run);
     write_frame run (fun offset value -> data.{((frame - 1) * width) + offset} <- value)
   done;
-  data, List.rev !impacts, take_maneuver run
+  data, List.rev !impacts, take_maneuvers run
 
 let receive model (data, impacts, maneuver) = Session.update model (Receive (1, data, impacts, maneuver))
 
@@ -28,14 +28,14 @@ let test_schedule () =
   let original = Session.update original (Seek frame) in
   let original_track = track original in
   let planned = Session.update original (Change_velocity (0, Along_velocity, 3.)) in
-  let plan = Option.get planned.maneuver in
+  let plan = List.hd planned.maneuvers in
   require (plan.frame = frame && plan.body_id = original.selected && planned.initial == original.initial
            && near 3. (Maneuver.speed_km_s plan.delta))
     "the command uses the paused state and preserves the original initial conditions";
   require (track planned != original_track && (Session.current planned).time = 0.)
     "changing the timeline starts a fresh calculation";
   let data, impacts, maneuver = solve planned in
-  require (receive planned (data, impacts, None) == planned && Replay.available (track planned) = 0)
+  require (receive planned (data, impacts, []) == planned && Replay.available (track planned) = 0)
     "a missing event cannot publish a partial scheduled result";
   let ready = receive planned (data, impacts, maneuver) in
   let result = track ready in
@@ -54,7 +54,7 @@ let test_schedule () =
   require (Replay.position result ~frame:(frame + 1) ~body:edited.id <>
            Replay.position original_track ~frame:(frame + 1) ~body:edited.id)
     "the next frame integrates the edited motion";
-  (match Replay.maneuver_event result with
+  (match Replay.maneuver_event result ~frame with
    | Some { frame = at; outcome = Applied change } ->
      require (at = frame && near (after.energy -. before.energy) change
               && near change (Replay.energy_change result frame) && Replay.energy_change result (frame - 1) = 0.)
@@ -74,12 +74,12 @@ let test_schedule () =
   done;
   require (widest.frame = fst !expected && near widest.distance (snd !expected))
     "the comparison peak matches a scan of the actual scheduled and original positions";
-  let removed = receive (Session.update ready Remove_maneuver) baseline_data in
-  require (removed.maneuver = None && (Session.shared_setup removed).frame = Some frame
+  let removed = receive (Session.update ready (Remove_maneuvers_from frame)) baseline_data in
+  require (removed.maneuvers = [] && (Session.shared_setup removed).frame = Some frame
            && Session.current removed = Session.current original)
     "removing the maneuver restores the original paused replay";
   let editing = Session.update ready Edit in
-  require (editing.maneuver = Some plan && (Session.update editing (Set_collision Elastic)).maneuver = None)
+  require (editing.maneuvers = [ plan ] && (Session.update editing (Set_collision Elastic)).maneuvers = [])
     "editing the collision rule clears a plan made against the old setup";
   let snapshot = Session.shared_setup (Session.update ready (Seek (frame + 7))) in
   List.iter (fun collision ->
@@ -89,8 +89,8 @@ let test_schedule () =
       | Error reason -> failwith reason
       | Ok restored ->
         let session = Session.update setup (Load_shared restored) in
-        require (restored.frame = saved.frame && restored.maneuver = saved.maneuver
-                 && restored.system.bodies = saved.system.bodies && session.collision = collision && session.maneuver = Some plan)
+        require (restored.frame = saved.frame && restored.maneuvers = saved.maneuvers
+                 && restored.system.bodies = saved.system.bodies && session.collision = collision && session.maneuvers = [ plan ])
           "version 3 links and files preserve the schedule and both collision rules")
       [ true; false ])
     [ Merge; Elastic ]
@@ -102,8 +102,8 @@ let test_contact_order () =
   | [ frame, { outcome = Merger remnant; first_slot; _ } ] ->
     let original = setup.initial.bodies.(first_slot) in
     let attempt body_id delta =
-      let _, _, event = solve { setup with maneuver = Some { frame; body_id; delta } } in
-      match event with Some event -> event.outcome | None -> failwith "missing maneuver result"
+      let _, _, events = solve { setup with maneuvers = [ { frame; body_id; delta } ] } in
+      match events with [ event ] -> event.outcome | _ -> failwith "missing maneuver result"
     in
     require (attempt original.id { x = 0.01; y = 0. } = Body_missing)
       "the maneuver must not be redirected to a remnant when its original target retires";
@@ -111,7 +111,13 @@ let test_contact_order () =
      | Applied _ -> ()
      | _ -> failwith "a newly formed remnant can be the explicit target");
     require (attempt remnant.id { x = 1e8; y = 0. } = Velocity_out_of_range)
-      "an unreadable resulting velocity is skipped without changing the frame"
+      "an unreadable resulting velocity is skipped without changing the frame";
+    let delta = { x = 0.01; y = 0. } in
+    let maneuvers = [ { frame; body_id = original.id; delta }; { frame = frame + 1; body_id = remnant.id; delta } ] in
+    let _, _, events = solve { setup with maneuvers } in
+    (match events with
+     | [ { outcome = Body_missing; _ }; { outcome = Applied _; _ } ] -> ()
+     | _ -> failwith "a skipped command does not prevent later commands from running")
   | _ -> failwith "expected the impact fixture to produce one merger"
 
 let test_comparison () =
@@ -153,7 +159,51 @@ let test_comparison () =
   require (pair.original = None && pair.modified = Some { x = 10.; y = 0. } && near 10. bounds.maximum.x)
     "the visible path continues to contribute to plot bounds after the other target disappears"
 
+let test_sequence () =
+  let setup = Session.make Scenario.Solar in
+  let original_data = solve setup in
+  let original = receive (Session.update setup Start) original_data in
+  let first_command = Session.Change_velocity (0, Along_velocity, 3.) in
+  let first = Session.update (Session.update original (Seek 240)) first_command in
+  let first_data = solve first in
+  let first = receive first first_data in
+  require (Session.update first first_command == first) "the next maneuver requires a later frame";
+  let first = Session.update first (Seek 241) in
+  let second = Session.update first (Change_velocity (0, Against_velocity, 1.)) in
+  let data, impacts, events = solve second in
+  require ((List.map (fun (event : Physics.maneuver_event) -> event.frame) events) = [ 240; 241 ])
+    "multiple results are emitted in order in one packet";
+  require (receive second (data, impacts, List.rev events) == second
+           && receive second (data, impacts, List.tl events) == second
+           && Replay.available (track second) = 0)
+    "an invalid event packet leaves the replay intact";
+  let second = receive second (data, impacts, events) in
+  let reference = track first and modified = track second in
+  let old = Replay.sample reference 241 and new_ = Replay.sample modified 241 in
+  require (Replay.sample reference 240 = Replay.sample modified 240
+           && old.bodies.(1).position = new_.bodies.(1).position
+           && Replay.velocity reference ~frame:241 ~body:1 <> Replay.velocity modified ~frame:241 ~body:1)
+    "later commands preserve the preceding replay and act on the state left by earlier commands";
+  require (near (new_.energy -. old.energy) (Replay.energy_change modified 241 -. Replay.energy_change reference 241)
+           && near (Option.get (Replay.energy_drift reference ~frame:241)) (Option.get (Replay.energy_drift modified ~frame:241)))
+    "the signed energy changes of multiple commands accumulate from their own frames";
+  let snapshot = Session.shared_setup second in
+  List.iter (fun compact ->
+    match Shared_setup.decode (Shared_setup.encode ~compact snapshot) with
+    | Ok decoded ->
+      let restored = receive (Session.update setup (Load_shared decoded)) (data, impacts, events) in
+      require (decoded.maneuvers = snapshot.maneuvers && Session.current restored = Session.current second)
+        "the version 4 archive restores the whole sequence and paused frame"
+    | Error reason -> failwith reason) [ true; false ];
+  let trimmed = receive (Session.update second (Remove_maneuvers_from 241)) first_data in
+  require (trimmed.maneuvers = first.maneuvers && Session.current trimmed = Session.current first)
+    "removing the last maneuver preserves the earlier plan";
+  let cleared = receive (Session.update second (Remove_maneuvers_from 240)) original_data in
+  require (cleared.maneuvers = [] && Session.current cleared = Replay.sample (track original) 241)
+    "removing an earlier maneuver also removes its successors"
+
 let () =
   test_schedule ();
   test_contact_order ();
-  test_comparison ()
+  test_comparison ();
+  test_sequence ()

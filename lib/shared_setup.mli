@@ -2,7 +2,7 @@ type t =
   { preset : Scenario.preset
   ; system : Scenario.system
   ; collision : Physics.collision_rule
-  ; maneuver : Physics.maneuver option
+  ; maneuvers : Physics.maneuver list
   ; selected : int
   ; frame : int option
   }
