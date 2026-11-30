@@ -25,6 +25,7 @@ type planet =
 
 val presets : preset list
 val key : preset -> string
+val of_key : string -> preset option
 val label : preset -> string
 val description : preset -> string
 val initial : preset -> system

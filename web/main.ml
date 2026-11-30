@@ -1,8 +1,8 @@
 open Js_of_ocaml
 open Orbit
 
-let sandbox () =
-  let model = ref (Session.make Scenario.Solar) in
+let sandbox preset =
+  let model = ref (Session.make preset) in
   let stop_work = ref (fun () -> ()) in
   let render_pending = ref false in
   let reconcile_share = ref (fun _ -> ()) in
@@ -50,6 +50,9 @@ let sandbox () =
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () -> dispatch Session.Tick)) (Js.number_of_float 33.))
 
 let () =
-  match Comparison.from_query (Js.to_string Dom_html.window##.location##.search) with
+  let query = Js.to_string Dom_html.window##.location##.search in
+  match Comparison.from_query query with
   | Some setup -> Compare_view.start setup
-  | None -> sandbox ()
+  | None ->
+    let preset = Option.bind (List.assoc_opt "preset" (Query.parse query)) Scenario.of_key in
+    sandbox (Option.value preset ~default:Scenario.Solar)

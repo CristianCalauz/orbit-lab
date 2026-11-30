@@ -13,9 +13,7 @@ let query { multiplier; frame } =
   match frame with None -> link | Some index -> link ^ "&frame=" ^ string_of_int index
 
 let from_query search =
-  let query = if String.starts_with ~prefix:"?" search then String.sub search 1 (String.length search - 1) else search in
-  let fields = List.filter_map (fun entry -> match String.split_on_char '=' entry with
-    | [ key; value ] -> Some (key, value) | _ -> None) (String.split_on_char '&' query) in
+  let fields = Query.parse search in
   if List.assoc_opt "compare" fields <> Some "mass-v1" then None
   else
     let selected = Option.bind (List.assoc_opt "mass" fields) multiplier in

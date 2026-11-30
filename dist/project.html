@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1018">
+    <meta name="description" content="Explore the physics, experiments, and OCaml architecture behind Orbit Lab.">
+    <title>Project overview · Orbit Lab</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="masthead">
+        <a class="identity project-identity" href="index.html">
+          <span class="orbit-mark" aria-hidden="true"></span>
+          <span class="identity-text">
+            <strong>Orbit Lab</strong>
+            <span>A 2D gravity sandbox</span>
+          </span>
+        </a>
+        <nav class="mode-nav" aria-label="Orbit Lab views">
+          <a href="index.html">Sandbox</a>
+          <a href="index.html?compare=mass-v1&amp;mass=5">Compare runs</a>
+          <a href="project.html" aria-current="page">Project</a>
+        </nav>
+      </header>
+      <main class="project-page">
+        <section class="project-hero" aria-labelledby="project-title">
+          <div class="project-intro">
+            <h1 id="project-title">Explore how planetary systems evolve</h1>
+            <p>Orbit Lab is a browser laboratory built in OCaml. Set up a system, replay its orbits, and inspect the data at any saved frame.</p>
+            <div class="project-actions">
+              <a class="button primary" href="index.html">Open sandbox</a>
+              <a class="button" href="index.html?compare=mass-v1&amp;mass=5">Compare two runs</a>
+            </div>
+          </div>
+          <figure class="project-comparison">
+            <img src="assets/earth-mass-comparison.webp" width="888" height="395"
+              alt="A mint orbit and dashed amber orbit curve around the same star, diverging after a close pass.">
+            <figcaption>
+              <span>Earth’s path with two outer-planet masses</span>
+              <span class="project-key">
+                <span><i class="reference-line"></i>Reference</span>
+                <span><i class="variant-line"></i>5× outer mass</span>
+              </span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section class="project-section" aria-labelledby="experiments-title">
+          <h2 id="experiments-title">Experiments</h2>
+          <div class="project-experiments">
+            <a class="panel project-experiment" href="index.html?preset=moon">
+              <img src="assets/earth-moon.webp" width="888" height="465" loading="lazy"
+                alt="The Moon’s trail encircles Earth in the follow camera.">
+              <div>
+                <h3>Follow the Moon</h3>
+                <p>Start the replay and plot the Earth–Moon separation over 180 days.</p>
+                <span class="experiment-action">Open Earth &amp; Moon <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
+            <a class="panel project-experiment" href="index.html?preset=impact">
+              <img src="assets/glancing-impact.webp" width="888" height="465" loading="lazy"
+                alt="Two rocky worlds approach along separate trails in the orbit view.">
+              <div>
+                <h3>Inspect a glancing impact</h3>
+                <p>Run the collision, then use its timeline marker to compare the incoming bodies and the spinning remnant.</p>
+                <span class="experiment-action">Open Glancing impact <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
+            <a class="panel project-experiment" href="index.html?preset=interior">
+              <img src="assets/layered-world.webp" width="312" height="155" loading="lazy"
+                alt="An amber core and teal mantle surrounded by blue dipole field lines.">
+              <div>
+                <h3>Look inside a planet</h3>
+                <p>Inspect the density, core radius, and illustrative magnetic field of an iron-core world.</p>
+                <span class="experiment-action">Open Layered world <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
+          </div>
+        </section>
+
+        <section class="project-section project-engineering" aria-labelledby="engineering-title">
+          <div>
+            <h2 id="engineering-title">How the simulation works</h2>
+            <dl class="project-pipeline">
+              <div>
+                <dt>Initialize</dt>
+                <dd>Typed OCaml inputs define the bodies, their composition, and their starting motion.</dd>
+              </div>
+              <div>
+                <dt>Integrate</dt>
+                <dd>A leapfrog solver advances Newtonian gravity and records mergers. A Web Worker streams the results as frames become available.</dd>
+              </div>
+              <div>
+                <dt>Replay</dt>
+                <dd>The timeline reads numeric snapshots and impact events so telemetry, sharing, and the inspector all use the same saved state.</dd>
+              </div>
+            </dl>
+          </div>
+          <div class="panel project-source">
+            <h3>Browser performance</h3>
+            <p><strong>532 bodies</strong> in the large asteroid belt, with a 95th-percentile display frame interval of about 17 ms on the reference desktop.</p>
+            <div class="project-links">
+              <a href="index.html?preset=large-belt">Open Large asteroid belt</a>
+              <a href="https://github.com/CristianCalauz/orbit-lab/blob/main/docs/browser-benchmark.md">Read the benchmark</a>
+              <a href="https://github.com/CristianCalauz/orbit-lab">Browse the OCaml source</a>
+              <a href="https://github.com/CristianCalauz/orbit-lab/blob/main/docs/development-journal.md">Read the development journal</a>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer class="footer">Orbit Lab · Built in OCaml and compiled for the browser with js_of_ocaml</footer>
+    </div>
+  </body>
+</html>

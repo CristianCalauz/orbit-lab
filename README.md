@@ -2,6 +2,8 @@
 
 Orbit Lab is a browser sandbox for planar Newtonian gravity. Place a planet, change the starting system, and watch each body's path respond to all the others. You can pause, step, and revisit any saved point to inspect its speed, position, and the system's energy drift.
 
+The [project overview](dist/project.html) introduces the experiments, shows captures from real replays, and explains how the OCaml physics and browser playback fit together. In a running copy, open **Project** from the header.
+
 Open **Compare runs** to change the outer planet’s mass and overlay Earth’s path in both runs. The timeline opens at the closest saved pass in the changed run. Try **Same starting positions** and **Largest separation at the same time** to see how the paths diverge. **Share this frame** gives you a link that restores the chosen mass and exact timeline position.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
@@ -22,16 +24,17 @@ Choose **Layered world** to inspect a planet's iron core, forsterite mantle, and
 
 ## Build
 
-The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static site, and all calculations run on the device.
+The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static site, and all calculations run on the device. The [opam manifest](orbit-lab.opam) pins the compiler and direct build dependencies used for the release.
 
 ```sh
-opam install dune js_of_ocaml js_of_ocaml-compiler js_of_ocaml-ppx yojson
-opam exec -- dune build --profile release @runtest web/main.bc.js web/orbit_worker.bc.js
-cp _build/default/web/main.bc.js dist/orbit.js
-cp _build/default/web/orbit_worker.bc.js dist/orbit-worker.js
+opam switch create 5.2.1 5.2.1
+opam install . --deps-only --with-test
+opam exec -- sh build.sh
 ```
 
-On Windows, `.\build.cmd` runs the same checks and stages both browser bundles. It uses the existing project-local toolchain if available. Serve the `dist/` directory over HTTP locally or deploy it to a static host to run the Web Worker. Opening `dist/index.html` as a local file uses the same solver in short slices on the main thread.
+Use an existing OCaml 5.2.1 switch if it is already available. On Windows, `.\build.cmd` runs the same checks and stages both browser bundles. It uses the project-local toolchain if available. The [GitHub Actions build](.github/workflows/build.yml) runs the native tests and compiles both browser entry points on Ubuntu.
+
+Serve the `dist/` directory over HTTP locally or deploy it to a static host to run the Web Worker. Opening `dist/index.html` as a local file uses the same solver in short slices on the main thread.
 
 ## How the model works
 
@@ -127,6 +130,10 @@ The engine and experiment are separate OCaml modules shared by the native checks
 
 Share an initial setup or pause a replay and share the current frame. The snapshot preserves the system and inspector selection, including a remnant selected after a merger. Use a file to move a setup between installations or share one that exceeds the link limit.
 
-### v0.9 · Replay telemetry (current)
+### v0.9 · Replay telemetry
 
 Read speed, separation, and corrected energy drift as time series. The chart follows the sandbox playhead, and the extrema point to their saved frames. The series extends as the solver returns more data. Selecting a body after a merger uses the remnant’s saved history.
+
+### v1.0 · Portfolio release (current)
+
+The project overview links to the guided mass comparison, lunar replay, impact, layered world, and large belt. It documents the simulation, replay architecture, and measured browser performance. The build pins its direct dependencies and runs native tests before compiling both browser bundles.

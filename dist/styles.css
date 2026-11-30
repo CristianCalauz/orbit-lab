@@ -209,11 +209,49 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .compare-share-box p { grid-column: 1 / -1; }
 .compare-share-box p:empty { display: none; }
 
+.project-identity { color: inherit; text-decoration: none; }
+.project-identity strong { display: block; font-size: clamp(1.85rem, 4vw, 2.5rem); line-height: 1; letter-spacing: -0.06em; font-weight: 650; }
+.project-identity .identity-text > span { display: block; margin-top: 0.35rem; color: var(--muted); }
+.project-page { display: grid; gap: 2.65rem; }
+.project-hero { display: grid; grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.16fr); align-items: center; gap: clamp(1.5rem, 4vw, 3.8rem); padding: clamp(1.3rem, 4vw, 2.8rem); border: 1px solid var(--border); border-radius: 1rem; background: radial-gradient(ellipse at 100% 35%, #192b3d 0, #111a25 68%); }
+.project-intro { display: grid; gap: 1.05rem; }
+.project-intro h1 { margin: 0; font-size: clamp(2.4rem, 4.9vw, 4rem); line-height: 1.04; letter-spacing: -0.052em; text-wrap: balance; }
+.project-intro p { max-width: 31rem; color: var(--muted); font-size: 1.06rem; line-height: 1.6; }
+.project-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+.project-actions a { display: inline-flex; align-items: center; text-decoration: none; }
+.project-comparison { min-width: 0; margin: 0; overflow: hidden; border: 1px solid #33465a; border-radius: 0.75rem; background: #0b121c; }
+.project-comparison img { display: block; width: 100%; height: auto; }
+.project-comparison figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.55rem; padding: 0.8rem 0.9rem; border-top: 1px solid var(--border); font-size: 0.82rem; color: var(--muted); }
+.project-key { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+.project-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.project-key i { width: 1.1rem; border-top: 2px solid var(--accent); }
+.project-key .variant-line { border-top: 2px dashed #ffd27f; }
+.project-section h2 { margin-bottom: 0.95rem; font-size: clamp(1.4rem, 2.8vw, 2rem); letter-spacing: -0.034em; }
+.project-experiments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.project-experiment { display: grid; grid-template-rows: auto 1fr; overflow: hidden; color: inherit; text-decoration: none; }
+.project-experiment:hover { border-color: #4c806d; }
+.project-experiment img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; border-bottom: 1px solid var(--border); }
+.project-experiment > div { display: grid; grid-template-rows: auto 1fr auto; gap: 0.6rem; padding: 1rem; }
+.project-experiment h3, .project-source h3 { font-size: 1.03rem; }
+.project-experiment p, .project-source p { color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+.experiment-action { color: var(--accent); font-size: 0.87rem; font-weight: 600; }
+.experiment-action span { margin-inline-start: 0.2rem; }
+.project-engineering { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.7fr); gap: 1rem 3rem; align-items: start; }
+.project-pipeline { display: grid; gap: 0.75rem; }
+.project-pipeline > div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.7rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }
+.project-pipeline dt { color: #dde9f3; font: 0.88rem var(--mono); }
+.project-pipeline dd { color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
+.project-source { display: grid; gap: 0.7rem; padding: 1rem; }
+.project-source strong { color: #edf2f7; }
+.project-links { display: grid; gap: 0.55rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
+.project-links a { width: fit-content; font-size: 0.88rem; color: var(--accent); text-underline-offset: 0.18em; }
+
 @media (max-width: 960px) {
   .app-shell { width: calc(100% - 2rem); }
   .workspace { grid-template-columns: minmax(0, 1fr) 19rem; gap: 0.7rem; }
   .space-toolbar { padding-inline: 0.65rem; }
   .space-heading, .view-actions { gap: 0.35rem; }
+  .project-hero { gap: 1.25rem; }
 }
 
 @media (max-width: 760px) {
@@ -221,6 +259,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
   .sidebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .masthead { padding: 1.3rem 0 1.1rem; }
   .space-frame { height: clamp(18rem, 49vh, 30rem); }
+  .project-hero, .project-engineering { grid-template-columns: minmax(0, 1fr); }
+  .project-experiments { gap: 0.65rem; }
 }
 
 @media (max-width: 540px) {
@@ -231,6 +271,9 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
   .telemetry-controls .field { flex: 1 1 8.25rem; }
   .space-toolbar { flex-wrap: wrap; }
   .masthead { flex-wrap: wrap; }
+  .project-experiments { grid-template-columns: minmax(0, 1fr); }
+  .project-page { gap: 1.8rem; }
+  .project-pipeline > div { grid-template-columns: 5.1rem minmax(0, 1fr); gap: 0.5rem; }
   .compare-intro { grid-template-columns: 1fr; }
   .compare-intro .field { max-width: 12rem; }
   .compare-space { height: clamp(17rem, 45vh, 23rem); }

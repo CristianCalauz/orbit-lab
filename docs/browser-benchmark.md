@@ -7,10 +7,13 @@ The reference run used headless Edge 158 on Windows on an AMD Ryzen 7 9800X3D, a
 | v0.3.0 asteroid belt | 50 | 62.1 ms | 68.3 ms | 68.3 ms | 16.7 ms | — |
 | v0.4.0 asteroid belt | 50 | 1.8 ms | 89.3 ms | 122.3 ms | 16.8 ms | 1.47 MiB |
 | v0.4.0 large asteroid belt | 532 | 2.9 ms | 70.3 ms | 1,186.7 ms | 16.7 ms | 15.61 MiB |
+| v1.0.0 large asteroid belt | 532 | 9.1 ms | 75.1 ms | 1,224.7 ms | 16.7 ms | 15.61 MiB |
 
 The Start click measurement includes work on the main thread before the click handler returns. The worker version returns control to the browser sooner. On this run, its first visible frame on the small belt arrived later because startup also includes worker initialization and delivery of the first batch.
 
 The large belt's worker spent 1,130.7 ms generating and packing eight years of motion, about 2,584 simulated days per second. The benchmark measures display intervals using animation frame callbacks over three seconds of playback once the replay is ready. The playhead advances at about 30 saved samples per second at 1× speed. Replay buffer size counts stored numeric data only, and excludes the rest of the page, the current sample, and transient worker buffers.
+
+The v1.0.0 run includes live telemetry and collision detection. Its worker spent 1,162.2 ms generating and packing the same eight-year timeline.
 
 To repeat the measurement, build the static assets, then run the benchmark with Node.js 22 or later and a local Chromium or Edge executable.
 

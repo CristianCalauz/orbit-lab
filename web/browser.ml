@@ -528,7 +528,7 @@ let bind ~model dispatch =
   on (select "scenario") Dom_html.Event.change
     (fun _ ->
       let key = get_select "scenario" in
-      Option.iter (fun preset -> dispatch (Load preset)) (List.find_opt (fun preset -> Scenario.key preset = key) Scenario.presets));
+      Option.iter (fun preset -> dispatch (Load preset)) (Scenario.of_key key));
   on (select "speed") Dom_html.Event.change
     (fun _ -> Option.iter (fun speed -> dispatch (Speed speed)) (int_of_string_opt (get_select "speed")));
   on (select "planet-sizing") Dom_html.Event.change

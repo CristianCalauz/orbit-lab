@@ -38,6 +38,8 @@ let key = function
   | Impact_demo -> "impact"
   | Interior_demo -> "interior"
 
+let of_key value = List.find_opt (fun preset -> key preset = value) presets
+
 let label = function
   | Solar -> "Sun & Earth"
   | Binary -> "Binary stars"

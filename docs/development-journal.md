@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Portfolio release
+
+In `v1.0.0`, **Project** gives visitors a starting point with links to the mass comparison, the Moon’s orbit, a glancing impact, a layered planet, and the 532-body belt. The visuals come from the simulation itself. The comparison capture is from frame 418 at five times the reference mass, the Moon capture is from frame 380, and the impact capture is from frame 84.
+
+The opam manifest records the compiler and direct dependency versions used for the release. The shell and Windows build scripts run the native tests and compile both browser bundles. GitHub Actions runs the same build on Ubuntu after pushes to `main` and on pull requests.
+
+Edge checks covered the experiment links, layout at 320 and 390 px, the local-file solver, and reopening shared systems. The 532-body run measured a 16.7 ms 95th-percentile frame interval, with all frames ready in 1.22 s. [Benchmark details](browser-benchmark.md)
+
 ## 2026-11-30 Replay telemetry
 
 In `v0.9.0`, the sandbox plots speed, separation from a chosen body, and system energy drift. The graph follows the existing playhead. Its lowest and highest values jump to their original saved frames. A trace reads only the newly available data from the replay buffer, and the cursor moves without redrawing the completed curves. Each body’s graph ends at its merger, and the remnant starts a new trace.
