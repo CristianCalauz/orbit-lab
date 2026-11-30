@@ -27,7 +27,7 @@ let render_timing id estimate =
   set (id ^ "-range") (Option.fold ~none:""
     ~some:(fun (fit : Photometry.timing_fit) -> String.concat ", " (List.map times fit.ranges)) estimate)
 
-let start ~initial (observation : Transit.result) ~on_change =
+let start ~initial ~current_setup (observation : Transit.result) ~on_change =
   let observation = ref observation in
   let options = ref (Option.value initial ~default:Photometry.default) in
   let active = ref (Option.is_some initial) in
@@ -94,6 +94,7 @@ let start ~initial (observation : Transit.result) ~on_change =
       disable "transit-photometry-new" ((!options).noise_ppm = 0);
       Some result
     ) else None;
+    disable "transit-photometry-export" (Option.is_none !measurement);
     redraw ()
   in
   let publish () =
@@ -131,6 +132,11 @@ let start ~initial (observation : Transit.result) ~on_change =
   click "transit-photometry-new" (fun () ->
     options := Photometry.next_sample !options;
     publish ());
+  click "transit-photometry-export" (fun () ->
+    Option.iter (fun samples ->
+      let filename = Printf.sprintf "orbit-lab-transit-seed-%d.csv" (!options).seed in
+      Option.iter (download_csv ~link_id:"transit-photometry-download" ~filename)
+        (Transit_csv.render (current_setup ()) samples)) !measurement);
   on Dom_html.window Dom_html.Event.resize (fun _ -> redraw ());
   refresh ();
   fun updated ->

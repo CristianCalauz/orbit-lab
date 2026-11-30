@@ -18,6 +18,8 @@ Open **Transit lab** to watch a planet cross a star and plot the visible starlig
 
 Open **Photometry and noise** to compare one simulated visit with the average of 1, 4, or 16 visits. Choose **Correlated** under **Simulated noise** to see brightness errors persist across neighboring samples. Change **Fit noise model** to refit the same measurements under a different assumption. Turn on **Fit mid-transit time** to compare the shaded timing ranges. A shared link reproduces the measurements and fits.
 
+Use **Download CSV** at the bottom of the photometry panel to export the full 481-sample window with measurements, fitted values, and residuals.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -147,6 +149,10 @@ The timing profile keeps every tested midpoint whose refitted chi-square increas
 **Correlated** uses a stationary AR(1) model with adjacent correlation `ρ = 0.90` and the same per-sample standard deviation as **Independent**. Each visit starts a fresh sequence. A correlated fit uses a normalized Prais–Winsten transform on the flux, projected transit shape, and baseline before computing weighted squared errors and standard errors. Both models use the supplied per-sample noise level. [Bottomley et al. on the Prais–Winsten transform](https://pmc.ncbi.nlm.nih.gov/articles/PMC10946734/) · [Carter and Winn on correlated transit errors](https://arxiv.org/abs/0909.0747)
 
 **Fit noise model** defaults to matching the simulation. An explicit choice changes only the covariance used in the fit, so the measurements and RMS against the ideal curve stay reproducible. The reported standard errors and timing ranges follow the assumed covariance. Residual lag-1 correlation is the standardized autocorrelation between successive differences from the fitted curve, after applying the transform of the assumed model. [NIST on sample autocorrelation](https://itl.nist.gov/div898/handbook/eda/section3/eda35c.htm)
+
+The photometry CSV records frames and times in seconds from nominal conjunction. The ideal, measured, and fitted flux columns are fractions of the unobscured star’s brightness. The two residual columns per fit give measured minus fitted flux in ppm, before and after the assumed covariance transform. Fit fields are empty when the observation has no fit. Fitted midpoint fields are populated when timing yields an estimate.
+
+Each row also records the noise models, input noise level, visit count, seed, and simulated and fitted midpoint offsets. Append `setup_query` to the Orbit Lab URL to reopen the experiment at the exported playhead. The browser creates the file from the current measurements. [RFC 4180 CSV format](https://www.rfc-editor.org/rfc/rfc4180)
 
 ## Sandbox setup files
 
@@ -354,6 +360,10 @@ Shade the tested midpoints within one chi-square unit of the best fit under the 
 
 Simulate brightness errors that persist across successive samples and fit depth and timing with the known covariance. Compare the timing ranges with independent noise at the same input level. Check that the independent preset reproduces the earlier seeded experiment.
 
-### v1.26 · Noise assumptions and residual diagnostics (current)
+### v1.26 · Noise assumptions and residual diagnostics
 
 Refit the same observations with a different noise assumption. Compare the residual correlation, timing ranges, and nominal depth errors. Verify that changing the assumption preserves each measurement and that shared links reproduce both choices.
+
+### v1.27 · Transit photometry CSV export (current)
+
+Download all 481 samples with their settings, fitted fluxes, and raw and transformed residuals. Verify that the CSV reproduces the displayed lag-1 correlation and that its embedded query recreates the same file.

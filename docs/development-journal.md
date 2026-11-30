@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Photometry CSV export
+
+In `v1.27.0`, **Download CSV** exports one row for each of the 481 photometry samples, including the ideal curve, the first and stacked measurements, both fits, and raw and transformed residuals. Each row includes the noise and fit settings, the timing offsets, and the setup query with the current playhead.
+
+We retain the residuals already used by the lag-1 calculation and export them alongside the cached fit. Flux values keep full floating-point precision. Fit fields use empty cells when a fit is unavailable, so flat light curves still export a complete table. Photometry reuses the sandbox’s browser download path. [RFC 4180 CSV format](https://www.rfc-editor.org/rfc/rfc4180)
+
+The saved correlated-noise export spans −21,600 to +21,600 seconds. Its stacked fitted midpoint is 1,890 seconds, and the transformed residuals reproduce the displayed lag-1 correlation of −0.05. Native tests checked precision, missing fits, and setup metadata. Edge downloaded the file by keyboard, reproduced it from a local copy, and verified the existing sandbox telemetry downloads.
+
 ## 2026-11-30 Noise assumptions and residual diagnostics
 
 In `v1.26.0`, **Fit noise model** can match the simulated model or explicitly assume independent or correlated errors. The new residual lag-1 statistic measures correlation between adjacent residuals after applying the fit’s own transform. The depth errors and shaded timing ranges use the fit’s covariance. Shared links preserve both noise choices. [NIST on checking adjacent residuals](https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd444.htm)

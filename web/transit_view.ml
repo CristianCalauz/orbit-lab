@@ -68,6 +68,7 @@ let start (setup : Transit.setup) =
     render_trial ()
   in
   let frame = ref (Option.value setup.frame ~default:Transit.midpoint) in
+  let current_setup () = { !selection with frame = Some !frame } in
   let playing = ref false and sharing = ref false in
   let moments : (string * (Transit.moments -> int)) list =
     [ "transit-ingress", (fun m -> m.ingress)
@@ -133,7 +134,7 @@ let start (setup : Transit.setup) =
     hide "transit-share-box" (not !sharing);
     attribute (get "transit-share") "aria-expanded" (string_of_bool !sharing);
     if !sharing then (
-      let url = Share_link.absolute (Transit.query { !selection with frame = Some !frame }) in
+      let url = Share_link.absolute (Transit.query (current_setup ())) in
       if Js.to_string (input "transit-url")##.value <> url then set "transit-share-status" "";
       set_input "transit-url" url);
     Transit_plot.sky (!selection).radius brightness observation ~frame:!frame;
@@ -147,7 +148,7 @@ let start (setup : Transit.setup) =
   in
   hide "sandbox" true;
   hide "transit" false;
-  let update_photometry = Transit_photometry.start ~initial:setup.photometry (fst !measurement)
+  let update_photometry = Transit_photometry.start ~initial:setup.photometry ~current_setup (fst !measurement)
     ~on_change:(fun photometry ->
       selection := { !selection with photometry };
       render ()) in

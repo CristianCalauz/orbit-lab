@@ -38,6 +38,7 @@ type timing_fit =
 
 type depth_fit =
   { depth_ppm : float; standard_error_ppm : float; fitted_flux : float array
+  ; residual : float array; transformed_residual : float array
   ; timing : timing_fit option; residual_lag : float option }
 
 type depth_comparison = { first_depth : depth_fit; average_depth : depth_fit }
@@ -174,13 +175,15 @@ let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rm
           else None
         in
         let fitted_flux = Array.map (fun weight -> baseline -. depth *. weight) trial.shape in
+        let residual = Array.map2 ( -. ) samples fitted_flux in
+        let transformed_residual = whiten residual in
         let residual_lag =
           if noise_ppm = 0. then None
-          else lag_one_correlation (whiten (Array.map2 ( -. ) samples fitted_flux))
+          else lag_one_correlation transformed_residual
         in
         { depth_ppm = 1e6 *. depth
         ; standard_error_ppm = noise_ppm /. sqrt trial.power
-        ; fitted_flux; timing; residual_lag }
+        ; fitted_flux; residual; transformed_residual; timing; residual_lag }
       in
       Some { first_depth = fit first sigma_ppm; average_depth = fit average expected_rms_ppm }
 

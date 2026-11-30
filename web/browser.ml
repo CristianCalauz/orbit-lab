@@ -25,6 +25,18 @@ let on node event f =
   ignore (Dom_html.addEventListener node event (Dom_html.handler (fun e -> f e; Js._true)) Js._false)
 
 let click id f = on (get id) Dom_html.Event.click (fun _ -> f ())
+
+let download_csv ~link_id ~filename contents =
+  let link = Dom_html.getElementById_coerce link_id Dom_html.CoerceTo.a |> Option.get in
+  let window = Dom_html.window in
+  let urls = window##._URL in
+  let blob = File.blob_from_string ~contentType:"text/csv;charset=utf-8" contents in
+  let href = urls##createObjectURL blob in
+  link##.href := href;
+  attribute link "download" filename;
+  link##click;
+  ignore (window##setTimeout (Js.wrap_callback (fun () -> urls##revokeObjectURL href)) (Js.number_of_float 10_000.))
+
 let numeric value = Printf.sprintf "%.4g" value
 let time_unit model =
   let duration = model.timeline.duration in

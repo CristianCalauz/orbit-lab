@@ -506,6 +506,72 @@ let test_fit_noise_assumption () =
   require (noiseless.residual_lag = None && noiseless.standard_error_ppm = 0.)
     "zero measurement noise should leave no residual correlation statistic"
 
+let test_photometry_csv () =
+  let orbit = Transit.trajectory () in
+  let photo = Option.get (Photometry.make ~noise_ppm:1000 ~visits:4 ~seed:13 ~timing_offset:(Some (-20)))
+    |> Photometry.with_noise_model Correlated in
+  let setup = { Transit.default with radius = Large; tilt = Two; brightness = Limb_darkening
+    ; photometry = Some photo; frame = Some 217 } in
+  let observe setup =
+    let observation = Transit.observe orbit setup in
+    Photometry.observe photo ~flux:(Array.map (fun (sample : Transit.reading) -> sample.flux) observation.samples)
+  in
+  let read setup result =
+    let contents = Option.get (Transit_csv.render setup result) in
+    let lines = String.split_on_char '\n' contents in
+    require (List.length lines = Transit.intervals + 3 && List.hd (List.rev lines) = "")
+      "CSV should include a header and every sample with a final line ending";
+    let fields line =
+      require (String.ends_with ~suffix:"\r" line) "CSV records should use CRLF endings";
+      String.split_on_char ',' (String.sub line 0 (String.length line - 1))
+    in
+    let header = fields (List.hd lines) in
+    let data = Array.of_list (List.tl lines) in
+    let records = Array.init (Transit.intervals + 1) (fun i ->
+      let row = fields data.(i) in
+      require (List.length row = List.length header) "CSV rows should retain every field";
+      List.combine header row) in
+    fun frame name -> List.assoc name records.(frame)
+  in
+  let result = observe setup in
+  let csv = read setup result in
+  let fits = Option.get result.depths in
+  let first = fits.first_depth and stack = fits.average_depth in
+  let value frame field = float_of_string (csv frame field) in
+  let fits_row frame =
+    require (value frame "ideal_relative_flux" = result.reference_flux.(frame)
+             && value frame "first_relative_flux" = result.first.(frame)
+             && value frame "stacked_relative_flux" = result.average.(frame)
+             && value frame "first_fit_relative_flux" = first.fitted_flux.(frame)
+             && value frame "stacked_fit_relative_flux" = stack.fitted_flux.(frame)
+             && value frame "first_residual_ppm" = 1e6 *. first.residual.(frame)
+             && value frame "stacked_residual_ppm" = 1e6 *. stack.residual.(frame)
+             && value frame "stacked_transformed_residual_ppm" = 1e6 *. stack.transformed_residual.(frame))
+      "CSV should preserve full-precision observations, fits, and residuals"
+  in
+  List.iter fits_row [ 0; 1; Transit.midpoint; Transit.intervals ];
+  let rho = Photometry.correlation Correlated in
+  let before = value 24 "first_residual_ppm" and after = value 25 "first_residual_ppm" in
+  require (near 1e-9 (value 25 "first_transformed_residual_ppm") ((after -. rho *. before) /. sqrt (1. -. rho *. rho))
+           && csv 0 "time_from_nominal_seconds" = "-21600"
+           && csv Transit.midpoint "time_from_nominal_seconds" = "0"
+           && csv Transit.intervals "time_from_nominal_seconds" = "21600")
+    "CSV should record the actual transformed residual and the sampled clock";
+  let query = csv 0 "setup_query" in
+  let query = String.sub query 1 (String.length query - 2) in
+  require (Transit.from_query query = Some setup && csv 0 "simulated_noise_model" = "correlated"
+           && csv 240 "fit_noise_model" = "correlated" && csv 480 "visits" = "4" && csv 0 "seed" = "13"
+           && csv 0 "noise_ppm" = "1000" && csv 0 "simulated_midpoint_seconds" = "-1800"
+           && int_of_string (csv 0 "stacked_fitted_midpoint_seconds") =
+              90 * (Option.get stack.timing).midpoint_offset)
+    "CSV metadata should reproduce the experiment and include its simulated and fitted midpoints";
+  let miss = { setup with tilt = Eight } in
+  let flat = read miss (observe miss) in
+  require (flat 0 "ideal_relative_flux" = "1" && flat 240 "first_fit_relative_flux" = ""
+           && flat 480 "stacked_residual_ppm" = "" && flat 0 "first_fitted_midpoint_seconds" = ""
+           && Transit_csv.render { setup with photometry = None } result = None)
+    "CSV should leave unavailable fits empty and require an active photometry setup"
+
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
     List.iter (fun fit_method ->
@@ -585,4 +651,5 @@ let () =
   test_timing_ranges ();
   test_correlated_photometry ();
   test_fit_noise_assumption ();
+  test_photometry_csv ();
   test_query ()

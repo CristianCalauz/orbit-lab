@@ -22,6 +22,10 @@ type timing_fit =
 
 type depth_fit =
   { depth_ppm : float; standard_error_ppm : float; fitted_flux : float array
+  ; residual : float array
+  (** Measured minus fitted relative flux at each sample. *)
+  ; transformed_residual : float array
+  (** The same residuals after the assumed covariance transform. *)
   ; timing : timing_fit option
   ; residual_lag : float option
   (** Lag-one autocorrelation after applying the assumed fit covariance. *)

@@ -12,17 +12,6 @@ let change_label unit value =
   let unit = if unit = "%" then "percentage points" else unit in
   if value = 0. then "0 " ^ unit else Printf.sprintf "%+.6g %s" value unit
 
-let download (csv : Telemetry.csv) =
-  let link = Dom_html.getElementById_coerce "telemetry-download" Dom_html.CoerceTo.a |> Option.get in
-  let window = Dom_html.window in
-  let urls = window##._URL in
-  let blob = File.blob_from_string ~contentType:"text/csv;charset=utf-8" csv.contents in
-  let href = urls##createObjectURL blob in
-  link##.href := href;
-  attribute link "download" csv.filename;
-  link##click;
-  ignore (window##setTimeout (Js.wrap_callback (fun () -> urls##revokeObjectURL href)) (Js.number_of_float 10_000.))
-
 let bind ~model dispatch =
   let measurement = ref Speed in
   let target = ref None in
@@ -215,6 +204,8 @@ let bind ~model dispatch =
     | Replay replay -> Option.iter (fun frame -> dispatch (Session.Seek frame)) (pin_at replay.track));
   click "telemetry-clear-pin" (fun () -> pinned := None; render (model ()));
   click "telemetry-export" (fun () ->
-    Option.iter (fun (_, _, series) -> download (Telemetry.csv series)) !active);
+    Option.iter (fun (_, _, series) ->
+      let csv = Telemetry.csv series in
+      download_csv ~link_id:"telemetry-download" ~filename:csv.filename csv.contents) !active);
   on Dom_html.window Dom_html.Event.resize (fun _ -> render (model ()));
   render
