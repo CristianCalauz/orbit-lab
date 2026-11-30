@@ -54,9 +54,16 @@ let set_input id value =
 
 let set_select id value = (select id)##.value := string value
 let get_select id = Js.to_string (select id)##.value
+let set_checked id checked = (input id)##.checked := Js.bool checked
 
-let recipe_input_id element =
-  "recipe-" ^ String.lowercase_ascii (Materials.describe element).symbol
+let recipe_input_id ingredient = "recipe-" ^ Materials.key ingredient
+
+let estimated_radius draft recipe =
+  match float_of_string_opt draft.mass with
+  | Some mass when Scenario.valid_mass mass -> radius_km (Materials.radius_au ~mass recipe)
+  | _ -> "—"
+
+let core_radius layers = Printf.sprintf "%.1f%% of body radius" (100. *. Materials.core_radius_fraction layers)
 
 let render_recipe draft =
   List.iter (fun (element, value) -> set_input (recipe_input_id element) value) draft.percentages;
@@ -69,7 +76,7 @@ let render_recipe draft =
     | Error (Materials.Total total) ->
       Printf.sprintf "Total %s · %s over" (percent total) (percent (total - 10_000))
     | Error Materials.Invalid_percentage -> "Use 0–100%, with up to two decimal places."
-    | Error Materials.Repeated_element -> "Each element can appear once."
+    | Error Materials.Repeated_element -> "Each ingredient can appear once."
   in
   let output = get "recipe-total" in
   if (Js.Opt.to_option output##.textContent |> Option.map Js.to_string) <> Some status
@@ -80,12 +87,25 @@ let render_recipe draft =
   | Error _ -> ()
   | Ok recipe ->
     set "recipe-density" (density (Materials.density recipe));
-    let radius =
-      match float_of_string_opt draft.mass with
-      | Some mass when Scenario.valid_mass mass -> radius_km (Materials.radius_au ~mass recipe)
-      | _ -> "—"
-    in
-    set "recipe-radius" radius
+    set "recipe-radius" (estimated_radius draft recipe)
+
+let render_layers draft =
+  set_select "core-material" (Materials.key draft.core);
+  set_select "mantle-material" (Materials.key draft.mantle);
+  set_input "core-share" draft.core_share;
+  set_checked "core-liquid" draft.core_assumptions.conducting_liquid;
+  set_checked "core-convection" draft.core_assumptions.convection;
+  let recipe = draft_layers draft in
+  hide "layer-error" (Result.is_ok recipe);
+  hide "layer-estimate" (Result.is_error recipe);
+  match recipe with
+  | Error error -> set "layer-error" error
+  | Ok recipe ->
+    set "layer-density" (density (Materials.density recipe));
+    set "layer-radius" (estimated_radius draft recipe);
+    Option.iter (fun layers -> set "layer-core-radius" (core_radius layers)) (Materials.layers recipe)
+
+let sizing_key = function Manual -> "manual" | Recipe -> "recipe" | Layered -> "layered"
 
 let render_form model setup =
   let open_ = setup && model.form_open in
@@ -100,6 +120,8 @@ let render_form model setup =
     let draft = model.draft in
     let tracer = draft.kind = Scenario.Tracer in
     let using_recipe = not tracer && draft.sizing = Recipe in
+    let using_layers = not tracer && draft.sizing = Layered in
+    let using_dipole = not tracer && draft.dipole in
     let body_kind =
       List.find_map (fun (key, kind) -> if kind = draft.kind then Some key else None) body_kinds
       |> Option.value ~default:"planet"
@@ -114,12 +136,19 @@ let render_form model setup =
     set_input "planet-radius" draft.radius;
     set_input "spin-hours" draft.spin_hours;
     set_select "spin-direction" (if draft.clockwise then "clockwise" else "counterclockwise");
-    set_select "planet-sizing" (if using_recipe then "recipe" else "manual");
-    hide "manual-radius" using_recipe;
-    disable "planet-radius" (tracer || using_recipe);
+    set_select "planet-sizing" (sizing_key draft.sizing);
+    hide "manual-radius" (draft.sizing <> Manual);
+    disable "planet-radius" (tracer || draft.sizing <> Manual);
     hide "recipe-fields" (not using_recipe);
     disable "recipe-fields" (not using_recipe);
     if using_recipe then render_recipe draft;
+    hide "layer-fields" (not using_layers);
+    disable "layer-fields" (not using_layers);
+    if using_layers then render_layers draft;
+    set_select "field-mode" (if draft.dipole then "dipole" else "unspecified");
+    hide "dipole-input" (not using_dipole);
+    disable "field-strength" (not using_dipole);
+    set_input "field-strength" draft.field_strength;
     set_input "orbit-distance" draft.distance;
     set_input "orbit-angle" draft.angle;
     set_select "orbit-parent" (string_of_int draft.parent);
@@ -166,6 +195,39 @@ let render_timeline model (sample : sample) setup =
   disable "zoom-out" (model.zoom <= 0.15);
   disable "zoom-in" (model.zoom >= 32.)
 
+let render_interior model body recipe =
+  let settings = Option.value (List.assoc_opt body.id model.system.magnetism) ~default:Magnetism.none in
+  let layers = Option.bind recipe Materials.layers in
+  let strength = Magnetism.surface_strength settings.field in
+  let layered = Option.is_some layers and dipole = Option.is_some strength in
+  hide "field-stat" (is_tracer body);
+  set "selected-field"
+    (match strength with None -> "Unspecified" | Some value -> numeric value ^ " µT · illustrative");
+  hide "interior-panel" (not (layered || dipole));
+  if layered || dipole then (
+    hide "mantle-key" (not layered);
+    hide "core-key" (not layered);
+    hide "dipole-key" (not dipole);
+    hide "layer-stats" (not layered);
+    hide "dynamo-status" (not layered);
+    hide "dipole-stats" (not dipole);
+    Interior_plot.draw ~layers ~dipole;
+    Option.iter
+      (fun (layers : Materials.layers) ->
+        let layer ingredient share = (Materials.describe ingredient).name ^ " · " ^ percent share ^ " by mass" in
+        set "selected-core" (layer layers.core layers.core_share);
+        set "selected-mantle" (layer layers.mantle (10_000 - layers.core_share));
+        set "selected-core-radius" (core_radius layers);
+        let status =
+          match Magnetism.missing_conditions ~rotating:(body.spin <> 0.) settings.core with
+          | [] -> "Dynamo inputs present · conducting liquid and convection assumed, body rotating."
+          | missing -> "Dynamo inputs missing · " ^ String.concat ", " missing ^ "."
+        in
+        set "dynamo-status" status)
+      layers;
+    Option.iter (fun value -> set "selected-field-two" (numeric value ^ " µT"))
+      (Magnetism.equatorial_at ~radius_ratio:2. settings.field))
+
 let render_inspector model sample setup =
   let energy_change = energy_drift model sample in
   let drift =
@@ -209,6 +271,7 @@ let render_inspector model sample setup =
       in
       set "selected-spin" rotation;
       let recipe = List.assoc_opt body.id model.system.recipes in
+      render_interior model body recipe;
       hide "selected-recipe" (Option.is_none recipe && Option.is_none remnant);
       let bulk () = if tracer then 0. else Materials.bulk_density ~mass:body.mass ~radius:body.radius in
       let label, value =
@@ -409,7 +472,7 @@ let render model =
   render_impacts model;
   Plot.draw model
 
-let bind_recipe_inputs dispatch =
+let bind_material_inputs dispatch =
   let container = get "recipe-inputs" in
   List.iter
     (fun element ->
@@ -429,11 +492,23 @@ let bind_recipe_inputs dispatch =
         (fun _ -> dispatch (Change (Percentage element, Js.to_string field##.value)));
       add label field;
       add container label)
-    Materials.elements
+    Materials.catalog;
+  List.iter
+    (fun (id, field) ->
+      let menu = select id in
+      List.iter
+        (fun ingredient ->
+          let option = Dom_html.createOption document in
+          option##.value := string (Materials.key ingredient);
+          text option (Materials.describe ingredient).name;
+          add menu option)
+        Materials.catalog;
+      on menu Dom_html.Event.change (fun _ -> dispatch (Change (field, get_select id))))
+    [ "core-material", Core; "mantle-material", Mantle ]
 
 let bind ~model dispatch =
   handler := dispatch;
-  bind_recipe_inputs dispatch;
+  bind_material_inputs dispatch;
   click "play" (fun () -> dispatch (if (model ()).mode = Setup then Start else Toggle_play));
   click "restart" (fun () -> dispatch Restart);
   click "step" (fun () -> dispatch Step);
@@ -455,7 +530,11 @@ let bind ~model dispatch =
   on (select "speed") Dom_html.Event.change
     (fun _ -> Option.iter (fun speed -> dispatch (Speed speed)) (int_of_string_opt (get_select "speed")));
   on (select "planet-sizing") Dom_html.Event.change
-    (fun _ -> dispatch (Set_sizing (if get_select "planet-sizing" = "recipe" then Recipe else Manual)));
+    (fun _ ->
+      let sizing = match get_select "planet-sizing" with "recipe" -> Recipe | "layered" -> Layered | _ -> Manual in
+      dispatch (Set_sizing sizing));
+  on (select "field-mode") Dom_html.Event.change
+    (fun _ -> dispatch (Change (Field_mode, get_select "field-mode")));
   on (select "body-kind") Dom_html.Event.change
     (fun _ -> Option.iter (fun kind -> dispatch (Set_kind kind)) (List.assoc_opt (get_select "body-kind") body_kinds));
   on (select "spin-direction") Dom_html.Event.change
@@ -465,7 +544,13 @@ let bind ~model dispatch =
   List.iter
     (fun (id, field) -> on (input id) Dom_html.Event.input (fun _ -> dispatch (Change (field, Js.to_string (input id)##.value))))
     [ "planet-name", Name; "planet-mass", Mass; "planet-radius", Radius; "orbit-distance", Distance
-    ; "orbit-angle", Angle; "spin-hours", Spin_hours
+    ; "orbit-angle", Angle; "spin-hours", Spin_hours; "core-share", Core_share; "field-strength", Field_strength
     ];
+  List.iter
+    (fun (id, field) ->
+      let checkbox = input id in
+      on checkbox Dom_html.Event.change
+        (fun _ -> dispatch (Change (field, string_of_bool (Js.to_bool checkbox##.checked)))))
+    [ "core-liquid", Conducting_liquid; "core-convection", Convection ];
   on (select "orbit-parent") Dom_html.Event.change (fun _ -> dispatch (Change (Parent, get_select "orbit-parent")));
   on (get "planet-form") Dom_html.Event.submit (fun event -> Dom.preventDefault event; dispatch Add)

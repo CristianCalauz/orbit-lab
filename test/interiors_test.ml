@@ -1,0 +1,73 @@
+open Orbit
+
+let require condition message = if not condition then failwith message
+let close a b = abs_float (a -. b) < 1e-10
+
+let valid = function Ok value -> value | Error _ -> failwith "expected valid interior"
+
+let test_layers () =
+  let open Materials in
+  let recipe = valid (make_layers ~core:Iron ~mantle:Forsterite ~core_share:3250) in
+  let core_volume = 0.325 /. 7.874 and mantle_volume = 0.675 /. 3.275 in
+  require (close (density recipe) (1. /. (core_volume +. mantle_volume))) "incorrect layered density";
+  let layers = Option.get (layers recipe) in
+  require (close (core_radius_fraction layers ** 3.) (core_volume /. (core_volume +. mantle_volume)))
+    "cutaway must use volume fractions";
+  let quartz = valid (make_layers ~core:Quartz ~mantle:Quartz ~core_share:5000) in
+  require (ingredients quartz = [ Quartz, 10_000 ]) "identical materials must share an inventory entry";
+  require (close (density quartz) 2.65) "layered quartz should reproduce its reference density";
+  let mixed = combine (inventory ~mass:4. (Some recipe)) (inventory ~mass:1. (Some quartz)) in
+  require (close (List.assoc Iron mixed.known) 1.3) "iron mass changed";
+  require (close (List.assoc Forsterite mixed.known) 2.7) "forsterite mass changed";
+  require (close (List.assoc Quartz mixed.known) 1.) "quartz mass changed";
+  List.iter
+    (fun core_share ->
+      require (Result.is_error (make_layers ~core:Iron ~mantle:Quartz ~core_share)) "invalid core share accepted")
+    [ -1; 0; 10_000; 10_001 ]
+
+let test_field () =
+  let open Magnetism in
+  let field = Option.get (dipole 25.) in
+  require (equatorial_at ~radius_ratio:1. field = Some 25.) "incorrect equatorial surface strength";
+  require (equatorial_at ~radius_ratio:2. field = Some 3.125) "strength should fall by eight at two radii";
+  require (equatorial_at ~radius_ratio:0.5 field = None) "exterior model applied to the interior";
+  require (equatorial_at ~radius_ratio:2. unspecified = None) "unspecified field acquired a strength";
+  List.iter (fun strength -> require (dipole strength = None) "invalid dipole strength accepted")
+    [ 0.; -2.; nan; infinity ]
+
+let test_session () =
+  let open Session in
+  let change field value model = update model (Change (field, value)) in
+  let layer =
+    update (make Scenario.Solar) (Set_sizing Layered)
+    |> change Conducting_liquid "true" |> change Convection "true" |> change Spin_hours "24"
+  in
+  let invalid_layer = update (change Core_share "100" layer) Add in
+  require (Option.is_some invalid_layer.error && Array.length invalid_layer.initial.bodies = 2)
+    "invalid layered body was placed";
+  let model = update layer Add in
+  let body = model.initial.bodies.(2) in
+  let recipe = List.assoc body.id model.system.recipes in
+  let settings = List.assoc body.id model.system.magnetism in
+  require (close body.radius (Materials.radius_au ~mass:body.mass recipe)) "placement used the wrong radius";
+  require (Magnetism.missing_conditions ~rotating:(body.spin <> 0.) settings.core = []) "dynamo inputs were lost";
+  require (Magnetism.surface_strength settings.field = None) "iron core and rotation implied a field";
+  let dipole = change Field_mode "dipole" layer in
+  let invalid_field = update (change Field_strength "0" dipole) Add in
+  require (Option.is_some invalid_field.error && Array.length invalid_field.initial.bodies = 2)
+    "invalid dipole body was placed";
+  let model = update (change Field_strength "40" dipole) Add in
+  let replay = update model Start in
+  let settings = List.assoc body.id replay.system.magnetism in
+  require (Magnetism.surface_strength settings.field = Some 40.) "field lost when entering replay";
+  let recycled = update model (Remove body.id) in
+  require (not (List.mem_assoc body.id recycled.system.magnetism)) "removed body left magnetic settings behind";
+  let tracer = update dipole (Set_kind Scenario.Tracer) |> change Field_strength "0" in
+  let model = update tracer Add in
+  require (model.error = None && Array.length model.initial.bodies = 3 && model.system.magnetism = [])
+    "tracers should bypass the interior and field model"
+
+let () =
+  test_layers ();
+  test_field ();
+  test_session ()

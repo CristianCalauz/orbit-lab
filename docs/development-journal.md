@@ -6,6 +6,16 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Layered interiors and dipole fields
+
+In `v0.6.0`, a body's recipe can include quartz and forsterite, or assign one material to the core and another to the mantle. The **Layered world** preset has a 32.5% iron core by mass. Its core takes up about 55.1% of the radius, because the radii are calculated from each layer’s volume. The inspector draws those proportions as a cutaway.
+
+We kept the physics inputs for a dynamo explicit. The simulation uses the entered spin and reports whether the user assumed convection and a conducting liquid core. The field starts unspecified. The user can enter a surface strength for a separate dipole visualization. The preset shows 25 µT at the equator’s surface and 3.125 µT at two body radii from the center. Recipes and field settings stay outside the orbit solver.
+
+Native checks covered density, layer radius, mineral mass accounting, field falloff, invalid inputs, and the absence of an inferred field. Edge checks covered the form, cutaway, and seeking in both the Web Worker and the local-file solver. The 532-body browser benchmark measured a 95th-percentile frame interval of 16.8 ms on the reference desktop.
+
+The next milestone is the portfolio release, starting with a guided comparison and shareable setup.
+
 ## 2026-11-30 Spin and mergers
 
 In `v0.5.0`, a body can spin clockwise or counterclockwise, and a contact can merge two massive bodies. The solver checks the space covered during each drift so a fast body can collide between saved frames. The first browser check exposed a large numerical energy change in the impact demo. Splitting the step at contact and using finer steps in the demo brought its corrected drift below 1% at the first frame after the impact.

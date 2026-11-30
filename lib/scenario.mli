@@ -1,9 +1,10 @@
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
   { bodies : Physics.body array
   ; recipes : (int * Materials.recipe) list
+  ; magnetism : (int * Magnetism.settings) list
   ; kinds : (int * kind) list
   }
 
@@ -33,5 +34,5 @@ val kind_label : kind -> string
 val can_add : system -> kind -> bool
 val can_remove : system -> id:int -> bool
 val valid_mass : float -> bool
-val add : system -> planet -> (system, string) result
+val add : ?magnetism:Magnetism.settings -> system -> planet -> (system, string) result
 val remove : system -> id:int -> system

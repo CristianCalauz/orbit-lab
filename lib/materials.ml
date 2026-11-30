@@ -1,4 +1,4 @@
-type element = Iron | Nickel | Silicon | Carbon
+type ingredient = Iron | Nickel | Silicon | Carbon | Quartz | Forsterite
 
 type material =
   { symbol : string
@@ -6,19 +6,34 @@ type material =
   ; density : float
   }
 
-type recipe = (element * int) list
+type layers = { core : ingredient; mantle : ingredient; core_share : int }
+type recipe = { parts : (ingredient * int) list; layers : layers option }
 type error = Invalid_percentage | Repeated_element | Total of int
 
-let elements = [ Iron; Nickel; Silicon; Carbon ]
+let catalog = [ Iron; Nickel; Silicon; Carbon; Quartz; Forsterite ]
 
-(* Reference densities from NIST X-Ray Mass Attenuation Coefficients, Table 1. *)
+(* Solid reference densities from NIST and the Handbook of Mineralogy. *)
 let describe = function
   | Iron -> { symbol = "Fe"; name = "Iron"; density = 7.874 }
   | Nickel -> { symbol = "Ni"; name = "Nickel"; density = 8.902 }
   | Silicon -> { symbol = "Si"; name = "Silicon"; density = 2.330 }
   | Carbon -> { symbol = "C"; name = "Carbon (graphite)"; density = 1.700 }
+  | Quartz -> { symbol = "SiO₂"; name = "Quartz"; density = 2.65 }
+  | Forsterite -> { symbol = "Mg₂SiO₄"; name = "Forsterite"; density = 3.275 }
+
+let key = function
+  | Iron -> "fe"
+  | Nickel -> "ni"
+  | Silicon -> "si"
+  | Carbon -> "c"
+  | Quartz -> "quartz"
+  | Forsterite -> "forsterite"
+
+let find value = List.find_opt (fun ingredient -> key ingredient = value) catalog
 
 let recipe_total = 10_000
+let fraction parts = float_of_int parts /. float_of_int recipe_total
+let specific_volume ingredient parts = fraction parts /. (describe ingredient).density
 
 let parse_percentage input =
   match String.trim input with
@@ -34,7 +49,8 @@ let parse_percentage input =
 let make_recipe parts =
   let rec count seen total = function
     | [] ->
-      if total = recipe_total then Ok (List.filter (fun (_, amount) -> amount > 0) parts)
+      if total = recipe_total then
+        Ok { parts = List.filter (fun (_, amount) -> amount > 0) parts; layers = None }
       else Error (Total total)
     | (_, amount) :: _ when amount < 0 || amount > recipe_total -> Error Invalid_percentage
     | (element, _) :: _ when List.mem element seen -> Error Repeated_element
@@ -42,14 +58,29 @@ let make_recipe parts =
   in
   count [] 0 parts
 
-let ingredients recipe = recipe
+let make_layers ~core ~mantle ~core_share =
+  if core_share <= 0 || core_share >= recipe_total then Error Invalid_percentage
+  else
+    let parts =
+      if core = mantle then [ core, recipe_total ]
+      else [ core, core_share; mantle, recipe_total - core_share ]
+    in
+    Ok { parts; layers = Some { core; mantle; core_share } }
 
-type inventory = { known : (element * float) list; unknown : float }
+let ingredients recipe = recipe.parts
+let layers recipe = recipe.layers
+
+let core_radius_fraction { core; mantle; core_share } =
+  let core_volume = specific_volume core core_share in
+  let mantle_volume = specific_volume mantle (recipe_total - core_share) in
+  Float.cbrt (core_volume /. (core_volume +. mantle_volume))
+
+type inventory = { known : (ingredient * float) list; unknown : float }
 
 let inventory ~mass = function
   | None -> { known = []; unknown = mass }
   | Some recipe ->
-    { known = List.map (fun (element, parts) -> element, mass *. float_of_int parts /. float_of_int recipe_total) recipe
+    { known = List.map (fun (ingredient, parts) -> ingredient, mass *. fraction parts) recipe.parts
     ; unknown = 0.
     }
 
@@ -59,17 +90,15 @@ let combine a b =
       (fun element ->
         let total = mass element a +. mass element b in
         if total = 0. then None else Some (element, total))
-      elements
+      catalog
   ; unknown = a.unknown +. b.unknown
   }
 
 let density recipe =
   let volume_per_gram =
     List.fold_left
-      (fun volume (element, parts) ->
-        let fraction = float_of_int parts /. float_of_int recipe_total in
-        volume +. (fraction /. (describe element).density))
-      0. recipe
+      (fun volume (ingredient, parts) -> volume +. specific_volume ingredient parts)
+      0. recipe.parts
   in
   1. /. volume_per_gram
 

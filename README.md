@@ -6,11 +6,13 @@ Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binar
 
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
-To build a planet from elements, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
+To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
 
 Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. **Large asteroid belt** demonstrates 32 massive bodies and 500 tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
 
 Choose **Glancing impact** and start the simulation to see two worlds merge. Select the diamond on the timeline to inspect the remnant, or use **Before** and **After** to compare the adjacent saved frames. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
+
+Choose **Layered world** to inspect a planet's iron core, forsterite mantle, and dipole field. To build your own, select **Core + mantle** under **Sizing**, choose each material, and enter the core's share of the mass. In **Magnetic field**, choose **Illustrative dipole** and enter the strength at the surface equator in microteslas.
 
 ## Build
 
@@ -37,9 +39,17 @@ On Windows, `.\build.cmd` runs the same checks and stages both browser bundles. 
 
 ## Composition model
 
-[`lib/materials.ml`](lib/materials.ml) stores reference densities for solid iron, nickel, silicon, and carbon as graphite. It validates mass percentages in hundredths of a percent, so 33.33%, 33.33%, and 33.34% add to exactly 100%. [NIST reference densities](https://physics.nist.gov/PhysRefData/XrayMassCoef/tab1.html)
+[`lib/materials.ml`](lib/materials.ml) stores solid reference densities for iron, nickel, silicon, carbon as graphite, quartz, and forsterite. It validates mass percentages in hundredths of a percent, so 33.33%, 33.33%, and 33.34% add to exactly 100%. [NIST reference densities](https://physics.nist.gov/PhysRefData/XrayMassCoef/tab1.html) · [Handbook of Mineralogy on quartz](https://www.handbookofmineralogy.org/pdfs/quartz.pdf) · [Handbook of Mineralogy on forsterite](https://www.handbookofmineralogy.org/pdfs/forsterite.pdf)
 
 For each ingredient, the model divides its mass by its reference density to estimate its volume. The sum gives the planet's volume, which determines the mean density and the radius of a sphere. The estimate assumes constant solid densities and additive volumes. With manual sizing, the inspector computes mean density from the entered mass and spherical radius. [NASA solar mass and radius](https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html) · [JPL astronomical unit definition](https://cneos.jpl.nasa.gov/glossary/au.html)
+
+For two uniform concentric layers, the core's share of the radius is the cube root of its share of the volume. The density estimate uses the same solid reference values even when the user assumes a conducting liquid core. It omits pressure, temperature, and phase changes.
+
+## Magnetic field model
+
+[`lib/magnetism.ml`](lib/magnetism.ml) describes an ideal exterior dipole. If the user enters a surface equatorial strength \(B_s\), the equatorial strength at distance \(r\) from the center is \(B_s(R/r)^3\), where \(R\) is the planet's radius. The **Layered world** example drops from 25 µT at the surface to 3.125 µT at two radii from the center. The cutaway shows a slice through the dipole axis. The field is a visualization and has no effect on trajectories. [MIT OpenCourseWare on the magnetic field of a dipole](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf)
+
+The inspector lists missing dynamo inputs using the body’s spin and the user's assumptions about a conducting liquid and convection. Field strength remains unspecified until the user supplies it. A merger preserves material masses, while its layer structure and field are unspecified. [NASA planetary dynamo overview](https://science.gsfc.nasa.gov/attic/sunearthday.nasa.gov/2012/transit/dynamo.php)
 
 ## Development roadmap
 
@@ -67,7 +77,7 @@ The editor supports up to 32 massive bodies and 500 tracers. The solver reuses n
 
 **Verified** the two-body accuracy and replay checks with the new solver. Worker results and the local fallback agree when scrubbing to the same frame.
 
-### v0.5 · Spin, impacts, and mergers (current)
+### v0.5 · Spin, impacts, and mergers
 
 Bodies can spin about an axis perpendicular to the orbital plane. A moving surface dot shows rotation. The solver checks for contact along the predicted straight drift within each step, then splits the step at the impact. Each impact appears on the timeline with its contact time and buttons for the preceding and following saved frames. [REBOUND collision checks](https://rebound.hanno-rein.de/collisions/)
 
@@ -75,11 +85,11 @@ The impact model merges both bodies into a single sphere, conserving mass, linea
 
 **Verified** fast crossings, near misses, momentum conservation, stable event order, composition, and deterministic replay on either side of contact. The **Glancing impact** preset uses steps of up to one minute to resolve the approach. Bounce, fragmentation, and tidal effects remain later extensions.
 
-### v0.6 · Magnetic fields and richer materials
+### v0.6 · Magnetic fields and richer materials (current)
 
-Element percentages can help describe the ingredients for a core. A field model also needs an electrically conducting liquid, a source of convection, and rotation. Start with an explicitly illustrative dipole where the user supplies the strength. Add a simplified dynamo model only once the planet has inputs for conductive layers and convection. Show the assumptions alongside any result. [NASA planetary dynamo overview](https://science.gsfc.nasa.gov/attic/sunearthday.nasa.gov/2012/transit/dynamo.php)
+The catalog includes quartz and forsterite. The same material inputs can describe a mixed recipe or a core and mantle with distinct radii. The **Layered world** preset shows composition, dynamo assumptions, and the user-supplied illustrative field in the inspector.
 
-**Done when** the inspector distinguishes the composition, the interior assumptions, and the illustrative field. An iron-rich recipe by itself should leave the field unspecified.
+**Verified** layered density and radii, conservation of each mineral's mass, and the dipole's inverse-cube falloff. An iron-rich recipe leaves the field unspecified even when rotation and the other dynamo inputs are present. A predictive dynamo model remains an extension that would need quantitative conductivity and convection inputs.
 
 ### Portfolio release
 

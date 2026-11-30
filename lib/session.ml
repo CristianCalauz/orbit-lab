@@ -1,9 +1,10 @@
 open Physics
 
-type sizing = Manual | Recipe
+type sizing = Manual | Recipe | Layered
 type field =
   | Name | Mass | Radius | Parent | Distance | Angle | Spin_hours | Spin_direction
-  | Percentage of Materials.element
+  | Percentage of Materials.ingredient
+  | Core | Mantle | Core_share | Conducting_liquid | Convection | Field_mode | Field_strength
 
 type draft =
   { name : string
@@ -11,7 +12,13 @@ type draft =
   ; mass : string
   ; radius : string
   ; sizing : sizing
-  ; percentages : (Materials.element * string) list
+  ; percentages : (Materials.ingredient * string) list
+  ; core : Materials.ingredient
+  ; mantle : Materials.ingredient
+  ; core_share : string
+  ; core_assumptions : Magnetism.conditions
+  ; dipole : bool
+  ; field_strength : string
   ; parent : int
   ; distance : string
   ; angle : string
@@ -78,7 +85,14 @@ let default_draft ~kind bodies =
   ; radius
   ; sizing = Manual
   ; percentages =
-      [ Materials.Iron, "70"; Materials.Nickel, "10"; Materials.Silicon, "20"; Materials.Carbon, "0" ]
+      [ Materials.Iron, "70"; Materials.Nickel, "10"; Materials.Silicon, "20"; Materials.Carbon, "0"
+      ; Materials.Quartz, "0"; Materials.Forsterite, "0" ]
+  ; core = Iron
+  ; mantle = Forsterite
+  ; core_share = "32.5"
+  ; core_assumptions = { conducting_liquid = false; convection = false }
+  ; dipole = false
+  ; field_strength = "25"
   ; parent = bodies.(0).id
   ; distance
   ; angle = "140"
@@ -119,6 +133,14 @@ let edit_draft draft field value =
   | Angle -> { draft with angle = value }
   | Spin_hours -> { draft with spin_hours = value }
   | Spin_direction -> { draft with clockwise = (value = "clockwise") }
+  | Core -> { draft with core = Option.value (Materials.find value) ~default:draft.core }
+  | Mantle -> { draft with mantle = Option.value (Materials.find value) ~default:draft.mantle }
+  | Core_share -> { draft with core_share = value }
+  | Conducting_liquid ->
+    { draft with core_assumptions = { draft.core_assumptions with conducting_liquid = (value = "true") } }
+  | Convection -> { draft with core_assumptions = { draft.core_assumptions with convection = (value = "true") } }
+  | Field_mode -> { draft with dipole = (value = "dipole") }
+  | Field_strength -> { draft with field_strength = value }
   | Percentage element ->
     let percentages =
       List.map (fun (key, old) -> key, (if key = element then value else old)) draft.percentages
@@ -142,18 +164,40 @@ let parse_number name value =
   | Some number -> Ok number
   | None -> Error ("Enter a number for " ^ name ^ ".")
 
+let draft_layers draft =
+  let layers =
+    match Materials.parse_percentage draft.core_share with
+    | Some share -> Materials.make_layers ~core:draft.core ~mantle:draft.mantle ~core_share:share
+    | None -> Error Materials.Invalid_percentage
+  in
+  Result.map_error (fun _ -> "Enter a core mass greater than 0% and less than 100%, with up to two decimal places.") layers
+
 let draft_size draft =
   match draft.sizing with
   | Manual ->
     let* radius = parse_number "body radius" draft.radius in
     Ok (Scenario.Radius radius)
+  | Layered -> Result.map (fun recipe -> Scenario.Composition recipe) (draft_layers draft)
   | Recipe ->
     match draft_recipe draft with
     | Ok recipe -> Ok (Scenario.Composition recipe)
     | Error (Materials.Total _) -> Error "Composition must total 100% by mass."
     | Error Materials.Invalid_percentage ->
-      Error "Enter 0–100% for each element, with up to two decimal places."
-    | Error Materials.Repeated_element -> Error "Each element can appear once in the recipe."
+      Error "Enter 0–100% for each ingredient, with up to two decimal places."
+    | Error Materials.Repeated_element -> Error "Each ingredient can appear once in the recipe."
+
+let draft_magnetism draft =
+  if draft.kind = Scenario.Tracer then Ok Magnetism.none
+  else
+    let* field =
+      if not draft.dipole then Ok Magnetism.unspecified
+      else
+        let strength = Option.bind (float_of_string_opt draft.field_strength) Magnetism.dipole in
+        match strength with
+        | Some field -> Ok field
+        | None -> Error "Enter a surface field strength greater than 0 µT."
+    in
+    Ok { Magnetism.field; core = if draft.sizing = Layered then Some draft.core_assumptions else None }
 
 let set_system model (system : Scenario.system) =
   { model with system; timeline = Scenario.timeline model.preset system; initial = initial_sample system.bodies }
@@ -207,7 +251,8 @@ let submit model =
     let planet : Scenario.planet =
       { name; kind = draft.kind; mass; size; parent = draft.parent; distance; phase; spin_hours }
     in
-    let* system = Scenario.add model.system planet in
+    let* magnetism = draft_magnetism draft in
+    let* system = Scenario.add ~magnetism model.system planet in
     Ok (system, phase)
   in
   match result with

@@ -1,11 +1,12 @@
 open Physics
 
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
   { bodies : body array
   ; recipes : (int * Materials.recipe) list
+  ; magnetism : (int * Magnetism.settings) list
   ; kinds : (int * kind) list
   }
 
@@ -24,7 +25,7 @@ type planet =
   ; spin_hours : float
   }
 
-let presets = [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt; Impact_demo ]
+let presets = [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt; Impact_demo; Interior_demo ]
 
 let key = function
   | Solar -> "solar"
@@ -35,6 +36,7 @@ let key = function
   | Belt_demo -> "belt"
   | Large_belt -> "large-belt"
   | Impact_demo -> "impact"
+  | Interior_demo -> "interior"
 
 let label = function
   | Solar -> "Sun & Earth"
@@ -45,6 +47,7 @@ let label = function
   | Belt_demo -> "Asteroid belt"
   | Large_belt -> "Large asteroid belt"
   | Impact_demo -> "Glancing impact"
+  | Interior_demo -> "Layered world"
 
 let description = function
   | Solar -> "A nearly circular Earth orbit. Add another planet to see how it changes the system."
@@ -55,6 +58,7 @@ let description = function
   | Belt_demo -> "A giant planet perturbs 48 asteroid tracers. Select a dot to follow its trail."
   | Large_belt -> "Explore an extended belt with 32 massive bodies and 500 tracers. Select a body to see its trail."
   | Impact_demo -> "Two worlds collide off center. Use the impact marker to compare their incoming motion with the remnant’s spin."
+  | Interior_demo -> "Inspect a planet with an iron core, forsterite mantle, and an illustrative dipole field."
 
 let kind_label = function
   | Star -> "Star"
@@ -74,7 +78,8 @@ let orbit around ~distance ~phase (body : body) =
   let position, velocity = circular_orbit ~around ~mass:body.mass ~distance ~phase in
   { body with position; velocity }
 
-let system ?(recipes = []) ?(kinds = []) bodies = { bodies = recenter bodies; recipes; kinds }
+let system ?(recipes = []) ?(magnetism = []) ?(kinds = []) bodies =
+  { bodies = recenter bodies; recipes; magnetism; kinds }
 
 let recipe parts =
   match Materials.make_recipe parts with
@@ -150,6 +155,22 @@ let initial = function
       [| world 0 "Ferrum" 5e-7 iron 12. (-0.00065) (-0.000007) 0.17
        ; world 1 "Silica" 3.2e-7 stone (-18.) 0.00065 0.000007 (-0.17)
       |]
+  | Interior_demo ->
+    let sun = body 0 "Sun" 1. 0.00465 in
+    let mass = 0.000003003 in
+    let layers =
+      match Materials.make_layers ~core:Iron ~mantle:Forsterite ~core_share:3250 with
+      | Ok layers -> layers
+      | Error _ -> invalid_arg "Invalid built-in interior"
+    in
+    let settings : Magnetism.settings =
+      { field = Option.get (Magnetism.dipole 25.)
+      ; core = Some { conducting_liquid = true; convection = true }
+      }
+    in
+    let planet = { (body 1 "Strata" mass (Materials.radius_au ~mass layers)) with spin = spin_from_hours 24. } in
+    system ~recipes:[ 1, layers ] ~magnetism:[ 1, settings ] ~kinds:[ 0, Star ]
+      [| sun; orbit sun ~distance:1. ~phase:0.4 planet |]
 
 let timeline preset system =
   let period = shortest_period system.bodies in
@@ -183,7 +204,7 @@ let can_remove system ~id =
 let within low high value = Float.is_finite value && value >= low && value <= high
 let valid_mass = within 1e-15 5.
 
-let add current (planet : planet) =
+let add ?(magnetism = Magnetism.none) current (planet : planet) =
   let bodies = current.bodies in
   let name = String.trim planet.name in
   let tracer = planet.kind = Tracer in
@@ -225,7 +246,15 @@ let add current (planet : planet) =
           | None -> current.recipes
           | Some recipe -> (id, recipe) :: current.recipes
         in
-        Ok (system ~recipes ~kinds:((id, planet.kind) :: current.kinds) updated)
+        let settings =
+          if tracer then Magnetism.none
+          else if Option.is_some (Option.bind recipe Materials.layers) then magnetism
+          else { magnetism with core = None }
+        in
+        let magnetism =
+          if settings = Magnetism.none then current.magnetism else (id, settings) :: current.magnetism
+        in
+        Ok (system ~recipes ~magnetism ~kinds:((id, planet.kind) :: current.kinds) updated)
 
 let remove current ~id =
   if not (can_remove current ~id) then current
@@ -233,4 +262,5 @@ let remove current ~id =
     let bodies =
       current.bodies |> Array.to_list |> List.filter (fun body -> body.id <> id) |> Array.of_list
     in
-    system ~recipes:(List.remove_assoc id current.recipes) ~kinds:(List.remove_assoc id current.kinds) bodies
+    system ~recipes:(List.remove_assoc id current.recipes)
+      ~magnetism:(List.remove_assoc id current.magnetism) ~kinds:(List.remove_assoc id current.kinds) bodies

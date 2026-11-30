@@ -89,6 +89,7 @@
               <option value="belt">Asteroid belt</option>
               <option value="large-belt">Large asteroid belt</option>
               <option value="impact">Glancing impact</option>
+              <option value="interior">Layered world</option>
             </select>
             <p class="scenario-description" id="scenario-description"></p>
             <ul id="body-list" class="body-list"></ul>
@@ -123,6 +124,7 @@
                     <select id="planet-sizing">
                       <option value="manual">Set radius</option>
                       <option value="recipe">Composition</option>
+                      <option value="layered">Core + mantle</option>
                     </select>
                   </label>
                 </div>
@@ -137,6 +139,26 @@
                   </dl>
                   <p class="field-note">The estimate adds the volumes of the solid ingredients.</p>
                 </fieldset>
+                <fieldset id="layer-fields" class="recipe-fields" hidden disabled>
+                  <legend>Core and mantle</legend>
+                  <div class="field-pair">
+                    <label class="field">Core material<select id="core-material"></select></label>
+                    <label class="field">Mantle material<select id="mantle-material"></select></label>
+                  </div>
+                  <label class="field">Core mass (%)<input id="core-share" type="number" step="any" inputmode="decimal" required></label>
+                  <p class="field-note">The mantle makes up the remaining mass. The estimate uses solid reference densities.</p>
+                  <output id="layer-error" class="recipe-total" aria-live="polite" hidden></output>
+                  <dl id="layer-estimate" class="stats-grid" hidden>
+                    <div class="stat"><dt>Estimated density</dt><dd id="layer-density"></dd></div>
+                    <div class="stat"><dt>Estimated radius</dt><dd id="layer-radius"></dd></div>
+                    <div class="stat"><dt>Core radius</dt><dd id="layer-core-radius"></dd></div>
+                  </dl>
+                  <div class="core-options" role="group" aria-label="Dynamo assumptions">
+                    <p>Dynamo assumptions</p>
+                    <label><input id="core-liquid" type="checkbox"> Core is a conducting liquid</label>
+                    <label><input id="core-convection" type="checkbox"> Core is convecting</label>
+                  </div>
+                </fieldset>
                 <div class="field-pair">
                   <label class="field">Spin period (hours)<input id="spin-hours" type="number" min="0" step="any" inputmode="decimal" value="0" required></label>
                   <label class="field">Spin direction
@@ -147,6 +169,21 @@
                   </label>
                 </div>
                 <p class="field-note">Use 0 hours for a body with no spin.</p>
+                <details id="magnetic-fields" class="magnetic-fields">
+                  <summary>Magnetic field</summary>
+                  <div class="magnetic-inputs">
+                    <label class="field">Field model
+                      <select id="field-mode">
+                        <option value="unspecified">Unspecified</option>
+                        <option value="dipole">Illustrative dipole</option>
+                      </select>
+                    </label>
+                    <label id="dipole-input" class="field" hidden>Surface equator strength (µT)
+                      <input id="field-strength" type="number" step="any" inputmode="decimal" disabled>
+                    </label>
+                    <p class="field-note">Set the surface field strength directly to visualize a dipole.</p>
+                  </div>
+                </details>
               </div>
               <label class="field">Orbit around<select id="orbit-parent"></select></label>
               <div class="field-pair">
@@ -171,10 +208,31 @@
               <div id="radius-stat" class="stat"><dt>Body radius</dt><dd id="selected-radius"></dd></div>
               <div id="density-stat" class="stat"><dt id="selected-density-label">Mean density</dt><dd id="selected-density"></dd></div>
               <div id="spin-stat" class="stat"><dt>Spin</dt><dd id="selected-spin"></dd></div>
+              <div id="field-stat" class="stat"><dt>Surface field (equator)</dt><dd id="selected-field"></dd></div>
             </dl>
             <dl id="selected-recipe" class="body-recipe" hidden>
               <div class="stat"><dt>Composition by mass</dt><dd id="selected-ingredients"></dd></div>
             </dl>
+            <section id="interior-panel" class="interior-panel" aria-labelledby="interior-heading" hidden>
+              <h4 id="interior-heading">Interior &amp; field</h4>
+              <figure class="interior-figure">
+                <canvas id="interior-canvas" width="320" height="160" aria-hidden="true"></canvas>
+                <figcaption class="interior-key">
+                  <span id="mantle-key"><i class="mantle-key"></i>Mantle</span>
+                  <span id="core-key"><i class="core-key"></i>Core</span>
+                  <span id="dipole-key"><i class="dipole-key"></i>Dipole field lines</span>
+                </figcaption>
+              </figure>
+              <dl id="layer-stats" class="stats-grid">
+                <div class="stat"><dt>Core</dt><dd id="selected-core"></dd></div>
+                <div class="stat"><dt>Mantle</dt><dd id="selected-mantle"></dd></div>
+                <div class="stat"><dt>Core radius</dt><dd id="selected-core-radius"></dd></div>
+              </dl>
+              <dl id="dipole-stats" class="stats-grid">
+                <div class="stat"><dt>At 2 body radii from center (equator)</dt><dd id="selected-field-two"></dd></div>
+              </dl>
+              <p id="dynamo-status" class="field-note"></p>
+            </section>
             <p class="coordinates" id="selected-position"></p>
             <button id="remove-body" type="button" class="button remove" hidden>Remove body</button>
             <dl class="diagnostic"><dt title="Percent change in total energy from the initial frame, after accounting for impacts">Energy drift</dt><dd id="energy-drift"></dd></dl>
