@@ -1,8 +1,10 @@
 type noise_model = Independent | Correlated
+type coverage_target = Depth | Midpoint
 
 type setup = private
   { noise_ppm : int; visits : int; seed : int; timing_offset : int option
-  ; noise_model : noise_model; fit_noise_model : noise_model option }
+  ; noise_model : noise_model; fit_noise_model : noise_model option
+  ; coverage_target : coverage_target }
 
 val default : setup
 val make : noise_ppm:int -> visits:int -> seed:int -> timing_offset:int option -> setup option
@@ -13,6 +15,9 @@ val correlation : noise_model -> float
 val with_noise_model : noise_model -> setup -> setup
 val with_fit_noise_model : noise_model option -> setup -> setup
 val assumed_noise_model : setup -> noise_model
+val coverage_target_key : coverage_target -> string
+val coverage_target_of_key : string -> coverage_target
+val with_coverage_target : coverage_target -> setup -> setup
 val next_sample : setup -> setup
 
 type timing_range = { first_offset : int; last_offset : int }
@@ -58,15 +63,20 @@ type result =
     to the simulated model. *)
 val observe : setup -> flux:float array -> result
 
-type coverage_summary = { covered : int; rmse_ppm : float; reported_error_ppm : float }
+type coverage_errors =
+  | Depth_errors of { rmse_ppm : float; reported_error_ppm : float }
+  | Midpoint_errors of { rmse_samples : float option; estimates : int; edge_intervals : int }
+
+type coverage_summary = { covered : int; errors : coverage_errors }
 type coverage_result = { trials : int; matching : coverage_summary; selected : coverage_summary }
 type coverage_run
 
-(** Prepare a repeat experiment with fixed transit shape and timing. Each trial
-    uses a new synthetic stack shared by both fits. Returns [None] for zero noise
-    or a shape with no identifiable depth. *)
+(** Prepare a repeat experiment. Each trial uses a new synthetic stack shared
+    by both fits. Depth coverage fixes timing, and midpoint coverage searches
+    the shift grid. Returns [None] for zero noise or an unidentifiable depth. *)
 val start_coverage : setup -> flux:float array -> coverage_run option
 
-(** Advance the same seeded stream and report cumulative coverage of the intervals
-    given by fitted depth plus or minus one standard error. *)
+(** Advance the same seeded stream and report cumulative coverage. Depth uses
+    one reported standard error, and timing uses the profiled ranges. Midpoint
+    RMSE uses trials with a fitted midpoint. All trials count toward coverage. *)
 val advance_coverage : coverage_run -> count:int -> coverage_result

@@ -372,7 +372,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .transit-coverage { padding: 0.95rem; border-top: 1px solid var(--border); }
 .transit-coverage h3 { margin-bottom: 0.5rem; font-size: 1rem; }
 .transit-coverage p, .transit-coverage-action output { color: var(--muted); font-size: 0.875rem; }
-.transit-coverage-action { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem 0.8rem; margin-top: 0.75rem; }
+.transit-coverage-action { display: flex; flex-wrap: wrap; align-items: end; gap: 0.55rem 0.8rem; margin-top: 0.75rem; }
+.transit-coverage-action .field { flex: 1 1 10rem; min-width: 0; max-width: 12rem; }
 .transit-coverage-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.7rem; margin-top: 0.85rem; }
 .transit-coverage-card { min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.6rem; background: #0d1620; }
 .transit-coverage-card h4 { margin: 0 0 0.35rem; font-size: 0.875rem; }

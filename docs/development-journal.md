@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Midpoint interval coverage
+
+In `v1.29.0`, the repeated experiment can check transit midpoint bands. Each trial uses the same seeded stack for the matching and selected fits. The shape is supplied, and both fits search the existing 90-second grid from −60 to +60 minutes.
+
+The run checks the simulated midpoint against every surviving band. A trial without an estimate counts as uncovered. Midpoint RMSE uses the fitted midpoints, and the search-limit count includes every trial where at least one band touches an endpoint. Both coverage modes use short browser batches and the share link preserves the selected mode. [Algeri et al. on the interpretation of profiled likelihoods](https://arxiv.org/abs/1911.10237)
+
+For the saved 16-visit stack, the matching fit covered the midpoint in 78 of 128 trials (60.9%) and the independent fit covered it in 30 (23.4%). Their midpoint RMSEs were 10.5 and 12.9 minutes. With one visit, the independent fit gave 127 estimates, and 41 trials reached the search limit. Native tests checked membership and flags against the live fitter for early and late transits. Edge verified mode switches, cancellations, layout, and reproducibility over HTTP and from a local file.
+
 ## 2026-11-30 Depth interval coverage
 
 In `v1.28.0`, **Depth interval coverage** repeats a photometry setup 128 times. It reports the proportion of fitted depth intervals containing the true depth, the depth RMSE, and the reported standard error for each noise assumption.

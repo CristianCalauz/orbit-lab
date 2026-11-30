@@ -592,24 +592,69 @@ let test_depth_coverage () =
   require (partial.trials = 17 && final.trials = 128
            && final = Photometry.advance_coverage (start experiment) ~count:128)
     "split batches must reproduce the same seeded coverage run";
+  let errors (summary : Photometry.coverage_summary) =
+    match summary.errors with
+    | Depth_errors { rmse_ppm; reported_error_ppm } -> rmse_ppm, reported_error_ppm
+    | Midpoint_errors _ -> failwith "expected depth coverage errors"
+  in
+  let matched_rmse, matched_se = errors final.matching
+  and selected_rmse, selected_se = errors final.selected in
   require (final.matching.covered >= 68 && final.matching.covered <= 108
            && final.selected.covered < final.matching.covered
-           && final.selected.reported_error_ppm < final.selected.rmse_ppm
-           && final.matching.rmse_ppm /. final.matching.reported_error_ppm > 0.7
-           && final.matching.rmse_ppm /. final.matching.reported_error_ppm < 1.3)
+           && selected_se < selected_rmse
+           && matched_rmse /. matched_se > 0.7 && matched_rmse /. matched_se < 1.3)
     "matched covariance should give calibrated uncertainty and the independent fit should under-cover";
   let match_simulation = Photometry.with_fit_noise_model None experiment in
   let matching = Photometry.advance_coverage (start match_simulation) ~count:128 in
   require (matching.matching = matching.selected && matching.matching = final.matching)
     "changing the selected fit must preserve the matched results on the shared stacks";
   let one = Photometry.advance_coverage (start (config ~noise_ppm:3000 ~visits:1)) ~count:128 in
-  require (near 1e-7 one.matching.reported_error_ppm (4. *. final.matching.reported_error_ppm)
-           && near 1e-7 one.matching.rmse_ppm (4. *. final.matching.rmse_ppm)
+  let one_rmse, one_se = errors one.matching in
+  require (near 1e-7 one_se (4. *. matched_se) && near 1e-7 one_rmse (4. *. matched_rmse)
            && one.matching.covered = final.matching.covered && one.selected.covered = final.selected.covered)
     "independent visits should scale Gaussian stack noise without changing the standardized errors";
   require (Photometry.start_coverage (config ~noise_ppm:0 ~visits:16) ~flux:ideal = None
            && Photometry.start_coverage experiment ~flux:(flux Eight) = None)
     "coverage should require nonzero noise and a transit shape with depth information"
+
+let test_timing_coverage () =
+  let orbit = Transit.trajectory () in
+  let observation = Transit.observe orbit { Transit.default with tilt = Five_half; brightness = Limb_darkening } in
+  let flux = Array.map (fun (sample : Transit.reading) -> sample.flux) observation.samples in
+  let config offset =
+    Option.get (Photometry.make ~noise_ppm:3000 ~visits:1 ~seed:1 ~timing_offset:(Some offset))
+    |> Photometry.with_noise_model Correlated
+    |> Photometry.with_fit_noise_model (Some Independent)
+    |> Photometry.with_coverage_target Midpoint
+  in
+  let start setup = Option.get (Photometry.start_coverage setup ~flux) in
+  List.iter (fun offset ->
+    let setup = config offset in
+    let selected = Photometry.observe setup ~flux in
+    let matching = Photometry.observe (Photometry.with_fit_noise_model None setup) ~flux in
+    let report = Photometry.advance_coverage (start setup) ~count:1 in
+    let check (summary : Photometry.coverage_summary) (result : Photometry.result) =
+      let timing = (Option.get result.depths).first_depth.timing in
+      let hits, estimates, edge_intervals, rmse_samples =
+        match timing with
+        | None -> 0, 0, 0, None
+        | Some fit ->
+          let inside = List.exists (fun (range : Photometry.timing_range) ->
+            range.first_offset <= offset && offset <= range.last_offset) fit.ranges in
+          Bool.to_int inside, 1, Bool.to_int fit.reaches_limit,
+          Some (float_of_int (abs (fit.midpoint_offset - offset)))
+      in
+      require (summary.covered = hits
+               && summary.errors = Midpoint_errors { rmse_samples; estimates; edge_intervals })
+        "the first one-visit trial should count the actual saved timing bands and their edge flags"
+    in
+    check report.matching matching;
+    check report.selected selected) [ -20; 20 ];
+  let setup = config 20 in
+  let run = start setup in
+  ignore (Photometry.advance_coverage run ~count:3);
+  require (Photometry.advance_coverage run ~count:5 = Photometry.advance_coverage (start setup) ~count:8)
+    "timing batches should preserve the seeded paired result"
 
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
@@ -655,6 +700,10 @@ let test_query () =
     [ Photometry.Independent; Correlated ];
   require (Transit.from_query (Transit.query correlated ^ "&fitNoise=unknown") = Some correlated)
     "unrecognized fit assumptions should match the simulated noise";
+  let timing = { correlated with photometry = Some (Photometry.with_coverage_target Midpoint config) } in
+  require (Transit.from_query (Transit.query timing) = Some timing
+           && Transit.from_query (Transit.query correlated ^ "&coverage=unknown") = Some correlated)
+    "shared timing coverage should restore its target while legacy links keep depth coverage";
   List.iter (fun fields ->
     require (Transit.from_query ("?transit=light-curve-v1&" ^ fields) = Some Transit.default)
       "partial and invalid photometry settings should leave the panel closed")
@@ -692,4 +741,5 @@ let () =
   test_fit_noise_assumption ();
   test_photometry_csv ();
   test_depth_coverage ();
+  test_timing_coverage ();
   test_query ()

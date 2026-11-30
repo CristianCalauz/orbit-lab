@@ -20,7 +20,7 @@ Open **Photometry and noise** to compare one simulated visit with the average of
 
 Use **Download CSV** at the bottom of the photometry panel to export the full 481-sample window with measurements, fitted values, and residuals.
 
-Under **Depth interval coverage**, choose **Run 128 trials** to compare how often the selected fit and the matching fit cover the known transit depth. Each shared setup reproduces the same trials when rerun.
+Under **Interval coverage**, choose **Transit depth** or **Transit midpoint**, then run 128 trials. A shared setup preserves the selected quantity and reproduces the same trials when rerun.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
@@ -157,6 +157,8 @@ The photometry CSV records frames and times in seconds from nominal conjunction.
 Each row also records the noise models, input noise level, visit count, seed, and simulated and fitted midpoint offsets. Append `setup_query` to the Orbit Lab URL to reopen the experiment at the exported playhead. The browser creates the file from the current measurements. [RFC 4180 CSV format](https://www.rfc-editor.org/rfc/rfc4180)
 
 **Depth interval coverage** holds the transit shape and time fixed. Each seeded trial draws a fresh Gaussian stack with marginal noise `σ / √N` and the simulated model’s temporal correlation. This is the distribution of the mean of `N` independent visits. Both models fit the same stack, and an interval counts when depth ± one reported standard error contains the known depth. The panel also reports the root-mean-square error of the estimated depths. The reference rate is 68.3% for a correctly specified Gaussian fit with fixed shape and timing. A run of 128 trials has about four percentage points of sampling standard error near that reference rate. [Morris, White and Crowther on coverage in simulation studies](https://pmc.ncbi.nlm.nih.gov/articles/PMC6492164/)
+
+**Transit midpoint** coverage reuses the same seeded stacks and fixes the shape. Each fit searches the existing 90-second grid from −60 to +60 minutes. A trial covers the simulated midpoint when any of its `Δχ² ≤ 1` bands includes that time. All trials count toward coverage, and midpoint RMSE uses trials with an estimate. The search-limit count records trials with at least one band touching an endpoint. The dashed line is the nominal 68.3% reference for a regular one-parameter profile. The sampled, bounded likelihood can give different coverage. [Algeri et al. on profile likelihoods and their regularity conditions](https://arxiv.org/abs/1911.10237)
 
 ## Sandbox setup files
 
@@ -372,6 +374,10 @@ Refit the same observations with a different noise assumption. Compare the resid
 
 Download all 481 samples with their settings, fitted fluxes, and raw and transformed residuals. Verify that the CSV reproduces the displayed lag-1 correlation and that its embedded query recreates the same file.
 
-### v1.28 · Depth interval coverage (current)
+### v1.28 · Depth interval coverage
 
 Run paired simulations to measure how often each fit’s interval covers the true transit depth. Compare empirical depth errors with reported standard errors. Verify seeded reproducibility, responsive batch execution, and invalidation when the photometry settings change.
+
+### v1.29 · Midpoint interval coverage (current)
+
+Fit the midpoint on the existing time grid in every paired trial. Compare band coverage, error among fitted midpoints, and the frequency of bands reaching the search limit. Verify that sharing restores the chosen coverage quantity.

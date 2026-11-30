@@ -1,13 +1,15 @@
 type noise_model = Independent | Correlated
+type coverage_target = Depth | Midpoint
 
 type setup =
   { noise_ppm : int; visits : int; seed : int; timing_offset : int option
-  ; noise_model : noise_model; fit_noise_model : noise_model option }
+  ; noise_model : noise_model; fit_noise_model : noise_model option
+  ; coverage_target : coverage_target }
 
 let max_seed = 999_999
 let default =
   { noise_ppm = 3000; visits = 16; seed = 1; timing_offset = None
-  ; noise_model = Independent; fit_noise_model = None }
+  ; noise_model = Independent; fit_noise_model = None; coverage_target = Depth }
 let timing_limit = 40
 
 let noise_model_key = function Independent -> "independent" | Correlated -> "correlated"
@@ -18,6 +20,9 @@ let correlation = function Independent -> 0. | Correlated -> 0.9
 let with_noise_model noise_model setup = { setup with noise_model }
 let with_fit_noise_model fit_noise_model setup = { setup with fit_noise_model }
 let assumed_noise_model setup = Option.value setup.fit_noise_model ~default:setup.noise_model
+let coverage_target_key = function Depth -> "depth" | Midpoint -> "timing"
+let coverage_target_of_key = function "timing" -> Midpoint | _ -> Depth
+let with_coverage_target coverage_target setup = { setup with coverage_target }
 
 let timing_offset_of_key = function
   | "-20" -> Some (-20) | "0" -> Some 0 | "20" -> Some 20 | _ -> None
@@ -233,15 +238,22 @@ let observe setup ~flux =
   { reference_flux; first; average; first_rms_ppm = rms_ppm first; average_rms_ppm = rms_ppm average
   ; expected_rms_ppm; depths }
 
-type coverage_summary = { covered : int; rmse_ppm : float; reported_error_ppm : float }
+type coverage_errors =
+  | Depth_errors of { rmse_ppm : float; reported_error_ppm : float }
+  | Midpoint_errors of { rmse_samples : float option; estimates : int; edge_intervals : int }
+
+type coverage_summary = { covered : int; errors : coverage_errors }
 type coverage_result = { trials : int; matching : coverage_summary; selected : coverage_summary }
 
 type coverage_tally =
-  { mutable hits : int; mutable squared_error : float; standard_error_ppm : float }
+  { mutable hits : int; mutable squared_error : float; standard_error_ppm : float
+  ; mutable estimates : int; mutable edge_intervals : int }
 
 type coverage_run =
   { sample : unit -> depth_fit * depth_fit
+  ; target : coverage_target
   ; truth_ppm : float
+  ; truth_offset : int
   ; matching_tally : coverage_tally
   ; selected_tally : coverage_tally
   ; mutable completed : int
@@ -251,8 +263,10 @@ let start_coverage setup ~flux =
   if setup.noise_ppm = 0 then None
   else
     let ideal = shifted_flux setup flux in
+    let search_timing = setup.coverage_target = Midpoint in
+    let template = if search_timing then flux else ideal in
     let rho = correlation setup.noise_model and fit_rho = correlation (assumed_noise_model setup) in
-    let prepare rho = prepare_depth_fit ~ideal ~search_timing:false ~rho in
+    let prepare rho = prepare_depth_fit ~ideal:template ~search_timing ~rho in
     let matching = prepare rho in
     let selected = if fit_rho = rho then matching else prepare fit_rho in
     match matching, selected with
@@ -267,17 +281,33 @@ let start_coverage setup ~flux =
         let matched = matching samples sigma_ppm in
         matched, (if fit_rho = rho then matched else selected samples sigma_ppm)
       in
-      let tally (fit : depth_fit) = { hits = 0; squared_error = 0.; standard_error_ppm = fit.standard_error_ppm } in
-      Some { sample; truth_ppm = 1e6 *. maximum_depth ideal
-           ; matching_tally = tally (matching ideal sigma_ppm); selected_tally = tally (selected ideal sigma_ppm)
+      let tally fit =
+        let standard_error_ppm = if search_timing then 0. else (fit ideal sigma_ppm : depth_fit).standard_error_ppm in
+        { hits = 0; squared_error = 0.; standard_error_ppm; estimates = 0; edge_intervals = 0 }
+      in
+      Some { sample; target = setup.coverage_target; truth_ppm = 1e6 *. maximum_depth ideal
+           ; truth_offset = Option.value setup.timing_offset ~default:0
+           ; matching_tally = tally matching; selected_tally = tally selected
            ; completed = 0 }
     | _ -> None
 
 let advance_coverage run ~count =
   let add tally (fit : depth_fit) =
-    let error = fit.depth_ppm -. run.truth_ppm in
-    if abs_float error <= fit.standard_error_ppm then tally.hits <- tally.hits + 1;
-    tally.squared_error <- tally.squared_error +. error *. error
+    let record ~covered ~edge error =
+      if covered then tally.hits <- tally.hits + 1;
+      if edge then tally.edge_intervals <- tally.edge_intervals + 1;
+      tally.estimates <- tally.estimates + 1;
+      tally.squared_error <- tally.squared_error +. error *. error
+    in
+    match run.target with
+    | Depth ->
+      let error = fit.depth_ppm -. run.truth_ppm in
+      record ~covered:(abs_float error <= fit.standard_error_ppm) ~edge:false error
+    | Midpoint ->
+      Option.iter (fun timing ->
+        let covered = List.exists (fun range ->
+          range.first_offset <= run.truth_offset && run.truth_offset <= range.last_offset) timing.ranges in
+        record ~covered ~edge:timing.reaches_limit (float_of_int (timing.midpoint_offset - run.truth_offset))) fit.timing
   in
   for _ = 1 to count do
     let matching, selected = run.sample () in
@@ -286,8 +316,12 @@ let advance_coverage run ~count =
     run.completed <- run.completed + 1
   done;
   let summarize tally =
-    { covered = tally.hits
-    ; rmse_ppm = sqrt (tally.squared_error /. float_of_int (max 1 run.completed))
-    ; reported_error_ppm = tally.standard_error_ppm }
+    let rmse = sqrt (tally.squared_error /. float_of_int (max 1 tally.estimates)) in
+    let errors = match run.target with
+      | Depth -> Depth_errors { rmse_ppm = rmse; reported_error_ppm = tally.standard_error_ppm }
+      | Midpoint -> Midpoint_errors { rmse_samples = (if tally.estimates = 0 then None else Some rmse)
+                                  ; estimates = tally.estimates; edge_intervals = tally.edge_intervals }
+    in
+    { covered = tally.hits; errors }
   in
   { trials = run.completed; matching = summarize run.matching_tally; selected = summarize run.selected_tally }

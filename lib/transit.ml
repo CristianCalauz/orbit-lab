@@ -73,6 +73,10 @@ let query setup =
         | None -> base
         | Some model -> base ^ "&fitNoise=" ^ Photometry.noise_model_key model
       in
+      let base = match photo.coverage_target with
+        | Photometry.Depth -> base
+        | target -> base ^ "&coverage=" ^ Photometry.coverage_target_key target
+      in
       (match photo.timing_offset with Some offset -> base ^ "&offset=" ^ string_of_int offset | None -> base)
     | None -> base
   in
@@ -89,8 +93,11 @@ let from_query search =
         let timing_offset = read "offset" Photometry.timing_offset_of_key in
         let noise_model = Option.value (read "noiseModel" Photometry.noise_model_of_key) ~default:Photometry.Independent in
         let fit_noise_model = read "fitNoise" Photometry.noise_model_of_key in
+        let coverage_target = Photometry.coverage_target_of_key
+          (Option.value (List.assoc_opt "coverage" fields) ~default:"depth") in
         Option.map (fun config ->
-          config |> Photometry.with_noise_model noise_model |> Photometry.with_fit_noise_model fit_noise_model)
+          config |> Photometry.with_noise_model noise_model |> Photometry.with_fit_noise_model fit_noise_model
+            |> Photometry.with_coverage_target coverage_target)
           (Photometry.make ~noise_ppm ~visits ~seed ~timing_offset)
       | _ -> None
     in

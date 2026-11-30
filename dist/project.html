@@ -51,12 +51,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?transit=light-curve-v1&amp;radius=1&amp;tilt=5.5&amp;brightness=limb&amp;noise=3000&amp;visits=16&amp;seed=1&amp;noiseModel=correlated&amp;fitNoise=independent&amp;offset=20&amp;frame=225">
-            <img src="assets/transit-lab.webp" width="890" height="308" loading="lazy"
-              alt="Across 128 trials, the correlated fit covers the true depth 66.4 percent of the time and the independent fit covers it 17.2 percent.">
+          <a class="panel project-experiment project-feature" href="index.html?transit=light-curve-v1&amp;radius=1&amp;tilt=5.5&amp;brightness=limb&amp;noise=3000&amp;visits=16&amp;seed=1&amp;noiseModel=correlated&amp;fitNoise=independent&amp;coverage=timing&amp;offset=20&amp;frame=225">
+            <img src="assets/transit-lab.webp" width="890" height="355" loading="lazy"
+              alt="Across 128 trials, the correlated fit covers the simulated midpoint 60.9 percent of the time and the independent fit covers it 23.4 percent.">
             <div>
-              <h3>Check whether a transit fit’s uncertainty holds up</h3>
-              <p>Repeat the same transit experiment 128 times and compare how often two fits’ uncertainty intervals contain the known depth.</p>
+              <h3>Check transit timing uncertainty</h3>
+              <p>Run 128 paired trials to see how often each timing band contains the simulated midpoint and how often it reaches the search limit.</p>
               <span class="experiment-action">Open Transit lab</span>
             </div>
           </a>

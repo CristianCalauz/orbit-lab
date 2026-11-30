@@ -111,15 +111,17 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
           Photometry.timing_offset_of_key (get_select offset)
         else None in
       let fit_noise_model = Photometry.noise_model_of_key (get_select fit_model) in
+      let coverage_target = Photometry.coverage_target_of_key (get_select Transit_coverage.target_id) in
       Option.iter (fun config ->
         options := config |> Photometry.with_noise_model noise_model
-          |> Photometry.with_fit_noise_model fit_noise_model;
+          |> Photometry.with_fit_noise_model fit_noise_model |> Photometry.with_coverage_target coverage_target;
         publish ()) (Photometry.make ~noise_ppm ~visits ~seed:(!options).seed ~timing_offset)
     | _ -> ()
   in
   set_select noise (string_of_int (!options).noise_ppm);
   set_select model (Photometry.noise_model_key (!options).noise_model);
   set_select fit_model (Option.fold ~none:"match" ~some:Photometry.noise_model_key (!options).fit_noise_model);
+  set_select Transit_coverage.target_id (Photometry.coverage_target_key (!options).coverage_target);
   set_select visits (string_of_int (!options).visits);
   set_checked timing (Option.is_some (!options).timing_offset);
   Option.iter (fun frames -> set_select offset (string_of_int frames)) (!options).timing_offset;
@@ -130,7 +132,7 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
       active := opened;
       publish ()));
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> select_options ()))
-    [ noise; model; visits; fit_model; timing; offset ];
+    [ noise; model; visits; fit_model; timing; offset; Transit_coverage.target_id ];
   click "transit-photometry-new" (fun () ->
     options := Photometry.next_sample !options;
     publish ());

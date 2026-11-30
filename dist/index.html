@@ -902,9 +902,15 @@
                 <a id="transit-photometry-download" hidden download></a>
               </div>
               <section id="transit-coverage" class="transit-coverage" aria-labelledby="transit-coverage-title">
-                <h3 id="transit-coverage-title">Depth interval coverage</h3>
-                <p>Count how often fitted depth ± one standard error includes the true depth. Each seeded trial uses the same stack for both fits, with the transit shape and timing supplied.</p>
+                <h3 id="transit-coverage-title">Interval coverage</h3>
+                <p id="transit-coverage-intro">Count how often fitted depth ± one standard error includes the true depth. Both fits use the same seeded stack, with shape and timing supplied.</p>
                 <div class="transit-coverage-action">
+                  <label class="field">Measure coverage for
+                    <select id="transit-coverage-target">
+                      <option value="depth" selected>Transit depth</option>
+                      <option value="timing">Transit midpoint</option>
+                    </select>
+                  </label>
                   <button id="transit-coverage-run" class="button small" type="button" disabled>Run 128 trials</button>
                   <output id="transit-coverage-status"></output>
                 </div>
@@ -923,7 +929,7 @@
                       <p id="transit-coverage-selected-error"></p>
                     </div>
                   </div>
-                  <p class="transit-coverage-note">The dashed line marks 68.3% nominal coverage. Rates vary with the seed.</p>
+                  <p id="transit-coverage-note" class="transit-coverage-note"></p>
                 </div>
               </section>
             </details>
