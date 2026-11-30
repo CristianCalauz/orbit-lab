@@ -62,5 +62,6 @@ val next_frame : run -> unit
 val take_impacts : run -> impact list
 val take_maneuvers : run -> maneuver_event list
 val write_frame : run -> (int -> float -> unit) -> unit
-val trajectory : ?collision:collision_rule -> ?maneuvers:maneuver list -> duration:float -> intervals:int -> max_step:float -> body array -> sample array
+(** An optional last frame stops sampling early on the original time grid. *)
+val trajectory : ?collision:collision_rule -> ?maneuvers:maneuver list -> ?last_frame:int -> duration:float -> intervals:int -> max_step:float -> body array -> sample array
 val overlap : body array -> (body * body) option

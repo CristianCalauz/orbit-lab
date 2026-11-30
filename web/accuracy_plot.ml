@@ -26,9 +26,13 @@ let distance_tick value =
   else if value >= 1000. then Printf.sprintf "%.3gk" (value /. 1000.)
   else Printf.sprintf "%.0f" value
 
+let last_frame (result : Accuracy.result) = function
+  | Some (returned : Accuracy.retrace) -> Array.length returned.coarse_return.samples - 1
+  | None -> Array.length result.reference - 1
+
 let orbit (result : Accuracy.result) ~retrace ~frame =
   Plot.draw_on "accuracy-orbit" (fun ctx width height ->
-    let last = Array.length result.reference - 1 in
+    let last = last_frame result retrace in
     let coarse_position, fine_position, reference_frame = match retrace with
       | None ->
         (fun index -> result.coarse.readings.(index).position),
@@ -67,7 +71,7 @@ let orbit (result : Accuracy.result) ~retrace ~frame =
 
 let error_chart (result : Accuracy.result) ~metric ~retrace ~frame =
   Plot.draw_on "accuracy-error" (fun ctx width height ->
-    let last = Array.length result.reference - 1 in
+    let last = last_frame result retrace in
     let coarse, fine, peak, signed, left, tick = match retrace with
       | Some (retrace : Accuracy.retrace) ->
         let sample (run : Accuracy.return_run) index = run.samples.(index).position_error in
@@ -107,7 +111,7 @@ let error_chart (result : Accuracy.result) ~metric ~retrace ~frame =
       label (sign ^ tick (abs_float error)) (left -. 8.) (py +. 4.))
       (if signed then [ floor; 0.; ceiling ] else [ 0.; ceiling *. 0.5; ceiling ]);
     ctx##.textAlign := Js.string "center";
-    let sections = if last = Accuracy.intervals_per_orbit then 2 else 4 in
+    let sections = min last (if last <= Accuracy.intervals_per_orbit then 2 else 4) in
     List.iter (fun index ->
       let px = x index in
       Plot.line ctx px top px bottom;

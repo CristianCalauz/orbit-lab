@@ -10,13 +10,16 @@ type error_metric =
   | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; axis : convergence_axis; objective : objective; round_trip : bool
+  ; axis : convergence_axis; objective : objective; round_trip : bool; turnaround : int option
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
 let orbits = function One_orbit -> 1 | Four_orbits -> 4 | Eight_orbits -> 8
 let horizon_of_key = function "1" -> Some One_orbit | "4" -> Some Four_orbits | "8" -> Some Eight_orbits | _ -> None
 let intervals horizon = intervals_per_orbit * orbits horizon
+let turnaround_frame (setup : setup) =
+  let last = intervals setup.horizon in
+  match setup.turnaround with Some frame when frame > 0 -> min frame last | _ -> last
 let star_mass = 1.
 let planet_mass = 3e-6
 let reference_semimajor_axis = 1.
@@ -26,7 +29,7 @@ let time frame = period *. float_of_int frame /. float_of_int intervals_per_orbi
 let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
-  ; axis = Steps_per_orbit; objective = Position_error; round_trip = false
+  ; axis = Steps_per_orbit; objective = Position_error; round_trip = false; turnaround = None
   ; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
@@ -50,9 +53,13 @@ let solver_key = function Leapfrog -> "leapfrog" | Rk4 -> "rk4"
 let solver_of_key = function "rk4" -> Rk4 | _ -> Leapfrog
 let solver_order = function Leapfrog -> 2 | Rk4 -> 4
 
-let force_evaluations solver horizon steps =
-  let substeps = orbits horizon * steps in
+let count_evaluations solver substeps =
   match solver with Leapfrog -> 1 + substeps | Rk4 -> 4 * substeps
+
+let force_evaluations solver horizon steps = count_evaluations solver (orbits horizon * steps)
+
+let force_evaluations_through_frame solver frame steps =
+  count_evaluations solver (frame * (steps / intervals_per_orbit))
 
 let eccentricity = function Circle -> 0. | Mild_ellipse -> 0.3 | Eccentric -> 0.6 | High_eccentricity -> 0.8
 let shape_key = function Circle -> "0" | Mild_ellipse -> "0.3" | Eccentric -> "0.6" | High_eccentricity -> "0.8"
@@ -97,6 +104,10 @@ let query setup =
     | (Radial | Transverse) as metric -> base ^ "&component=" ^ metric_key metric
     | (Semimajor_axis | Eccentricity) as metric -> base ^ "&element=" ^ metric_key metric
     | (Energy_change | Angular_momentum_change) as metric -> base ^ "&diagnostic=" ^ metric_key metric in
+  let base =
+    let turnaround = turnaround_frame setup in
+    if setup.round_trip && turnaround < intervals setup.horizon then Printf.sprintf "%s&turnaround=%d" base turnaround
+    else base in
   let base = match setup.budget_km with
     | Some budget when valid_budget budget -> base ^ "&budgetKm=" ^ budget_key budget
     | _ -> base in
@@ -113,12 +124,15 @@ let from_query search =
   else
     let read key parse = Option.bind (List.assoc_opt key fields) parse in
     let horizon = Option.value (read "orbits" horizon_of_key) ~default:default.horizon in
-    let frame = read "frame" (fun value ->
+    let read_frame key first last = read key (fun value ->
       match int_of_string_opt value with
-      | Some index when index >= 0 && index <= intervals horizon && string_of_int index = value -> Some index
+      | Some index when index >= first && index <= last && string_of_int index = value -> Some index
       | _ -> None) in
     let diagnostic = List.assoc_opt "diagnostic" fields in
     let round_trip = diagnostic = Some "round-trip" in
+    let last = intervals horizon in
+    let turnaround = if round_trip then read_frame "turnaround" 1 (last - 1) else None in
+    let frame = read_frame "frame" 0 (Option.value turnaround ~default:last) in
     let metric =
       match diagnostic, List.assoc_opt "element" fields, List.assoc_opt "component" fields with
       | Some "round-trip", _, _ -> Distance
@@ -137,6 +151,7 @@ let from_query search =
          ; objective = Option.fold ~none:default.objective ~some:objective_of_key (List.assoc_opt "objective" fields)
          ; metric
          ; round_trip
+         ; turnaround
          ; budget_km = read "budgetKm" budget_of_key
          ; force_budget = read "budgetForce" force_budget_of_key
          ; frame }
@@ -152,7 +167,7 @@ type run =
   ; energy_peak_frame : int; angular_momentum_peak_frame : int; peak_energy_drift : float }
 type result = { reference : vector array; coarse : run; fine : run }
 type convergence_sample = { steps : int; peak_error : float; objective_peak : float; observed_order : float option }
-type sweep = { reference_orbit : vector array; runs : run array; solver : solver; horizon : horizon }
+type sweep = { reference_orbit : vector array; runs : run array; solver : solver; horizon : horizon; shape : shape }
 
 type return_sample = { returned_position : vector; restored_velocity : vector; position_error : float; velocity_error : float }
 type return_run = { samples : return_sample array; return_peak_frame : int }
@@ -257,14 +272,14 @@ let element_errors e ~star planet =
       | _ -> None in
     semimajor_error, Option.map (fun value -> value -. e) orbit.eccentricity
 
-let integrate solver horizon steps initial =
+let integrate ?last_frame solver horizon steps initial =
   let intervals = intervals horizon in
   let duration = period *. float_of_int (orbits horizon) in
   let subdivisions = steps / intervals_per_orbit in
   let max_step = (period /. float_of_int intervals_per_orbit) /. float_of_int subdivisions in
   match solver with
-  | Leapfrog -> trajectory ~duration ~intervals ~max_step initial
-  | Rk4 -> rk4_trajectory ~intervals ~subdivisions ~dt:max_step initial
+  | Leapfrog -> trajectory ?last_frame ~duration ~intervals ~max_step initial
+  | Rk4 -> rk4_trajectory ~intervals:(Option.value last_frame ~default:intervals) ~subdivisions ~dt:max_step initial
 
 let prepare shape horizon =
   let e = eccentricity shape in
@@ -299,36 +314,42 @@ let prepare shape horizon =
   in
   reference, run
 
-let compare setup =
+let compare (setup : setup) =
   let reference, run = prepare setup.shape setup.horizon in
   let count = steps setup.resolution in
   { reference; coarse = run setup.solver count; fine = run setup.solver (2 * count) }
 
-let build_sweep reference_orbit run ~horizon solver =
-  { reference_orbit; runs = Array.map (run solver) step_counts; solver; horizon }
+let build_sweep reference_orbit run ~horizon ~shape solver =
+  { reference_orbit; runs = Array.map (run solver) step_counts; solver; horizon; shape }
 
 let sweep ?(solver = Leapfrog) ?(horizon = One_orbit) shape =
   let reference_orbit, run = prepare shape horizon in
-  build_sweep reference_orbit run ~horizon solver
+  build_sweep reference_orbit run ~horizon ~shape solver
 
 let solver_sweeps ~horizon shape =
   let reference_orbit, run = prepare shape horizon in
-  build_sweep reference_orbit run ~horizon Leapfrog, build_sweep reference_orbit run ~horizon Rk4
+  build_sweep reference_orbit run ~horizon ~shape Leapfrog, build_sweep reference_orbit run ~horizon ~shape Rk4
 
 let comparison sweep resolution =
   let index = resolution_index resolution in
   { reference = sweep.reference_orbit; coarse = sweep.runs.(index); fine = sweep.runs.(index + 1) }
 
-let retrace sweep resolution =
+let retrace ?turnaround sweep resolution =
   let forward = comparison sweep resolution in
+  let last = Array.length forward.reference - 1 in
+  let turnaround = Option.value turnaround ~default:last in
+  if turnaround < 1 || turnaround > last then invalid_arg "Round-trip turnaround outside the forward replay";
+  let initial = initial_bodies (eccentricity sweep.shape) in
   let run steps forward =
-    let last = Array.length forward.readings - 1 in
-    let turnaround = Array.map (fun (body : body) -> { body with velocity = scale (-1.) body.velocity }) forward.final_bodies in
-    let frames = integrate sweep.solver sweep.horizon steps turnaround in
+    let endpoint = if turnaround = last then forward.final_bodies else
+      let prefix = integrate ~last_frame:turnaround sweep.solver sweep.horizon steps initial in
+      prefix.(turnaround).bodies in
+    let reversed = Array.map (fun (body : body) -> { body with velocity = scale (-1.) body.velocity }) endpoint in
+    let frames = integrate ~last_frame:turnaround sweep.solver sweep.horizon steps reversed in
     let samples = Array.mapi (fun frame sample ->
       let returned_position, return_velocity = relative_state sample.bodies.(0) sample.bodies.(1) in
       let restored_velocity = scale (-1.) return_velocity in
-      let matched = forward.readings.(last - frame) in
+      let matched = forward.readings.(turnaround - frame) in
       { returned_position; restored_velocity
       ; position_error = distance returned_position matched.position
       ; velocity_error = distance restored_velocity matched.velocity }) frames in

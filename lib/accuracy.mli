@@ -8,7 +8,7 @@ type error_metric =
   | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; axis : convergence_axis; objective : objective; round_trip : bool
+  ; axis : convergence_axis; objective : objective; round_trip : bool; turnaround : int option
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
@@ -28,6 +28,7 @@ val objective_key : objective -> string
 val objective_of_key : string -> objective
 (** Force evaluations for the collision-free replay, including leapfrog's initial evaluation. *)
 val force_evaluations : solver -> horizon -> int -> int
+val force_evaluations_through_frame : solver -> int -> int -> int
 val metric_key : error_metric -> string
 val metric_of_key : string -> error_metric
 val budget_of_key : string -> float option
@@ -35,6 +36,7 @@ val budget_key : float -> string
 val force_budget_of_key : string -> int64 option
 val intervals_per_orbit : int
 val intervals : horizon -> int
+val turnaround_frame : setup -> int
 val reference_semimajor_axis : float
 val period : float
 val time : int -> float
@@ -90,11 +92,12 @@ type return_sample =
 type return_run = { samples : return_sample array; return_peak_frame : int }
 type retrace = { coarse_return : return_run; fine_return : return_run }
 
-(** Start at each forward endpoint with reversed velocities. Sample the return
+(** Start at the chosen forward frame, or at the endpoint by default, with
+    reversed velocities. Sample the return
     in elapsed return time. Errors compare each state with the corresponding
     forward frame, after restoring the return velocity's direction. Units are
     AU and AU/year. *)
-val retrace : sweep -> resolution -> retrace
+val retrace : ?turnaround:int -> sweep -> resolution -> retrace
 val meters_per_second : float -> float
 
 (** Position error is in AU, and energy drift is a percentage. The observed

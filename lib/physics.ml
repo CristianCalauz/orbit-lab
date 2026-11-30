@@ -487,9 +487,11 @@ let write_frame run write =
     write (offset + 3) s.vy.(i)
   done
 
-let trajectory ?(collision = Merge) ?maneuvers ~duration ~intervals ~max_step initial =
+let trajectory ?(collision = Merge) ?maneuvers ?last_frame ~duration ~intervals ~max_step initial =
+  let last_frame = Option.value last_frame ~default:intervals in
+  if last_frame < 0 || last_frame > intervals then invalid_arg "Trajectory endpoint outside the time grid";
   let run = prepare ~collision ?maneuvers ~duration ~intervals ~max_step initial in
-  Array.init (intervals + 1) (fun index ->
+  Array.init (last_frame + 1) (fun index ->
     if index > 0 then next_frame run;
     { time = duration *. float_of_int index /. float_of_int intervals
     ; bodies = bodies_at run.state

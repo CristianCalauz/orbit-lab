@@ -383,3 +383,43 @@ let () =
            && String.starts_with ~prefix:"return_frame,return_elapsed_days,forward_frame,steps_per_orbit," csv
            && List.length (String.split_on_char '\n' csv) = 2 * (last + 1) + 2)
     "a return export should reproduce both resolution rows at every elapsed frame"
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; round_trip = true; turnaround = Some 173; frame = Some 90 } in
+  let route = "?accuracy=orbit-v1&eccentricity=0.6&steps=120&orbits=4&diagnostic=round-trip&turnaround=173" in
+  require (Accuracy.turnaround_frame setup = 173 && Accuracy.query setup = route ^ "&frame=90"
+           && Accuracy.from_query (Accuracy.query setup) = Some setup
+           && Accuracy.from_query (route ^ "&frame=174") = Some { setup with frame = None }
+           && Accuracy.from_query "?accuracy=orbit-v1&turnaround=30&frame=31"
+              = Some { Accuracy.default with frame = Some 31 }
+           && Accuracy.from_query "?accuracy=orbit-v1&diagnostic=round-trip&turnaround=0&frame=120"
+              = Some { Accuracy.default with round_trip = true; frame = Some 120 })
+    "a custom turnaround should round-trip and bound the return playhead";
+  require (Accuracy.force_evaluations_through_frame Leapfrog 173 240 = 347
+           && Accuracy.force_evaluations_through_frame Rk4 173 240 = 1384)
+    "each shortened pass should count steps on the original grid";
+  List.iter (fun solver ->
+    let sweep = Accuracy.sweep ~solver ~horizon:setup.horizon setup.shape in
+    let forward = Accuracy.comparison sweep setup.resolution in
+    let returned = Accuracy.retrace ~turnaround:173 sweep setup.resolution in
+    let check (run : Accuracy.run) (returned : Accuracy.return_run) =
+      require (Array.length returned.samples = 174 && returned.samples.(0).position_error = 0.
+               && returned.samples.(0).velocity_error = 0.
+               && returned.samples.(0).returned_position = run.readings.(173).position)
+        "an off-period turnaround should match the exact forward state";
+      Array.iteri (fun frame (sample : Accuracy.return_sample) ->
+        let matched = run.readings.(173 - frame) in
+        require (sample.position_error = Physics.distance matched.position sample.returned_position
+                 && sample.velocity_error = Physics.distance matched.velocity sample.restored_velocity)
+          "every shortened return reading should compare with the matching forward sample") returned.samples in
+    check forward.coarse returned.coarse_return;
+    check forward.fine returned.fine_return;
+    require (Accuracy.retrace ~turnaround:120 sweep setup.resolution
+             = Accuracy.retrace (Accuracy.sweep ~solver setup.shape) setup.resolution
+             && Array.length (Accuracy.retrace ~turnaround:1 sweep setup.resolution).coarse_return.samples = 2)
+      "cutting at one orbit should match an independent one-orbit study, and the shortest return should have two states";
+    let csv = Accuracy_csv.render_retrace { setup with solver } forward returned in
+    let lines = String.split_on_char '\n' csv |> Array.of_list in
+    require (Array.length lines = 350 && String.starts_with ~prefix:"0,0,173,120," lines.(1)
+             && String.starts_with ~prefix:"173," lines.(347))
+      "the return export should stop at the chosen turnaround depth") [ Leapfrog; Rk4 ]

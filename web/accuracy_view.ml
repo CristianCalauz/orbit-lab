@@ -56,11 +56,14 @@ let start (setup : Accuracy.setup) =
     match (!selection).solver with Accuracy.Leapfrog -> leapfrog, rk4 | Accuracy.Rk4 -> rk4, leapfrog in
   let result = ref (Accuracy.comparison (fst (study_pair ())) setup.resolution) in
   let retrace_cache = ref None in
+  let forward_last () = Accuracy.intervals (!selection).horizon in
+  let turnaround_frame () = Accuracy.turnaround_frame !selection in
+  let last_frame () = if (!selection).round_trip then turnaround_frame () else forward_last () in
   let return_pass () =
     match !retrace_cache with
     | Some cached -> cached
     | None ->
-      let returned = Accuracy.retrace (fst (study_pair ())) (!selection).resolution in
+      let returned = Accuracy.retrace ~turnaround:(turnaround_frame ()) (fst (study_pair ())) (!selection).resolution in
       retrace_cache := Some returned;
       returned in
   let default_frame = if setup.round_trip then 0 else Accuracy.error_peak_frame setup.metric (!result).coarse in
@@ -70,7 +73,7 @@ let start (setup : Accuracy.setup) =
   let force_id = "accuracy-force-budget" and force_replay_id = "accuracy-force-replay" in
   let replay_choice = ref None in
   let force_choice = ref None in
-  let last_frame () = Accuracy.intervals (!selection).horizon in
+  let turnaround_id = "accuracy-turnaround" in
   let snapshot () = { !selection with frame = Some !frame } in
   let update_error_labels () =
     let metric = (!selection).metric in
@@ -98,7 +101,9 @@ let start (setup : Accuracy.setup) =
     in
     let orbits = Accuracy.orbits (!selection).horizon in
     set "accuracy-error-heading"
-      (if orbits = 1 then title ^ " over one orbit" else Printf.sprintf "%s over %d reference orbits" title orbits);
+      (if returning && last_frame () < forward_last () then
+        Printf.sprintf "%s over %.1f days" title (Accuracy.elapsed_days (last_frame ()))
+      else if orbits = 1 then title ^ " over one orbit" else Printf.sprintf "%s over %d reference orbits" title orbits);
     set "accuracy-error-description" description;
     set "accuracy-current-heading" current;
     set "accuracy-peak-heading" peak;
@@ -120,7 +125,18 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-return-velocity-row" (not returning);
     attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
   in
-  let update_horizon () =
+  let show_turnaround frame =
+    let label = Printf.sprintf "%.1f days" (Accuracy.elapsed_days frame) in
+    set "accuracy-turnaround-time" label;
+    attribute (get turnaround_id) "aria-valuetext" label;
+    attribute (get turnaround_id) "style"
+      (Printf.sprintf "--progress: %.4f%%" (100. *. float_of_int (frame - 1) /. float_of_int (forward_last () - 1)))
+  in
+  let update_timeline () =
+    hide "accuracy-turnaround-control" (not (!selection).round_trip);
+    attribute (get turnaround_id) "max" (string_of_int (forward_last ()));
+    set_input turnaround_id (string_of_int (turnaround_frame ()));
+    show_turnaround (turnaround_frame ());
     attribute (get "accuracy-playhead") "max" (string_of_int (last_frame ()));
     set "accuracy-export-count" (Printf.sprintf "%d data rows" (2 * (last_frame () + 1)));
     update_error_labels ()
@@ -272,7 +288,11 @@ let start (setup : Accuracy.setup) =
     let count = Accuracy.steps (!selection).resolution in
     set "accuracy-coarse-label" (Printf.sprintf "%d steps" count);
     set "accuracy-fine-label" (Printf.sprintf "%d steps" (2 * count));
-    let evaluations steps = Accuracy.force_evaluations (!selection).solver (!selection).horizon steps |> string_of_int in
+    let evaluations steps =
+      let count = if (!selection).round_trip then
+          Accuracy.force_evaluations_through_frame (!selection).solver (last_frame ()) steps
+        else Accuracy.force_evaluations (!selection).solver (!selection).horizon steps in
+      string_of_int count in
     set "accuracy-work-coarse" (evaluations count);
     set "accuracy-work-fine" (evaluations (2 * count));
     let label = Printf.sprintf "%.1f days" (Accuracy.elapsed_days !frame) in
@@ -300,10 +320,13 @@ let start (setup : Accuracy.setup) =
       if shape <> (!selection).shape || horizon <> (!selection).horizon then
         studies := Accuracy.solver_sweeps ~horizon shape;
       let solver = Accuracy.solver_of_key (get_select "accuracy-solver") in
-      selection := { !selection with shape; resolution; horizon; solver };
+      let turnaround = match (!selection).turnaround with
+        | Some frame when frame < Accuracy.intervals horizon -> Some frame
+        | _ -> None in
+      selection := { !selection with shape; resolution; horizon; solver; turnaround };
       result := Accuracy.comparison (fst (study_pair ())) resolution;
       retrace_cache := None;
-      update_horizon ();
+      update_timeline ();
       render_sweep ();
       seek !frame
     | _ -> ()
@@ -319,7 +342,7 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-metric" (if setup.round_trip then "round-trip" else Accuracy.metric_key setup.metric);
   set_select "accuracy-axis" (Accuracy.axis_key setup.axis);
   set_select "accuracy-objective" (Accuracy.objective_key setup.objective);
-  update_horizon ();
+  update_timeline ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
   set_input force_id (Option.fold ~none:"" ~some:Int64.to_string setup.force_budget);
   on (input budget_id) Dom_html.Event.input (fun _ ->
@@ -346,8 +369,18 @@ let start (setup : Accuracy.setup) =
     let round_trip = key = "round-trip" in
     let same_direction = round_trip = (!selection).round_trip in
     selection := { !selection with metric = Accuracy.metric_of_key key; round_trip };
-    update_error_labels ();
-    seek (if same_direction then !frame else last_frame () - !frame));
+    update_timeline ();
+    seek (if same_direction then !frame else turnaround_frame () - !frame));
+  let read_turnaround () = int_of_string_opt (Js.to_string (input turnaround_id)##.value) in
+  on (input turnaround_id) Dom_html.Event.input (fun _ -> Option.iter show_turnaround (read_turnaround ()));
+  on (input turnaround_id) Dom_html.Event.change (fun _ ->
+    Option.iter (fun index ->
+      if (!selection).round_trip && index <> turnaround_frame () then (
+        let turnaround = if index = forward_last () then None else Some index in
+        selection := { !selection with turnaround };
+        retrace_cache := None;
+        update_timeline ();
+        seek !frame)) (read_turnaround ()));
   on (get "accuracy-axis") Dom_html.Event.change (fun _ ->
     selection := { !selection with axis = Accuracy.axis_of_key (get_select "accuracy-axis") };
     render_sweep ();
@@ -378,17 +411,21 @@ let start (setup : Accuracy.setup) =
     let setup = snapshot () in
     let steps = Accuracy.steps setup.resolution in
     let suffix = match setup.solver with Accuracy.Leapfrog -> "" | Accuracy.Rk4 -> "-rk4" in
-    let filename = Printf.sprintf "orbit-lab-%s-e%s-%d-orbits-%d-%d%s.csv"
+    let cut = if setup.round_trip && turnaround_frame () < forward_last () then
+        Printf.sprintf "-turn%d" (turnaround_frame ()) else "" in
+    let filename = Printf.sprintf "orbit-lab-%s-e%s-%d-orbits-%d-%d%s%s.csv"
       (if setup.round_trip then "return" else "accuracy")
-      (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) steps (2 * steps) suffix in
+      (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) steps (2 * steps) suffix cut in
     let contents = if setup.round_trip then Accuracy_csv.render_retrace setup !result (return_pass ())
       else Accuracy_csv.render setup !result in
     download_csv ~link_id:"accuracy-download" ~filename contents);
   on Dom_html.window Dom_html.Event.resize (fun _ -> render (); render_sweep ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
-      frame := min (last_frame ()) (!frame + Accuracy.orbits (!selection).horizon);
-      if !frame = last_frame () then playing := false;
+      let last = last_frame () and stride = Accuracy.intervals_per_orbit in
+      let frames_per_tick = (last + stride - 1) / stride in
+      frame := min last (!frame + frames_per_tick);
+      if !frame = last then playing := false;
       render ()))) (Js.number_of_float 33.));
   render ();
   render_sweep ()

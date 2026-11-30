@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Adjustable round-trip turnaround
+
+In `v1.50.0`, the **Turnaround time** slider selects the saved frame where the two velocities reverse. The app reconstructs the chosen forward state on the original time grid when the slider is released. The full forward replay still supplies the sweep and budgets. For a turnaround at forward frame `T`, return frame `r` pairs with forward frame `T - r`. The share link and return CSV save the turnaround and return playhead.
+
+On the circular RK4 replay at 120 steps per orbit, reversing after two orbits ends 389.8 km from the starting position with a velocity error of 0.0773 m/s. Reversing after four orbits gives 1,553 km and 0.309 m/s. Both runs use the same step size. Each pass takes 960 force evaluations for two orbits and 1,920 for four. Native tests checked turnarounds between whole orbit periods for both solvers. Edge verified the exact mirrored states against a forward CSV, keyboard and mobile controls, and byte-for-byte offline export. A follow-up could plot the final error across several turnaround times in one run.
+
 ## 2026-11-30 Round-trip reversibility
 
 In `v1.49.0`, Accuracy lab stores each forward run's endpoint and reverses both velocities there. The return pass reuses the same solver, step size, and duration. Return frame zero matches the forward endpoint, and the last return frame is compared with the initial state. The timeline plots position mismatch and the table includes the final velocity error after restoring its direction. The return CSV pairs both states, with units and the setup needed to reproduce the replay. [Hut, Makino and McMillan on leapfrog and time symmetry](https://ntrs.nasa.gov/citations/19950050037)

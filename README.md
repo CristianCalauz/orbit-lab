@@ -108,7 +108,7 @@ The **Energy drift** and **Angular momentum drift** replays plot signed percenta
 
 The angular momentum diagnostic measures the change in specific angular momentum relative to its initial magnitude. Reconstruct it from the CSV using the exported star-relative state. Compute `h = x * vy - y * vx` and report `100 * (h - h0) / abs(h0)`, where `h0` is the first sample for that step size. [JPL Fundamentals of Orbital Mechanics, §7.2.2](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf)
 
-**Round-trip error** reverses the velocity at each forward endpoint and integrates for the same duration at the same step size. The replay starts at the turnaround and compares each returned position with the matching forward position. At **Return end**, the table reports the residual position and velocity errors relative to the initial state. Velocity comparisons restore the original direction. The sweep and budgets measure the forward pass. [Hut, Makino and McMillan on leapfrog and time symmetry](https://ntrs.nasa.gov/citations/19950050037)
+In **Round-trip error**, use **Turnaround time** to reverse both bodies' velocities at any saved frame after the start. The return pass uses the original step size and runs for as long as the forward leg to that point. Return frame 0 matches the chosen turnaround, and **Return end** reports the residual position and velocity errors relative to the initial state. Velocity comparisons restore the original direction. The round-trip table reports the force evaluations for one pass to or from the turnaround. The sweep and budgets measure the full forward run. [Hut, Makino and McMillan on leapfrog and time symmetry](https://ntrs.nasa.gov/citations/19950050037)
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. Both solvers use the same 0.000001 AU gravitational softening. Extending the run preserves the step size and the positions at earlier frames. Position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
 
@@ -126,7 +126,7 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 
 **Download replay CSV** writes two rows per saved frame, one for each step size displayed in the replay. Each row includes elapsed days, the Kepler position, the simulated position and velocity relative to the star, all five error measurements, and signed energy drift. The headers specify units, and unavailable orbital elements leave their cells empty. Use the `setup_query` column with the app’s `index.html` to reopen the same view and frame, including from a local copy.
 
-**Download return CSV** pairs each return state with its matching forward state and records the position and velocity errors at both step sizes. Its `setup_query` restores the selected return frame.
+**Download return CSV** pairs each return state with its matching forward state and records the position and velocity errors at both step sizes. Its `setup_query` restores the turnaround and selected return frame.
 
 ## Guided comparison
 
@@ -502,6 +502,10 @@ Plot signed energy drift at both step sizes, jump to the largest sampled magnitu
 
 Measure orbital angular momentum drift on the signed replay timeline. Verify its reconstruction from exported positions and velocities, and compare leapfrog and RK4 at nearly equal force counts.
 
-### v1.49 · Round-trip reversibility (current)
+### v1.49 · Round-trip reversibility
 
 Reverse both numerical runs and compare the return states with their matching forward samples. Verify turnaround, final position and velocity errors, and offline reproduction from the return CSV.
+
+### v1.50 · Adjustable round-trip turnaround (current)
+
+Choose any saved forward frame as the turnaround while keeping the solver and integration step size fixed. Verify the matching forward states, evaluation counts, and the exported setup at the shortened duration.

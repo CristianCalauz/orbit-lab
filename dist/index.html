@@ -1154,6 +1154,13 @@
         </div>
         <div class="accuracy-grid">
           <section class="panel timeline" aria-labelledby="accuracy-time-heading">
+            <div id="accuracy-turnaround-control" hidden>
+              <div class="timeline-heading">
+                <label for="accuracy-turnaround">Turnaround time</label>
+                <output id="accuracy-turnaround-time" class="clock" for="accuracy-turnaround"></output>
+              </div>
+              <input id="accuracy-turnaround" type="range" min="1" max="120" value="120">
+            </div>
             <div class="timeline-heading">
               <h2 id="accuracy-time-heading">Elapsed time</h2>
               <output id="accuracy-time" class="clock" for="accuracy-playhead"></output>
@@ -1269,7 +1276,7 @@
           <p>Element drift compares the size and shape of the Kepler orbit fitted to the simulated position and velocity at each saved frame with the reference orbit. Semimajor axis is shown for bound ellipses. Eccentricity is unitless.</p>
           <p>Energy drift is the signed change from the initial energy, divided by its magnitude. Peak drift uses the largest absolute change across the saved frames. Use Run end to inspect the final state.</p>
           <p>Angular momentum drift measures the change in the cross product of the star-relative position and velocity, as a percentage of its initial magnitude.</p>
-          <p>The round trip reverses each run's velocities at its forward endpoint and integrates for the same duration. Return time starts at that turnaround. Position and velocity errors compare matching forward states after restoring the return velocity direction. The sweep and budgets describe the forward pass.</p>
+          <p>The round trip reverses both velocities at the chosen turnaround and integrates back over the same elapsed time. Position and velocity errors compare matching forward states after restoring the return velocity direction. The sweep and budgets describe the full forward run.</p>
         </section>
       </main>
       <footer class="footer">Newtonian gravity · Sandbox markers are enlarged · Built in OCaml</footer>

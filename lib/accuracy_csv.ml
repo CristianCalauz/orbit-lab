@@ -30,7 +30,7 @@ let render (setup : Accuracy.setup) (result : Accuracy.result) =
 let render_retrace (setup : Accuracy.setup) (forward : Accuracy.result) (retrace : Accuracy.retrace) =
   let output = Buffer.create 65536 in
   let query = Accuracy.query setup and steps = Accuracy.steps setup.resolution in
-  let last = Array.length forward.reference - 1 in
+  let last = Array.length retrace.coarse_return.samples - 1 in
   let header = String.concat ","
     [ "return_frame"; "return_elapsed_days"; "forward_frame"; "steps_per_orbit"
     ; "forward_x_au"; "forward_y_au"; "forward_vx_au_per_year"; "forward_vy_au_per_year"
