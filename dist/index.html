@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#0b1018">
-    <meta name="description" content="Build a 2D planetary system, play its orbits, and inspect the physics at any point on the timeline.">
+    <meta name="description" content="Build a 2D planetary system, replay its orbits, and compare what happens when one planet gets heavier.">
     <title>Orbit Lab · 2D Gravity Sandbox</title>
     <link rel="stylesheet" href="styles.css">
     <script defer src="orbit.js"></script>
@@ -19,9 +19,12 @@
             <p>A 2D gravity sandbox</p>
           </div>
         </div>
-        <div class="masthead-meta">Built in OCaml</div>
+        <nav class="mode-nav" aria-label="Orbit Lab views">
+          <a id="sandbox-nav" href="?" aria-current="page">Sandbox</a>
+          <a id="comparison-nav" href="?compare=mass-v1&amp;mass=5">Compare runs</a>
+        </nav>
       </header>
-      <main class="workspace">
+      <main id="sandbox" class="workspace">
         <div class="simulation-column">
           <section class="panel space" aria-labelledby="orbit-heading">
             <div class="space-toolbar">
@@ -240,7 +243,87 @@
           </section>
         </aside>
       </main>
-      <footer class="footer">Newtonian gravity · Massive bodies attract each other · Small bodies are enlarged on screen</footer>
+      <main id="comparison" class="comparison-workspace" hidden>
+        <section class="panel compare-intro" aria-labelledby="compare-title">
+          <div>
+            <h2 id="compare-title">How does a heavier planet change Earth’s orbit?</h2>
+            <p>Change the outer planet’s mass and compare Earth’s path over three years. Both runs start from the same positions and velocities.</p>
+          </div>
+          <label class="field">Outer planet mass
+            <select id="compare-mass">
+              <option value="1">1× reference</option>
+              <option value="2">2× reference</option>
+              <option value="5" selected>5× reference</option>
+              <option value="10">10× reference</option>
+            </select>
+          </label>
+        </section>
+        <div class="workspace">
+          <div class="simulation-column">
+            <section class="panel space" aria-labelledby="compare-orbits">
+              <div class="space-toolbar">
+                <h2 id="compare-orbits">Earth’s path</h2>
+                <div class="compare-legend">
+                  <span><i class="reference-line"></i>Reference</span>
+                  <span><i class="variant-line"></i>Changed mass</span>
+                </div>
+              </div>
+              <div class="space-frame compare-space">
+                <canvas id="compare-canvas" aria-label="Overlay of Earth’s trajectory in both runs, centered on each run’s star.">
+                  Orbit measurements are shown in Compare at this time.
+                </canvas>
+              </div>
+            </section>
+            <section class="panel timeline" aria-labelledby="compare-timeline">
+              <div class="timeline-heading">
+                <h2 id="compare-timeline">Timeline</h2>
+                <output id="compare-time" class="clock" for="compare-playhead" aria-live="off">0.000 yr</output>
+              </div>
+              <p id="compare-progress" class="run-progress" role="status">Calculating both runs…</p>
+              <p id="compare-error" class="error run-progress" role="alert" hidden></p>
+              <input id="compare-playhead" type="range" min="0" max="480" value="0" aria-label="Comparison time" disabled>
+              <div class="ticks" aria-hidden="true"><span>0 yr</span><span>0.75 yr</span><span>1.5 yr</span><span>2.25 yr</span><span>3 yr</span></div>
+              <div class="transport">
+                <div class="transport-buttons">
+                  <button id="compare-play" type="button" class="button primary" disabled>Play</button>
+                  <button id="compare-reset" type="button" class="button" disabled>Back to start</button>
+                  <button id="compare-retry" type="button" class="button" hidden>Retry calculation</button>
+                </div>
+                <button id="compare-share" type="button" class="button" aria-expanded="false" aria-controls="compare-share-box" disabled>Share this frame</button>
+              </div>
+              <div id="compare-share-box" class="compare-share-box" hidden>
+                <label class="field">Link to this setup and time<input id="compare-url" type="text" readonly></label>
+                <button id="compare-copy" type="button" class="button small">Copy link</button>
+                <p id="compare-share-status" class="field-note" role="status"></p>
+              </div>
+            </section>
+          </div>
+          <aside class="sidebar">
+            <section class="panel inspector-panel compare-metrics" aria-labelledby="compare-reading">
+              <h2 id="compare-reading">Compare at this time</h2>
+              <dl class="compare-measurements">
+                <div class="compare-gap"><dt>Separation between Earth’s positions</dt><dd id="compare-gap">—</dd></div>
+                <div><dt>Distance to star · Reference</dt><dd id="compare-reference-distance">—</dd></div>
+                <div><dt>Distance to star · Changed mass</dt><dd id="compare-variant-distance">—</dd></div>
+                <div><dt>Distance to outer planet · Changed mass</dt><dd id="compare-pass-distance">—</dd></div>
+              </dl>
+            </section>
+            <section id="compare-events" class="panel inspector-panel compare-events" aria-labelledby="compare-events-heading" hidden>
+              <h2 id="compare-events-heading">Key moments</h2>
+              <ul>
+                <li><a id="compare-event-start" href="?compare=mass-v1&amp;mass=5&amp;frame=0"><span>Same starting positions</span><time>0.000 yr</time></a></li>
+                <li><a id="compare-event-pass"><span>Closest pass in the changed run</span><time id="compare-pass-time"></time></a></li>
+                <li><a id="compare-event-gap"><span>Largest separation at the same time</span><time id="compare-gap-time"></time></a></li>
+              </ul>
+            </section>
+            <section class="panel inspector-panel compare-assumptions" aria-labelledby="compare-model">
+              <h2 id="compare-model">What stays fixed</h2>
+              <p>The reference outer planet is 0.001 solar masses. Radii, starting positions and velocities, and solver settings are held fixed. The plot uses a star-centered frame in each run.</p>
+            </section>
+          </aside>
+        </div>
+      </main>
+      <footer class="footer">Newtonian gravity · Body markers are enlarged · Built in OCaml</footer>
     </div>
     <noscript>Orbit Lab needs JavaScript to run the simulation in your browser.</noscript>
   </body>

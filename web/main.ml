@@ -1,7 +1,7 @@
 open Js_of_ocaml
 open Orbit
 
-let () =
+let sandbox () =
   let model = ref (Session.make Scenario.Solar) in
   let stop_work = ref (fun () -> ()) in
   let render_pending = ref false in
@@ -35,3 +35,8 @@ let () =
   Browser.bind ~model:(fun () -> !model) dispatch;
   Browser.render !model;
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () -> dispatch Session.Tick)) (Js.number_of_float 33.))
+
+let () =
+  match Comparison.from_query (Js.to_string Dom_html.window##.location##.search) with
+  | Some setup -> Compare_view.start setup
+  | None -> sandbox ()

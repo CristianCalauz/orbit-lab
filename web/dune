@@ -14,7 +14,7 @@
 
 (executable
  (name main)
- (modules main driver)
+ (modules main driver compare_view compare_plot)
  (modes js)
  (libraries orbit browser_ui solver_browser js_of_ocaml)
  (preprocess (pps js_of_ocaml-ppx)))

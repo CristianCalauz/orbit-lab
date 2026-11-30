@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Guided portfolio comparison
+
+In `v0.7.0`, **Compare runs** overlays two Earth trajectories with a single timeline. The changed run starts from the same positions and velocities and varies only the outer planet’s mass. Each run is plotted relative to its own star. Key-moment links jump to the initial frame, the closest saved pass, and the largest separation at the same simulated time. **Share this frame** restores the mass choice and frame from the URL.
+
+Early runs with a coarser step made the fivefold-mass pass look like a much larger deflection. We shortened the solver step to about ten minutes and kept the timeline’s 480 saved intervals. At half that step, each changed run still placed both key moments on the same frames and shifted the sampled Earth positions by less than 0.005 AU. With five times the reference mass, the closest saved pass occurs 0.575 years in, and the largest separation is about 0.388 AU near year 2.61.
+
+Native checks confirmed exact agreement at equal masses and round-tripped all four mass choices through share links. Edge checks covered playback, rapid mass changes, clipboard, layout at 390 px, and reopening a link on the Worker and local-file paths. The 532-body sandbox benchmark again measured a 16.8 ms 95th-percentile frame interval.
+
 ## 2026-11-30 Layered interiors and dipole fields
 
 In `v0.6.0`, a body's recipe can include quartz and forsterite, or assign one material to the core and another to the mantle. The **Layered world** preset has a 32.5% iron core by mass. Its core takes up about 55.1% of the radius, because the radii are calculated from each layer’s volume. The inspector draws those proportions as a cutaway.

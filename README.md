@@ -2,6 +2,8 @@
 
 Orbit Lab is a browser sandbox for planar Newtonian gravity. Place a planet, change the starting system, and watch each body's path respond to all the others. You can pause, step, and revisit any saved point to inspect its speed, position, and the system's energy drift.
 
+Open **Compare runs** to change the outer planet’s mass and overlay Earth’s path in both runs. The timeline opens at the closest saved pass in the changed run. Try **Same starting positions** and **Largest separation at the same time** to see how the paths diverge. **Share this frame** gives you a link that restores the chosen mass and exact timeline position.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
@@ -51,6 +53,14 @@ For two uniform concentric layers, the core's share of the radius is the cube ro
 
 The inspector lists missing dynamo inputs using the body’s spin and the user's assumptions about a conducting liquid and convection. Field strength remains unspecified until the user supplies it. A merger preserves material masses, while its layer structure and field are unspecified. [NASA planetary dynamo overview](https://science.gsfc.nasa.gov/attic/sunearthday.nasa.gov/2012/transit/dynamo.php)
 
+## Guided comparison
+
+The reference run starts with the Sun, Earth, and an outer planet of 0.001 solar masses at 1.24 AU. The changed run multiplies only that mass. Both runs use the reference starting positions and velocities, so the changed planet’s velocity is held fixed even when its mass changes. The chart subtracts each run’s star position before overlaying Earth’s paths. Separation is the distance between Earth’s two positions at the same simulated time.
+
+[`lib/comparison.ml`](lib/comparison.ml) defines the experiment, calculates the key moments, and encodes links. Both runs use the production solver and replay buffers with 480 saved intervals over three years. The solver advances by about ten minutes per step. The closest pass and largest separation refer to saved frames. Native checks halve the integration step and verify that those frames stay the same and that the sampled paths shift by less than 0.005 AU for each changed mass.
+
+The share link records the experiment version, mass multiplier, and saved frame in its query string. A static host can open the link directly and recompute the runs in the browser. Links on a private deployment follow that deployment’s access settings.
+
 ## Development roadmap
 
 ### v0.1 · Gravity sandbox
@@ -85,12 +95,14 @@ The impact model merges both bodies into a single sphere, conserving mass, linea
 
 **Verified** fast crossings, near misses, momentum conservation, stable event order, composition, and deterministic replay on either side of contact. The **Glancing impact** preset uses steps of up to one minute to resolve the approach. Bounce, fragmentation, and tidal effects remain later extensions.
 
-### v0.6 · Magnetic fields and richer materials (current)
+### v0.6 · Magnetic fields and richer materials
 
 The catalog includes quartz and forsterite. The same material inputs can describe a mixed recipe or a core and mantle with distinct radii. The **Layered world** preset shows composition, dynamo assumptions, and the user-supplied illustrative field in the inspector.
 
 **Verified** layered density and radii, conservation of each mineral's mass, and the dipole's inverse-cube falloff. An iron-rich recipe leaves the field unspecified even when rotation and the other dynamo inputs are present. A predictive dynamo model remains an extension that would need quantitative conductivity and convection inputs.
 
-### Portfolio release
+### v0.7 · Portfolio comparison (current)
 
-Keep the physics, materials, and event timeline in separate OCaml modules. A Bonsai frontend on a supported Linux build can reuse the engine and typed playback actions. Build one guided comparison that changes a single input, overlays both runs, and links its key timeline events. Package that example as a shareable setup and document the numerical assumptions and benchmark results alongside the demo.
+The guided comparison changes one input, overlays Earth’s path on a common scale, and links three moments on a shared timeline. Visitors can test 1×, 2×, 5×, and 10× the reference mass. **Verified** identical replay at 1×, visible divergence at the higher masses, and link round trips for all mass choices and timeline endpoints.
+
+The engine and experiment are separate OCaml modules shared by the native checks and the js_of_ocaml frontend. A Bonsai frontend on a supported Linux build remains a possible extension. See the [browser benchmark](docs/browser-benchmark.md) for the sandbox’s larger-system measurements.
