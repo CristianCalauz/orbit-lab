@@ -28,6 +28,7 @@ let start ~initial (observation : Transit.result) ~on_change =
   let panel = get "transit-photometry" in
   let measurement = ref None in
   let noise = "transit-photometry-noise" and visits = "transit-photometry-visits" in
+  let model = "transit-photometry-noise-model" in
   let timing = "transit-photometry-timing" and offset = "transit-photometry-offset" in
   let redraw () =
     Option.iter (Transit_plot.photometry ~focus_timing:(Option.is_some (!options).timing_offset)) !measurement
@@ -40,6 +41,11 @@ let start ~initial (observation : Transit.result) ~on_change =
       set "transit-photometry-first-rms" (rms result.first_rms_ppm);
       set "transit-photometry-average-rms" (rms result.average_rms_ppm);
       set "transit-photometry-expected" (Printf.sprintf "%.1f ppm" result.expected_rms_ppm);
+      let noise_model = (!options).noise_model in
+      hide "transit-photometry-noise-help" (noise_model = Photometry.Independent);
+      set "transit-photometry-noise-help" (Printf.sprintf
+        "Neighboring errors have correlation %.2f in this model. The fit accounts for it."
+        (Photometry.correlation noise_model));
       let has_depths = Option.is_some result.depths in
       let fits_timing = Option.is_some (!options).timing_offset in
       let first_timing = Option.bind result.depths (fun depths -> depths.first_depth.timing)
@@ -68,7 +74,7 @@ let start ~initial (observation : Transit.result) ~on_change =
         set "transit-photometry-depth-help" (if fits_timing then
           "The timing fit searches ±60 minutes from nominal in 1.5-minute steps. Depth uncertainty is one standard error at the fitted time."
         else
-          "The fit uses the supplied transit shape and timing. The ± value gives one standard error under independent noise.");
+          "The fit uses the supplied transit shape and timing. The ± value gives one standard error under the selected noise model.");
         set "transit-photometry-ideal-depth" (Printf.sprintf "%.0f ppm" (1e6 *. (!observation).depth))) result.depths;
       disable "transit-photometry-new" ((!options).noise_ppm = 0);
       Some result
@@ -80,17 +86,19 @@ let start ~initial (observation : Transit.result) ~on_change =
     on_change (if !active then Some !options else None)
   in
   let select_options () =
-    match int_of_string_opt (get_select noise), int_of_string_opt (get_select visits) with
-    | Some noise_ppm, Some visits ->
+    match int_of_string_opt (get_select noise), int_of_string_opt (get_select visits),
+          Photometry.noise_model_of_key (get_select model) with
+    | Some noise_ppm, Some visits, Some noise_model ->
       let timing_offset = if Js.to_bool (input timing)##.checked then
           Photometry.timing_offset_of_key (get_select offset)
         else None in
       Option.iter (fun config ->
-        options := config;
+        options := Photometry.with_noise_model noise_model config;
         publish ()) (Photometry.make ~noise_ppm ~visits ~seed:(!options).seed ~timing_offset)
     | _ -> ()
   in
   set_select noise (string_of_int (!options).noise_ppm);
+  set_select model (Photometry.noise_model_key (!options).noise_model);
   set_select visits (string_of_int (!options).visits);
   set_checked timing (Option.is_some (!options).timing_offset);
   Option.iter (fun frames -> set_select offset (string_of_int frames)) (!options).timing_offset;
@@ -100,7 +108,7 @@ let start ~initial (observation : Transit.result) ~on_change =
     if opened <> !active then (
       active := opened;
       publish ()));
-  List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> select_options ())) [ noise; visits; timing; offset ];
+  List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> select_options ())) [ noise; model; visits; timing; offset ];
   click "transit-photometry-new" (fun () ->
     options := Photometry.next_sample !options;
     publish ());

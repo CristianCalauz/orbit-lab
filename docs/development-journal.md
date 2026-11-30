@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Correlated transit photometry
+
+In `v1.25.0`, **Noise model** switches between independent Gaussian errors and stationary AR(1) errors with adjacent correlation 0.90. The same seed supplies the innovations in both modes. Each visit starts a fresh noise sequence, so the expected per-sample scatter after averaging still scales as `σ / √N`.
+
+We apply the normalized Prais–Winsten transform to the measured flux, the constant baseline, and each candidate transit shape. The first sample retains its marginal variance, and subsequent transformed samples use normalized innovations. This lets the existing linear solve use the selected covariance for depth, timing, and the timing range. [Bottomley et al. on Prais–Winsten](https://pmc.ncbi.nlm.nih.gov/articles/PMC10946734/)
+
+With 3,000 ppm input noise and a +30-minute injected midpoint, the correlated single visit fits a dip at the −60-minute search limit. The 16-visit stack estimates +31.5 minutes, with a +28.5 to +34.5 minute range. The independent stack gives +30.0 to +31.5 minutes at the same input noise level. Native tests compared the fit to an explicit inverse-covariance calculation and verified the seeded noise recurrence. Edge checked the measured correlation, charts, and shared or older links on mobile and from a local file.
+
 ## 2026-11-30 Transit timing uncertainty
 
 In `v1.24.0`, the first and averaged photometry plots shade the timing ranges that fit nearly as well as their chosen midpoints. The numeric readouts keep separate solutions visible and flag any range that reaches the search limit.

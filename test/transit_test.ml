@@ -399,6 +399,81 @@ let test_timing_ranges () =
   check 2 8 [ { Photometry.first_offset = 2; last_offset = 2 }; { first_offset = 8; last_offset = 8 } ] false;
   check 41 (-40) [ { Photometry.first_offset = -40; last_offset = -40 }; { first_offset = -35; last_offset = -35 } ] true
 
+let test_correlated_photometry () =
+  let orbit = Transit.trajectory () in
+  let observation = Transit.observe orbit { Transit.default with tilt = Five_half; brightness = Limb_darkening } in
+  let flux = Array.map (fun (value : Transit.reading) -> value.flux) observation.samples in
+  let config ~noise_ppm ~visits =
+    Option.get (Photometry.make ~noise_ppm ~visits ~seed:1 ~timing_offset:(Some 20))
+  in
+  let correlate = Photometry.with_noise_model Correlated in
+  let independent = Photometry.observe (config ~noise_ppm:3000 ~visits:16) ~flux in
+  let correlated = Photometry.observe (correlate (config ~noise_ppm:3000 ~visits:16)) ~flux in
+  let single = Photometry.observe (correlate (config ~noise_ppm:3000 ~visits:1)) ~flux in
+  let rho = 0.9 and last = Transit.intervals in
+  let innovation_variance = 1. -. rho *. rho in
+  let error samples i = samples.(i) -. correlated.reference_flux.(i) in
+  require (single.first = correlated.first && single.average = single.first
+           && correlated.expected_rms_ppm = 750. && independent.reference_flux = correlated.reference_flux
+           && near 1e-12 (error correlated.first 0) (error independent.first 0))
+    "the model should start from the stationary distribution and preserve repeat-visit averaging";
+  for i = 1 to last do
+    require (near 1e-12 (error correlated.first i)
+      (rho *. error correlated.first (i - 1) +. sqrt innovation_variance *. error independent.first i))
+      "successive AR(1) residuals should follow the stationary innovation rule"
+  done;
+  (* Verify the fit against the explicit tridiagonal inverse covariance. *)
+  let inner first second =
+    let sum = ref 0. in
+    for i = 0 to last do
+      let diagonal = if i = 0 || i = last then 1. else 1. +. rho *. rho in
+      sum := !sum +. diagonal *. first.(i) *. second.(i);
+      if i > 0 then
+        sum := !sum -. rho *. (first.(i) *. second.(i - 1) +. first.(i - 1) *. second.(i))
+    done;
+    !sum /. innovation_variance
+  in
+  let constant = Array.make (last + 1) 1. in
+  let constant_power = inner constant constant in
+  let check_fit samples (fitted : Photometry.depth_fit) sigma =
+    let baseline = inner constant samples /. constant_power in
+    let trial offset =
+      let shape = Array.init (last + 1) (fun i ->
+        let index = i - offset in
+        if index < 0 || index > last then 0. else (1. -. flux.(index)) /. observation.depth) in
+      let weighted_mean = inner constant shape /. constant_power in
+      let centered = Array.map (fun weight -> weight -. weighted_mean) shape in
+      let power = inner centered centered in
+      let depth = max 0. (-. inner centered samples /. power) in
+      let expected = Array.map (fun weight -> baseline +. depth *. (weighted_mean -. weight)) shape in
+      let residual = Array.map2 ( -. ) samples expected in
+      offset, inner residual residual, depth, power, expected
+    in
+    let trials = List.init 81 (fun i -> trial (i - 40)) in
+    let best, loss, depth, power, expected = List.fold_left
+      (fun ((_, minimum, _, _, _) as best) ((_, loss, _, _, _) as candidate) ->
+        if loss < minimum then candidate else best)
+      (List.hd trials) (List.tl trials) in
+    let timing = Option.get fitted.timing in
+    let included = List.filter_map (fun (shift, candidate, _, _, _) ->
+      if candidate -. loss <= (sigma *. 1e-6) ** 2. then Some shift else None) trials in
+    let displayed = List.concat_map (fun (range : Photometry.timing_range) ->
+      List.init (range.last_offset - range.first_offset + 1) (fun i -> range.first_offset + i)) timing.ranges in
+    require (timing.midpoint_offset = best && included = displayed
+             && near 1e-7 fitted.depth_ppm (1e6 *. depth)
+             && near 1e-7 fitted.standard_error_ppm (sigma /. sqrt power)
+             && Array.for_all2 (near 1e-12) fitted.fitted_flux expected)
+      "whitened depth, timing, and ranges must agree with the inverse-covariance fit"
+  in
+  let fits = Option.get correlated.depths in
+  check_fit correlated.first fits.first_depth 3000.;
+  check_fit correlated.average fits.average_depth 750.;
+  let exact = Photometry.observe (correlate (config ~noise_ppm:0 ~visits:16)) ~flux in
+  let fit = (Option.get exact.depths).average_depth in
+  require ((Option.get fit.timing).midpoint_offset = 20 && fit.standard_error_ppm = 0.
+           && near 1e-7 fit.depth_ppm (1e6 *. observation.depth))
+    "correlation weighting should recover the exact signal without measurement noise"
+
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
     List.iter (fun fit_method ->
@@ -430,6 +505,10 @@ let test_query () =
     [ -20; 0; 20 ];
   require (Transit.from_query (Transit.query photo ^ "&offset=21") = Some photo)
     "an unsupported timing offset should keep the existing depth fit";
+  let correlated = { photo with photometry = Some (Photometry.with_noise_model Correlated Photometry.default) } in
+  require (Transit.from_query (Transit.query correlated) = Some correlated
+           && Transit.from_query (Transit.query photo ^ "&noiseModel=unknown") = Some photo)
+    "shared photometry should preserve valid noise models and default to independent noise";
   List.iter (fun fields ->
     require (Transit.from_query ("?transit=light-curve-v1&" ^ fields) = Some Transit.default)
       "partial and invalid photometry settings should leave the panel closed")
@@ -463,4 +542,5 @@ let () =
   test_photometry_depth ();
   test_photometry_timing ();
   test_timing_ranges ();
+  test_correlated_photometry ();
   test_query ()

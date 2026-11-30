@@ -16,7 +16,7 @@ Choose **Gravity assist** and start the simulation to compare two probes passing
 
 Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Under **Transit fit**, choose **Radius and angle**, then open **Fit sensitivity** below the light curve. Click the error plot or move the trial-angle slider to compare the two stellar brightness models at the same angle. Turn on **Overlay the alternate trial** to see its shape on the light curve. **Share this frame** preserves the selected trial along with the observation and replay frame.
 
-Open **Photometry and noise** to compare one simulated visit with the average of 1, 4, or 16 visits. Turn on **Fit mid-transit time** to see the best midpoint and the shaded ranges supported by each set of measurements. Change the simulated offset, noise level, or visit count. A shared link reproduces the measurements and fits.
+Open **Photometry and noise** to compare one simulated visit with the average of 1, 4, or 16 visits. Choose **Correlated** under **Noise model** to see brightness errors persist across neighboring samples. Turn on **Fit mid-transit time** to compare the shaded timing ranges. A shared link reproduces the measurements and fits.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
@@ -136,13 +136,15 @@ The radius estimate fits the deepest saved sample with the stellar radius and pr
 
 **Fit sensitivity** samples the same depth-constrained error every 0.1° for both stellar models. Its log-spaced axis includes zero and makes small residuals visible beside large ones. The trial shows the radii and RMS errors at the selected angle while the Transit fit panel keeps the refined best fits. The light-curve plot scales to the depth of the observation while the trial panel is open. The residuals describe this simulated, noise-free observation. [Carter et al. on transit light-curve parameter sensitivity](https://arxiv.org/abs/0805.0238)
 
-**Photometry and noise** layers independent Gaussian measurement noise over the ideal 481-point light curve. The 12-hour visits share the same conjunction time, and the stack averages the measurements at each corresponding frame. Both charts use the same scale in parts per million relative to the unobscured star. The panel compares the measured RMS scatter around the ideal curve with the expected scatter `σ / √N` for `N` visits. The setup assumes known alignment and independent noise. Transit fit continues to use the ideal curve. [Pont, Zucker and Queloz on white and correlated noise in transit photometry](https://arxiv.org/abs/astro-ph/0608597)
+**Photometry and noise** layers Gaussian measurement noise over the ideal 481-point light curve. The independent visits share the same conjunction time, and the stack averages the measurements at each corresponding frame. Both charts use the same scale in parts per million relative to the unobscured star. The panel compares the measured RMS scatter around the ideal curve with the expected per-sample scatter `σ / √N` for `N` visits. Transit fit continues to use the ideal curve. [Pont, Zucker and Queloz on white and correlated noise in transit photometry](https://arxiv.org/abs/astro-ph/0608597)
 
-The photometry depth fit scales the supplied transit shape so its maximum dimming is one. It fits a constant baseline and a signed depth against all measured samples. If `t` is the unit-depth shape, the depth standard error is `σ / sqrt(sum((t − mean(t))²))` using the known per-sample noise `σ` for the first visit or averaged stack. The reported interval is one standard error with the shape and timing held fixed. A varying transit shape supplies the contrast needed to estimate depth against the baseline. [Carter et al. on transit light-curve uncertainties](https://arxiv.org/abs/0805.0238)
+The photometry depth fit scales the supplied transit shape so its maximum dimming is one. It fits a constant baseline and a signed depth against all measured samples. With independent noise and unit-depth shape `t`, the depth standard error is `σ / sqrt(sum((t − mean(t))²))` using the known per-sample noise `σ` for the first visit or averaged stack. The reported interval is one standard error with the shape and timing held fixed. A varying transit shape supplies the contrast needed to estimate depth against the baseline. [Carter et al. on transit light-curve uncertainties](https://arxiv.org/abs/0805.0238)
 
 **Fit mid-transit time** simulates an early, on-time, or late transit by shifting the reference signal for every visit. The fitter tries 81 shifts from −60 to +60 minutes, spaced 90 seconds apart. For each it solves for depth and baseline and ranks positive dips by their reduction in squared error from a flat curve. The charts focus on the central six hours and mark the fitted midpoint. The depth standard error is conditional on that midpoint, and the fit uses all 481 samples. [Price and Rogers on transit timing precision and cadence](https://arxiv.org/abs/1408.4124)
 
-The timing profile keeps every tested midpoint whose refitted squared error is within one sample noise variance of the minimum. This is a `Δχ² ≤ 1` cutoff under the known independent-noise model. Separate qualifying regions appear as separate bands on the 90-second grid. A range that touches −60 or +60 minutes is marked at the search limit. With zero noise, the bands show the trial times tied for the minimum. [CERN Minuit2 guide on profile-based parameter errors](https://root.cern.ch/doc/v636/Minuit2Page.html)
+The timing profile keeps every tested midpoint whose refitted chi-square increases by at most one under the selected noise model. Separate qualifying regions appear as separate bands on the 90-second grid. A range that touches −60 or +60 minutes is marked at the search limit. With zero noise, the bands show the trial times tied for the minimum. [CERN Minuit2 guide on profile-based parameter errors](https://root.cern.ch/doc/v636/Minuit2Page.html)
+
+**Correlated** uses a stationary AR(1) model with adjacent correlation `ρ = 0.90` and the same per-sample standard deviation as **Independent**. Each visit starts a fresh sequence. The fitter uses a normalized Prais–Winsten transform on the flux, projected transit shape, and baseline to remove the modeled correlation before computing weighted squared errors and standard errors. The coefficient is supplied by the simulation. [Bottomley et al. on the Prais–Winsten transform](https://pmc.ncbi.nlm.nih.gov/articles/PMC10946734/) · [Carter and Winn on correlated transit errors](https://arxiv.org/abs/0909.0747)
 
 ## Sandbox setup files
 
@@ -342,6 +344,10 @@ Fit the depth and baseline for a supplied transit shape. Compare the fitted curv
 
 Shift the simulated timing and recover the midpoint from the noisy observations. Compare the timing of the first visit with the stack and share the injected offset and noise seed. Verify exact recovery for early and late noise-free transits and preserve the depth-only fit in older bookmarks.
 
-### v1.24 · Transit timing uncertainty (current)
+### v1.24 · Transit timing uncertainty
 
 Shade the tested midpoints within one chi-square unit of the best fit under the supplied noise model. Verify that separate ranges keep their gaps, limits are flagged, and the noise-free example identifies its exact midpoint.
+
+### v1.25 · Correlated transit photometry (current)
+
+Simulate brightness errors that persist across successive samples and fit depth and timing with the known covariance. Compare the timing ranges with independent noise at the same input level. Check that the independent preset reproduces the earlier seeded experiment.

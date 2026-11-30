@@ -51,12 +51,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?transit=light-curve-v1&amp;radius=1&amp;tilt=5.5&amp;brightness=limb&amp;noise=3000&amp;visits=16&amp;seed=1&amp;offset=20&amp;frame=225">
-            <img src="assets/transit-lab.webp" width="892" height="472" loading="lazy"
-              alt="The first visit shows two separate timing bands. Averaging 16 visits leaves a narrow band near 30 minutes late.">
+          <a class="panel project-experiment project-feature" href="index.html?transit=light-curve-v1&amp;radius=1&amp;tilt=5.5&amp;brightness=limb&amp;noise=3000&amp;visits=16&amp;seed=1&amp;noiseModel=correlated&amp;offset=20&amp;frame=225">
+            <img src="assets/transit-lab.webp" width="892" height="651" loading="lazy"
+              alt="Correlated brightness errors form a dip an hour early in one visit. The 16-visit average fits near the injected midpoint.">
             <div>
-              <h3>See which transit times fit the data</h3>
-              <p>Compare the timing ranges supported by a single noisy visit and an average of repeated observations.</p>
+              <h3>Fit a transit through correlated noise</h3>
+              <p>See how consecutive brightness errors can mimic a transit in one visit. Compare its fitted timing with the average of repeated observations.</p>
               <span class="experiment-action">Open Transit lab</span>
             </div>
           </a>

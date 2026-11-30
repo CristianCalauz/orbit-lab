@@ -802,6 +802,12 @@
                       <option value="3000" selected>3,000 ppm</option>
                     </select>
                   </label>
+                  <label class="field">Noise model
+                    <select id="transit-photometry-noise-model">
+                      <option value="independent" selected>Independent</option>
+                      <option value="correlated">Correlated</option>
+                    </select>
+                  </label>
                   <label class="field">Visits to average
                     <select id="transit-photometry-visits">
                       <option value="1">1</option>
@@ -872,6 +878,7 @@
                   <span id="transit-photometry-ideal-row" hidden>Ideal depth <strong id="transit-photometry-ideal-depth"></strong></span>
                   <span>Expected RMS after averaging <strong id="transit-photometry-expected"></strong></span>
                 </div>
+                <p id="transit-photometry-noise-help" hidden>Neighboring errors have correlation 0.90 in this model. The fit accounts for it.</p>
                 <p id="transit-photometry-depth-help" hidden>The fit uses the supplied transit shape and timing. The ± value gives one standard error under independent noise.</p>
                 <p id="transit-photometry-range-help" hidden>Shading marks trial times within one χ² unit of the best fit.</p>
               </div>

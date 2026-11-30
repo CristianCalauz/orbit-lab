@@ -1,8 +1,16 @@
-type setup = private { noise_ppm : int; visits : int; seed : int; timing_offset : int option }
+type noise_model = Independent | Correlated
+
+type setup = private
+  { noise_ppm : int; visits : int; seed : int; timing_offset : int option
+  ; noise_model : noise_model }
 
 val default : setup
 val make : noise_ppm:int -> visits:int -> seed:int -> timing_offset:int option -> setup option
 val timing_offset_of_key : string -> int option
+val noise_model_key : noise_model -> string
+val noise_model_of_key : string -> noise_model option
+val correlation : noise_model -> float
+val with_noise_model : noise_model -> setup -> setup
 val next_sample : setup -> setup
 
 type timing_range = { first_offset : int; last_offset : int }
@@ -26,8 +34,10 @@ type result =
   ; depths : depth_comparison option
   }
 
-(** Add independent Gaussian noise per sample and per visit. Flux values
-    are fractions of unobscured brightness. The average combines visits at
+(** Add Gaussian noise, with independent visits and either independent samples
+    or stationary first-order autoregressive noise within each visit. The noise
+    level is the marginal standard deviation in both cases. Flux values are
+    fractions of unobscured brightness. The average combines visits at
     corresponding sample times, with RMS measured against the input flux.
     Given a varying input transit shape, the depth fit solves for its
     amplitude and a constant baseline. Its standard error uses the supplied
@@ -35,5 +45,5 @@ type result =
     samples and enables a search over integer shifts up to 40 samples on
     either side of nominal. For a positive dip, timing ranges group adjacent
     trial offsets within one chi-square unit of the best fit. With zero noise,
-    they group equal minima. *)
+    they group equal minima. The fits use the covariance of the selected noise model. *)
 val observe : setup -> flux:float array -> result

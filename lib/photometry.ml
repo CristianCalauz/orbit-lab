@@ -1,8 +1,19 @@
-type setup = { noise_ppm : int; visits : int; seed : int; timing_offset : int option }
+type noise_model = Independent | Correlated
+
+type setup =
+  { noise_ppm : int; visits : int; seed : int; timing_offset : int option
+  ; noise_model : noise_model }
 
 let max_seed = 999_999
-let default = { noise_ppm = 3000; visits = 16; seed = 1; timing_offset = None }
+let default = { noise_ppm = 3000; visits = 16; seed = 1; timing_offset = None; noise_model = Independent }
 let timing_limit = 40
+
+let noise_model_key = function Independent -> "independent" | Correlated -> "correlated"
+let noise_model_of_key = function
+  | "independent" -> Some Independent | "correlated" -> Some Correlated | _ -> None
+
+let correlation = function Independent -> 0. | Correlated -> 0.9
+let with_noise_model noise_model setup = { setup with noise_model }
 
 let timing_offset_of_key = function
   | "-20" -> Some (-20) | "0" -> Some 0 | "20" -> Some 20 | _ -> None
@@ -11,7 +22,7 @@ let make ~noise_ppm ~visits ~seed ~timing_offset =
   if List.mem noise_ppm [ 0; 300; 1000; 3000 ]
      && List.mem visits [ 1; 4; 16 ] && seed >= 1 && seed <= max_seed
      && List.mem timing_offset [ None; Some (-20); Some 0; Some 20 ]
-  then Some { noise_ppm; visits; seed; timing_offset }
+  then Some { noise_ppm; visits; seed; timing_offset; noise_model = Independent }
   else None
 
 let next_sample setup = { setup with seed = (setup.seed mod max_seed) + 1 }
@@ -78,18 +89,37 @@ let timing_fit ~noise_ppm ~best ~best_gain trials =
   { midpoint_offset = best.offset; ranges
   ; reaches_limit = List.exists (fun offset -> abs offset = timing_limit) offsets }
 
-let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm =
+let dot first second =
+  let sum = ref 0. in
+  Array.iteri (fun index value -> sum := !sum +. value *. second.(index)) first;
+  !sum
+
+let innovation_scale rho = sqrt (1. -. rho *. rho)
+
+(* Normalized Prais–Winsten transform. Under stationary AR(1), the first sample
+   and the scaled innovations all have the same marginal standard deviation. *)
+let whiten rho =
+  if rho = 0. then Fun.id
+  else
+    let scale = innovation_scale rho in
+    fun samples -> Array.mapi (fun i value ->
+      if i = 0 then value else (value -. rho *. samples.(i - 1)) /. scale) samples
+
+let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm ~rho =
   let peak = Array.fold_left (fun peak flux -> max peak (1. -. flux)) 0. ideal in
   if peak = 0. then None
   else
-    let count = float_of_int (Array.length ideal) in
-    let mean values = Array.fold_left ( +. ) 0. values /. count in
+    let whiten = whiten rho in
+    let constant = whiten (Array.make (Array.length ideal) 1.) in
+    let constant_power = dot constant constant in
+    let intercept values = dot constant values /. constant_power in
     let nominal_shape = Array.map (fun flux -> (1. -. flux) /. peak) ideal in
     let at_offset offset =
       let shape = shift ~outside:0. offset nominal_shape in
-      let mean_shape = mean shape in
-      let centered = Array.map (fun weight -> weight -. mean_shape) shape in
-      let power = Array.fold_left (fun sum weight -> sum +. weight *. weight) 0. centered in
+      let weighted_shape = whiten shape in
+      let mean_shape = intercept weighted_shape in
+      let centered = Array.mapi (fun index weight -> weight -. mean_shape *. constant.(index)) weighted_shape in
+      let power = dot centered centered in
       { offset; shape; centered; mean_shape; power }
     in
     let nominal = at_offset 0 in
@@ -104,14 +134,14 @@ let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rm
         else []
       in
       let fit samples noise_ppm =
-        let mean_flux = mean samples in
+        let weighted_flux = whiten samples in
+        let mean_flux = intercept weighted_flux in
+        let residual = Array.mapi (fun index value -> mean_flux *. constant.(index) -. value) weighted_flux in
         let solve trial =
-          let cross = ref 0. in
-          Array.iteri (fun index weight ->
-            cross := !cross +. weight *. (mean_flux -. samples.(index))) trial.centered;
+          let cross = dot trial.centered residual in
           (* Squared error reduction relative to a flat curve with a free baseline. *)
-          let gain = if !cross > 0. then !cross *. !cross /. trial.power else 0. in
-          trial, gain, !cross
+          let gain = if cross > 0. then cross *. cross /. trial.power else 0. in
+          trial, gain, cross
         in
         let nominal_fit = solve nominal in
         let alternatives = List.map solve candidates in
@@ -134,13 +164,19 @@ let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rm
 let observe setup ~flux =
   let count = Array.length flux in
   let sigma_ppm = float_of_int setup.noise_ppm and visits = float_of_int setup.visits in
+  let rho = correlation setup.noise_model in
   let reference_flux = shift ~outside:1. (Option.value setup.timing_offset ~default:0) flux in
   let first = Array.copy reference_flux and noise_sum = Array.make count 0. in
   if setup.noise_ppm > 0 then (
     let draw = gaussian setup.seed in
+    let scale = innovation_scale rho in
     for visit = 1 to setup.visits do
+      let previous = ref 0. in
       Array.iteri (fun index ideal ->
-        let noise = sigma_ppm *. 1e-6 *. draw () in
+        let innovation = draw () in
+        let unit_noise = if index = 0 then innovation else rho *. !previous +. scale *. innovation in
+        previous := unit_noise;
+        let noise = sigma_ppm *. 1e-6 *. unit_noise in
         if visit = 1 then first.(index) <- ideal +. noise;
         noise_sum.(index) <- noise_sum.(index) +. noise) reference_flux
     done);
@@ -154,6 +190,6 @@ let observe setup ~flux =
   in
   let expected_rms_ppm = sigma_ppm /. sqrt visits in
   let search_timing = Option.is_some setup.timing_offset in
-  let depths = compare_depths ~ideal:flux ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm in
+  let depths = compare_depths ~ideal:flux ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm ~rho in
   { reference_flux; first; average; first_rms_ppm = rms_ppm first; average_rms_ppm = rms_ppm average
   ; expected_rms_ppm; depths }
