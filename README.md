@@ -16,7 +16,7 @@ Choose **Gravity assist** and start the simulation to compare two probes passing
 
 Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Under **Transit fit**, choose **Radius and angle**, then open **Fit sensitivity** below the light curve. Click the error plot or move the trial-angle slider to compare the two stellar brightness models at the same angle. Turn on **Overlay the alternate trial** to see its shape on the light curve. **Share this frame** preserves the selected trial along with the observation and replay frame.
 
-Open **Photometry and noise** to compare one simulated visit with the average of 1, 4, or 16 visits. Choose **Correlated** under **Noise model** to see brightness errors persist across neighboring samples. Turn on **Fit mid-transit time** to compare the shaded timing ranges. A shared link reproduces the measurements and fits.
+Open **Photometry and noise** to compare one simulated visit with the average of 1, 4, or 16 visits. Choose **Correlated** under **Simulated noise** to see brightness errors persist across neighboring samples. Change **Fit noise model** to refit the same measurements under a different assumption. Turn on **Fit mid-transit time** to compare the shaded timing ranges. A shared link reproduces the measurements and fits.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
@@ -144,7 +144,9 @@ The photometry depth fit scales the supplied transit shape so its maximum dimmin
 
 The timing profile keeps every tested midpoint whose refitted chi-square increases by at most one under the selected noise model. Separate qualifying regions appear as separate bands on the 90-second grid. A range that touches −60 or +60 minutes is marked at the search limit. With zero noise, the bands show the trial times tied for the minimum. [CERN Minuit2 guide on profile-based parameter errors](https://root.cern.ch/doc/v636/Minuit2Page.html)
 
-**Correlated** uses a stationary AR(1) model with adjacent correlation `ρ = 0.90` and the same per-sample standard deviation as **Independent**. Each visit starts a fresh sequence. The fitter uses a normalized Prais–Winsten transform on the flux, projected transit shape, and baseline to remove the modeled correlation before computing weighted squared errors and standard errors. The coefficient is supplied by the simulation. [Bottomley et al. on the Prais–Winsten transform](https://pmc.ncbi.nlm.nih.gov/articles/PMC10946734/) · [Carter and Winn on correlated transit errors](https://arxiv.org/abs/0909.0747)
+**Correlated** uses a stationary AR(1) model with adjacent correlation `ρ = 0.90` and the same per-sample standard deviation as **Independent**. Each visit starts a fresh sequence. A correlated fit uses a normalized Prais–Winsten transform on the flux, projected transit shape, and baseline before computing weighted squared errors and standard errors. Both models use the supplied per-sample noise level. [Bottomley et al. on the Prais–Winsten transform](https://pmc.ncbi.nlm.nih.gov/articles/PMC10946734/) · [Carter and Winn on correlated transit errors](https://arxiv.org/abs/0909.0747)
+
+**Fit noise model** defaults to matching the simulation. An explicit choice changes only the covariance used in the fit, so the measurements and RMS against the ideal curve stay reproducible. The reported standard errors and timing ranges follow the assumed covariance. Residual lag-1 correlation is the standardized autocorrelation between successive differences from the fitted curve, after applying the transform of the assumed model. [NIST on sample autocorrelation](https://itl.nist.gov/div898/handbook/eda/section3/eda35c.htm)
 
 ## Sandbox setup files
 
@@ -348,6 +350,10 @@ Shift the simulated timing and recover the midpoint from the noisy observations.
 
 Shade the tested midpoints within one chi-square unit of the best fit under the supplied noise model. Verify that separate ranges keep their gaps, limits are flagged, and the noise-free example identifies its exact midpoint.
 
-### v1.25 · Correlated transit photometry (current)
+### v1.25 · Correlated transit photometry
 
 Simulate brightness errors that persist across successive samples and fit depth and timing with the known covariance. Compare the timing ranges with independent noise at the same input level. Check that the independent preset reproduces the earlier seeded experiment.
+
+### v1.26 · Noise assumptions and residual diagnostics (current)
+
+Refit the same observations with a different noise assumption. Compare the residual correlation, timing ranges, and nominal depth errors. Verify that changing the assumption preserves each measurement and that shared links reproduce both choices.

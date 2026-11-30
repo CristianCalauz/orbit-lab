@@ -69,6 +69,10 @@ let query setup =
         | Photometry.Independent -> base
         | model -> base ^ "&noiseModel=" ^ Photometry.noise_model_key model
       in
+      let base = match photo.fit_noise_model with
+        | None -> base
+        | Some model -> base ^ "&fitNoise=" ^ Photometry.noise_model_key model
+      in
       (match photo.timing_offset with Some offset -> base ^ "&offset=" ^ string_of_int offset | None -> base)
     | None -> base
   in
@@ -84,7 +88,10 @@ let from_query search =
       | Some noise_ppm, Some visits, Some seed ->
         let timing_offset = read "offset" Photometry.timing_offset_of_key in
         let noise_model = Option.value (read "noiseModel" Photometry.noise_model_of_key) ~default:Photometry.Independent in
-        Option.map (Photometry.with_noise_model noise_model) (Photometry.make ~noise_ppm ~visits ~seed ~timing_offset)
+        let fit_noise_model = read "fitNoise" Photometry.noise_model_of_key in
+        Option.map (fun config ->
+          config |> Photometry.with_noise_model noise_model |> Photometry.with_fit_noise_model fit_noise_model)
+          (Photometry.make ~noise_ppm ~visits ~seed ~timing_offset)
       | _ -> None
     in
     Some { radius = Option.value (read "radius" radius_of_key) ~default:default.radius

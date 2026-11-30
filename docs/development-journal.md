@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Noise assumptions and residual diagnostics
+
+In `v1.26.0`, **Fit noise model** can match the simulated model or explicitly assume independent or correlated errors. The new residual lag-1 statistic measures correlation between adjacent residuals after applying the fit’s own transform. The depth errors and shaded timing ranges use the fit’s covariance. Shared links preserve both noise choices. [NIST on checking adjacent residuals](https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd444.htm)
+
+For the saved 16-visit correlated stack, assuming independent errors gives 1,574 ± 172 ppm and a +31.5 to +34.5 minute timing range. Matching the simulation gives 1,733 ± 612 ppm and +28.5 to +34.5 minutes. The lag-1 statistic changes from 0.83 to −0.05. Applying the correlated fit to independent data in this example gives −0.52.
+
+Native tests verify exact measurement equality across fit assumptions and exercise both mismatch directions. Edge checked the plotted fluxes, the zero-noise and flat-curve states, mobile layout, and shared and older links over HTTP and from a local file.
+
 ## 2026-11-30 Correlated transit photometry
 
 In `v1.25.0`, **Noise model** switches between independent Gaussian errors and stationary AR(1) errors with adjacent correlation 0.90. The same seed supplies the innovations in both modes. Each visit starts a fresh noise sequence, so the expected per-sample scatter after averaging still scales as `σ / √N`.

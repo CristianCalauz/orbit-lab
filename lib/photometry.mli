@@ -2,7 +2,7 @@ type noise_model = Independent | Correlated
 
 type setup = private
   { noise_ppm : int; visits : int; seed : int; timing_offset : int option
-  ; noise_model : noise_model }
+  ; noise_model : noise_model; fit_noise_model : noise_model option }
 
 val default : setup
 val make : noise_ppm:int -> visits:int -> seed:int -> timing_offset:int option -> setup option
@@ -11,6 +11,8 @@ val noise_model_key : noise_model -> string
 val noise_model_of_key : string -> noise_model option
 val correlation : noise_model -> float
 val with_noise_model : noise_model -> setup -> setup
+val with_fit_noise_model : noise_model option -> setup -> setup
+val assumed_noise_model : setup -> noise_model
 val next_sample : setup -> setup
 
 type timing_range = { first_offset : int; last_offset : int }
@@ -20,7 +22,10 @@ type timing_fit =
 
 type depth_fit =
   { depth_ppm : float; standard_error_ppm : float; fitted_flux : float array
-  ; timing : timing_fit option }
+  ; timing : timing_fit option
+  ; residual_lag : float option
+  (** Lag-one autocorrelation after applying the assumed fit covariance. *)
+  }
 
 type depth_comparison = { first_depth : depth_fit; average_depth : depth_fit }
 
@@ -45,5 +50,6 @@ type result =
     samples and enables a search over integer shifts up to 40 samples on
     either side of nominal. For a positive dip, timing ranges group adjacent
     trial offsets within one chi-square unit of the best fit. With zero noise,
-    they group equal minima. The fits use the covariance of the selected noise model. *)
+    they group equal minima. Fits use the assumed covariance, which defaults
+    to the simulated model. *)
 val observe : setup -> flux:float array -> result

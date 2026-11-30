@@ -802,7 +802,7 @@
                       <option value="3000" selected>3,000 ppm</option>
                     </select>
                   </label>
-                  <label class="field">Noise model
+                  <label class="field">Simulated noise
                     <select id="transit-photometry-noise-model">
                       <option value="independent" selected>Independent</option>
                       <option value="correlated">Correlated</option>
@@ -818,6 +818,13 @@
                   <button id="transit-photometry-new" class="button" type="button">New noise sample</button>
                 </div>
                 <div class="transit-photometry-controls transit-photometry-timing">
+                  <label class="field">Fit noise model
+                    <select id="transit-photometry-fit-noise">
+                      <option value="match" selected>Match simulation</option>
+                      <option value="independent">Independent</option>
+                      <option value="correlated">Correlated</option>
+                    </select>
+                  </label>
                   <label class="transit-fit-check"><input id="transit-photometry-timing" type="checkbox">Fit mid-transit time</label>
                   <label id="transit-photometry-offset-control" class="field" hidden>Simulated timing offset
                     <select id="transit-photometry-offset">
@@ -854,6 +861,9 @@
                     <span>Timing range</span><output id="transit-photometry-first-range"></output>
                     <small id="transit-photometry-first-range-limit" hidden>Reaches search limit</small>
                   </div>
+                  <div id="transit-photometry-first-lag-row" class="transit-photometry-depth" hidden>
+                    <span>Residual lag-1 correlation</span><output id="transit-photometry-first-lag"></output>
+                  </div>
                 </figure>
                 <figure>
                   <figcaption>
@@ -871,6 +881,9 @@
                     <span>Timing range</span><output id="transit-photometry-average-range"></output>
                     <small id="transit-photometry-average-range-limit" hidden>Reaches search limit</small>
                   </div>
+                  <div id="transit-photometry-average-lag-row" class="transit-photometry-depth" hidden>
+                    <span>Residual lag-1 correlation</span><output id="transit-photometry-average-lag"></output>
+                  </div>
                 </figure>
               </div>
               <div class="transit-photometry-expectation">
@@ -878,9 +891,10 @@
                   <span id="transit-photometry-ideal-row" hidden>Ideal depth <strong id="transit-photometry-ideal-depth"></strong></span>
                   <span>Expected RMS after averaging <strong id="transit-photometry-expected"></strong></span>
                 </div>
-                <p id="transit-photometry-noise-help" hidden>Neighboring errors have correlation 0.90 in this model. The fit accounts for it.</p>
+                <p id="transit-photometry-noise-help" hidden></p>
                 <p id="transit-photometry-depth-help" hidden>The fit uses the supplied transit shape and timing. The ± value gives one standard error under independent noise.</p>
-                <p id="transit-photometry-range-help" hidden>Shading marks trial times within one χ² unit of the best fit.</p>
+                <p id="transit-photometry-range-help" hidden></p>
+                <p id="transit-photometry-lag-help" hidden>Lag-1 correlation compares neighboring residuals after applying the fit noise model.</p>
               </div>
             </details>
             <section class="panel timeline" aria-labelledby="transit-timeline-heading">

@@ -2,10 +2,12 @@ type noise_model = Independent | Correlated
 
 type setup =
   { noise_ppm : int; visits : int; seed : int; timing_offset : int option
-  ; noise_model : noise_model }
+  ; noise_model : noise_model; fit_noise_model : noise_model option }
 
 let max_seed = 999_999
-let default = { noise_ppm = 3000; visits = 16; seed = 1; timing_offset = None; noise_model = Independent }
+let default =
+  { noise_ppm = 3000; visits = 16; seed = 1; timing_offset = None
+  ; noise_model = Independent; fit_noise_model = None }
 let timing_limit = 40
 
 let noise_model_key = function Independent -> "independent" | Correlated -> "correlated"
@@ -14,6 +16,8 @@ let noise_model_of_key = function
 
 let correlation = function Independent -> 0. | Correlated -> 0.9
 let with_noise_model noise_model setup = { setup with noise_model }
+let with_fit_noise_model fit_noise_model setup = { setup with fit_noise_model }
+let assumed_noise_model setup = Option.value setup.fit_noise_model ~default:setup.noise_model
 
 let timing_offset_of_key = function
   | "-20" -> Some (-20) | "0" -> Some 0 | "20" -> Some 20 | _ -> None
@@ -22,7 +26,7 @@ let make ~noise_ppm ~visits ~seed ~timing_offset =
   if List.mem noise_ppm [ 0; 300; 1000; 3000 ]
      && List.mem visits [ 1; 4; 16 ] && seed >= 1 && seed <= max_seed
      && List.mem timing_offset [ None; Some (-20); Some 0; Some 20 ]
-  then Some { noise_ppm; visits; seed; timing_offset; noise_model = Independent }
+  then Some { default with noise_ppm; visits; seed; timing_offset }
   else None
 
 let next_sample setup = { setup with seed = (setup.seed mod max_seed) + 1 }
@@ -34,7 +38,7 @@ type timing_fit =
 
 type depth_fit =
   { depth_ppm : float; standard_error_ppm : float; fitted_flux : float array
-  ; timing : timing_fit option }
+  ; timing : timing_fit option; residual_lag : float option }
 
 type depth_comparison = { first_depth : depth_fit; average_depth : depth_fit }
 
@@ -93,6 +97,21 @@ let dot first second =
   let sum = ref 0. in
   Array.iteri (fun index value -> sum := !sum +. value *. second.(index)) first;
   !sum
+
+let lag_one_correlation samples =
+  let count = Array.length samples in
+  if count < 3 then None
+  else
+    let mean = Array.fold_left ( +. ) 0. samples /. float_of_int count in
+    let centered = Array.map (fun value -> value -. mean) samples in
+    let energy = dot centered centered in
+    if energy = 0. then None
+    else
+      let cross = ref 0. in
+      for i = 1 to count - 1 do
+        cross := !cross +. centered.(i - 1) *. centered.(i)
+      done;
+      Some (!cross /. energy)
 
 let innovation_scale rho = sqrt (1. -. rho *. rho)
 
@@ -154,10 +173,14 @@ let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rm
             Some (timing_fit ~noise_ppm ~best:trial ~best_gain:gain (nominal_fit :: alternatives))
           else None
         in
+        let fitted_flux = Array.map (fun weight -> baseline -. depth *. weight) trial.shape in
+        let residual_lag =
+          if noise_ppm = 0. then None
+          else lag_one_correlation (whiten (Array.map2 ( -. ) samples fitted_flux))
+        in
         { depth_ppm = 1e6 *. depth
         ; standard_error_ppm = noise_ppm /. sqrt trial.power
-        ; fitted_flux = Array.map (fun weight -> baseline -. depth *. weight) trial.shape
-        ; timing }
+        ; fitted_flux; timing; residual_lag }
       in
       Some { first_depth = fit first sigma_ppm; average_depth = fit average expected_rms_ppm }
 
@@ -190,6 +213,7 @@ let observe setup ~flux =
   in
   let expected_rms_ppm = sigma_ppm /. sqrt visits in
   let search_timing = Option.is_some setup.timing_offset in
-  let depths = compare_depths ~ideal:flux ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm ~rho in
+  let fit_rho = correlation (assumed_noise_model setup) in
+  let depths = compare_depths ~ideal:flux ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm ~rho:fit_rho in
   { reference_flux; first; average; first_rms_ppm = rms_ppm first; average_rms_ppm = rms_ppm average
   ; expected_rms_ppm; depths }

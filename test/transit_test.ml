@@ -474,6 +474,38 @@ let test_correlated_photometry () =
            && near 1e-7 fit.depth_ppm (1e6 *. observation.depth))
     "correlation weighting should recover the exact signal without measurement noise"
 
+let test_fit_noise_assumption () =
+  let orbit = Transit.trajectory () in
+  let observation = Transit.observe orbit { Transit.default with tilt = Five_half; brightness = Limb_darkening } in
+  let flux = Array.map (fun (sample : Transit.reading) -> sample.flux) observation.samples in
+  let config noise_ppm =
+    Option.get (Photometry.make ~noise_ppm ~visits:16 ~seed:1 ~timing_offset:(Some 20))
+  in
+  let simulate setup = Photometry.observe setup ~flux in
+  let assume model = Photometry.with_fit_noise_model (Some model) in
+  let correlated = config 3000 |> Photometry.with_noise_model Correlated in
+  let matched = simulate correlated and mismatched = simulate (assume Independent correlated) in
+  require (matched = simulate (assume Correlated correlated)
+           && matched.reference_flux = mismatched.reference_flux
+           && matched.first = mismatched.first && matched.average = mismatched.average
+           && matched.first_rms_ppm = mismatched.first_rms_ppm
+           && matched.average_rms_ppm = mismatched.average_rms_ppm
+           && matched.expected_rms_ppm = mismatched.expected_rms_ppm)
+    "changing only the fitted covariance must preserve all of the simulated measurements";
+  let stack (result : Photometry.result) = (Option.get result.depths).average_depth in
+  let correct_fit = stack matched and fit_as_white = stack mismatched in
+  require (abs_float (Option.get correct_fit.residual_lag) < 0.2
+           && Option.get fit_as_white.residual_lag > 0.7
+           && fit_as_white.standard_error_ppm < correct_fit.standard_error_ppm
+           && fit_as_white.timing <> correct_fit.timing)
+    "assuming independent noise should leave correlated residuals and change the nominal uncertainty";
+  let fit_as_correlated = stack (simulate (assume Correlated (config 3000))) in
+  require (Option.get fit_as_correlated.residual_lag < -0.3)
+    "assuming strong correlation in independent samples should leave anticorrelated innovations";
+  let noiseless = stack (simulate (assume Independent (Photometry.with_noise_model Correlated (config 0)))) in
+  require (noiseless.residual_lag = None && noiseless.standard_error_ppm = 0.)
+    "zero measurement noise should leave no residual correlation statistic"
+
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
     List.iter (fun fit_method ->
@@ -509,6 +541,15 @@ let test_query () =
   require (Transit.from_query (Transit.query correlated) = Some correlated
            && Transit.from_query (Transit.query photo ^ "&noiseModel=unknown") = Some photo)
     "shared photometry should preserve valid noise models and default to independent noise";
+  let config = Option.get correlated.photometry in
+  List.iter (fun model ->
+    let mismatch =
+      { correlated with photometry = Some (Photometry.with_fit_noise_model (Some model) config) } in
+    require (Transit.from_query (Transit.query mismatch) = Some mismatch)
+      "a shared link should preserve the fit assumption independently of the simulated noise")
+    [ Photometry.Independent; Correlated ];
+  require (Transit.from_query (Transit.query correlated ^ "&fitNoise=unknown") = Some correlated)
+    "unrecognized fit assumptions should match the simulated noise";
   List.iter (fun fields ->
     require (Transit.from_query ("?transit=light-curve-v1&" ^ fields) = Some Transit.default)
       "partial and invalid photometry settings should leave the panel closed")
@@ -543,4 +584,5 @@ let () =
   test_photometry_timing ();
   test_timing_ranges ();
   test_correlated_photometry ();
+  test_fit_noise_assumption ();
   test_query ()
