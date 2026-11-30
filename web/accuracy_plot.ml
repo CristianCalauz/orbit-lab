@@ -135,8 +135,8 @@ let error_chart (result : Accuracy.result) ~metric ~return_view ~retrace ~frame 
 let phase_colors = [| "#82c2ff"; "#ffd27f"; "#79f2c1"; "#fa97be"; "#c4a6ff"; "#ff9d82"; "#75dfdf"; "#ccdf8a" |]
 let phase_color orbit = phase_colors.(orbit)
 
-let phase_chart cycles ~magnitude ~current =
-  Plot.draw_on "accuracy-phase-chart" (fun ctx width height ->
+let phase_chart id cycles ~magnitude ~current =
+  Plot.draw_on id (fun ctx width height ->
     let peak = if magnitude = 0. then 1e-12 else 1.05 *. magnitude in
     let left = 72. and right = width -. 22. and top = 15. and bottom = height -. 32. in
     let x angle = left +. (right -. left) *. angle /. 360. in

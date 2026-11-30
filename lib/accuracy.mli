@@ -7,10 +7,11 @@ type objective = Position_error | Energy_drift
 type error_metric =
   | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type return_view = Position_mismatch | Error_growth
+type phase_view = Selected_step | Half_step | Matched_work
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
-  ; phase_half_step : bool
+  ; phase_view : phase_view
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
@@ -35,6 +36,8 @@ val metric_key : error_metric -> string
 val metric_of_key : string -> error_metric
 val return_view_key : return_view -> string
 val return_view_of_key : string -> return_view option
+val phase_view_key : phase_view -> string
+val phase_view_of_key : string -> phase_view
 val budget_of_key : string -> float option
 val budget_key : float -> string
 val force_budget_of_key : string -> int64 option
@@ -118,6 +121,14 @@ type phase_cycle = { points : phase_sample array; peak_index : int }
     follow the forward replay, starting with periapsis. The turnaround has no
     rate sample. Ties for the highest rate use the earliest return frame. *)
 val phase_cycles : result -> return_run -> phase_cycle array
+
+type phase_work_run =
+  { solver : solver; resolution : resolution; evaluations : int; cycles : phase_cycle array; magnitude : float }
+
+(** Compare leapfrog at 480 steps per orbit with RK4 at 120. [evaluations]
+    counts one pass to or from the turnaround. The studies come from
+    [solver_sweeps] for the shared shape and forward horizon. *)
+val matched_phase_work : turnaround:int -> sweep * sweep -> phase_work_run * phase_work_run
 val meters_per_second : float -> float
 
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }

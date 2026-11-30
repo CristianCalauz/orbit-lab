@@ -9,10 +9,11 @@ type objective = Position_error | Energy_drift
 type error_metric =
   | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type return_view = Position_mismatch | Error_growth
+type phase_view = Selected_step | Half_step | Matched_work
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
-  ; phase_half_step : bool
+  ; phase_view : phase_view
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
@@ -32,7 +33,7 @@ let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
   ; axis = Steps_per_orbit; objective = Position_error; round_trip = false; return_view = Position_mismatch; turnaround = None
-  ; phase_half_step = false
+  ; phase_view = Selected_step
   ; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
@@ -55,6 +56,9 @@ let metric_of_key = function
 let return_view_key = function Position_mismatch -> "round-trip" | Error_growth -> "round-trip-growth"
 let return_view_of_key = function
   | "round-trip" -> Some Position_mismatch | "round-trip-growth" -> Some Error_growth | _ -> None
+
+let phase_view_key = function Selected_step -> "selected" | Half_step -> "half" | Matched_work -> "matched"
+let phase_view_of_key = function "half" -> Half_step | "matched" -> Matched_work | _ -> Selected_step
 
 let solver_key = function Leapfrog -> "leapfrog" | Rk4 -> "rk4"
 let solver_of_key = function "rk4" -> Rk4 | _ -> Leapfrog
@@ -116,7 +120,8 @@ let query setup =
     if setup.round_trip && turnaround < intervals setup.horizon then Printf.sprintf "%s&turnaround=%d" base turnaround
     else base in
   let base =
-    if setup.round_trip && setup.return_view = Error_growth && setup.phase_half_step then base ^ "&phaseStep=half"
+    if setup.round_trip && setup.return_view = Error_growth && setup.phase_view <> Selected_step then
+      base ^ "&phaseStep=" ^ phase_view_key setup.phase_view
     else base in
   let base = match setup.budget_km with
     | Some budget when valid_budget budget -> base ^ "&budgetKm=" ^ budget_key budget
@@ -163,7 +168,9 @@ let from_query search =
          ; round_trip
          ; return_view = Option.value return_view ~default:default.return_view
          ; turnaround
-         ; phase_half_step = return_view = Some Error_growth && List.assoc_opt "phaseStep" fields = Some "half"
+         ; phase_view = if return_view = Some Error_growth then
+             Option.fold ~none:Selected_step ~some:phase_view_of_key (List.assoc_opt "phaseStep" fields)
+           else Selected_step
          ; budget_km = read "budgetKm" budget_of_key
          ; force_budget = read "budgetForce" force_budget_of_key
          ; frame }
@@ -388,32 +395,46 @@ let return_sample (matched : reading) bodies =
   ; position_error = distance returned_position matched.position
   ; velocity_error = distance restored_velocity matched.velocity }
 
+let retrace_run sweep ~turnaround steps forward =
+  let last = Array.length forward.readings - 1 in
+  if turnaround < 1 || turnaround > last then invalid_arg "Round-trip turnaround outside the forward replay";
+  let endpoint = if turnaround = last then forward.final_bodies else
+    let initial = initial_bodies (eccentricity sweep.shape) in
+    let prefix = integrate ~last_frame:turnaround sweep.solver sweep.horizon steps initial in
+    prefix.(turnaround).bodies in
+  let frames = return_trajectory sweep steps turnaround endpoint in
+  let samples = Array.mapi (fun frame sample ->
+    return_sample forward.readings.(turnaround - frame) sample.bodies) frames in
+  let peak = ref 0 in
+  let growth_peak_frame = ref 1 and growth_peak = ref neg_infinity and growth_peak_magnitude = ref 0. in
+  for frame = 1 to turnaround do
+    if samples.(frame).position_error > samples.(!peak).position_error then peak := frame;
+    let growth = growth_per_day samples frame in
+    if growth > !growth_peak then (
+      growth_peak := growth;
+      growth_peak_frame := frame);
+    growth_peak_magnitude := max !growth_peak_magnitude (abs_float growth)
+  done;
+  { samples; return_peak_frame = !peak; growth_peak_frame = !growth_peak_frame; growth_peak_magnitude = !growth_peak_magnitude }
+
 let retrace ?turnaround sweep resolution =
   let forward = comparison sweep resolution in
-  let last = Array.length forward.reference - 1 in
-  let turnaround = Option.value turnaround ~default:last in
-  if turnaround < 1 || turnaround > last then invalid_arg "Round-trip turnaround outside the forward replay";
-  let initial = initial_bodies (eccentricity sweep.shape) in
-  let run steps forward =
-    let endpoint = if turnaround = last then forward.final_bodies else
-      let prefix = integrate ~last_frame:turnaround sweep.solver sweep.horizon steps initial in
-      prefix.(turnaround).bodies in
-    let frames = return_trajectory sweep steps turnaround endpoint in
-    let samples = Array.mapi (fun frame sample ->
-      return_sample forward.readings.(turnaround - frame) sample.bodies) frames in
-    let peak = ref 0 in
-    let growth_peak_frame = ref 1 and growth_peak = ref neg_infinity and growth_peak_magnitude = ref 0. in
-    for frame = 1 to turnaround do
-      if samples.(frame).position_error > samples.(!peak).position_error then peak := frame;
-      let growth = growth_per_day samples frame in
-      if growth > !growth_peak then (
-        growth_peak := growth;
-        growth_peak_frame := frame);
-      growth_peak_magnitude := max !growth_peak_magnitude (abs_float growth)
-    done;
-    { samples; return_peak_frame = !peak; growth_peak_frame = !growth_peak_frame; growth_peak_magnitude = !growth_peak_magnitude } in
+  let turnaround = Option.value turnaround ~default:(Array.length forward.reference - 1) in
   let count = steps resolution in
-  { coarse_return = run count forward.coarse; fine_return = run (2 * count) forward.fine }
+  { coarse_return = retrace_run sweep ~turnaround count forward.coarse
+  ; fine_return = retrace_run sweep ~turnaround (2 * count) forward.fine }
+
+type phase_work_run =
+  { solver : solver; resolution : resolution; evaluations : int; cycles : phase_cycle array; magnitude : float }
+
+let matched_phase_work ~turnaround (leapfrog, rk4) =
+  let summarize (sweep : sweep) resolution =
+    let forward = comparison sweep resolution in
+    let count = steps resolution in
+    let returned = retrace_run sweep ~turnaround count forward.coarse in
+    { solver = sweep.solver; resolution; evaluations = force_evaluations_through_frame sweep.solver turnaround count
+    ; cycles = phase_cycles forward returned; magnitude = returned.growth_peak_magnitude } in
+  summarize leapfrog Steps_480, summarize rk4 Steps_120
 
 let turnaround_sweep sweep resolution =
   let forward = comparison sweep resolution in

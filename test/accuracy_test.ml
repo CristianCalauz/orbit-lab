@@ -505,7 +505,7 @@ let () =
 
 let () =
   let setup = { Accuracy.default with horizon = Four_orbits; solver = Rk4; round_trip = true
-    ; return_view = Error_growth; turnaround = Some 293; phase_half_step = true; frame = Some 172 } in
+    ; return_view = Error_growth; turnaround = Some 293; phase_view = Half_step; frame = Some 172 } in
   let query = Accuracy.query setup in
   require (String.ends_with ~suffix:"&diagnostic=round-trip-growth&turnaround=293&phaseStep=half&frame=172" query
            && Accuracy.from_query query = Some setup
@@ -537,3 +537,44 @@ let () =
   let tied = (Accuracy.phase_cycles forward constant).(0) in
   require (tied.points.(tied.peak_index).return_frame = 1)
     "tied phase peaks should jump to the first occurrence in return time"
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; solver = Rk4; round_trip = true
+    ; return_view = Error_growth; turnaround = Some 293; phase_view = Matched_work; frame = Some 172 } in
+  let turnaround = Accuracy.turnaround_frame setup in
+  let studies = Accuracy.solver_sweeps ~horizon:setup.horizon setup.shape in
+  let leapfrog, rk4 = Accuracy.matched_phase_work ~turnaround studies in
+  require (Accuracy.from_query (Accuracy.query setup) = Some setup
+           && Accuracy.from_query "?accuracy=orbit-v1&diagnostic=round-trip&phaseStep=matched"
+              = Some { Accuracy.default with round_trip = true })
+    "matched-phase links should restore the selected view without affecting older routes";
+  require (leapfrog.solver = Leapfrog && leapfrog.resolution = Steps_480 && leapfrog.evaluations = 1173
+           && rk4.solver = Rk4 && rk4.resolution = Steps_120 && rk4.evaluations = 1172)
+    "the work-matched pair should differ by just leapfrog's initialization";
+  let check sweep (run : Accuracy.phase_work_run) =
+    let forward = Accuracy.comparison sweep run.resolution in
+    let returned = (Accuracy.retrace ~turnaround sweep run.resolution).coarse_return in
+    require (run.cycles = Accuracy.phase_cycles forward returned && run.magnitude = returned.growth_peak_magnitude)
+      "each matched chart should retain the exact rates from its standalone replay" in
+  check (fst studies) leapfrog;
+  check (snd studies) rk4;
+  let csv = Accuracy_csv.render_matched_phase setup (leapfrog, rk4) in
+  let lines = String.split_on_char '\n' csv |> Array.of_list in
+  require (Array.length lines = 8 && String.starts_with ~prefix:"forward_orbit,solver,steps_per_orbit,force_evaluations_per_pass," lines.(0))
+    "the CSV should export two peak rows per matched orbit";
+  for orbit = 0 to 2 do
+    let check row (run : Accuracy.phase_work_run) =
+      let cycle = run.cycles.(orbit) in
+      let point = cycle.points.(cycle.peak_index) in
+      match String.split_on_char ',' (String.trim lines.(row)) with
+      | [ number; solver; steps; evaluations; frame; angle; rate; query ] ->
+        let restored = Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) in
+        require (int_of_string number = orbit + 1 && solver = Accuracy.solver_key run.solver
+                 && int_of_string steps = Accuracy.steps run.resolution && int_of_string evaluations = run.evaluations
+                 && int_of_string frame = point.return_frame && float_of_string angle = point.angle && float_of_string rate = point.rate
+                 && restored = Some { setup with solver = run.solver; resolution = run.resolution; frame = Some point.return_frame })
+          "the exported match should retain the exact peak and open its solver and frame"
+      | _ -> failwith "invalid matched phase CSV row" in
+    check (2 * orbit + 1) leapfrog;
+    check (2 * orbit + 2) rk4
+  done

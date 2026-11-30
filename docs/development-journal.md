@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Match solver work in the phase comparison
+
+In `v1.54.0`, the phase comparison pairs leapfrog at 480 steps per orbit with RK4 at 120. They use the same turnaround, elapsed intervals, and Kepler angles, with one additional force evaluation per pass for leapfrog’s initialization. The charts have independent vertical scales so both curves are visible. Each peak link opens that solver and resolution at the measured return frame. The matched peaks CSV records both rates, angles, and force counts.
+
+In the eccentricity 0.6 replay with a three-orbit turnaround, leapfrog uses 1,441 evaluations per pass and RK4 uses 1,440. In return order, RK4 peaks at 53.5° in all three orbits. Leapfrog’s measured peak angles are 63.6°, 63.6°, and 144.7°, with rates below 0.11 mm/day. The leapfrog rates are small enough that floating-point rounding affects the measured peaks. Native tests compared both curves to the standalone runs and checked exact counts for a partial orbit. Edge followed the peak links, matched exported rates and angles to the individual CSVs, and reproduced the comparison offline. A follow-up could compare one-way Kepler error at the same phases and force counts.
+
 ## 2026-11-30 Compare error growth by orbital phase
 
 In `v1.53.0`, the growth view overlays one curve per forward reference orbit. Each interval is assigned to the orbit of its matched forward frame and plotted at its Kepler angle from periapsis. Using the same angle axis makes the curves comparable even when a turnaround includes a partial orbit. The chart reuses the sampled rates, and the table seeks to each orbit’s highest rate. The phase chart’s integration step is included in share and CSV setup links.

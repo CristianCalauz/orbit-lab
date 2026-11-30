@@ -74,3 +74,22 @@ let render_turnaround_sweep (setup : Accuracy.setup) samples =
     write frame elapsed query steps sample.coarse_end;
     write frame elapsed query (2 * steps) sample.fine_end) samples;
   Buffer.contents output
+
+let render_matched_phase (setup : Accuracy.setup) ((leapfrog, rk4) : Accuracy.phase_work_run * Accuracy.phase_work_run) =
+  let output = Buffer.create 4096 in
+  Buffer.add_string output
+    "forward_orbit,solver,steps_per_orbit,force_evaluations_per_pass,return_frame,reference_angle_deg,position_error_growth_km_per_day,setup_query\r\n";
+  let write orbit (run : Accuracy.phase_work_run) =
+    let cycle = run.cycles.(orbit) in
+    let peak = cycle.points.(cycle.peak_index) in
+    let query = Accuracy.query { setup with solver = run.solver; resolution = run.resolution
+      ; round_trip = true; return_view = Accuracy.Error_growth; phase_view = Accuracy.Matched_work
+      ; frame = Some peak.return_frame } in
+    Printf.bprintf output "%d,%s,%d,%d,%d,%.17g,%.17g,\"%s\"\r\n"
+      (orbit + 1) (Accuracy.solver_key run.solver) (Accuracy.steps run.resolution) run.evaluations
+      peak.return_frame peak.angle peak.rate query in
+  for orbit = 0 to Array.length leapfrog.cycles - 1 do
+    write orbit leapfrog;
+    write orbit rk4
+  done;
+  Buffer.contents output

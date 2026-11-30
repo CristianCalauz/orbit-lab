@@ -11,3 +11,6 @@ val render_retrace : Accuracy.setup -> Accuracy.result -> Accuracy.retrace -> st
 (** Export final round-trip errors at each sampled turnaround and step size.
     Each setup query opens the corresponding return endpoint. *)
 val render_turnaround_sweep : Accuracy.setup -> Accuracy.turnaround_sample array -> string
+
+(** Export the signed peak for both solvers per matched forward orbit. *)
+val render_matched_phase : Accuracy.setup -> (Accuracy.phase_work_run * Accuracy.phase_work_run) -> string

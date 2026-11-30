@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=round-trip-growth&amp;turnaround=360&amp;frame=356#accuracy-phase">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="385" loading="lazy"
-              alt="Three overlaid rate curves peak at the same reference angle of 53.5 degrees.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=round-trip-growth&amp;turnaround=360&amp;phaseStep=matched&amp;frame=356#accuracy-phase">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="789" loading="lazy"
+              alt="Paired charts show round-trip error growth for leapfrog and RK4 at 1,441 and 1,440 gravity evaluations per pass.">
             <div>
-              <h3>Compare return error across three orbits</h3>
-              <p>Overlay error growth at matching angles and jump to a peak. In this replay, the peaks line up at 53.5° as the gap grows faster on each orbit.</p>
+              <h3>Compare two solvers at matched work</h3>
+              <p>Follow leapfrog and RK4 through the same three-orbit return. Compare their peaks at nearly equal force counts and open either replay from the table.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>
