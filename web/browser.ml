@@ -7,7 +7,9 @@ let document = Dom_html.document
 let get = Dom_html.getElementById
 let string = Js.string
 let text node value = node##.textContent := Js.some (string value)
-let set id value = text (get id) value
+let set id value =
+  let node = get id in
+  if (Js.Opt.to_option node##.textContent |> Option.map Js.to_string) <> Some value then text node value
 let attribute node key value = node##setAttribute (string key) (string value)
 let add parent child = Dom.appendChild parent child
 
@@ -125,11 +127,17 @@ let followed_body model (sample : sample) =
   Option.bind model.followed (fun id -> Array.find_opt (fun body -> body.id = id) sample.bodies)
 
 let render_timeline model (sample : sample) setup =
-  let index, last, playing =
+  let planned = model.timeline.intervals in
+  let index, last, playing, calculating =
     match model.mode with
-    | Setup -> 0, model.timeline.intervals, false
-    | Replay replay -> replay.index, Session.last replay, replay.playing
+    | Setup -> 0, planned, false, false
+    | Replay replay -> replay.index, Session.last replay, replay.playing, not (Replay.complete replay.track)
   in
+  hide "run-progress" (not calculating);
+  if calculating then set "run-progress" (Printf.sprintf "Calculating orbits · %d%% ready" (100 * last / planned));
+  let error = if setup && not model.form_open then model.error else None in
+  hide "run-error" (Option.is_none error);
+  Option.iter (set "run-error") error;
   set "sim-time" (time model sample.time);
   set "plot-status" (if setup then "Setup" else if playing then "Playing" else "Paused");
   attribute (get "plot-status") "class" (if playing then "status playing" else "status");
@@ -137,11 +145,12 @@ let render_timeline model (sample : sample) setup =
   disable "play" (setup && Array.length sample.bodies < 2);
   disable "restart" (setup || (index = 0 && not playing));
   disable "step" (setup || index = last);
-  disable "playhead" setup;
+  disable "playhead" (setup || last = 0);
   let playhead = get "playhead" in
-  attribute playhead "max" (string_of_int last);
+  attribute playhead "max" (string_of_int planned);
   attribute playhead "aria-valuetext" (time model sample.time);
-  attribute playhead "style" (Printf.sprintf "--progress:%.3f%%" (100. *. float_of_int index /. float_of_int last));
+  let percent value = 100. *. float_of_int value /. float_of_int planned in
+  attribute playhead "style" (Printf.sprintf "--progress:%.3f%%;--ready:%.3f%%" (percent index) (percent last));
   set_input "playhead" (string_of_int index);
   set_select "speed" (string_of_int model.speed);
   attribute (get "trails") "aria-pressed" (string_of_bool model.trails);
@@ -256,6 +265,7 @@ let build_body_list dispatch bodies =
 let handler = ref (fun (_ : Session.action) -> ())
 let last_bodies = ref [||]
 let body_buttons = ref []
+let last_selected = ref None
 
 let render_comparison model =
   let composed_bodies =
@@ -296,7 +306,8 @@ let render model =
   let sample = current model in
   let setup = model.mode = Setup in
   let bodies = model.initial.bodies in
-  if bodies != !last_bodies then (
+  let rebuilt = bodies != !last_bodies in
+  if rebuilt then (
     last_bodies := bodies;
     body_buttons := build_body_list !handler bodies;
     set "body-count" (Printf.sprintf "%d %s" (Array.length bodies) (if Array.length bodies = 1 then "body" else "bodies"));
@@ -308,7 +319,9 @@ let render model =
       set (Printf.sprintf "timeline-tick-%d" tick) (Printf.sprintf "%.4g %s" value unit)
     done;
     render_comparison model);
-  List.iter (fun (id, button) -> attribute button "aria-pressed" (string_of_bool (id = model.selected))) !body_buttons;
+  if rebuilt || !last_selected <> Some model.selected then (
+    last_selected := Some model.selected;
+    List.iter (fun (id, button) -> attribute button "aria-pressed" (string_of_bool (id = model.selected))) !body_buttons);
   render_form model setup;
   render_timeline model sample setup;
   render_inspector model sample setup;

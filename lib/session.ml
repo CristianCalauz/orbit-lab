@@ -15,7 +15,7 @@ type draft =
   ; angle : string
   }
 
-type replay = { frames : sample array; index : int; playing : bool }
+type replay = { track : Replay.t; index : int; sample : sample; playing : bool }
 type mode = Setup | Replay of replay
 
 type t =
@@ -44,6 +44,8 @@ type action =
   | Add
   | Remove of int
   | Start
+  | Receive of int * Replay.buffer
+  | Calculation_failed
   | Toggle_play
   | Tick
   | Seek of int
@@ -98,7 +100,7 @@ let make preset =
   }
 
 let current model =
-  match model.mode with Setup -> model.initial | Replay replay -> replay.frames.(replay.index)
+  match model.mode with Setup -> model.initial | Replay replay -> replay.sample
 
 let edit_draft draft field value =
   match field with
@@ -202,9 +204,14 @@ let submit model =
     ; error = None
     }
 
-let last replay = Array.length replay.frames - 1
+let last replay = Replay.available replay.track
 let replay model value = { model with mode = Replay value }
-let seek value index = { value with index = max 0 (min (last value) index); playing = false }
+let select_frame value index =
+  let index = max 0 (min (last value) index) in
+  if index = value.index then value
+  else { value with index; sample = Replay.sample value.track index }
+
+let seek value index = { (select_frame value index) with playing = false }
 
 let update model action =
   match action, model.mode with
@@ -226,15 +233,24 @@ let update model action =
     ; error = None
     }
   | Start, Setup when Array.length model.initial.bodies >= 2 ->
-    let { Scenario.duration; intervals; max_step } = model.timeline in
-    let frames = trajectory ~duration ~intervals ~max_step model.initial.bodies in
-    replay { model with form_open = false; error = None } { frames; index = 0; playing = true }
+    let { Scenario.duration; intervals; _ } = model.timeline in
+    let track = Replay.create ~duration ~intervals model.initial in
+    replay { model with form_open = false; error = None }
+      { track; index = 0; sample = model.initial; playing = true }
+  | Receive (start, chunk), Replay value ->
+    if Replay.append value.track ~start chunk then replay model value else model
+  | Calculation_failed, Replay _ ->
+    { model with mode = Setup; error = Some "The simulation stopped before finishing. Start again to retry." }
   | Toggle_play, Replay value ->
-    let index = if value.index = last value then 0 else value.index in
-    replay model { value with playing = not value.playing; index }
+    let at_end = Replay.complete value.track && value.index = last value in
+    let next = if at_end then select_frame value 0 else value in
+    replay model { next with playing = not value.playing }
   | Tick, Replay value when value.playing ->
     let index = min (last value) (value.index + model.speed) in
-    replay model { value with index; playing = index < last value }
+    if index = value.index then model
+    else
+      let next = select_frame value index in
+      replay model { next with playing = index < last value || not (Replay.complete value.track) }
   | Seek index, Replay value -> replay model (seek value index)
   | Step, Replay value -> replay model (seek value (value.index + 1))
   | Restart, Replay value -> replay model (seek value 0)

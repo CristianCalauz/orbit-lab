@@ -1,4 +1,4 @@
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =

@@ -24,5 +24,9 @@ val softening : float
 val shortest_period : body array -> float
 val energy : body array -> float
 val step : dt:float -> body array -> body array
+type run
+val prepare : duration:float -> intervals:int -> max_step:float -> body array -> run
+val next_frame : run -> unit
+val write_frame : run -> (int -> float -> unit) -> unit
 val trajectory : duration:float -> intervals:int -> max_step:float -> body array -> sample array
 val overlap : body array -> (body * body) option

@@ -5,9 +5,23 @@
  (libraries orbit js_of_ocaml)
  (preprocess (pps js_of_ocaml-ppx)))
 
+(library
+ (name solver_browser)
+ (wrapped false)
+ (modules solver_wire)
+ (libraries orbit js_of_ocaml)
+ (preprocess (pps js_of_ocaml-ppx)))
+
 (executable
  (name main)
- (modules main)
+ (modules main driver)
  (modes js)
- (libraries orbit browser_ui js_of_ocaml)
+ (libraries orbit browser_ui solver_browser js_of_ocaml)
+ (preprocess (pps js_of_ocaml-ppx)))
+
+(executable
+ (name orbit_worker)
+ (modules orbit_worker)
+ (modes js)
+ (libraries solver_browser js_of_ocaml)
  (preprocess (pps js_of_ocaml-ppx)))

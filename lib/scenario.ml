@@ -1,6 +1,6 @@
 open Physics
 
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -23,7 +23,7 @@ type planet =
   ; phase : float
   }
 
-let presets = [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo ]
+let presets = [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt ]
 
 let key = function
   | Solar -> "solar"
@@ -32,6 +32,7 @@ let key = function
   | Composition_demo -> "composition"
   | Moon_demo -> "moon"
   | Belt_demo -> "belt"
+  | Large_belt -> "large-belt"
 
 let label = function
   | Solar -> "Sun & Earth"
@@ -40,6 +41,7 @@ let label = function
   | Composition_demo -> "Compare compositions"
   | Moon_demo -> "Earth & Moon"
   | Belt_demo -> "Asteroid belt"
+  | Large_belt -> "Large asteroid belt"
 
 let description = function
   | Solar -> "A nearly circular Earth orbit. Add another planet to see how it changes the system."
@@ -48,6 +50,7 @@ let description = function
   | Composition_demo -> "These two planets have the same mass. Select either to inspect how its recipe affects its density and size."
   | Moon_demo -> "Follow Earth as the Moon completes a roughly 27-day orbit. The timeline covers 180 days."
   | Belt_demo -> "A giant planet perturbs 48 asteroid tracers. Select a dot to follow its trail."
+  | Large_belt -> "Explore an extended belt with 32 massive bodies and 500 tracers. Select a body to see its trail."
 
 let kind_label = function
   | Star -> "Star"
@@ -66,6 +69,27 @@ let orbit around ~distance ~phase (body : body) =
   { body with position; velocity }
 
 let system ?(recipes = []) ?(kinds = []) bodies = { bodies = recenter bodies; recipes; kinds }
+
+let belt ~large =
+  let sun = body 0 "Sun" 1. 0.00465 in
+  let giant = orbit sun ~distance:1.8 ~phase:0.45 (body 1 "Giant" 0.006 0.0006) in
+  let asteroids =
+    Array.init (if large then 30 else 0) (fun i ->
+      let distance = 2.03 +. (1.07 *. float_of_int i /. 29.) in
+      let phase = 0.6 +. (float_of_int i *. 2.399963229728653) in
+      orbit sun ~distance ~phase (body (i + 2) (Printf.sprintf "Asteroid %02d" (i + 1)) 1.5e-10 0.0000018))
+  in
+  let tracer_start = 2 + Array.length asteroids in
+  let count, rings = if large then 500, 40 else 48, 8 in
+  let tracers =
+    Array.init count (fun i ->
+      let distance = 1.98 +. (1.12 *. float_of_int (i mod rings) /. float_of_int (rings - 1)) in
+      let phase = float_of_int i *. 2.399963229728653 in
+      orbit sun ~distance ~phase (body (i + tracer_start) (Printf.sprintf "Belt %02d" (i + 1)) 0. 0.))
+  in
+  let with_kind kind bodies = Array.to_list (Array.map (fun body -> body.id, kind) bodies) in
+  let kinds = (0, Star) :: with_kind Asteroid asteroids @ with_kind Tracer tracers in
+  system ~kinds (Array.concat [ [| sun; giant |]; asteroids; tracers ])
 
 let initial = function
   | Solar ->
@@ -105,18 +129,8 @@ let initial = function
     let moon = body 1 "Moon" 0.00000003694 0.00001161 in
     let distance = 384_400. /. Materials.kilometers 1. in
     system ~kinds:[ 1, Moon ] [| earth; orbit earth ~distance ~phase:0. moon |]
-  | Belt_demo ->
-    let sun = body 0 "Sun" 1. 0.00465 in
-    let giant = orbit sun ~distance:1.8 ~phase:0.45 (body 1 "Giant" 0.006 0.0006) in
-    let tracers =
-      Array.init 48 (fun index ->
-        let distance = 1.98 +. (1.12 *. float_of_int (index mod 8) /. 7.) in
-        let phase = float_of_int index *. 2.399963229728653 in
-        let asteroid = body (index + 2) (Printf.sprintf "Belt %02d" (index + 1)) 0. 0. in
-        orbit sun ~distance ~phase asteroid)
-    in
-    let kinds = (0, Star) :: Array.to_list (Array.map (fun body -> body.id, Tracer) tracers) in
-    system ~kinds (Array.append [| sun; giant |] tracers)
+  | Belt_demo -> belt ~large:false
+  | Large_belt -> belt ~large:true
 
 let timeline preset system =
   let period = shortest_period system.bodies in
@@ -129,8 +143,8 @@ let timeline preset system =
 let massive_count system =
   Array.fold_left (fun total body -> if is_tracer body then total else total + 1) 0 system.bodies
 
-let massive_limit = 16
-let tracer_limit = 96
+let massive_limit = 32
+let tracer_limit = 500
 let can_add system kind =
   let massive = massive_count system in
   if kind = Tracer then Array.length system.bodies - massive < tracer_limit
@@ -157,7 +171,8 @@ let add current (planet : planet) =
       | Composition recipe -> Materials.radius_au ~mass recipe, Some recipe
   in
   if not (can_add current planet.kind) then
-    Error (if tracer then "The system can hold up to 96 tracers." else "The system can hold up to 16 massive bodies.")
+    Error (Printf.sprintf "The system can hold up to %d %s."
+      (if tracer then tracer_limit else massive_limit) (if tracer then "tracers" else "massive bodies"))
   else if name = "" || String.length name > 40 then Error "Enter a name between 1 and 40 bytes."
   else if not tracer && not (valid_mass mass) then Error "Mass must be between 1e-15 and 5 M☉."
   else if not tracer && not (within 1e-10 0.05 radius) then Error "Body radius must be between 1e-10 and 0.05 AU."

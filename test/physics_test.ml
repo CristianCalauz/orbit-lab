@@ -39,9 +39,35 @@ let () =
   require (Result.is_error (Scenario.add solar invalid)) "non-finite mass should be rejected";
   let model = Session.make Scenario.Encounter in
   let run = Session.update model Session.Start in
+  let { Scenario.duration; intervals; max_step } = model.timeline in
+  let width = Replay.width (Array.length model.initial.bodies) in
+  let solver = prepare ~duration ~intervals ~max_step model.initial.bodies in
+  let chunk count =
+    let data = Replay.buffer (count * width) in
+    for frame = 0 to count - 1 do
+      next_frame solver;
+      write_frame solver (fun i value -> data.{(frame * width) + i} <- value)
+    done;
+    data
+  in
+  let first = chunk 400 in
+  require (Session.update run (Session.Receive (2, first)) == run) "reject out-of-order chunks";
+  let run = Session.update run (Session.Receive (1, first)) in
+  require (Session.update run (Session.Receive (1, first)) == run) "reject duplicate chunks";
   let at_frame = Session.update run (Session.Seek 400) in
   let frame = Session.current at_frame in
+  let direct = trajectory ~duration ~intervals ~max_step model.initial.bodies in
+  require (frame = direct.(400)) "streamed frame must match the direct solver";
+  let beyond = Session.update run (Session.Seek 900) in
+  require (Session.current beyond = frame) "seeking beyond buffered frames must clamp";
   let rewind = Session.update at_frame Session.Restart in
   require (Session.current rewind = model.initial) "restart must restore the initial condition";
   let revisit = Session.update rewind (Session.Seek 400) in
-  require (Session.current revisit == frame) "seeking must replay the stored snapshot"
+  require (Session.current revisit = frame) "seeking must replay the stored snapshot";
+  let rest = chunk (intervals - 400) in
+  let done_ = Session.update run (Session.Receive (401, rest)) in
+  let last = Session.update done_ (Session.Seek intervals) in
+  require (Session.current last = direct.(intervals)) "last streamed frame must match the direct solver";
+  let cancelled = Session.update done_ (Session.Load Scenario.Solar) in
+  require (Session.update cancelled (Session.Receive (401, rest)) == cancelled)
+    "a cancelled replay must ignore later chunks"

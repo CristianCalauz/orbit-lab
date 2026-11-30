@@ -79,39 +79,85 @@ let for_each_massive_pair { massive; _ } f =
 let for_each_tracer_pair groups f =
   Array.iter (fun tracer -> Array.iter (fun massive -> f tracer massive) groups.massive) groups.tracers
 
-let field first second =
-  let displacement = subtract second.position first.position in
-  let squared = softened_distance_squared displacement in
-  scale (gravity /. (squared *. sqrt squared)) displacement
+type state =
+  { bodies : body array
+  ; groups : groups
+  ; masses : float array
+  ; x : float array
+  ; y : float array
+  ; vx : float array
+  ; vy : float array
+  ; ax : float array
+  ; ay : float array
+  }
 
-let accelerations groups bodies =
-  let result = Array.make (Array.length bodies) zero in
-  for_each_massive_pair groups (fun i j ->
-    let first = bodies.(i) and second = bodies.(j) in
-    let acceleration = field first second in
-    result.(i) <- add result.(i) (scale second.mass acceleration);
-    result.(j) <- subtract result.(j) (scale first.mass acceleration));
-  for_each_tracer_pair groups (fun i j ->
-    let primary = bodies.(j) in
-    result.(i) <- add result.(i) (scale primary.mass (field bodies.(i) primary)));
-  result
+let state bodies =
+  let count = Array.length bodies in
+  { bodies
+  ; groups = groups bodies
+  ; masses = Array.map (fun body -> body.mass) bodies
+  ; x = Array.map (fun body -> body.position.x) bodies
+  ; y = Array.map (fun body -> body.position.y) bodies
+  ; vx = Array.map (fun body -> body.velocity.x) bodies
+  ; vy = Array.map (fun body -> body.velocity.y) bodies
+  ; ax = Array.make count 0.
+  ; ay = Array.make count 0.
+  }
 
-let energy_with_groups groups bodies =
-  let kinetic =
-    Array.fold_left
-      (fun total i ->
-        let body = bodies.(i) in
-        total +. (0.5 *. body.mass *. norm_squared body.velocity))
-      0. groups.massive
-  in
-  let potential = ref 0. in
-  for_each_massive_pair groups (fun i j ->
-    let first = bodies.(i) and second = bodies.(j) in
-    let distance = sqrt (softened_distance_squared (subtract second.position first.position)) in
-    potential := !potential -. (gravity *. first.mass *. second.mass /. distance));
-  kinetic +. !potential
+let accelerations s =
+  let { massive; tracers } = s.groups in
+  let x = s.x and y = s.y and ax = s.ax and ay = s.ay and masses = s.masses in
+  for p = 0 to Array.length massive - 1 do
+    let i = massive.(p) in
+    ax.(i) <- 0.;
+    ay.(i) <- 0.
+  done;
+  for p = 0 to Array.length massive - 2 do
+    let i = massive.(p) in
+    let xi = x.(i) and yi = y.(i) and mi = masses.(i) in
+    for q = p + 1 to Array.length massive - 1 do
+      let j = massive.(q) in
+      let dx = x.(j) -. xi and dy = y.(j) -. yi in
+      let squared = (dx *. dx) +. (dy *. dy) +. softening_squared in
+      let factor = gravity /. (squared *. sqrt squared) in
+      let fx = dx *. factor and fy = dy *. factor in
+      let mj = masses.(j) in
+      ax.(i) <- ax.(i) +. (mj *. fx);
+      ay.(i) <- ay.(i) +. (mj *. fy);
+      ax.(j) <- ax.(j) -. (mi *. fx);
+      ay.(j) <- ay.(j) -. (mi *. fy)
+    done
+  done;
+  for p = 0 to Array.length tracers - 1 do
+    let i = tracers.(p) in
+    let xi = x.(i) and yi = y.(i) in
+    let sx = ref 0. and sy = ref 0. in
+    for q = 0 to Array.length massive - 1 do
+      let j = massive.(q) in
+      let dx = x.(j) -. xi and dy = y.(j) -. yi in
+      let squared = (dx *. dx) +. (dy *. dy) +. softening_squared in
+      let factor = gravity /. (squared *. sqrt squared) in
+      sx := !sx +. (masses.(j) *. (dx *. factor));
+      sy := !sy +. (masses.(j) *. (dy *. factor))
+    done;
+    ax.(i) <- !sx;
+    ay.(i) <- !sy
+  done
 
-let energy bodies = energy_with_groups (groups bodies) bodies
+let state_energy s =
+  let total = ref 0. in
+  Array.iter
+    (fun i ->
+      let vx = s.vx.(i) and vy = s.vy.(i) in
+      total := !total +. (0.5 *. s.masses.(i) *. ((vx *. vx) +. (vy *. vy))))
+    s.groups.massive;
+  for_each_massive_pair s.groups (fun i j ->
+    let dx = s.x.(j) -. s.x.(i) and dy = s.y.(j) -. s.y.(i) in
+    let distance = sqrt ((dx *. dx) +. (dy *. dy) +. softening_squared) in
+    total := !total -. (gravity *. s.masses.(i) *. s.masses.(j) /. distance));
+  !total
+
+let energy bodies = state_energy (state bodies)
 
 let shortest_period bodies =
   let groups = groups bodies in
@@ -126,44 +172,62 @@ let shortest_period bodies =
   for_each_tracer_pair groups estimate;
   !shortest
 
-let advance groups ~dt bodies acceleration =
-  let half_dt = 0.5 *. dt in
-  let drifted =
-    Array.mapi
-      (fun i body ->
-        let velocity = add body.velocity (scale half_dt acceleration.(i)) in
-        { body with velocity; position = add body.position (scale dt velocity) })
-      bodies
-  in
-  let next_acceleration = accelerations groups drifted in
-  let advanced =
-    Array.mapi
-      (fun i body -> { body with velocity = add body.velocity (scale half_dt next_acceleration.(i)) })
-      drifted
-  in
-  advanced, next_acceleration
+let advance s dt =
+  let half = 0.5 *. dt in
+  for i = 0 to Array.length s.x - 1 do
+    s.vx.(i) <- s.vx.(i) +. (half *. s.ax.(i));
+    s.vy.(i) <- s.vy.(i) +. (half *. s.ay.(i));
+    s.x.(i) <- s.x.(i) +. (dt *. s.vx.(i));
+    s.y.(i) <- s.y.(i) +. (dt *. s.vy.(i))
+  done;
+  accelerations s;
+  for i = 0 to Array.length s.x - 1 do
+    s.vx.(i) <- s.vx.(i) +. (half *. s.ax.(i));
+    s.vy.(i) <- s.vy.(i) +. (half *. s.ay.(i))
+  done
+
+let bodies_at s =
+  Array.mapi
+    (fun i body ->
+      { body with position = { x = s.x.(i); y = s.y.(i) }; velocity = { x = s.vx.(i); y = s.vy.(i) } })
+    s.bodies
 
 let step ~dt bodies =
-  let groups = groups bodies in
-  fst (advance groups ~dt bodies (accelerations groups bodies))
+  let s = state bodies in
+  accelerations s;
+  advance s dt;
+  bodies_at s
 
-let trajectory ~duration ~intervals ~max_step initial =
-  let groups = groups initial in
+type run = { state : state; dt : float; substeps : int }
+
+let prepare ~duration ~intervals ~max_step initial =
+  let state = state initial in
   let sample_interval = duration /. float_of_int intervals in
   let substeps = max 1 (int_of_float (ceil (sample_interval /. max_step))) in
-  let dt = sample_interval /. float_of_int substeps in
-  let bodies = ref (Array.copy initial) in
-  let acceleration = ref (accelerations groups !bodies) in
+  accelerations state;
+  { state; dt = sample_interval /. float_of_int substeps; substeps }
+
+let next_frame run =
+  for _ = 1 to run.substeps do advance run.state run.dt done
+
+let write_frame run write =
+  let s = run.state in
+  write 0 (state_energy s);
+  for i = 0 to Array.length s.x - 1 do
+    let offset = 1 + (i * 4) in
+    write offset s.x.(i);
+    write (offset + 1) s.y.(i);
+    write (offset + 2) s.vx.(i);
+    write (offset + 3) s.vy.(i)
+  done
+
+let trajectory ~duration ~intervals ~max_step initial =
+  let run = prepare ~duration ~intervals ~max_step initial in
   Array.init (intervals + 1) (fun index ->
-    if index > 0 then (
-      for _ = 1 to substeps do
-        let next, field = advance groups ~dt !bodies !acceleration in
-        bodies := next;
-        acceleration := field
-      done);
+    if index > 0 then next_frame run;
     { time = duration *. float_of_int index /. float_of_int intervals
-    ; bodies = !bodies
-    ; energy = energy_with_groups groups !bodies
+    ; bodies = bodies_at run.state
+    ; energy = state_energy run.state
     })
 
 let overlap bodies =

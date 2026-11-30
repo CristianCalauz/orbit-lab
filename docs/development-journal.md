@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Browser performance
+
+The 50-body belt in `v0.3.0` spent 62 ms inside the Start click on the reference machine, because it calculated the full replay before returning. In `v0.4.0`, a Web Worker streams the first playable frame and then batches the remaining frames. The first frame has a worker startup cost, but the controls are available while the rest of the orbit is calculated.
+
+We switched the integrator to reusable numeric arrays and packed replay frames into one fixed-size buffer. This kept the existing leapfrog method and force law. The 532-body preset met the display target in Edge, with a 16.7 ms 95th-percentile frame interval and 15.61 MiB of stored replay data. Direct force calculation was fast enough for this milestone. [Benchmark setup and results](browser-benchmark.md)
+
+The native checks compare streamed frames with the direct solver and reject duplicate or out-of-order data. Browser checks cover early playback, cancellation, seeking, and the cooperative fallback. Spin and impact events are next, with the timeline as the first place to see them.
+
 ## 2026-11-30 Moons and asteroid belts
 
 In `v0.3.0`, the Earth and Moon preset exposed a problem with the original planet-scale settings. The old softening length of 0.003 AU was larger than the 0.00257 AU orbit we wanted. We reduced it to 0.000001 AU and let the initial separations and masses determine a suitable fixed integration step and run length. Timeline snapshots keep their own cadence. [JPL lunar distance](https://cneos.jpl.nasa.gov/glossary/LD.html)

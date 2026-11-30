@@ -8,7 +8,7 @@ The [roadmap](#development-roadmap) tracks planned versions and how to verify ea
 
 To build a planet from elements, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
 
-Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
+Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. **Large asteroid belt** demonstrates 32 massive bodies and 500 tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
 
 ## Build
 
@@ -16,11 +16,12 @@ The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static s
 
 ```sh
 opam install dune js_of_ocaml js_of_ocaml-compiler js_of_ocaml-ppx
-opam exec -- dune build --profile release @runtest web/main.bc.js
+opam exec -- dune build --profile release @runtest web/main.bc.js web/orbit_worker.bc.js
 cp _build/default/web/main.bc.js dist/orbit.js
+cp _build/default/web/orbit_worker.bc.js dist/orbit-worker.js
 ```
 
-On Windows, `.\build.cmd` runs the same checks and stages the browser bundle. It uses the existing project-local toolchain if available. Deploy the `dist/` directory to a static host.
+On Windows, `.\build.cmd` runs the same checks and stages both browser bundles. It uses the existing project-local toolchain if available. Serve the `dist/` directory over HTTP locally or deploy it to a static host to run the Web Worker. Opening `dist/index.html` as a local file uses the same solver in short slices on the main thread.
 
 ## How the model works
 
@@ -28,6 +29,7 @@ On Windows, `.\build.cmd` runs the same checks and stages the browser bundle. It
 - Each pair of massive bodies contributes equal and opposite forces. Tracers feel gravity from massive bodies and contribute none. A fixed-step leapfrog integrator advances every body, with a softening length of 0.000001 AU. Physical radius is used for overlap detection between massive bodies. Close encounters can still produce integration error, which the energy inspector helps reveal. [REBOUND on test particles](https://rebound.hanno-rein.de/ipython_examples/Testparticles/)
 - A new planet's starting velocity is calculated from the chosen parent, orbit radius, and angle. It is a two-body circular estimate. The subsequent trajectory accounts for every additional body.
 - The app saves 960 intervals per run. The initial separations and masses set an estimate of the shortest orbital timescale. The solver takes at least 160 steps per estimated period and the timeline spans at most 32 of those periods, up to the scenario's usual duration. The solver step is independent of the saved interval and playback speed, so seeking always returns the same state.
+- The solver normally runs in a dedicated Web Worker. It sends the first playable frame, then transfers batches of frames as they finish. The replay stores positions, velocities, and energy in a single Float64 buffer. Switching scenarios or returning to setup cancels the calculation. [HTML Standard on Web Workers](https://html.spec.whatwg.org/multipage/workers.html#scope)
 
 [`lib/physics.ml`](lib/physics.ml) contains the integrator. [`lib/scenario.ml`](lib/scenario.ml) validates initial conditions, and [`lib/session.ml`](lib/session.ml) defines the model and typed actions. [`web/browser.ml`](web/browser.ml) and [`web/plot.ml`](web/plot.ml) connect that model to the browser. The native OCaml checks cover the two-body orbit, momentum and energy conservation, time reversal, invalid input, and replay.
 
@@ -49,19 +51,19 @@ Manual mass and radius remain a creation option. In composition mode, the user c
 
 **Verified** that a pure element reproduces its catalog density, invalid mixes are rejected, and the equal-mass preset gives the iron-rich and silicon-rich planets different radii.
 
-### v0.3 · Moons, asteroids, and larger systems (current)
+### v0.3 · Moons, asteroids, and larger systems
 
-Stars, planets, moons, and asteroids share the same body model. A selected primary defines the initial orbit. The system supports up to 16 massive bodies and 96 tracers. The **Follow** button pins the camera to the selected body. You can inspect another body and keep the same camera target.
+Stars, planets, moons, and asteroids share the same body model. A selected primary defines the initial orbit. The **Follow** button pins the camera to the selected body. You can inspect another body and keep the same camera target.
 
 The **Earth & Moon** preset uses a circular orbit at 384,400 km. It approximates the real Moon's orbit with an isolated two-body model. In a 180-day run, its distance stays within 0.1% of the starting radius. Its measured period agrees with the circular reference to within 0.01 day and with the observed 27.32-day period to within 0.1 day. [NASA Moon Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html)
 
 **Verified** the lunar period with a smaller timestep and confirmed that the belt's giant planet perturbs its tracers. The tracers leave the massive bodies' trajectories and total energy unchanged at the same timestep.
 
-### v0.4 · Browser performance
+### v0.4 · Browser performance (current)
 
-Start collecting timings before raising the body count. Measure solver time, time to first playable frame, display frame times, and replay memory. Begin with direct pairwise gravity for massive bodies and one-way gravity for tracers. Move the solver to a dedicated Web Worker that streams snapshots, so the timeline and controls stay responsive during calculation. Reuse numeric buffers and bound the trail and replay data. Consider a Barnes–Hut quadtree only if profiling shows that massive-body force calculations exceed budget, and compare its error against direct summation. [HTML Standard on Web Workers](https://html.spec.whatwg.org/multipage/workers.html#scope) · [REBOUND gravity solvers](https://rebound.hanno-rein.de/gravity/)
+The editor supports up to 32 massive bodies and 500 tracers. The solver reuses numeric arrays and keeps direct pairwise forces for massive bodies and one-way gravity for tracers. The large belt met the target of a 95th-percentile display frame interval at or below 20 ms on the reference desktop. See the [browser benchmark](docs/browser-benchmark.md) for the setup, measured results, and reproduction command.
 
-**Proposed benchmark** is 32 massive bodies and 500 tracers on a named desktop and browser, with a 95th-percentile display frame time of at most 20 ms during playback. Record the simulation rate and memory alongside frame time. Keep the two-body accuracy and replay checks in the benchmark so speed improvements have a numerical reference.
+**Verified** the two-body accuracy and replay checks with the new solver. Worker results and the local fallback agree when scrubbing to the same frame.
 
 ### v0.5 · Spin, impacts, and mergers
 

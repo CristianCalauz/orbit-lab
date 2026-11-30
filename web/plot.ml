@@ -91,10 +91,10 @@ let grid ctx view =
 
 let trail ctx view (replay : Session.replay) i body selected =
   let position frame =
-    let bodies = replay.frames.(frame).bodies in
+    let at body = Replay.position replay.track ~frame ~body in
     match view.followed_index with
-    | None -> screen view bodies.(i).position
-    | Some index -> screen_relative view (subtract bodies.(i).position bodies.(index).position)
+    | None -> screen view (at i)
+    | Some index -> screen_relative view (subtract (at i) (at index))
   in
   let first = max 0 (replay.index - 300) in
   let first_x, first_y = position first in
@@ -110,18 +110,26 @@ let trail ctx view (replay : Session.replay) i body selected =
   ctx##stroke;
   ctx##.globalAlpha := n 1.
 
-let marker ctx view ~selected body =
+let tracer_points ctx view ~selected bodies =
+  ctx##.fillStyle := Js.string "#82c2ff";
+  ctx##.globalAlpha := n 0.68;
+  ctx##beginPath;
+  Array.iter
+    (fun body ->
+      if is_tracer body && body.id <> selected then (
+        let x, y = screen view body.position in
+        if x >= -2. && x <= view.width +. 2. && y >= -2. && y <= view.height +. 2. then (
+          ctx##moveTo (n (x +. 1.8)) (n y);
+          ctx##arc (n x) (n y) (n 1.8) (n 0.) (n (2. *. Float.pi)) Js._false)))
+    bodies;
+  ctx##fill;
+  ctx##.globalAlpha := n 1.
+
+let marker ctx view ~selected ~show_label body =
   let x, y = screen view body.position in
   let r = radius view body in
   let tint = Js.string (body_color body) in
-  if x >= -30. && x <= view.width +. 30. && y >= -30. && y <= view.height +. 30. then
-    if is_tracer body && not selected then (
-      ctx##.fillStyle := tint;
-      ctx##.globalAlpha := n 0.68;
-      circle ctx x y r;
-      ctx##fill;
-      ctx##.globalAlpha := n 1.)
-    else (
+  if x >= -30. && x <= view.width +. 30. && y >= -30. && y <= view.height +. 30. then (
       ctx##.strokeStyle := tint;
       ctx##.lineWidth := n 1.;
       ctx##.globalAlpha := n (if selected then 0.9 else 0.24);
@@ -130,16 +138,17 @@ let marker ctx view ~selected body =
       ctx##.globalAlpha := n 1.;
       ctx##.fillStyle := tint;
       ctx##.shadowColor := tint;
-      ctx##.shadowBlur := n (if selected then 15. else 9.);
+      ctx##.shadowBlur := n (if selected then 15. else if show_label then 9. else 0.);
       circle ctx x y r;
       ctx##fill;
       ctx##.shadowBlur := n 0.;
-      ctx##.fillStyle := Js.string (if selected then "#ecfff6" else "#b8cad9");
-      ctx##.font := Js.string label_font;
-      ctx##.textAlign := Js.string (if x > view.width -. 110. then "right" else "left");
-      let label_x = if x > view.width -. 110. then x -. r -. 11. else x +. r +. 11. in
-      ctx##fillText (Js.string body.name) (n label_x) (n (y +. 4.));
-      ctx##.textAlign := Js.string "left")
+      if show_label then (
+        ctx##.fillStyle := Js.string (if selected then "#ecfff6" else "#b8cad9");
+        ctx##.font := Js.string label_font;
+        ctx##.textAlign := Js.string (if x > view.width -. 110. then "right" else "left");
+        let label_x = if x > view.width -. 110. then x -. r -. 11. else x +. r +. 11. in
+        ctx##fillText (Js.string body.name) (n label_x) (n (y +. 4.));
+        ctx##.textAlign := Js.string "left"))
 
 let last_draw = ref None
 
@@ -167,15 +176,23 @@ let draw model =
         ctx##setTransform (n pixel_ratio) (n 0.) (n 0.) (n pixel_ratio) (n 0.) (n 0.);
         ctx##clearRect (n 0.) (n 0.) (n view.width) (n view.height);
         grid ctx view;
+        let crowded = Array.length sample.bodies > 100 in
+        let notable body = not (is_tracer body) && (not crowded || body.mass >= 1e-8) in
         (match model.mode with
          | Replay replay when model.trails ->
            Array.iteri
              (fun i body ->
                let selected = body.id = model.selected in
-               if not (is_tracer body) || selected then trail ctx view replay i body selected)
+               if notable body || selected then trail ctx view replay i body selected)
              sample.bodies
          | Setup | Replay _ -> ());
-        Array.iter (fun body -> marker ctx view ~selected:(body.id = model.selected) body) sample.bodies))
+        tracer_points ctx view ~selected:model.selected sample.bodies;
+        Array.iter
+          (fun body ->
+            let selected = body.id = model.selected in
+            if selected || not (is_tracer body) then
+              marker ctx view ~selected ~show_label:(selected || notable body) body)
+          sample.bodies))
     (canvas ())
 
 let pick model (event : Dom_html.mouseEvent Js.t) =

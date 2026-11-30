@@ -49,6 +49,8 @@
               <h2 id="timeline-heading">Timeline</h2>
               <span id="sim-time" class="clock">0.00 yr</span>
             </div>
+            <p id="run-progress" class="run-progress" role="status" hidden></p>
+            <p id="run-error" class="error run-progress" role="alert" hidden></p>
             <input id="playhead" type="range" min="0" max="960" value="0" aria-label="Simulation time" disabled>
             <div class="ticks" aria-hidden="true">
               <span id="timeline-tick-0">0 yr</span><span id="timeline-tick-1">2 yr</span><span id="timeline-tick-2">4 yr</span><span id="timeline-tick-3">6 yr</span><span id="timeline-tick-4">8 yr</span>
@@ -78,6 +80,7 @@
               <option value="composition">Compare compositions</option>
               <option value="moon">Earth &amp; Moon</option>
               <option value="belt">Asteroid belt</option>
+              <option value="large-belt">Large asteroid belt</option>
             </select>
             <p class="scenario-description" id="scenario-description"></p>
             <ul id="body-list" class="body-list"></ul>
