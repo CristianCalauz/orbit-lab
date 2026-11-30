@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;budgetKm=1000000&amp;budgetForce=1921&amp;frame=480">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="648" loading="lazy"
-              alt="The energy drift chart and force planner show leapfrog conserving energy more closely within a cap of 1,921 evaluations.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0&amp;steps=480&amp;orbits=4&amp;axis=force&amp;objective=energy&amp;diagnostic=energy&amp;budgetKm=1000000&amp;budgetForce=1921&amp;frame=420">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="829" loading="lazy"
+              alt="Leapfrog energy drift rises and falls over four circular reference orbits, ending close to zero.">
             <div>
-              <h3>Compare position and energy under the same budget</h3>
-              <p>See how the recommended solver for a circular orbit changes when you rank by position error or energy drift.</p>
+              <h3>See how energy drift changes over time</h3>
+              <p>Replay the signed energy change at two step sizes. Jump to the peak drift and compare it with the final reading.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

@@ -6,7 +6,7 @@ type horizon = One_orbit | Four_orbits | Eight_orbits
 type solver = Leapfrog | Rk4
 type convergence_axis = Steps_per_orbit | Force_evaluations
 type objective = Position_error | Energy_drift
-type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity
+type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective
@@ -36,10 +36,12 @@ let objective_of_key = function "energy" -> Energy_drift | _ -> Position_error
 let metric_key = function
   | Distance -> "distance" | Radial -> "radial" | Transverse -> "transverse"
   | Semimajor_axis -> "semimajor-axis" | Eccentricity -> "eccentricity"
+  | Energy_change -> "energy"
 
 let metric_of_key = function
   | "radial" -> Radial | "transverse" -> Transverse
-  | "semimajor-axis" -> Semimajor_axis | "eccentricity" -> Eccentricity | _ -> Distance
+  | "semimajor-axis" -> Semimajor_axis | "eccentricity" -> Eccentricity
+  | "energy" -> Energy_change | _ -> Distance
 
 let solver_key = function Leapfrog -> "leapfrog" | Rk4 -> "rk4"
 let solver_of_key = function "rk4" -> Rk4 | _ -> Leapfrog
@@ -90,7 +92,8 @@ let query setup =
   let base = match setup.metric with
     | Distance -> base
     | (Radial | Transverse) as metric -> base ^ "&component=" ^ metric_key metric
-    | (Semimajor_axis | Eccentricity) as metric -> base ^ "&element=" ^ metric_key metric in
+    | (Semimajor_axis | Eccentricity) as metric -> base ^ "&element=" ^ metric_key metric
+    | Energy_change -> base ^ "&diagnostic=energy" in
   let base = match setup.budget_km with
     | Some budget when valid_budget budget -> base ^ "&budgetKm=" ^ budget_key budget
     | _ -> base in
@@ -112,11 +115,12 @@ let from_query search =
       | Some index when index >= 0 && index <= intervals horizon && string_of_int index = value -> Some index
       | _ -> None) in
     let metric =
-      match List.assoc_opt "element" fields, List.assoc_opt "component" fields with
-      | Some "semimajor-axis", _ -> Semimajor_axis
-      | Some "eccentricity", _ -> Eccentricity
-      | _, Some "radial" -> Radial
-      | _, Some "transverse" -> Transverse
+      match List.assoc_opt "diagnostic" fields, List.assoc_opt "element" fields, List.assoc_opt "component" fields with
+      | Some "energy", _, _ -> Energy_change
+      | _, Some "semimajor-axis", _ -> Semimajor_axis
+      | _, Some "eccentricity", _ -> Eccentricity
+      | _, _, Some "radial" -> Radial
+      | _, _, Some "transverse" -> Transverse
       | _ -> Distance in
     Some { shape = Option.value (read "eccentricity" shape_of_key) ~default:default.shape
          ; resolution = Option.value (read "steps" resolution_of_key) ~default:default.resolution
@@ -135,7 +139,7 @@ type reading =
 type run =
   { readings : reading array; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
   ; semimajor_peak_frame : int; eccentricity_peak_frame : int
-  ; peak_energy_drift : float }
+  ; energy_peak_frame : int; peak_energy_drift : float }
 type result = { reference : vector array; coarse : run; fine : run }
 type convergence_sample = { steps : int; peak_error : float; objective_peak : float; observed_order : float option }
 type sweep = { reference_orbit : vector array; runs : run array; solver : solver; horizon : horizon }
@@ -147,6 +151,7 @@ let error_value metric reading =
   | Transverse -> Some reading.transverse_error
   | Semimajor_axis -> reading.semimajor_error
   | Eccentricity -> reading.eccentricity_error
+  | Energy_change -> Some reading.energy_drift_percent
 
 let error_peak_frame metric run =
   match metric with
@@ -155,6 +160,7 @@ let error_peak_frame metric run =
   | Transverse -> run.transverse_peak_frame
   | Semimajor_axis -> run.semimajor_peak_frame
   | Eccentricity -> run.eccentricity_peak_frame
+  | Energy_change -> run.energy_peak_frame
 
 let peak_magnitude metric run = Option.map abs_float (error_value metric run.readings.(error_peak_frame metric run))
 let peak_error run = run.readings.(run.peak_frame).error
@@ -245,7 +251,6 @@ let prepare shape horizon =
     let frames = match solver with
       | Leapfrog -> trajectory ~duration ~intervals ~max_step initial
       | Rk4 -> rk4_trajectory ~intervals ~subdivisions ~dt:max_step initial in
-    let peak_energy_drift = ref 0. in
     let readings = Array.mapi (fun frame sample ->
       let star = sample.bodies.(0) and planet = sample.bodies.(1) in
       let position = subtract planet.position star.position in
@@ -256,13 +261,13 @@ let prepare shape horizon =
       let transverse_error = radial.x *. offset.y -. radial.y *. offset.x in
       let semimajor_error, eccentricity_error = element_errors e ~star planet in
       let energy_drift_percent = 100. *. (sample.energy -. initial_energy) /. abs_float initial_energy in
-      peak_energy_drift := max !peak_energy_drift (abs_float energy_drift_percent);
       { position; velocity; error = norm offset; radial_error; transverse_error
       ; semimajor_error; eccentricity_error; energy_drift_percent }) frames in
+    let energy_peak_frame = peak_index Energy_change readings in
     { readings; peak_frame = peak_index Distance readings
     ; radial_peak_frame = peak_index Radial readings; transverse_peak_frame = peak_index Transverse readings
     ; semimajor_peak_frame = peak_index Semimajor_axis readings; eccentricity_peak_frame = peak_index Eccentricity readings
-    ; peak_energy_drift = !peak_energy_drift }
+    ; energy_peak_frame; peak_energy_drift = abs_float readings.(energy_peak_frame).energy_drift_percent }
   in
   reference, run
 

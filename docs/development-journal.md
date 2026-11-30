@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Signed energy drift replay
+
+In `v1.47.0`, the energy replay displays the signed energy change as a percentage of the initial energy magnitude. The chart shares its playhead with the orbital paths and uses a symmetric scale around zero. The peak button jumps to the largest absolute sampled change, and the measurement table includes the signed change at the end. The replay view and the sweep objective are independently shareable.
+
+In the circular four-orbit example, leapfrog at 480 steps per orbit peaks at +7.34 × 10⁻⁷% in frame 420 and ends at +8.24 × 10⁻¹³%. RK4 at 120 steps per orbit reaches its largest magnitude at the end with a signed change of −2.75 × 10⁻⁵%. These are the two runs compared at nearly equal cost in the previous release. Native and Edge checks verified that the legacy summary, peak jump, and CSV agree. Edge also restored the same view offline. A future conservation diagnostic could track angular momentum alongside energy.
+
 ## 2026-11-30 Energy drift under a force budget
 
 In `v1.46.0`, Accuracy lab can compare peak position error or peak energy drift. Both views reuse the same saved trajectories. The energy view shows the largest absolute sampled change as a percentage of the initial energy magnitude. The sweep and force-budget recommendation use the selected metric. The kilometer budget uses position error, and its horizontal marker and the theoretical convergence guide appear in position mode.

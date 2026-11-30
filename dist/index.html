@@ -1112,7 +1112,7 @@
                 <option value="8">8</option>
               </select>
             </label>
-            <label class="field">Error view
+            <label class="field">Replay view
               <select id="accuracy-metric">
                 <optgroup label="Position error">
                   <option value="distance">Total distance</option>
@@ -1122,6 +1122,9 @@
                 <optgroup label="Orbital element drift">
                   <option value="semimajor-axis">Semimajor axis</option>
                   <option value="eccentricity">Eccentricity</option>
+                </optgroup>
+                <optgroup label="Conservation">
+                  <option value="energy">Energy drift</option>
                 </optgroup>
               </select>
             </label>
@@ -1179,7 +1182,7 @@
               <tbody>
                 <tr><th id="accuracy-current-heading" scope="row">Current position error</th><td id="accuracy-current-coarse"></td><td id="accuracy-current-fine"></td></tr>
                 <tr><th id="accuracy-peak-heading" scope="row">Peak position error</th><td id="accuracy-peak-coarse"></td><td id="accuracy-peak-fine"></td></tr>
-                <tr><th scope="row">Peak energy drift</th><td id="accuracy-energy-coarse"></td><td id="accuracy-energy-fine"></td></tr>
+                <tr><th id="accuracy-energy-heading" scope="row">Peak energy drift</th><td id="accuracy-energy-coarse"></td><td id="accuracy-energy-fine"></td></tr>
                 <tr><th scope="row">Force evaluations</th><td id="accuracy-work-coarse"></td><td id="accuracy-work-fine"></td></tr>
               </tbody>
             </table>
@@ -1261,6 +1264,7 @@
           <p>Leapfrog reuses the previous acceleration, so it evaluates gravity once per step after initialization. RK4 evaluates it four times per step. Counts cover the full replay and exclude diagnostic calculations.</p>
           <p>Radial and transverse errors are signed projections of the position difference. Radial follows the line from the star to the reference position. Transverse is perpendicular to that line. The error budget uses total position error.</p>
           <p>Element drift compares the size and shape of the Kepler orbit fitted to the simulated position and velocity at each saved frame with the reference orbit. Semimajor axis is shown for bound ellipses. Eccentricity is unitless.</p>
+          <p>Energy drift is the signed change from the initial energy, divided by its magnitude. Peak drift uses the largest absolute change across the saved frames. Use Run end to inspect the final state.</p>
         </section>
       </main>
       <footer class="footer">Newtonian gravity · Sandbox markers are enlarged · Built in OCaml</footer>

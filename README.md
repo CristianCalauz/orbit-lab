@@ -100,9 +100,11 @@ The inspector lists missing dynamo inputs using the body’s spin and the user's
 
 Open **Accuracy lab** to compare the sandbox's leapfrog solver and classical fourth-order Runge–Kutta (RK4). Choose a circular orbit or one of three eccentricities, and run for 1, 4, or 8 reference orbits. The replay shows the selected solver at a chosen step size and at half that step size. Shared links save the solver, eccentricity, step count, run length, error view, and frame. [MIT on the classical RK4 method](https://web.mit.edu/10.001/Web/Course_Notes/Differential_Equations_Notes/node5.html)
 
-**Error view** offers total distance, two signed position components, and two orbital element measurements. Radial error is positive outward from the star. Transverse error is positive toward increasing angle, perpendicular to the reference radius. The two components combine by Pythagoras to give the total distance. **Peak error** jumps to the largest sampled magnitude in the chosen view for the selected step size. [CCSDS Orbit Data Messages, Annex A](https://www.nasa.gov/wp-content/uploads/2023/09/ccsds-orbit-data-messages.pdf#page=57)
+**Replay view** offers total distance, two signed position components, two orbital element measurements, and signed energy drift. Radial error is positive outward from the star. Transverse error is positive toward increasing angle, perpendicular to the reference radius. The two components combine by Pythagoras to give the total distance. **Peak error** jumps to the largest sampled magnitude in the chosen view for the selected step size. [CCSDS Orbit Data Messages, Annex A](https://www.nasa.gov/wp-content/uploads/2023/09/ccsds-orbit-data-messages.pdf#page=57)
 
 The **Semimajor axis** and **Eccentricity** views describe how the size and shape of the fitted two-body orbit change. At each saved frame, the sandbox orbit estimator derives both elements from the simulated star-relative position and velocity. The charts show the signed differences from the reference axis of 1 AU and the chosen reference eccentricity. Axis drift is displayed in kilometers for bound ellipses. Eccentricity drift is unitless. [JPL on osculating orbital elements](https://ssd.jpl.nasa.gov/orbits_doc.html#orbital-elements)
+
+The **Energy drift** replay plots a signed percentage around zero and shows the current drift, largest sampled magnitude, and signed drift at the end of the run. **Peak drift** jumps to the largest magnitude for the selected step size. The **Compare by** setting controls the sweep and force budget independently of the replay view.
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. Both solvers use the same 0.000001 AU gravitational softening. Extending the run preserves the step size and the positions at earlier frames. Position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
 
@@ -482,6 +484,10 @@ Plot the peak errors of both solvers against exact force counts on a shared axis
 
 Find the lowest measured peak error available from each solver under a force evaluation cap. Verify exact budget boundaries, the recommended replay, and offline reproduction of the cap and results.
 
-### v1.46 · Energy drift under a force budget (current)
+### v1.46 · Energy drift under a force budget
 
 Compare peak energy drift and peak position error over the same trajectories. Verify the sampled energy peaks, the change in the recommended solver under the same force cap, and offline reproduction of the comparison metric.
+
+### v1.47 · Signed energy drift replay (current)
+
+Plot signed energy drift at both step sizes, jump to the largest sampled magnitude, and compare it with the final drift. Verify both positive and negative peak jumps, CSV agreement, and the saved replay view.

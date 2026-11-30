@@ -23,13 +23,14 @@ let magnitude_label metric value =
   match metric with
   | Accuracy.Eccentricity when value < 1e-12 -> "0"
   | Accuracy.Eccentricity -> Printf.sprintf "%.4g" value
+  | Accuracy.Energy_change -> energy_label value
   | _ -> distance_label value
 
 let error_label metric = function
   | None -> "—"
   | Some value ->
     let magnitude = magnitude_label metric (abs_float value) in
-    if metric = Accuracy.Distance || magnitude = "0 m" || magnitude = "0" then magnitude
+    if metric = Accuracy.Distance || value = 0. || magnitude = "0 m" || magnitude = "0" then magnitude
     else (if value < 0. then "−" else "+") ^ magnitude
 
 let start (setup : Accuracy.setup) =
@@ -48,6 +49,7 @@ let start (setup : Accuracy.setup) =
   let last_frame () = Accuracy.intervals (!selection).horizon in
   let snapshot () = { !selection with frame = Some !frame } in
   let update_error_labels () =
+    let is_energy = (!selection).metric = Accuracy.Energy_change in
     let title, description, current, peak =
       match (!selection).metric with
       | Accuracy.Distance ->
@@ -62,6 +64,8 @@ let start (setup : Accuracy.setup) =
       | Accuracy.Eccentricity ->
         let description = Printf.sprintf "Unitless · Reference e = %.1f" (Accuracy.eccentricity (!selection).shape) in
         "Eccentricity drift", description, "Current eccentricity drift", "Peak eccentricity drift magnitude"
+      | Accuracy.Energy_change ->
+        "Energy drift", "Signed % of initial energy magnitude", "Current energy drift", "Peak energy drift magnitude"
     in
     let orbits = Accuracy.orbits (!selection).horizon in
     set "accuracy-error-heading"
@@ -69,6 +73,9 @@ let start (setup : Accuracy.setup) =
     set "accuracy-error-description" description;
     set "accuracy-current-heading" current;
     set "accuracy-peak-heading" peak;
+    set "accuracy-energy-heading" (if is_energy then "Run-end energy drift" else "Peak energy drift");
+    set "accuracy-results-heading" (if is_energy then "Energy measurements" else "Measured error");
+    set "accuracy-peak" (if is_energy then "Peak drift" else "Peak error");
     attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
   in
   let update_horizon () =
@@ -197,7 +204,10 @@ let start (setup : Accuracy.setup) =
       set ("accuracy-current-" ^ suffix) (error_label metric (Accuracy.error_value metric run.readings.(!frame)));
       let peak = Option.fold ~none:"—" ~some:(magnitude_label metric) (Accuracy.peak_magnitude metric run) in
       set ("accuracy-peak-" ^ suffix) peak;
-      set ("accuracy-energy-" ^ suffix) (energy_label run.peak_energy_drift)
+      let energy = match metric with
+        | Accuracy.Energy_change -> error_label metric (Accuracy.error_value metric run.readings.(last_frame ()))
+        | _ -> energy_label run.peak_energy_drift in
+      set ("accuracy-energy-" ^ suffix) energy
     in
     let coarse = (!result).coarse and fine = (!result).fine in
     render_run "coarse" coarse;

@@ -118,7 +118,7 @@ let () =
       require (magnitude run.readings.(peak_frame) = Some peak
                && Array.for_all (fun reading -> Option.fold ~none:true ~some:(fun value -> value <= peak) (magnitude reading)) run.readings)
         "the peak frame should select the largest available magnitude over the run")
-      [ comparison.coarse; comparison.fine ]) [ Radial; Transverse; Semimajor_axis; Eccentricity ];
+      [ comparison.coarse; comparison.fine ]) [ Radial; Transverse; Semimajor_axis; Eccentricity; Energy_change ];
   List.iter (fun budget ->
     let setup = { Accuracy.default with budget_km = Some budget; frame = Some 60 } in
     require (Accuracy.from_query (Accuracy.query setup) = Some setup
@@ -296,4 +296,24 @@ let () =
   require (position_best.solver = Rk4 && position_best.steps = 120 && position_best.evaluations = 1920
            && energy_best.solver = Leapfrog && energy_best.steps = 480 && energy_best.evaluations = 1921
            && energy_best.objective_peak = peak_energy leapfrog_match.coarse)
-    "at the same cap, the circular example should select different runs for position and energy"
+    "at the same cap, the circular example should select different runs for position and energy";
+  let replay_setup = { setup with metric = Energy_change; frame = Some 60 } in
+  let replay_query = "?accuracy=orbit-v1&eccentricity=0&steps=120&orbits=4&solver=rk4&axis=force&objective=energy&diagnostic=energy&budgetKm=1000000&budgetForce=1921&frame=60" in
+  require (Accuracy.query replay_setup = replay_query && Accuracy.from_query replay_query = Some replay_setup
+           && Accuracy.compare replay_setup = replay
+           && Accuracy.from_query "?accuracy=orbit-v1&diagnostic=unknown&component=radial"
+              = Some { Accuracy.default with metric = Radial })
+    "the energy replay view and sweep objective should round-trip independently without changing the trajectories";
+  let value run frame = Option.get (Accuracy.error_value Energy_change run.Accuracy.readings.(frame)) in
+  let rk4_peak = Accuracy.error_peak_frame Energy_change replay.coarse in
+  let leapfrog_peak = Accuracy.error_peak_frame Energy_change leapfrog_match.coarse in
+  require (value replay.coarse 0 = 0. && value leapfrog_match.coarse 0 = 0.
+           && rk4_peak = 480 && value replay.coarse rk4_peak < 0.
+           && leapfrog_peak < 480 && value leapfrog_match.coarse leapfrog_peak > 0.
+           && abs_float (value leapfrog_match.coarse 480) < 0.01 *. value leapfrog_match.coarse leapfrog_peak)
+    "the signed readout should distinguish an accumulated loss from a peak that nearly returns to zero";
+  List.iter (fun (run : Accuracy.run) ->
+    let frame = Accuracy.error_peak_frame Energy_change run in
+    require (abs_float (value run frame) = run.peak_energy_drift && run.peak_energy_drift = peak_energy run)
+      "the replay jump, original summary and absolute energy objective should agree")
+    [ replay.coarse; replay.fine; leapfrog_match.coarse; leapfrog_match.fine ]
