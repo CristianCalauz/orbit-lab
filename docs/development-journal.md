@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Leapfrog and RK4 comparison
+
+In `v1.43.0`, Accuracy lab plots leapfrog and classical RK4 against the same Kepler reference. RK4 integrates the relative two-body position and velocity and reconstructs the barycentric pair for the existing diagnostics. Both methods share the softened force law. The replay, budget, convergence guide, and CSV follow the selected solver. The lab counts acceleration evaluations across the full run to compare numerical work. [MIT on the classical RK4 method](https://web.mit.edu/10.001/Web/Course_Notes/Differential_Equations_Notes/node5.html)
+
+At eccentricity 0.6 over four reference orbits, RK4 at 120 steps per orbit peaks at 2.477 million km with 1,920 force evaluations. Leapfrog at 480 steps per orbit peaks at 14.001 million km with 1,921 evaluations. With a one-million-km budget, RK4 at 240 steps per orbit is the first qualifying run at 94.6 thousand km. Leapfrog's best measured result is 3.503 million km. Native tests check the shared start, RK4 refinement, and the saved samples through eight orbits. Edge independently reproduced the first RK4 step from the CSV and verified both replay methods, offline exports, and mobile controls. A future sweep could plot the error against force evaluations directly.
+
 ## 2026-11-30 Accuracy replay CSV
 
 In `v1.42.0`, Accuracy lab can export a full replay with one row per step size at each saved frame. Each pair shares the Kepler position and elapsed time. The rows include star-relative position and velocity, the five error measurements, and signed energy drift from the initial energy. The embedded setup query captures the orbit, step sizes, view, budget, and playhead. The export uses the trajectories already in memory.

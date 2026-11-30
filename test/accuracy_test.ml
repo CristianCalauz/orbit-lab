@@ -185,3 +185,40 @@ let () =
   let fields = String.split_on_char ',' first_row in
   require (List.nth fields 12 = "" && List.nth fields 13 = "" && List.length fields = 16)
     "unavailable element fits should leave two empty cells without moving later fields"
+
+let () =
+  let setup = { Accuracy.default with solver = Rk4; horizon = Four_orbits; frame = Some 480 } in
+  require (Accuracy.from_query (Accuracy.query setup) = Some setup
+           && Accuracy.from_query "?accuracy=orbit-v1&solver=unknown" = Some Accuracy.default
+           && Accuracy.solver_order Leapfrog = 2 && Accuracy.solver_order Rk4 = 4
+           && Accuracy.force_evaluations Leapfrog Four_orbits 480 = 1921
+           && Accuracy.force_evaluations Rk4 Four_orbits 120 = 1920)
+    "RK4 links, order, and comparable force counts should use the chosen solver";
+  let leapfrog, rk4 = Accuracy.solver_sweeps ~horizon:setup.horizon setup.shape in
+  let leapfrog_reference = Accuracy.comparison leapfrog setup.resolution in
+  let runge_kutta = Accuracy.comparison rk4 setup.resolution in
+  require (runge_kutta = Accuracy.compare setup && runge_kutta.reference = leapfrog_reference.reference
+           && leapfrog_reference = Accuracy.compare { setup with solver = Leapfrog }
+           && runge_kutta.coarse.readings.(0) = leapfrog_reference.coarse.readings.(0)
+           && runge_kutta.coarse.readings.(1) <> leapfrog_reference.coarse.readings.(1))
+    "both solvers should use the same initial and reference states and produce distinct trajectories";
+  let rows = Accuracy.convergence rk4 in
+  let observed = Option.get rows.(3).observed_order in
+  require (observed > 3.5 && observed < 5.5
+           && rows.(3).peak_error < rows.(2).peak_error
+           && rows.(2).peak_error < rows.(1).peak_error
+           && rows.(1).peak_error < rows.(0).peak_error)
+    "refining the eccentric RK4 replay should approach fourth-order convergence";
+  List.iter (fun shape ->
+    let short = Accuracy.sweep ~solver:Rk4 shape in
+    let long = Accuracy.sweep ~solver:Rk4 ~horizon:Eight_orbits shape in
+    List.iter (fun resolution ->
+      let first = Accuracy.comparison short resolution and extended = Accuracy.comparison long resolution in
+      List.iter (fun ((prefix : Accuracy.run), (run : Accuracy.run)) ->
+        require (Array.length run.readings = 961 && Array.sub run.readings 0 121 = prefix.readings
+                 && Array.for_all (fun (reading : Accuracy.reading) ->
+                    Physics.norm reading.position > 0.005 && Float.is_finite reading.energy_drift_percent
+                    && near 1e-12 reading.error (Float.hypot reading.radial_error reading.transverse_error)) run.readings)
+          "the RK4 replay should remain collision-free, finite, and reproducible at every supported resolution")
+        [ first.coarse, extended.coarse; first.fine, extended.fine ])
+      [ Steps_120; Steps_240; Steps_480 ]) [ Circle; Mild_ellipse; Eccentric; High_eccentricity ]

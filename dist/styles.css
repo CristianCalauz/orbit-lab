@@ -313,6 +313,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .compare-legend .accuracy-reference-line { border-top: 2px dashed #b3c8de; }
 .compare-legend .accuracy-coarse-line { border-top-color: #ffd27f; }
 .compare-legend .accuracy-measured-line { border-top-color: #82c2ff; }
+.compare-legend .accuracy-rk4-line { border-top-color: #fa97be; }
 .compare-legend .accuracy-budget-line { border-top: 2px dashed #c4a6ff; }
 #accuracy-reduction, #accuracy-fine-label { color: var(--accent); }
 #accuracy-coarse-label { color: #ffd27f; }
@@ -481,13 +482,16 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .project-links { display: grid; gap: 0.55rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
 .project-links a { width: fit-content; font-size: 0.88rem; color: var(--accent); text-underline-offset: 0.18em; }
 
+@media (max-width: 1080px) {
+  .accuracy-intro { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 960px) {
   .app-shell { width: calc(100% - 2rem); }
   .workspace { grid-template-columns: minmax(0, 1fr) 19rem; gap: 0.7rem; }
   .space-toolbar { padding-inline: 0.65rem; }
   .space-heading, .view-actions { gap: 0.35rem; }
   .project-hero { gap: 1.25rem; }
-  .accuracy-intro { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 760px) {

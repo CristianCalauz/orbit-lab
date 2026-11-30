@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=4&amp;element=semimajor-axis&amp;budgetKm=25000000&amp;frame=272">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="798" loading="lazy"
-              alt="The four-orbit replay compares semimajor axis drift at two step sizes and offers a 962-row CSV download.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;budgetKm=1000000&amp;frame=480">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="395" loading="lazy"
+              alt="The resolution sweep shows RK4 meeting a one-million-kilometer error budget at 240 steps per orbit, with all measured leapfrog runs above budget.">
             <div>
-              <h3>Replay and export orbit drift</h3>
-              <p>Compare two step sizes over four reference orbits. Download the full replay to analyze positions, velocities, and errors outside the lab.</p>
+              <h3>Compare two orbit solvers</h3>
+              <p>Run leapfrog and RK4 against the same Kepler orbit. Compare position error and force evaluations, then export the replay as CSV.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

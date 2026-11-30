@@ -24,8 +24,11 @@ let error_label metric = function
 
 let start (setup : Accuracy.setup) =
   let selection = ref setup in
-  let study = ref (Accuracy.sweep ~horizon:setup.horizon setup.shape) in
-  let result = ref (Accuracy.comparison !study setup.resolution) in
+  let studies = ref (Accuracy.solver_sweeps ~horizon:setup.horizon setup.shape) in
+  let study_pair () =
+    let leapfrog, rk4 = !studies in
+    match (!selection).solver with Accuracy.Leapfrog -> leapfrog, rk4 | Accuracy.Rk4 -> rk4, leapfrog in
+  let result = ref (Accuracy.comparison (fst (study_pair ())) setup.resolution) in
   let frame = ref (Option.value setup.frame ~default:(Accuracy.error_peak_frame setup.metric (!result).coarse)) in
   let playing = ref false and sharing = ref false in
   let budget_id = "accuracy-budget" and replay_id = "accuracy-budget-replay" in
@@ -63,7 +66,10 @@ let start (setup : Accuracy.setup) =
   in
   let budget_text () = Js.to_string (input budget_id)##.value |> String.trim in
   let render_sweep () =
-    let samples = Accuracy.convergence !study in
+    let study, other = study_pair () in
+    let samples = Accuracy.convergence study in
+    let solver = (!selection).solver in
+    set "accuracy-order-guide" (match solver with Accuracy.Leapfrog -> "Second-order guide" | Accuracy.Rk4 -> "Fourth-order guide");
     let budget_km = (!selection).budget_km in
     let recommendation =
       Option.bind budget_km (fun limit -> Accuracy.resolution_within_budget ~budget_km:limit samples) in
@@ -113,7 +119,7 @@ let start (setup : Accuracy.setup) =
         attribute row "data-budget" (if meets then "within" else "over");
         cell (if meets then "Within" else "Over")) budget_km;
       add rows row) samples;
-    Accuracy_plot.convergence samples ~selected_steps ~budget_km
+    Accuracy_plot.convergence samples ~other_samples:(Accuracy.convergence other) ~solver ~selected_steps ~budget_km
   in
   let render_share () =
     hide "accuracy-share-box" (not !sharing);
@@ -141,6 +147,9 @@ let start (setup : Accuracy.setup) =
     let count = Accuracy.steps (!selection).resolution in
     set "accuracy-coarse-label" (Printf.sprintf "%d steps" count);
     set "accuracy-fine-label" (Printf.sprintf "%d steps" (2 * count));
+    let evaluations steps = Accuracy.force_evaluations (!selection).solver (!selection).horizon steps |> string_of_int in
+    set "accuracy-work-coarse" (evaluations count);
+    set "accuracy-work-fine" (evaluations (2 * count));
     let label = Printf.sprintf "%.1f days" (Accuracy.elapsed_days !frame) in
     set "accuracy-time" label;
     attribute (get "accuracy-playhead") "aria-valuetext" label;
@@ -163,9 +172,10 @@ let start (setup : Accuracy.setup) =
           Accuracy.horizon_of_key (get_select "accuracy-horizon") with
     | Some shape, Some resolution, Some horizon ->
       if shape <> (!selection).shape || horizon <> (!selection).horizon then
-        study := Accuracy.sweep ~horizon shape;
-      selection := { !selection with shape; resolution; horizon };
-      result := Accuracy.comparison !study resolution;
+        studies := Accuracy.solver_sweeps ~horizon shape;
+      let solver = Accuracy.solver_of_key (get_select "accuracy-solver") in
+      selection := { !selection with shape; resolution; horizon; solver };
+      result := Accuracy.comparison (fst (study_pair ())) resolution;
       update_horizon ();
       render_sweep ();
       seek !frame
@@ -178,6 +188,7 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-shape" (Accuracy.shape_key setup.shape);
   set_select "accuracy-steps" (string_of_int (Accuracy.steps setup.resolution));
   set_select "accuracy-horizon" (string_of_int (Accuracy.orbits setup.horizon));
+  set_select "accuracy-solver" (Accuracy.solver_key setup.solver);
   set_select "accuracy-metric" (Accuracy.metric_key setup.metric);
   update_horizon ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
@@ -191,7 +202,7 @@ let start (setup : Accuracy.setup) =
       recalculate ();
       (get "accuracy-steps")##focus) !replay_choice);
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> recalculate ()))
-    [ "accuracy-shape"; "accuracy-steps"; "accuracy-horizon" ];
+    [ "accuracy-shape"; "accuracy-steps"; "accuracy-horizon"; "accuracy-solver" ];
   on (get "accuracy-metric") Dom_html.Event.change (fun _ ->
     selection := { !selection with metric = Accuracy.metric_of_key (get_select "accuracy-metric") };
     update_error_labels ();
@@ -214,8 +225,9 @@ let start (setup : Accuracy.setup) =
   click "accuracy-export" (fun () ->
     let setup = snapshot () in
     let steps = Accuracy.steps setup.resolution in
-    let filename = Printf.sprintf "orbit-lab-accuracy-e%s-%d-orbits-%d-%d.csv"
-      (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) steps (2 * steps) in
+    let suffix = match setup.solver with Accuracy.Leapfrog -> "" | Accuracy.Rk4 -> "-rk4" in
+    let filename = Printf.sprintf "orbit-lab-accuracy-e%s-%d-orbits-%d-%d%s.csv"
+      (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) steps (2 * steps) suffix in
     download_csv ~link_id:"accuracy-download" ~filename (Accuracy_csv.render setup !result));
   on Dom_html.window Dom_html.Event.resize (fun _ -> render (); render_sweep ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->

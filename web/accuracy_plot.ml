@@ -6,6 +6,7 @@ let coarse_color = "#ffd27f"
 let fine_color = "#79f2c1"
 let reference_color = "#b3c8de"
 let sweep_color = "#82c2ff"
+let rk4_color = "#fa97be"
 
 let path ctx ~last color pattern point =
   ctx##.strokeStyle := Js.string color;
@@ -105,15 +106,17 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
     Option.iter (marker ctx coarse_color 4.) (series result.coarse frame);
     Option.iter (marker ctx fine_color 3.5) (series result.fine frame))
 
-let convergence samples ~selected_steps ~budget_km =
+let convergence samples ~other_samples ~solver ~selected_steps ~budget_km =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in
-    let measured = Array.map (fun (sample : Accuracy.convergence_sample) ->
-      log10 (Materials.kilometers sample.peak_error)) samples in
-    (* The quadratic guide passes through the finest measured point. *)
-    let guide index = measured.(last) +. (float_of_int (last - index) *. log10 4.) in
-    let low = floor (Array.fold_left min (guide last) measured) in
-    let high = ceil (Array.fold_left max (guide 0) measured) in
+    let log_error (sample : Accuracy.convergence_sample) = log10 (Materials.kilometers sample.peak_error) in
+    let measured = Array.map log_error samples and other = Array.map log_error other_samples in
+    let order = float_of_int (Accuracy.solver_order solver) in
+    let guide index = measured.(last) +. (float_of_int (last - index) *. order *. log10 2.) in
+    let low = floor (Array.fold_left min (Array.fold_left min (guide last) measured) other) in
+    let high = ceil (Array.fold_left max (Array.fold_left max (guide 0) measured) other) in
+    let color, other_color = match solver with
+      | Accuracy.Leapfrog -> sweep_color, rk4_color | Accuracy.Rk4 -> rk4_color, sweep_color in
     let left = 62. and right = width -. 22. and top = 16. and bottom = height -. 33. in
     let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
     let y log_error = bottom -. (bottom -. top) *. (log_error -. low) /. (high -. low) in
@@ -127,7 +130,8 @@ let convergence samples ~selected_steps ~budget_km =
       let power = float_of_int tick in
       let py = y power in
       Plot.line ctx left py right py;
-      label (kilometer_tick (10. ** power)) (left -. 8.) (py +. 4.)
+      let km = 10. ** power in
+      label (if km < 1. then Printf.sprintf "%.3g" km else kilometer_tick km) (left -. 8.) (py +. 4.)
     done;
     ctx##.textAlign := Js.string "center";
     Array.iteri (fun index (sample : Accuracy.convergence_sample) ->
@@ -148,11 +152,13 @@ let convergence samples ~selected_steps ~budget_km =
         if log_budget < low then label "Budget below chart" (left +. 7.) (bottom -. 8.)
         else label "Budget above chart" (left +. 7.) (top +. 15.))) budget_km;
     let point index = x index, y measured.(index) in
-    path ctx ~last sweep_color [||] (fun index -> Some (point index));
     path ctx ~last reference_color [| 5.; 5. |] (fun index -> Some (x index, y (guide index)));
+    path ctx ~last other_color [||] (fun index -> Some (x index, y other.(index)));
+    path ctx ~last color [||] (fun index -> Some (point index));
     Array.iteri (fun index (sample : Accuracy.convergence_sample) ->
+      marker ctx other_color 3.5 (x index, y other.(index));
       let color, radius =
         if sample.steps = selected_steps then coarse_color, 5.5
         else if sample.steps = 2 * selected_steps then fine_color, 5.5
-        else sweep_color, 4. in
+        else color, 4. in
       marker ctx color radius (point index)) samples)

@@ -1,9 +1,10 @@
 type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
 type horizon = One_orbit | Four_orbits | Eight_orbits
+type solver = Leapfrog | Rk4
 type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity
 type setup =
-  { shape : shape; resolution : resolution; horizon : horizon; metric : error_metric
+  { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; budget_km : float option; frame : int option }
 
 val default : setup
@@ -14,6 +15,11 @@ val steps : resolution -> int
 val resolution_of_key : string -> resolution option
 val orbits : horizon -> int
 val horizon_of_key : string -> horizon option
+val solver_key : solver -> string
+val solver_of_key : string -> solver
+val solver_order : solver -> int
+(** Force evaluations for the collision-free replay, including leapfrog's initial evaluation. *)
+val force_evaluations : solver -> horizon -> int -> int
 val metric_key : error_metric -> string
 val metric_of_key : string -> error_metric
 val budget_of_key : string -> float option
@@ -36,7 +42,7 @@ type run =
   ; peak_energy_drift : float }
 type result = { reference : Physics.vector array; coarse : run; fine : run }
 
-(** Compare the sandbox integrator at two step sizes to an unsoftened Kepler
+(** Compare the selected integrator at two step sizes to an unsoftened Kepler
     orbit. Position and velocity are star-relative in AU and AU/year. Position
     errors use AU. Energy drift is signed per sample and absolute at its peak. *)
 val compare : setup -> result
@@ -56,7 +62,10 @@ type sweep
 type convergence_sample = { steps : int; peak_error : float; observed_order : float option }
 
 (** Evaluate the same start at 120, 240, 480 and 960 steps per reference orbit. *)
-val sweep : ?horizon:horizon -> shape -> sweep
+val sweep : ?solver:solver -> ?horizon:horizon -> shape -> sweep
+
+(** Leapfrog and RK4 sweeps sharing the same initial state and Kepler reference. *)
+val solver_sweeps : horizon:horizon -> shape -> sweep * sweep
 
 (** Reuse the two trajectories from the sweep that match this resolution. *)
 val comparison : sweep -> resolution -> result

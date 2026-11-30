@@ -65,6 +65,11 @@ let gravity = 4. *. Float.pi *. Float.pi
 let softening = 0.000001
 let softening_squared = softening *. softening
 let softened_distance_squared displacement = norm_squared displacement +. softening_squared
+let acceleration_toward ~mass displacement =
+  let squared = softened_distance_squared displacement in
+  let factor = gravity /. (squared *. sqrt squared) in
+  { x = mass *. (displacement.x *. factor); y = mass *. (displacement.y *. factor) }
+
 let is_tracer body = body.mass = 0.
 
 let weighted_sum project =

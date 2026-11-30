@@ -49,6 +49,8 @@ val periapsis_orbit :
 val is_tracer : body -> bool
 val gravity : float
 val softening : float
+(** Softened acceleration toward a mass at the given displacement. *)
+val acceleration_toward : mass:float -> vector -> vector
 val shortest_period : body array -> float
 val energy : body array -> float
 val step : ?collision:collision_rule -> dt:float -> body array -> body array

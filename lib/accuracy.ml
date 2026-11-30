@@ -3,9 +3,10 @@ open Physics
 type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
 type horizon = One_orbit | Four_orbits | Eight_orbits
+type solver = Leapfrog | Rk4
 type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity
 type setup =
-  { shape : shape; resolution : resolution; horizon : horizon; metric : error_metric
+  { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; budget_km : float option; frame : int option }
 
 let intervals_per_orbit = 120
@@ -20,7 +21,7 @@ let period = 2. *. Float.pi /. sqrt mu
 let time frame = period *. float_of_int frame /. float_of_int intervals_per_orbit
 let elapsed_days frame = 365.25 *. time frame
 let default =
-  { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; metric = Distance
+  { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
   ; budget_km = None; frame = None }
 
 let metric_key = function
@@ -30,6 +31,14 @@ let metric_key = function
 let metric_of_key = function
   | "radial" -> Radial | "transverse" -> Transverse
   | "semimajor-axis" -> Semimajor_axis | "eccentricity" -> Eccentricity | _ -> Distance
+
+let solver_key = function Leapfrog -> "leapfrog" | Rk4 -> "rk4"
+let solver_of_key = function "rk4" -> Rk4 | _ -> Leapfrog
+let solver_order = function Leapfrog -> 2 | Rk4 -> 4
+
+let force_evaluations solver horizon steps =
+  let substeps = orbits horizon * steps in
+  match solver with Leapfrog -> 1 + substeps | Rk4 -> 4 * substeps
 
 let eccentricity = function Circle -> 0. | Mild_ellipse -> 0.3 | Eccentric -> 0.6 | High_eccentricity -> 0.8
 let shape_key = function Circle -> "0" | Mild_ellipse -> "0.3" | Eccentric -> "0.6" | High_eccentricity -> "0.8"
@@ -58,6 +67,7 @@ let query setup =
   let base = match setup.horizon with
     | One_orbit -> base
     | horizon -> Printf.sprintf "%s&orbits=%d" base (orbits horizon) in
+  let base = match setup.solver with Leapfrog -> base | Rk4 -> base ^ "&solver=rk4" in
   let base = match setup.metric with
     | Distance -> base
     | (Radial | Transverse) as metric -> base ^ "&component=" ^ metric_key metric
@@ -89,6 +99,7 @@ let from_query search =
     Some { shape = Option.value (read "eccentricity" shape_of_key) ~default:default.shape
          ; resolution = Option.value (read "steps" resolution_of_key) ~default:default.resolution
          ; horizon
+         ; solver = Option.fold ~none:default.solver ~some:solver_of_key (List.assoc_opt "solver" fields)
          ; metric
          ; budget_km = read "budgetKm" budget_of_key
          ; frame }
@@ -155,6 +166,33 @@ let initial_bodies e =
                ; spin = 0.; phase = 0. } in
   recenter [| star; planet |]
 
+let rk4_step ~dt (position, velocity) =
+  let derivative (position, velocity) =
+    velocity, acceleration_toward ~mass:(star_mass +. planet_mass) (scale (-1.) position) in
+  let offset step (position_rate, velocity_rate) =
+    add position (scale step position_rate), add velocity (scale step velocity_rate) in
+  let ((p1, v1) as first) = derivative (position, velocity) in
+  let ((p2, v2) as second) = derivative (offset (dt *. 0.5) first) in
+  let ((p3, v3) as third) = derivative (offset (dt *. 0.5) second) in
+  let p4, v4 = derivative (offset dt third) in
+  let weighted a b c d = add (add a d) (scale 2. (add b c)) in
+  offset (dt /. 6.) (weighted p1 p2 p3 p4, weighted v1 v2 v3 v4)
+
+let rk4_trajectory ~intervals ~subdivisions ~dt (initial : body array) =
+  let star = initial.(0) and planet = initial.(1) in
+  let relative = ref (subtract planet.position star.position, subtract planet.velocity star.velocity) in
+  let body_at (body : body) fraction position velocity =
+    { body with position = scale fraction position; velocity = scale fraction velocity } in
+  let star_fraction = -.planet_mass /. (star_mass +. planet_mass) in
+  let planet_fraction = star_mass /. (star_mass +. planet_mass) in
+  Array.init (intervals + 1) (fun frame ->
+    let bodies = if frame = 0 then initial else (
+      for _ = 1 to subdivisions do relative := rk4_step ~dt !relative done;
+      let position, velocity = !relative in
+      (* Reconstruct the two bodies in the center-of-mass frame for the common diagnostics. *)
+      [| body_at star star_fraction position velocity; body_at planet planet_fraction position velocity |]) in
+    { time = time frame; bodies; energy = energy bodies })
+
 let element_errors e ~star planet =
   match Orbit_estimate.estimate ~reference:star planet with
   | None -> None, None
@@ -173,10 +211,12 @@ let prepare shape horizon =
   let duration = period *. float_of_int (orbits horizon) in
   let initial = initial_bodies e in
   let initial_energy = energy initial in
-  let run steps =
+  let run solver steps =
     let subdivisions = steps / intervals_per_orbit in
     let max_step = (period /. float_of_int intervals_per_orbit) /. float_of_int subdivisions in
-    let frames = trajectory ~duration ~intervals ~max_step initial in
+    let frames = match solver with
+      | Leapfrog -> trajectory ~duration ~intervals ~max_step initial
+      | Rk4 -> rk4_trajectory ~intervals ~subdivisions ~dt:max_step initial in
     let peak_energy_drift = ref 0. in
     let readings = Array.mapi (fun frame sample ->
       let star = sample.bodies.(0) and planet = sample.bodies.(1) in
@@ -201,11 +241,18 @@ let prepare shape horizon =
 let compare setup =
   let reference, run = prepare setup.shape setup.horizon in
   let count = steps setup.resolution in
-  { reference; coarse = run count; fine = run (2 * count) }
+  { reference; coarse = run setup.solver count; fine = run setup.solver (2 * count) }
 
-let sweep ?(horizon = One_orbit) shape =
+let build_sweep reference_orbit run solver =
+  { reference_orbit; runs = Array.map (run solver) step_counts }
+
+let sweep ?(solver = Leapfrog) ?(horizon = One_orbit) shape =
   let reference_orbit, run = prepare shape horizon in
-  { reference_orbit; runs = Array.map run step_counts }
+  build_sweep reference_orbit run solver
+
+let solver_sweeps ~horizon shape =
+  let reference_orbit, run = prepare shape horizon in
+  build_sweep reference_orbit run Leapfrog, build_sweep reference_orbit run Rk4
 
 let comparison sweep resolution =
   let index = resolution_index resolution in
