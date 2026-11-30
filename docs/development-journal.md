@@ -6,6 +6,16 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Encounter finder
+
+In `v1.5.0`, **Find close approaches** searches the active separation trace. Consecutive readings within the chosen distance form a pass. Blue bands mark the saved ranges, and each result jumps to the earliest frame with the smallest distance. The display reports relative speed at that frame and indicates when a pass extends to a replay boundary or ends because a body disappears.
+
+We use the saved trace so every result can be inspected at the same frame and checked against the CSV. Finer closest-approach timing would need more samples near the encounter. The finder refreshes when new samples arrive, and seeking through completed data reuses the same passes.
+
+Native checks covered equality at the threshold, tied minima, growing passes, relative velocity, and a gap after a merger. In Edge, the Kepler–Tess pair in **Close encounter** had two passes at or below 0.7 AU. Its closest saved separation was 0.0415258 AU at frame 264, or 2.20 years, with a relative speed of 20.4183 AU/yr. The browser results matched the exported trace in both solver modes.
+
+With the finder open, the 532-body browser benchmark measured a 16.8 ms 95th-percentile display interval. All frames were ready after 1.15 seconds.
+
 ## 2026-11-30 Orbit inspector
 
 In `v1.4.0`, **Orbit estimate** fits an instantaneous two-body conic from a saved frame. The Inspector lets the user pick a massive reference and shows eccentricity, direction, specific energy, the apsides, and period where defined. The sketch uses the same relative position as the estimate. It displays a full bound ellipse or a finite arc around an unbound encounter. [JPL on orbital elements at one instant](https://ssd.jpl.nasa.gov/orbits_doc.html)

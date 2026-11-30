@@ -12,6 +12,8 @@ In the sandbox, use **Share setup** to copy a link or download a setup file. Ope
 
 After starting a simulation, use **Replay telemetry** below the timeline. Plot the selected body’s speed, its separation from a reference body, or the system’s energy drift. Click the chart or either extreme value to jump to its saved frame. Use **Pin current frame** to compare another point on the timeline, or **Download CSV** to export the selected series.
 
+With **Body separation** selected, open **Find close approaches** and enter a distance in AU. Each highlighted pass shows the closest saved distance and relative speed, with a button to jump there. Try **Close encounter** with Kepler selected, Tess as the reference, and a threshold of 0.7 AU.
+
 Open **Orbit estimate** in the Inspector to read the selected body’s instantaneous orbit relative to a massive body. The estimate follows the playhead and draws a bound ellipse or a portion of an open path.
 
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
@@ -89,6 +91,8 @@ The telemetry reads directly from the replay buffer as frames become available. 
 A pin marks a saved frame in violet and displays the playhead value minus the pinned value. Changing the measurement keeps the reference time. Energy drift changes are shown in percentage points. When either reading is missing, the comparison shows a gap.
 
 The CSV contains every frame available at the time of export. Each row includes the frame index, elapsed simulation time in years, the measurement, and the body IDs for body-based readings. The header names the measurement and its units. An empty value represents an unavailable reading, such as a merger remnant before it forms.
+
+The encounter finder groups consecutive readings at or below the distance threshold. It reports the earliest minimum in each group and computes relative speed from the difference of the two saved velocity vectors at that frame. When an impact removes a body, the last saved frame with both bodies ends the pass. Times and distances use the replay sample grid, so a brief encounter between saved frames can be missed.
 
 ## Orbit placement
 
@@ -178,6 +182,10 @@ Run an identical starting system with a merger or an elastic rebound. The timeli
 
 Compare any two saved frames using a pinned reference in the telemetry chart. Export speed, separation, or corrected energy drift as tabular data with explicit time and measurement units.
 
-### v1.4 · Orbit inspector (current)
+### v1.4 · Orbit inspector
 
 Inspect the instantaneous two-body orbit around a chosen reference. Read its classification, direction, eccentricity, apsides, period, and specific orbital energy while setting up or replaying a system.
+
+### v1.5 · Encounter finder (current)
+
+Find every interval where a pair of bodies is within a chosen distance in the saved replay. The separation chart marks each pass and links to its closest frame, with the relative speed at that moment.

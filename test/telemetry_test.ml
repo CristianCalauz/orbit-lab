@@ -57,6 +57,9 @@ let test_stream () =
   require ((csv distance).contents =
            "frame,time_years,body_id,reference_body_id,separation_au\r\n0,0,1,2,1\r\n1,1,1,2,3\r\n2,2,1,2,\r\n")
     "an export should preserve reference IDs and gaps after a merger";
+  require (encounters distance ~within:4. =
+    [ { first_frame = 0; last_frame = 1; closest = { frame = 0; value = 1. }; relative_speed = Some 5. } ])
+    "a merger should close the pass at the last frame containing both bodies";
   require ((csv new_body).contents = "frame,time_years,body_id,speed_au_per_year\r\n0,0,3,\r\n1,1,3,\r\n2,2,3,4\r\n")
     "the remnant CSV should leave pre-merger samples empty";
   require ((csv drift).contents = "frame,time_years,energy_drift_percent\r\n0,0,0\r\n1,1,2\r\n2,2,2\r\n")
@@ -67,6 +70,34 @@ let test_zero_energy () =
   refresh drift;
   require (bounds drift = None && value drift ~frame:0 = None) "zero reference energy is undefined"
 
+let test_encounters () =
+  let bodies = [| world 1 0. 3. 4.; world 2 3. 0. 0. |] in
+  let track = Replay.create ~duration:7. ~intervals:7 ~recipes:[] { time = 0.; bodies; energy = 0. } in
+  let series = create track (Separation (1, 2)) in
+  let save frame distance =
+    append track frame [ 0.; 0.; 0.; 6.; 8.; distance; 0.; 3.; 4. ]
+  in
+  save 1 2.;
+  save 2 1.;
+  let first = { first_frame = 1; last_frame = 2; closest = { frame = 2; value = 1. }; relative_speed = Some 5. } in
+  require (encounters series ~within:2. = [ first ]) "a stream reports the part of a pass saved so far";
+  save 3 1.;
+  save 4 2.;
+  save 5 3.;
+  save 6 2.;
+  save 7 3.;
+  let second = { first_frame = 6; last_frame = 6; closest = { frame = 6; value = 2. }; relative_speed = Some 5. } in
+  require (encounters series ~within:2. = [ { first with last_frame = 4 }; second ])
+    "threshold equality counts, ties keep the first minimum, and passes can be a single frame";
+  require (encounters series ~within:0.5 = [] && encounters series ~within:nan = []
+           && encounters series ~within:infinity = []
+           && encounters (create track (Speed 1)) ~within:2. = [])
+    "invalid thresholds, unmatched distances, and other metrics yield no passes";
+  let reversed = create track (Separation (2, 1)) in
+  require (encounters reversed ~within:2. = encounters series ~within:2.)
+    "separation and relative speed do not depend on which body is the reference"
+
 let () =
   test_stream ();
-  test_zero_energy ()
+  test_zero_energy ();
+  test_encounters ()

@@ -31,6 +31,7 @@ let bind ~model dispatch =
   let active = ref None in
   let pinned = ref None in
   let extrema : Telemetry.bounds option ref = ref None in
+  let encounter_overlay = Encounter_view.create ~seek:(fun frame -> dispatch (Session.Seek frame)) in
   let targets (model : Session.t) remnants =
     let initial = model.initial.bodies in
     let menu_key = initial, model.selected, List.length remnants in
@@ -107,6 +108,7 @@ let bind ~model dispatch =
       pinned := None;
       extrema := None;
       target_menu := None;
+      ignore (encounter_overlay model None);
       Telemetry_plot.reset ()
     | Replay replay ->
       hide "telemetry-panel" false;
@@ -141,6 +143,12 @@ let bind ~model dispatch =
       let trace = Option.map (series replay.track) metric in
       if Option.is_none trace then active := None;
       Option.iter Telemetry.refresh trace;
+      let encounter_source =
+        match metric, trace with
+        | Some (Telemetry.Separation _), Some series -> Some (replay.track, series)
+        | _ -> None
+      in
+      let encounters = encounter_overlay model encounter_source in
       let bounds = Option.bind trace Telemetry.bounds in
       extrema := bounds;
       let value = Option.bind trace (fun series -> Telemetry.value series ~frame:replay.index) in
@@ -161,7 +169,7 @@ let bind ~model dispatch =
         attribute (get "telemetry-cursor") "aria-label"
           (scope ^ " over time. Use the timeline slider to seek.");
         Telemetry_plot.draw ~timeline:model.timeline ~time_unit:(time_unit model)
-          ~include_zero:(!measurement = Energy) ~impacts:events ~points ~series ~frame:replay.index ~pinned
+          ~include_zero:(!measurement = Energy) ~impacts:events ~points ~series ~frame:replay.index ~pinned ~encounters
       | _ ->
         Telemetry_plot.reset ();
         set "telemetry-empty"
@@ -177,6 +185,8 @@ let bind ~model dispatch =
   on (select "telemetry-target") Dom_html.Event.change (fun _ ->
     target := int_of_string_opt (get_select "telemetry-target");
     render (model ()));
+  on (get "telemetry-encounters") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
+  on (input "telemetry-encounter-distance") Dom_html.Event.input (fun _ -> render (model ()));
   on (get "telemetry-cursor") Dom_html.Event.click (fun event ->
     Option.iter (fun index -> dispatch (Session.Seek index)) (Telemetry_plot.frame_at event));
   let jump choose () =

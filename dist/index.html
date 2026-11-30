@@ -129,6 +129,17 @@
               </dl>
               <p id="telemetry-pin-gap" class="field-note" hidden>A reading is unavailable at one of the two frames.</p>
             </section>
+            <details id="telemetry-encounters" class="encounter-finder" hidden>
+              <summary>Find close approaches</summary>
+              <div class="encounter-content">
+                <label class="field">Distance threshold (AU)
+                  <input id="telemetry-encounter-distance" type="number" min="0" step="any" value="0.1" aria-describedby="telemetry-encounter-help">
+                </label>
+                <p class="field-note" id="telemetry-encounter-help">Blue bands mark consecutive saved frames at or below the threshold.</p>
+                <p id="telemetry-encounter-status" class="field-note" role="status"></p>
+                <ol id="telemetry-encounter-list" class="encounter-list" aria-label="Close approach passes"></ol>
+              </div>
+            </details>
             <p id="telemetry-help" class="field-note">Click the chart or use the timeline slider to seek.</p>
           </section>
         </div>

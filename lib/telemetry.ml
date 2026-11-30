@@ -2,6 +2,12 @@ type metric = Speed of int | Separation of int * int | Energy_drift
 type point = { frame : int; value : float }
 type bounds = { lowest : point; highest : point }
 type csv = { filename : string; contents : string }
+type encounter =
+  { first_frame : int
+  ; last_frame : int
+  ; closest : point
+  ; relative_speed : float option
+  }
 
 type t =
   { track : Replay.t
@@ -45,6 +51,40 @@ let available series = series.available
 let bounds series = series.bounds
 let value series ~frame =
   if frame >= 0 && frame <= series.available then series.values.(frame) else None
+
+let encounters series ~within =
+  match series.metric with
+  | Separation (first, second) when Float.is_finite within && within > 0. ->
+    refresh series;
+    let close first_frame last_frame closest =
+      let frame = closest.frame in
+      let relative_speed =
+        match Replay.velocity series.track ~frame ~body:first, Replay.velocity series.track ~frame ~body:second with
+        | Some first, Some second ->
+          let speed = Physics.distance first second in
+          if Float.is_finite speed then Some speed else None
+        | _ -> None
+      in
+      { first_frame; last_frame; closest; relative_speed }
+    in
+    let rec scan frame active found =
+      if frame > series.available then
+        List.rev (match active with
+          | None -> found
+          | Some (start, closest) -> close start (frame - 1) closest :: found)
+      else
+        match series.values.(frame), active with
+        | Some distance, None when distance <= within ->
+          scan (frame + 1) (Some (frame, { frame; value = distance })) found
+        | Some distance, Some (start, closest) when distance <= within ->
+          let active = if distance < closest.value then Some (start, { frame; value = distance }) else active in
+          scan (frame + 1) active found
+        | _, Some (start, closest) ->
+          scan (frame + 1) None (close start (frame - 1) closest :: found)
+        | _, None -> scan (frame + 1) None found
+    in
+    scan 0 None []
+  | _ -> []
 
 let csv series =
   refresh series;

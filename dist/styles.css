@@ -114,6 +114,15 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .telemetry-pin-heading h3 { display: flex; align-items: center; gap: 0.45rem; margin-right: auto; color: #c7b9ff; font-size: 0.875rem; }
 .telemetry-pin-heading h3::before { content: ""; width: 0.9rem; border-top: 2px dashed #b9a7ff; }
 .telemetry-pin-panel dd { overflow-wrap: anywhere; }
+.encounter-finder { min-width: 0; border: 1px solid #334a66; border-radius: 0.5rem; background: #111d2c; }
+.encounter-finder summary { padding: 0.65rem 0.7rem; color: #bad6ff; font-size: 0.875rem; font-weight: 650; cursor: pointer; }
+.encounter-finder summary:focus-visible { outline: 2px solid #bad6ff; outline-offset: 2px; border-radius: 0.5rem; }
+.encounter-content { display: grid; gap: 0.55rem; padding: 0 0.7rem 0.7rem; }
+.encounter-content .field { width: 12rem; max-width: 100%; }
+.encounter-list { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; max-height: 19rem; overflow: auto; }
+.encounter-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.45rem 0.65rem; min-width: 0; padding: 0.55rem; border: 1px solid #334a66; border-radius: 0.4rem; }
+.encounter-list strong { color: #bad6ff; font: 0.88rem var(--mono); }
+.encounter-jump { margin-right: 0.12rem; }
 
 .inspector-panel { padding: 1.05rem; }
 .side-heading { margin-bottom: 0.9rem; }
