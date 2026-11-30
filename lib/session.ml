@@ -3,6 +3,7 @@ open Physics
 type sizing = Manual | Recipe | Layered
 type field =
   | Name | Mass | Radius | Parent | Distance | Angle | Spin_hours | Spin_direction
+  | Eccentricity | Orbit_direction
   | Percentage of Materials.ingredient
   | Core | Mantle | Core_share | Conducting_liquid | Convection | Field_mode | Field_strength
 
@@ -22,6 +23,8 @@ type draft =
   ; parent : int
   ; distance : string
   ; angle : string
+  ; eccentricity : string
+  ; orbit_direction : Orbit_shape.direction
   ; spin_hours : string
   ; clockwise : bool
   }
@@ -98,6 +101,8 @@ let default_draft ~kind bodies =
   ; parent = (Option.get (Array.find_opt (fun body -> not (is_tracer body)) bodies)).id
   ; distance
   ; angle = "140"
+  ; eccentricity = "0"
+  ; orbit_direction = Counterclockwise
   ; spin_hours = "0"
   ; clockwise = false
   }
@@ -138,6 +143,9 @@ let edit_draft draft field value =
   | Parent -> { draft with parent = Option.value (int_of_string_opt value) ~default:draft.parent }
   | Distance -> { draft with distance = value }
   | Angle -> { draft with angle = value }
+  | Eccentricity -> { draft with eccentricity = value }
+  | Orbit_direction ->
+    { draft with orbit_direction = (if value = "clockwise" then Clockwise else Counterclockwise) }
   | Spin_hours -> { draft with spin_hours = value }
   | Spin_direction -> { draft with clockwise = (value = "clockwise") }
   | Core -> { draft with core = Option.value (Materials.find value) ~default:draft.core }
@@ -193,6 +201,35 @@ let draft_size draft =
       Error "Enter 0–100% for each ingredient, with up to two decimal places."
     | Error Materials.Repeated_element -> Error "Each ingredient can appear once in the recipe."
 
+let draft_body draft =
+  if draft.kind = Scenario.Tracer then Ok (0., Scenario.Radius 0.)
+  else
+    let* mass = parse_number "mass" draft.mass in
+    let* size = draft_size draft in
+    Ok (mass, size)
+
+let draft_path draft =
+  let* distance = parse_number "starting distance" draft.distance in
+  let* angle = parse_number "starting angle" draft.angle in
+  let* eccentricity = parse_number "eccentricity" draft.eccentricity in
+  let* shape = Orbit_shape.make ~eccentricity ~direction:draft.orbit_direction in
+  Ok (distance, angle, shape)
+
+let orbit_preview model =
+  let draft = model.draft in
+  let* mass, size = draft_body draft in
+  let radius = Scenario.radius_of_size ~mass size in
+  let* () =
+    if draft.kind = Scenario.Tracer then Ok ()
+    else if not (Scenario.valid_mass mass) then Error "Mass must be between 1e-15 and 5 M☉."
+    else if not (Scenario.valid_radius radius) then Error "Body radius must be between 1e-10 and 0.05 AU."
+    else Ok ()
+  in
+  let* distance, angle, shape = draft_path draft in
+  let* primary = Scenario.orbit_primary model.system ~parent:draft.parent ~radius ~distance ~phase:angle in
+  let estimate = Orbit_shape.estimate shape ~primary_mass:primary.mass ~mass ~distance in
+  Ok (shape, angle, primary.name, estimate)
+
 let draft_magnetism draft =
   if draft.kind = Scenario.Tracer then Ok Magnetism.none
   else
@@ -241,15 +278,8 @@ let submit model =
     else name
   in
   let result =
-    let* mass, size =
-      if draft.kind = Scenario.Tracer then Ok (0., Scenario.Radius 0.)
-      else
-        let* mass = parse_number "mass" draft.mass in
-        let* size = draft_size draft in
-        Ok (mass, size)
-    in
-    let* distance = parse_number "orbit radius" draft.distance in
-    let* phase = parse_number "starting angle" draft.angle in
+    let* mass, size = draft_body draft in
+    let* distance, phase, shape = draft_path draft in
     let* hours = if draft.kind = Scenario.Tracer then Ok 0. else parse_number "spin period" draft.spin_hours in
     let* spin_hours =
       if hours < 0. then Error "Spin period must be zero or positive."
@@ -259,7 +289,7 @@ let submit model =
       { name; kind = draft.kind; mass; size; parent = draft.parent; distance; phase; spin_hours }
     in
     let* magnetism = draft_magnetism draft in
-    let* system = Scenario.add ~magnetism model.system planet in
+    let* system = Scenario.add ~shape ~magnetism model.system planet in
     Ok (system, phase)
   in
   match result with

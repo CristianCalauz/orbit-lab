@@ -32,6 +32,8 @@ val spin_hours : float -> float
 val center_of_mass : body array -> vector
 val recenter : body array -> body array
 val circular_orbit : around:body -> mass:float -> distance:float -> phase:float -> vector * vector
+val periapsis_orbit :
+  around:body -> mass:float -> distance:float -> apoapsis:float -> phase:float -> clockwise:bool -> vector * vector
 val is_tracer : body -> bool
 val softening : float
 val shortest_period : body array -> float

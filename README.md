@@ -20,6 +20,8 @@ Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **A
 
 Choose **Glancing impact** and start the simulation to see two worlds merge. Select the diamond on the timeline to inspect the remnant, or use **Before** and **After** to compare the adjacent saved frames. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
 
+Choose **Eccentric orbits** to compare a clockwise ellipse with a counterclockwise circle. To create your own, open **Orbit shape** while placing a body. Eccentricity 0 produces a circle, and values between 0 and 1 produce ellipses. An ellipse starts at its closest point to its primary. The preview displays its closest and farthest distances and estimated period.
+
 Choose **Layered world** to inspect a planet's iron core, forsterite mantle, and dipole field. To build your own, select **Core + mantle** under **Sizing**, choose each material, and enter the core's share of the mass. In **Magnetic field**, choose **Illustrative dipole** and enter the strength at the surface equator in microteslas.
 
 ## Build
@@ -40,7 +42,7 @@ Serve the `dist/` directory over HTTP locally or deploy it to a static host to r
 
 - The two coordinates describe a plane inside ordinary inverse-square gravity. In the chosen units, distances are in AU, time is in years, and masses are in solar masses. The model uses \(G = 4\pi^2\) in those units.
 - Each pair of massive bodies contributes equal and opposite forces. Tracers feel gravity from massive bodies and contribute none. A leapfrog integrator advances every body, with a softening length of 0.000001 AU. It checks for and resolves contact between massive bodies during each drift. Close encounters can still produce integration error, which the energy inspector helps reveal. [REBOUND on test particles](https://rebound.hanno-rein.de/ipython_examples/Testparticles/)
-- A new planet's starting velocity is calculated from the chosen parent, orbit radius, and angle. It is a two-body circular estimate. The subsequent trajectory accounts for every additional body.
+- A new body's starting position and velocity come from a two-body calculation based on its chosen primary, starting distance and angle, eccentricity, and orbital direction. The subsequent trajectory accounts for every additional body.
 - The app saves 960 intervals per run. The initial separations and masses set an estimate of the shortest orbital timescale. The solver takes at least 160 steps per estimated period and the timeline spans at most 32 of those periods, up to the scenario's usual duration. The solver step is independent of the saved interval and playback speed, so seeking always returns the same state.
 - The solver normally runs in a dedicated Web Worker. It sends the first playable frame, then transfers batches of frames as they finish. The replay stores positions, velocities, and energy in a single Float64 buffer. Switching scenarios or returning to setup cancels the calculation. [HTML Standard on Web Workers](https://html.spec.whatwg.org/multipage/workers.html#scope)
 
@@ -79,6 +81,12 @@ The link encodes the same setup in the URL fragment. An unmodified preset can us
 The telemetry reads directly from the replay buffer as frames become available. **Orbital speed** is the magnitude of the selected body’s velocity in the simulation frame. **Body separation** is the distance between the selected body and its chosen reference. Each trace uses saved values for the named bodies, with gaps when either body is absent. Dashed lines mark the first saved frame after an impact. A merger remnant has its own trace.
 
 **Energy drift** is the signed percent change from the initial system energy after subtracting the recorded energy changes at impacts. It uses the same calculation as the inspector and is undefined when the initial energy is zero. Extrema and chart jumps refer to saved frames. The chart fits its vertical scale to the data.
+
+## Orbit placement
+
+For an ellipse, the starting distance is periapsis. Given periapsis distance `rₚ` and eccentricity `e`, the semi-major axis is `rₚ / (1 − e)` and apoapsis is `rₚ (1 + e) / (1 − e)`. The preview uses ideal Kepler geometry and period. The initial velocity is tangential, and its magnitude comes from matching energy at both turning points in the solver's softened potential. Orbital direction selects the sign of that velocity relative to the primary. The circular default keeps its original starting state. [JPL Orbital Mechanics](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf) · [NASA’s Kepler laws](https://science.nasa.gov/solar-system/orbits-and-keplers-laws/)
+
+The forecast describes the initial pair. Other bodies can change the distances and period in the replay. Shared setups store the resulting position and velocity using the existing file format.
 
 ## Development roadmap
 
@@ -134,6 +142,10 @@ Share an initial setup or pause a replay and share the current frame. The snapsh
 
 Read speed, separation, and corrected energy drift as time series. The chart follows the sandbox playhead, and the extrema point to their saved frames. The series extends as the solver returns more data. Selecting a body after a merger uses the remnant’s saved history.
 
-### v1.0 · Portfolio release (current)
+### v1.0 · Portfolio release
 
 The project overview links to the guided mass comparison, lunar replay, impact, layered world, and large belt. It documents the simulation, replay architecture, and measured browser performance. The build pins its direct dependencies and runs native tests before compiling both browser bundles.
+
+### v1.1 · Elliptical and clockwise orbits (current)
+
+The placement editor previews eccentricity, orbital direction, and two-body turning points. **Eccentric orbits** shows a clockwise ellipse whose separation from the Sun ranges from about 0.7 to 2.8 AU. The original circular placements and share links remain compatible.

@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Elliptical and clockwise orbits
+
+In `v1.1.0`, **Orbit shape** lets the user set eccentricity and orbital direction independently of spin. An elliptical placement starts at periapsis, so the existing initial-separation timestep estimate already accounts for the shortest distance to its primary. The preview draws the direction of travel and gives the closest distance, farthest distance, and ideal two-body period.
+
+We used the solver’s softened potential to match orbital energy at both turning points. Cancelling the squared-distance difference keeps the calculation stable as the apsides approach each other. Existing circular placements use the same speed as before. A shared setup carries the starting position and velocity, so elliptical placements work with the existing archive format.
+
+Native tests checked both directions, invalid and overlapping placements, and the estimated apsides and period for both a wide orbit and a close tracer. Edge measured 0.70000 AU and 2.80021 AU for a custom orbit targeting 0.7 and 2.8 AU. It also checked the preset, diagram, and shared frame on both solver paths. The 532-body benchmark measured a 16.7 ms 95th-percentile frame interval.
+
 ## 2026-11-30 Portfolio release
 
 In `v1.0.0`, **Project** gives visitors a starting point with links to the mass comparison, the Moon’s orbit, a glancing impact, a layered planet, and the 532-body belt. The visuals come from the simulation itself. The comparison capture is from frame 418 at five times the reference mass, the Moon capture is from frame 380, and the impact capture is from frame 84.

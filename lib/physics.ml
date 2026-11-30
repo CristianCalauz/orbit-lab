@@ -70,13 +70,30 @@ let recenter bodies =
         })
       bodies
 
-let circular_orbit ~around ~mass ~distance ~phase =
+let tangential_orbit ~around ~distance ~phase ~speed =
   let radial = { x = cos phase; y = sin phase } in
   let tangent = { x = -.radial.y; y = radial.x } in
+  (add around.position (scale distance radial), add around.velocity (scale speed tangent))
+
+let circular_speed ~around ~mass ~distance =
   let squared = (distance *. distance) +. softening_squared in
   let angular_speed = sqrt (gravity *. (around.mass +. mass) /. (squared *. sqrt squared)) in
-  ( add around.position (scale distance radial)
-  , add around.velocity (scale (distance *. angular_speed) tangent) )
+  distance *. angular_speed
+
+let circular_orbit ~around ~mass ~distance ~phase =
+  tangential_orbit ~around ~distance ~phase ~speed:(circular_speed ~around ~mass ~distance)
+
+let periapsis_orbit ~around ~mass ~distance ~apoapsis ~phase ~clockwise =
+  let speed =
+    if apoapsis = distance then circular_speed ~around ~mass ~distance
+    else
+      (* Equal energy at both apsides in the softened potential, after cancelling
+         the difference of their squared radii. *)
+      let near = sqrt ((distance *. distance) +. softening_squared) in
+      let far = sqrt ((apoapsis *. apoapsis) +. softening_squared) in
+      sqrt (2. *. gravity *. (around.mass +. mass) *. apoapsis *. apoapsis /. (near *. far *. (near +. far)))
+  in
+  tangential_orbit ~around ~distance ~phase ~speed:(if clockwise then -.speed else speed)
 
 type groups = { massive : int array; tracers : int array }
 

@@ -152,9 +152,18 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .core-options { display: grid; gap: 0.4rem; color: #edf2f7; font-size: 0.875rem; }
 .core-options label { display: flex; align-items: center; gap: 0.45rem; }
 .core-options input { accent-color: var(--accent); }
-.magnetic-fields { padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: 0.58rem; }
-.magnetic-fields summary { cursor: pointer; font-size: 0.875rem; }
+.magnetic-fields, .orbit-fields { padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: 0.58rem; }
+.magnetic-fields summary, .orbit-fields summary { cursor: pointer; font-size: 0.875rem; }
 .magnetic-inputs { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+.orbit-inputs { display: grid; gap: 0.6rem; margin-top: 0.65rem; }
+.orbit-inputs .field-pair { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+.orbit-inputs select { font-size: 0.875rem; }
+.orbit-preview { margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 0.52rem; background: #0d1722; }
+#orbit-preview-canvas { display: block; width: 100%; height: auto; }
+.orbit-preview figcaption { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 0.9rem; padding: 0.4rem; color: var(--muted); font-size: 0.75rem; }
+.orbit-preview figcaption span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.orbit-preview figcaption span::before { content: ""; width: 0.52rem; height: 0.52rem; border-radius: 50%; background: #ffd27f; }
+.orbit-preview figcaption .start-point::before { background: var(--accent); }
 .interior-panel { display: grid; gap: 0.65rem; margin-top: 0.85rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
 .interior-panel h4 { margin: 0; font-size: 0.9rem; }
 .interior-figure { margin: 0; border: 1px solid var(--border); border-radius: 0.6rem; overflow: hidden; background: #0d1722; }

@@ -1,7 +1,7 @@
 (library
  (name browser_ui)
  (wrapped false)
- (modules browser plot interior_plot)
+ (modules browser plot interior_plot orbit_preview_plot)
  (libraries orbit js_of_ocaml)
  (preprocess (pps js_of_ocaml-ppx)))
 

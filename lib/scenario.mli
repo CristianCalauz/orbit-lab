@@ -1,4 +1,4 @@
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo | Eccentric_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -39,5 +39,7 @@ val can_remove : system -> id:int -> bool
 val valid_name : string -> bool
 val valid_mass : float -> bool
 val valid_radius : float -> bool
-val add : ?magnetism:Magnetism.settings -> system -> planet -> (system, string) result
+val radius_of_size : mass:float -> size -> float
+val orbit_primary : system -> parent:int -> radius:float -> distance:float -> phase:float -> (Physics.body, string) result
+val add : ?shape:Orbit_shape.t -> ?magnetism:Magnetism.settings -> system -> planet -> (system, string) result
 val remove : system -> id:int -> system

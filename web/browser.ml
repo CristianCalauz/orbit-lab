@@ -107,6 +107,35 @@ let render_layers draft =
 
 let sizing_key = function Manual -> "manual" | Recipe -> "recipe" | Layered -> "layered"
 
+let period_label years =
+  let days = years *. 365.25 in
+  if years >= 1. then numeric years ^ " yr"
+  else if days >= 1. then numeric days ^ " d"
+  else if days *. 24. >= 1. then numeric (days *. 24.) ^ " hr"
+  else numeric (days *. 1440.) ^ " min"
+
+let render_orbit model =
+  let draft = model.draft in
+  set_input "orbit-eccentricity" draft.eccentricity;
+  set_select "orbit-direction" (if draft.orbit_direction = Clockwise then "clockwise" else "counterclockwise");
+  let elliptical =
+    Option.fold ~none:false ~some:(fun value -> value > 0. && value < 1.) (float_of_string_opt draft.eccentricity)
+  in
+  set "orbit-distance-label" (if elliptical then "Periapsis (AU)" else "Orbit radius (AU)");
+  set "orbit-angle-label" (if elliptical then "Periapsis angle (°)" else "Starting angle (°)");
+  let preview = orbit_preview model in
+  hide "orbit-preview" (Result.is_error preview);
+  hide "orbit-estimate" (Result.is_error preview);
+  hide "orbit-preview-error" (Result.is_ok preview);
+  match preview with
+  | Error message -> set "orbit-preview-error" message
+  | Ok (shape, angle, primary, estimate) ->
+    set "orbit-preview-primary" primary;
+    set "orbit-periapsis" (length estimate.periapsis);
+    set "orbit-apoapsis" (length estimate.apoapsis);
+    set "orbit-period" (period_label estimate.period);
+    Orbit_preview_plot.draw shape angle
+
 let render_form model setup =
   let open_ = setup && model.form_open in
   hide "planet-form" (not open_);
@@ -152,6 +181,7 @@ let render_form model setup =
     set_input "orbit-distance" draft.distance;
     set_input "orbit-angle" draft.angle;
     set_select "orbit-parent" (string_of_int draft.parent);
+    render_orbit model;
     hide "form-error" (Option.is_none model.error);
     set "form-error" (Option.value model.error ~default:""))
 
@@ -541,12 +571,15 @@ let bind ~model dispatch =
     (fun _ -> Option.iter (fun kind -> dispatch (Set_kind kind)) (List.assoc_opt (get_select "body-kind") body_kinds));
   on (select "spin-direction") Dom_html.Event.change
     (fun _ -> dispatch (Change (Spin_direction, get_select "spin-direction")));
+  on (select "orbit-direction") Dom_html.Event.change
+    (fun _ -> dispatch (Change (Orbit_direction, get_select "orbit-direction")));
   on (input "playhead") Dom_html.Event.input
     (fun _ -> Option.iter (fun index -> dispatch (Seek index)) (int_of_string_opt (Js.to_string (input "playhead")##.value)));
   List.iter
     (fun (id, field) -> on (input id) Dom_html.Event.input (fun _ -> dispatch (Change (field, Js.to_string (input id)##.value))))
     [ "planet-name", Name; "planet-mass", Mass; "planet-radius", Radius; "orbit-distance", Distance
-    ; "orbit-angle", Angle; "spin-hours", Spin_hours; "core-share", Core_share; "field-strength", Field_strength
+    ; "orbit-angle", Angle; "orbit-eccentricity", Eccentricity; "spin-hours", Spin_hours
+    ; "core-share", Core_share; "field-strength", Field_strength
     ];
   List.iter
     (fun (id, field) ->

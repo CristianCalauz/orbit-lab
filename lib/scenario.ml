@@ -1,6 +1,6 @@
 open Physics
 
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo | Eccentric_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -25,7 +25,7 @@ type planet =
   ; spin_hours : float
   }
 
-let presets = [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt; Impact_demo; Interior_demo ]
+let presets = [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt; Impact_demo; Interior_demo; Eccentric_demo ]
 
 let key = function
   | Solar -> "solar"
@@ -37,6 +37,7 @@ let key = function
   | Large_belt -> "large-belt"
   | Impact_demo -> "impact"
   | Interior_demo -> "interior"
+  | Eccentric_demo -> "eccentric"
 
 let of_key value = List.find_opt (fun preset -> key preset = value) presets
 
@@ -50,6 +51,7 @@ let label = function
   | Large_belt -> "Large asteroid belt"
   | Impact_demo -> "Glancing impact"
   | Interior_demo -> "Layered world"
+  | Eccentric_demo -> "Eccentric orbits"
 
 let description = function
   | Solar -> "A nearly circular Earth orbit. Add another planet to see how it changes the system."
@@ -61,6 +63,7 @@ let description = function
   | Large_belt -> "Explore an extended belt with 32 massive bodies and 500 tracers. Select a body to see its trail."
   | Impact_demo -> "Two worlds collide off center. Use the impact marker to compare their incoming motion with the remnant’s spin."
   | Interior_demo -> "Inspect a planet with an iron core, forsterite mantle, and an illustrative dipole field."
+  | Eccentric_demo -> "An elliptical orbit runs clockwise inside a counterclockwise circle. Plot either body’s separation from the Sun."
 
 let kind_label = function
   | Star -> "Star"
@@ -76,8 +79,8 @@ let body id name mass radius : body =
   ; spin = 0.; phase = 0.
   }
 
-let orbit around ~distance ~phase (body : body) =
-  let position, velocity = circular_orbit ~around ~mass:body.mass ~distance ~phase in
+let orbit ?(shape = Orbit_shape.circular) around ~distance ~phase (body : body) =
+  let position, velocity = Orbit_shape.initial_state shape ~around ~mass:body.mass ~distance ~phase in
   { body with position; velocity }
 
 let system ?(recipes = []) ?(magnetism = []) ?(kinds = []) bodies =
@@ -173,6 +176,18 @@ let initial = function
     let planet = { (body 1 "Strata" mass (Materials.radius_au ~mass layers)) with spin = spin_from_hours 24. } in
     system ~recipes:[ 1, layers ] ~magnetism:[ 1, settings ] ~kinds:[ 0, Star ]
       [| sun; orbit sun ~distance:1. ~phase:0.4 planet |]
+  | Eccentric_demo ->
+    let sun = body 0 "Sun" 1. 0.00465 in
+    let shape =
+      match Orbit_shape.make ~eccentricity:0.6 ~direction:Clockwise with
+      | Ok shape -> shape
+      | Error message -> invalid_arg message
+    in
+    system ~kinds:[ 0, Star ]
+      [| sun
+       ; orbit ~shape sun ~distance:0.7 ~phase:0.5 (body 1 "Ellipse" 3e-8 0.00004)
+       ; orbit sun ~distance:2.9 ~phase:2.2 (body 2 "Circle" 3e-8 0.00004)
+      |]
 
 let timeline preset system =
   let period = shortest_period system.bodies in
@@ -208,18 +223,29 @@ let valid_name name = String.trim name <> "" && String.length name <= 40
 let valid_mass = within 1e-15 5.
 let valid_radius = within 1e-10 0.05
 
-let add ?(magnetism = Magnetism.none) current (planet : planet) =
+let radius_of_size ~mass = function
+  | Radius radius -> radius
+  | Composition recipe -> Materials.radius_au ~mass recipe
+
+let orbit_primary current ~parent ~radius ~distance ~phase =
+  if not (within 0.0001 6. distance) then Error "Starting distance must be between 0.0001 and 6 AU."
+  else if not (within 0. 360. phase) then Error "Starting angle must be between 0° and 360°."
+  else
+    match Array.find_opt (fun body -> body.id = parent) current.bodies with
+    | None -> Error "Choose an existing body to orbit."
+    | Some primary when is_tracer primary -> Error "Choose a massive body to orbit."
+    | Some primary when distance <= primary.radius +. radius ->
+      Error "Increase the starting distance so the new body starts clear of its primary."
+    | Some primary -> Ok primary
+
+let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (planet : planet) =
   let bodies = current.bodies in
   let name = String.trim planet.name in
   let tracer = planet.kind = Tracer in
   let mass = if tracer then 0. else planet.mass in
-  let radius, recipe =
-    if tracer then 0., None
-    else
-      match planet.size with
-      | Radius radius -> radius, None
-      | Composition recipe -> Materials.radius_au ~mass recipe, Some recipe
-  in
+  let size = if tracer then Radius 0. else planet.size in
+  let radius = radius_of_size ~mass size in
+  let recipe = match size with Radius _ -> None | Composition recipe -> Some recipe in
   if not (can_add current planet.kind) then
     Error (Printf.sprintf "The system can hold up to %d %s."
       (if tracer then tracer_limit else massive_limit) (if tracer then "tracers" else "massive bodies"))
@@ -228,19 +254,14 @@ let add ?(magnetism = Magnetism.none) current (planet : planet) =
   else if not tracer && not (valid_radius radius) then Error "Body radius must be between 1e-10 and 0.05 AU."
   else if not tracer && planet.spin_hours <> 0. && not (within 0.01 1e8 (abs_float planet.spin_hours))
   then Error "Enter 0 for no spin, or a period between 0.01 and 100,000,000 hours."
-  else if not (within 0.0001 6. planet.distance) then Error "Orbit radius must be between 0.0001 and 6 AU."
-  else if not (within 0. 360. planet.phase) then Error "Starting angle must be between 0° and 360°."
   else
-    match Array.find_opt (fun body -> body.id = planet.parent) bodies with
-    | None -> Error "Choose an existing body to orbit."
-    | Some parent when is_tracer parent -> Error "Choose a massive body to orbit."
-    | Some parent when planet.distance <= parent.radius +. radius ->
-      Error "Increase the orbit radius so the new body starts clear of its primary."
-    | Some parent ->
+    match orbit_primary current ~parent:planet.parent ~radius ~distance:planet.distance ~phase:planet.phase with
+    | Error message -> Error message
+    | Ok parent ->
       let id = 1 + Array.fold_left (fun max_id body -> max max_id body.id) (-1) bodies in
       let phase = planet.phase *. Float.pi /. 180. in
       let spin = if tracer then 0. else spin_from_hours planet.spin_hours in
-      let candidate = orbit parent ~distance:planet.distance ~phase { (body id name mass radius) with spin } in
+      let candidate = orbit ~shape parent ~distance:planet.distance ~phase { (body id name mass radius) with spin } in
       let updated = Array.append bodies [| candidate |] in
       match overlap updated with
       | Some _ -> Error "The new body overlaps an existing body at the start. Change its position or size."

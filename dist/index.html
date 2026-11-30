@@ -131,6 +131,7 @@
               <option value="large-belt">Large asteroid belt</option>
               <option value="impact">Glancing impact</option>
               <option value="interior">Layered world</option>
+              <option value="eccentric">Eccentric orbits</option>
             </select>
             <p class="scenario-description" id="scenario-description"></p>
             <ul id="body-list" class="body-list"></ul>
@@ -245,10 +246,35 @@
               </div>
               <label class="field">Orbit around<select id="orbit-parent"></select></label>
               <div class="field-pair">
-                <label class="field">Orbit radius (AU)<input id="orbit-distance" type="number" step="any" inputmode="decimal" required></label>
-                <label class="field">Starting angle (°)<input id="orbit-angle" type="number" step="any" inputmode="decimal" required></label>
+                <label class="field"><span id="orbit-distance-label">Orbit radius (AU)</span><input id="orbit-distance" type="number" step="any" inputmode="decimal" required></label>
+                <label class="field"><span id="orbit-angle-label">Starting angle (°)</span><input id="orbit-angle" type="number" step="any" inputmode="decimal" required></label>
               </div>
-              <p class="field-note">Starting velocity comes from a circular two-body orbit.</p>
+              <details class="orbit-fields">
+                <summary>Orbit shape</summary>
+                <div class="orbit-inputs">
+                  <div class="field-pair">
+                    <label class="field">Eccentricity<input id="orbit-eccentricity" type="number" inputmode="decimal" step="any" aria-describedby="orbit-shape-help"></label>
+                    <label class="field">Orbital direction
+                      <select id="orbit-direction">
+                        <option value="counterclockwise">Counterclockwise</option>
+                        <option value="clockwise">Clockwise</option>
+                      </select>
+                    </label>
+                  </div>
+                  <p id="orbit-shape-help" class="field-note">Use 0 for a circle. An ellipse starts at its closest point to its primary.</p>
+                  <p id="orbit-preview-error" class="field-note" hidden></p>
+                  <figure id="orbit-preview" class="orbit-preview" hidden>
+                    <canvas id="orbit-preview-canvas" width="320" height="148" aria-hidden="true"></canvas>
+                    <figcaption><span class="primary-point" id="orbit-preview-primary"></span><span class="start-point">Starting point</span></figcaption>
+                  </figure>
+                  <dl id="orbit-estimate" class="stats-grid" hidden>
+                    <div class="stat"><dt>Closest</dt><dd id="orbit-periapsis"></dd></div>
+                    <div class="stat"><dt>Farthest</dt><dd id="orbit-apoapsis"></dd></div>
+                    <div class="stat"><dt>Estimated period</dt><dd id="orbit-period"></dd></div>
+                  </dl>
+                  <p class="field-note">The guide uses two bodies. The simulation includes every body in the system.</p>
+                </div>
+              </details>
               <p id="form-error" class="error" role="alert" hidden></p>
               <button id="place-body" type="submit" class="button primary">Place body</button>
             </form>
