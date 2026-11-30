@@ -3,7 +3,8 @@ open Physics
 type radius = Small | Jupiter | Large
 type tilt = Edge_on | Two | Five_half | Eight
 type brightness = Uniform | Limb_darkening
-type setup = { radius : radius; tilt : tilt; brightness : brightness; frame : int option }
+type setup =
+  { radius : radius; tilt : tilt; brightness : brightness; fit_overlay : bool; frame : int option }
 
 let star_radius = 0.00465
 let radius_key = function Small -> "0.6" | Jupiter -> "1" | Large -> "1.4"
@@ -25,13 +26,14 @@ let intervals = 480
 let midpoint = intervals / 2
 let window_hours = 12.
 let hours frame = window_hours *. float_of_int (frame - midpoint) /. float_of_int intervals
-let default = { radius = Jupiter; tilt = Edge_on; brightness = Uniform; frame = None }
+let default = { radius = Jupiter; tilt = Edge_on; brightness = Uniform; fit_overlay = false; frame = None }
 
 let query setup =
   let base = "?transit=light-curve-v1&radius=" ^ radius_key setup.radius ^ "&tilt=" ^ tilt_key setup.tilt in
   let base =
     match setup.brightness with Uniform -> base | mode -> base ^ "&brightness=" ^ brightness_key mode
   in
+  let base = if setup.fit_overlay then base ^ "&fit=on" else base in
   match setup.frame with None -> base | Some frame -> base ^ "&frame=" ^ string_of_int frame
 
 let from_query search =
@@ -46,6 +48,7 @@ let from_query search =
     Some { radius = Option.value (read "radius" radius_of_key) ~default:default.radius
          ; tilt = Option.value (read "tilt" tilt_of_key) ~default:default.tilt
          ; brightness = Option.value (read "brightness" brightness_of_key) ~default:default.brightness
+         ; fit_overlay = List.assoc_opt "fit" fields = Some "on"
          ; frame
          }
 
@@ -122,15 +125,18 @@ type kind = Full | Grazing | Miss
 type result =
   { samples : reading array; moments : moments option; depth : float; uniform_depth : float; kind : kind }
 
-let observe trajectory setup =
-  let inclination = sin (degrees setup.tilt *. Float.pi /. 180.) in
-  let ratio = planet_radius setup.radius /. star_radius in
-  let samples = Array.map (fun position ->
+let sample_orbit trajectory ~tilt ~brightness ~ratio =
+  let inclination = sin (degrees tilt *. Float.pi /. 180.) in
+  Array.map (fun position ->
     let sky = { x = position.y; y = position.x *. inclination } in
     let separation = norm sky /. star_radius in
     let covered = if position.x > 0. then covered_fraction ~planet_ratio:ratio ~separation else 0. in
-    let blocked = dimming setup.brightness ~planet_ratio:ratio ~separation covered in
-    { sky; flux = 1. -. blocked; uniform_flux = 1. -. covered }) trajectory in
+    let blocked = dimming brightness ~planet_ratio:ratio ~separation covered in
+    { sky; flux = 1. -. blocked; uniform_flux = 1. -. covered }) trajectory
+
+let observe trajectory setup =
+  let ratio = planet_radius setup.radius /. star_radius in
+  let samples = sample_orbit trajectory ~tilt:setup.tilt ~brightness:setup.brightness ~ratio in
   let first = ref None and last = ref 0 and deepest = ref midpoint in
   Array.iteri (fun frame sample ->
     if sample.uniform_flux < 1. then (
@@ -156,3 +162,30 @@ let observe trajectory setup =
     let kind = if norm samples.(!deepest).sky <= star_radius *. (1. -. ratio) then Full else Grazing in
     { samples; moments = Some { ingress; deepest = !deepest; egress; duration_hours = finish -. start }
     ; depth; uniform_depth; kind }
+
+type fit = { brightness : brightness; jupiter_radii : float }
+type fits = { uniform : fit; limb_darkened : fit }
+
+let fit_radius observation =
+  Option.map (fun moments ->
+    let separation = norm observation.samples.(moments.deepest).sky /. star_radius in
+    let estimate brightness =
+      let rec bisect low high remaining =
+        let ratio = (low +. high) /. 2. in
+        if remaining = 0 then ratio
+        else
+          let area = covered_fraction ~planet_ratio:ratio ~separation in
+          let depth = dimming brightness ~planet_ratio:ratio ~separation area in
+          if depth < observation.depth then bisect ratio high (remaining - 1)
+          else bisect low ratio (remaining - 1)
+      in
+      (* Increasing the planet radius adds blocked light. At 1 + separation
+         it covers the whole star and brackets any nonzero observed depth. *)
+      let radius = bisect 0. (1. +. separation) 48 in
+      { brightness; jupiter_radii = radius *. star_radius /. planet_radius Jupiter }
+    in
+    { uniform = estimate Uniform; limb_darkened = estimate Limb_darkening }) observation.moments
+
+let fitted_flux trajectory ~tilt fit =
+  let ratio = fit.jupiter_radii *. planet_radius Jupiter /. star_radius in
+  sample_orbit trajectory ~tilt ~brightness:fit.brightness ~ratio |> Array.map (fun reading -> reading.flux)

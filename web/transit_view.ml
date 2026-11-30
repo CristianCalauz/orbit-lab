@@ -6,10 +6,34 @@ let time frame =
   let elapsed = Transit.hours frame in
   if elapsed = 0. then "0.00 h" else Printf.sprintf "%+.2f h" elapsed
 
+let comparison trajectory (setup : Transit.setup) (observation : Transit.result) (fits : Transit.fits option) =
+  match setup.fit_overlay, fits with
+  | true, Some fits ->
+    let model, fit =
+      match setup.brightness with
+      | Transit.Uniform -> "Limb-darkened fit", fits.limb_darkened
+      | Transit.Limb_darkening -> "Uniform-disc fit", fits.uniform
+    in
+    Some ("Simulated curve", model, Transit.fitted_flux trajectory ~tilt:setup.tilt fit)
+  | _ when setup.brightness = Transit.Limb_darkening ->
+    let uniform = Array.map (fun (sample : Transit.reading) -> sample.uniform_flux) observation.samples in
+    Some ("Limb darkening", "Uniform disc", uniform)
+  | _ -> None
+
 let start (setup : Transit.setup) =
   let trajectory = Transit.trajectory () in
   let selection = ref setup in
-  let result = ref (Transit.observe trajectory setup) in
+  let observe setup =
+    let result = Transit.observe trajectory setup in
+    result, Transit.fit_radius result
+  in
+  let measurement = ref (observe setup) in
+  let reference = ref None in
+  let compare () =
+    let observation, fits = !measurement in
+    reference := comparison trajectory !selection observation fits
+  in
+  compare ();
   let frame = ref (Option.value setup.frame ~default:Transit.midpoint) in
   let playing = ref false and sharing = ref false in
   let moments : (string * (Transit.moments -> int)) list =
@@ -18,20 +42,32 @@ let start (setup : Transit.setup) =
     ; "transit-egress", (fun m -> m.egress) ]
   in
   let render () =
-    let observation = !result in
+    let observation, fits = !measurement in
     let current = observation.samples.(!frame) in
     let brightness = (!selection).brightness in
-    let compare_uniform = brightness = Transit.Limb_darkening in
+    let show_fit = (!selection).fit_overlay && Option.is_some fits in
+    let compare_uniform = brightness = Transit.Limb_darkening && not show_fit in
     let clock = time !frame in
     set "transit-time" clock;
     set "transit-flux" (Printf.sprintf "%.3f%%" (100. *. current.flux));
     set "transit-depth" (Printf.sprintf "%.3f%%" (100. *. observation.depth));
     hide "transit-uniform-reading" (not compare_uniform);
-    hide "transit-comparison-key" (not compare_uniform);
+    hide "transit-comparison-key" (Option.is_none !reference);
+    Option.iter (fun (primary, model, _) ->
+      set "transit-observed-key" primary;
+      set "transit-reference-key" model) !reference;
     set "transit-uniform-depth" (Printf.sprintf "%.3f%%" (100. *. observation.uniform_depth));
+    let fit_radius select =
+      Option.fold ~none:"—" ~some:(fun fitted -> Printf.sprintf "%.3f" (select fitted).Transit.jupiter_radii) fits
+    in
+    set "transit-fit-uniform" (fit_radius (fun fitted -> fitted.uniform));
+    set "transit-fit-limb" (fit_radius (fun fitted -> fitted.limb_darkened));
+    hide "transit-fit-empty" (Option.is_some fits);
+    disable "transit-fit-overlay" (Option.is_none fits);
+    set_checked "transit-fit-overlay" show_fit;
     set "transit-model-description"
-      (if compare_uniform then
-         "The star’s edge is 40% as bright as its centre in this model. Both curves use the same planet radius, orbit, and viewing angle."
+      (if brightness = Transit.Limb_darkening then
+         "The star’s edge is 40% as bright as its centre in this model. The planet follows a circular orbit at 0.05 AU."
        else
          "The star has uniform brightness. The planet blocks light where the two discs overlap. Its mass and circular orbit at 0.05 AU stay fixed as you change its radius.");
     set "transit-kind" (match observation.kind with Full -> "Full transit" | Grazing -> "Grazing transit" | Miss -> "No transit");
@@ -53,7 +89,7 @@ let start (setup : Transit.setup) =
       if Js.to_string (input "transit-url")##.value <> url then set "transit-share-status" "";
       set_input "transit-url" url);
     Transit_plot.sky (!selection).radius brightness observation ~frame:!frame;
-    Transit_plot.curve observation ~compare_uniform ~frame:!frame
+    Transit_plot.curve observation ~reference:(Option.map (fun (_, _, flux) -> flux) !reference) ~frame:!frame
   in
   let seek index =
     playing := false;
@@ -62,7 +98,8 @@ let start (setup : Transit.setup) =
   in
   let change setup =
     selection := setup;
-    result := Transit.observe trajectory setup;
+    measurement := observe setup;
+    compare ();
     seek !frame
   in
   hide "sandbox" true;
@@ -80,10 +117,17 @@ let start (setup : Transit.setup) =
   on (select "transit-brightness") Dom_html.Event.change (fun _ ->
     Option.iter (fun brightness -> change { !selection with brightness })
       (Transit.brightness_of_key (get_select "transit-brightness")));
+  let overlay = input "transit-fit-overlay" in
+  on overlay Dom_html.Event.change (fun _ ->
+    selection := { !selection with fit_overlay = Js.to_bool overlay##.checked };
+    compare ();
+    seek !frame);
   let slider = input "transit-playhead" in
   on slider Dom_html.Event.input (fun _ -> Option.iter seek (int_of_string_opt (Js.to_string slider##.value)));
   on (get "transit-curve") Dom_html.Event.click (fun event -> seek (Transit_plot.select_frame event));
-  List.iter (fun (id, pick) -> click id (fun () -> Option.iter (fun m -> seek (pick m)) (!result).moments)) moments;
+  List.iter (fun (id, pick) -> click id (fun () ->
+    let observation, _ = !measurement in
+    Option.iter (fun m -> seek (pick m)) observation.moments)) moments;
   click "transit-restart" (fun () -> seek 0);
   click "transit-play" (fun () ->
     if !frame = Transit.intervals then frame := 0;

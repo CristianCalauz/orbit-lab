@@ -64,7 +64,7 @@ let sky radius brightness (result : Transit.result) ~frame =
 let left = 61.
 let right width = width -. 18.
 
-let curve (result : Transit.result) ~compare_uniform ~frame =
+let curve (result : Transit.result) ~reference ~frame =
   draw_on "transit-curve" (fun ctx width height ->
     let span = right width -. left in
     let top = 15. and bottom = height -. 28. in
@@ -86,13 +86,13 @@ let curve (result : Transit.result) ~compare_uniform ~frame =
       Plot.line ctx column top column bottom;
       ctx##fillText (color (Printf.sprintf "%.0f h" (Transit.hours index))) (n column) (n (bottom +. 18.)))
       [ 0; Transit.midpoint / 2; Transit.midpoint; Transit.midpoint + (Transit.midpoint / 2); Transit.intervals ];
-    if compare_uniform then (
+    Option.iter (fun flux ->
       ctx##.strokeStyle := color "#b9a7ff";
       ctx##.lineWidth := n 1.4;
       Plot.set_dash ctx [| 5.; 4. |];
       Plot.stroke_path ctx ~first:0 ~last:Transit.intervals
-        (fun index -> Some (x index, y result.samples.(index).uniform_flux));
-      Plot.set_dash ctx [||]);
+        (fun index -> Some (x index, y flux.(index)));
+      Plot.set_dash ctx [||]) reference;
     ctx##.strokeStyle := color "#79f2c1";
     ctx##.lineWidth := n 2.;
     Plot.stroke_path ctx ~first:0 ~last:Transit.intervals (fun index -> Some (x index, y result.samples.(index).flux));

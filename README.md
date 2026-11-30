@@ -14,7 +14,7 @@ In any sandbox system with two or more massive bodies, open **Rotating view** an
 
 Choose **Gravity assist** and start the simulation to compare two probes passing opposite sides of Giant. The orbit view follows the planet. Use **Closest pass** to see their speed near the planet, then **Departure** to compare each probe's outgoing speed with its approach.
 
-Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Change its radius or the angle above its orbital plane. Choose **Limb darkening** to compare a star with a dimmer edge against a uniform disc. Use the timeline or click the light curve to seek. **Share this frame** preserves the geometry, brightness model, and exact frame.
+Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Change its radius or the angle above its orbital plane. Choose **Limb darkening** to compare a star with a dimmer edge against a uniform disc. Turn on **Overlay the alternate fit** to see a different radius match the measured depth. **Share this frame** preserves the geometry, brightness model, overlay, and exact frame.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
@@ -125,6 +125,8 @@ The observer sees two discs drawn at the same scale. The planet is opaque. In th
 The default Jupiter-sized planet reaches 1.056% dimming in a 3.20-hour edge-on transit. At 5.5° above the orbital plane, the maximum dip is 0.321%. The 8° view misses the star.
 
 The linear limb-darkening model uses a fixed coefficient of 0.6. At a fraction `r` of the stellar radius, the relative surface intensity is `1 − 0.6 × (1 − √(1 − r²))`. The model integrates the blocked portions of concentric rings and normalizes each curve to its own total unobscured light. The Jupiter-sized example reaches 1.318% dimming edge-on and 0.215% at 5.5°. Both curves use the same geometric contacts. Links without a brightness setting open the uniform model. [Mandel and Agol on transit light curves](https://faculty.washington.edu/agol/MandelAgol2002.pdf)
+
+The radius estimate fits the deepest saved sample with the stellar radius and projected separation supplied by the experiment. For each brightness model, bisection solves for the planet radius that blocks the measured fraction of the star’s total light. The dashed fit curve shows the result over the same orbit. It can match the deepest sample while differing in shape or contact times. A flat light curve has no fitted radius. [Espinoza and Jordán on limb-darkening bias in transit fits](https://arxiv.org/abs/1503.07020)
 
 ## Sandbox setup files
 
@@ -292,6 +294,10 @@ Compare two flybys on opposite sides of a moving planet. Measure the change in S
 
 Project the same solved orbit from several angles and calculate the light curve from the overlapping discs. Verify that a larger planet produces a deeper dip, a grazing chord has a smaller dip, and a miss leaves the light curve flat. Share the selected geometry and time.
 
-### v1.16 · Stellar limb darkening (current)
+### v1.16 · Stellar limb darkening
 
 Compare two stellar brightness profiles at the same radius, angle, and time. Verify that a brighter centre deepens a central transit, a dimmer limb weakens a grazing transit, and both models agree on the contact times. Save the selected profile with the observation.
+
+### v1.17 · Transit radius inference (current)
+
+Estimate the planet radius from one measured depth under both brightness profiles. Overlay the alternate fit and verify that the minima agree while the curve shapes differ. Share the fit comparison and check that a flat observation leaves the estimates empty.

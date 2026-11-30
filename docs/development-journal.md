@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Transit radius inference
+
+In `v1.17.0`, **Radius estimate** uses the deepest sample to fit a planet size under both stellar brightness profiles. The experiment supplies the stellar radius and the planet’s projected separation. The **Overlay the alternate fit** control shows the light curve produced by the other profile’s inferred radius. Earlier links keep their original comparison.
+
+We use bisection because increasing the radius at a fixed projected position blocks more light. Each fit matches one depth. Plotting its full curve shows the remaining differences around ingress and egress. [Espinoza and Jordán on limb-darkening bias](https://arxiv.org/abs/1503.07020)
+
+For a limb-darkened observation of a one-Jupiter-radius planet, the uniform fit returns 1.117 Jupiter radii edge-on and 0.858 at 5.5°. The limb-darkened fit recovers 1.000 in both cases. Native tests checked radius recovery across all preset transits, the matched depth, and the missing fit for a flat curve. Edge verified the overlay, shared frames, and mobile layout over HTTP and from a local file.
+
 ## 2026-11-30 Stellar limb darkening
 
 In `v1.16.0`, Transit Lab can shade the star from a bright centre to a dimmer edge. It overlays the uniform-disc light curve at the same planet radius and viewing angle. The Project page opens a saved comparison. Links from the previous release still select the uniform model.

@@ -1,7 +1,8 @@
 type radius = Small | Jupiter | Large
 type tilt = Edge_on | Two | Five_half | Eight
 type brightness = Uniform | Limb_darkening
-type setup = { radius : radius; tilt : tilt; brightness : brightness; frame : int option }
+type setup =
+  { radius : radius; tilt : tilt; brightness : brightness; fit_overlay : bool; frame : int option }
 
 val default : setup
 val star_radius : float
@@ -38,3 +39,13 @@ type result =
   }
 
 val observe : trajectory -> setup -> result
+
+type fit = private { brightness : brightness; jupiter_radii : float }
+type fits = { uniform : fit; limb_darkened : fit }
+
+(** Fit the depths of both brightness profiles at the deepest saved sample, with
+    known projected separation and stellar radius. A flat curve gives no fit. *)
+val fit_radius : result -> fits option
+
+(** Render the fitted radius over the same solved orbit and viewing angle. *)
+val fitted_flux : trajectory -> tilt:tilt -> fit -> float array

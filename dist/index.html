@@ -758,12 +758,12 @@
               <div class="space-toolbar transit-curve-heading">
                 <h2 id="transit-curve-heading">Light curve</h2>
                 <div id="transit-comparison-key" class="compare-legend" hidden>
-                  <span><i aria-hidden="true"></i>Limb darkening</span>
-                  <span><i class="transit-reference-line" aria-hidden="true"></i>Uniform disc</span>
+                  <span><i aria-hidden="true"></i><span id="transit-observed-key">Limb darkening</span></span>
+                  <span><i class="transit-reference-line" aria-hidden="true"></i><span id="transit-reference-key">Uniform disc</span></span>
                 </div>
-                <span class="field-note">Click the curve to seek</span>
+                <label class="transit-fit-check"><input id="transit-fit-overlay" type="checkbox" disabled> Overlay the alternate fit</label>
               </div>
-              <canvas id="transit-curve" role="img" aria-label="Visible starlight as a percentage of unobscured brightness versus time from conjunction. Use the timeline for keyboard navigation."></canvas>
+              <canvas id="transit-curve" role="img" title="Click the curve to seek" aria-label="Visible starlight as a percentage of unobscured brightness versus time from conjunction. Use the timeline for keyboard navigation."></canvas>
             </section>
             <section class="panel timeline" aria-labelledby="transit-timeline-heading">
               <div class="timeline-heading">
@@ -802,6 +802,15 @@
                 <div id="transit-uniform-reading" hidden><dt>Uniform-disc depth</dt><dd id="transit-uniform-depth">—</dd></div>
                 <div><dt>Transit duration</dt><dd id="transit-duration">—</dd></div>
               </dl>
+            </section>
+            <section class="panel inspector-panel compare-assumptions" aria-labelledby="transit-fit-heading">
+              <h2 id="transit-fit-heading">Radius estimate</h2>
+              <p>In Jupiter radii, using the deepest sample, known stellar size, and viewing angle.</p>
+              <dl class="compare-measurements transit-fit-grid">
+                <div><dt>Uniform-disc fit</dt><dd id="transit-fit-uniform">—</dd></div>
+                <div><dt>Limb-darkened fit</dt><dd id="transit-fit-limb">—</dd></div>
+              </dl>
+              <p id="transit-fit-empty" hidden>A flat light curve gives no radius estimate.</p>
             </section>
             <section class="panel inspector-panel compare-assumptions" aria-labelledby="transit-model">
               <h2 id="transit-model">Observation model</h2>
