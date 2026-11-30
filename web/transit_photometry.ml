@@ -33,7 +33,7 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
   let active = ref (Option.is_some initial) in
   let panel = get "transit-photometry" in
   let measurement = ref None in
-  let update_coverage = Transit_coverage.bind ~on_level_change:(fun level ->
+  let update_coverage = Transit_coverage.bind ~current_setup ~on_level_change:(fun level ->
     options := Photometry.with_coverage_level level !options;
     on_change (if !active then Some !options else None)) () in
   let noise = "transit-photometry-noise" and visits = "transit-photometry-visits" in

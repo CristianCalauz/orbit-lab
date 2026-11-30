@@ -46,3 +46,49 @@ let render (setup : Transit.setup) (samples : Photometry.result) =
       write_fit frame stack_fit;
       Buffer.add_string output context) samples.reference_flux;
     Buffer.contents output) setup.photometry
+
+let coverage_header =
+  [ "trial"; "target"; "unit"; "nominal_coverage_percent"; "true_value"
+  ; "simulated_noise_model"; "fit_noise_model"; "noise_ppm"; "visits"; "seed"
+  ; "matching_estimate"; "matching_intervals"; "matching_covers"; "matching_at_limit"
+  ; "selected_estimate"; "selected_intervals"; "selected_covers"; "selected_at_limit"
+  ; "paired_outcome"; "setup_query" ]
+
+let coverage_fit_fields format = function
+  | None -> [ ""; quoted "[]"; "false"; "false" ]
+  | Some (fit : Photometry.inspected_fit) ->
+    let intervals = List.map (fun (low, high) ->
+      Printf.sprintf "[%s,%s]" (format low) (format high)) fit.intervals in
+    [ format fit.estimate; quoted ("[" ^ String.concat "," intervals ^ "]")
+    ; string_of_bool fit.covers_truth; string_of_bool fit.at_limit ]
+
+let render_coverage (setup : Transit.setup) trials =
+  Option.bind setup.photometry (fun (photo : Photometry.setup) ->
+    if Array.length trials <> photo.coverage_trials then None
+    else
+      let level = photo.coverage_level in
+      let unit, format = match photo.coverage_target with
+        | Depth -> "ppm", Printf.sprintf "%.17g"
+        | Midpoint -> "seconds", (fun value -> offset_seconds (int_of_float value)) in
+      let target = Photometry.coverage_target_key photo.coverage_target in
+      let nominal = Photometry.coverage_level_key level in
+      let context =
+        [ Photometry.noise_model_key photo.noise_model
+        ; Photometry.noise_model_key (Photometry.assumed_noise_model photo)
+        ; string_of_int photo.noise_ppm; string_of_int photo.visits; string_of_int photo.seed ] in
+      let query = quoted (Transit.query setup) in
+      let output = Buffer.create 65536 in
+      let write fields =
+        Buffer.add_string output (String.concat "," fields);
+        Buffer.add_string output "\r\n"
+      in
+      write coverage_header;
+      Array.iteri (fun index trial ->
+        let inspected = Photometry.inspect_coverage_trial level trial in
+        let outcome = Photometry.coverage_outcome level trial |> Photometry.coverage_outcome_key in
+        write ([ string_of_int (index + 1); target; unit; nominal; format inspected.truth ]
+          @ context
+          @ coverage_fit_fields format inspected.matching_interval
+          @ coverage_fit_fields format inspected.selected_interval
+          @ [ outcome; query ])) trials;
+      Some (Buffer.contents output))

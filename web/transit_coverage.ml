@@ -32,11 +32,17 @@ let render_paired level same_model (report : Photometry.coverage_result) =
   in
   set "transit-paired-confidence" confidence
 
-let bind ~on_level_change () =
+let bind ~current_setup ~on_level_change () =
   let input = ref None and completed = ref None and version = ref 0 in
   let update_trials = Transit_coverage_trial.bind () in
   let run_button = "transit-coverage-run" and status = "transit-coverage-status" in
+  let export_button = "transit-coverage-export" in
   let results = "transit-coverage-results" in
+  let clear_completed () =
+    completed := None;
+    disable export_button true;
+    update_trials None
+  in
   let schedule advance =
     ignore (Dom_html.window##setTimeout (Js.wrap_callback advance) (Js.number_of_float 0.))
   in
@@ -87,13 +93,22 @@ let bind ~on_level_change () =
   on (get level_id) Dom_html.Event.change (fun _ ->
     on_level_change (level ());
     render_completed ());
+  click export_button (fun () ->
+    Option.iter (fun (_, _, trials) ->
+      let setup = current_setup () in
+      Option.iter (fun (photo : Photometry.setup) ->
+        let target = Photometry.coverage_target_key photo.coverage_target in
+        let nominal = Photometry.coverage_level_key photo.coverage_level in
+        let filename = Printf.sprintf "orbit-lab-coverage-%s-%s-seed-%d-%d.csv"
+          target nominal photo.seed photo.coverage_trials in
+        Option.iter (download_csv ~link_id:"transit-coverage-download" ~filename)
+          (Transit_csv.render_coverage setup trials)) setup.Transit.photometry) !completed);
   click run_button (fun () ->
     Option.iter (fun (setup, ideal) ->
       Option.iter (fun run ->
         let started = !version in
         let trial_count = setup.Photometry.coverage_trials in
-        completed := None;
-        update_trials None;
+        clear_completed ();
         let batch_size = if setup.Photometry.coverage_target = Photometry.Midpoint then 4 else 8 in
         disable run_button true;
         hide results true;
@@ -113,14 +128,14 @@ let bind ~on_level_change () =
               set "transit-coverage-selected-label" ("Selected fit · " ^ model_label selected_model);
               hide results false;
               set status "";
+              disable export_button false;
               disable run_button false))
         in
         schedule (advance trial_count)) (Photometry.start_coverage setup ~flux:ideal)) !input);
   fun ~trials data ->
     incr version;
     input := data;
-    completed := None;
-    update_trials None;
+    clear_completed ();
     hide results true;
     set "transit-coverage-intro" (if timing () then
       "Count how often the fitted timing bands contain the simulated midpoint. Both fits use the same seeded stack and search the same time grid."

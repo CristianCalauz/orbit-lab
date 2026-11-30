@@ -288,6 +288,12 @@ type coverage_result =
 
 type coverage_outcome = Both_cover | Matching_only | Selected_only | Neither_covers
 
+let coverage_outcome_key = function
+  | Both_cover -> "both"
+  | Matching_only -> "matching"
+  | Selected_only -> "selected"
+  | Neither_covers -> "neither"
+
 type inspected_fit =
   { estimate : float; intervals : (float * float) list; covers_truth : bool; at_limit : bool }
 

@@ -5,12 +5,6 @@ open Browser
 let filter_id = "transit-trial-filter"
 let trial_id = "transit-trial-number"
 
-let outcome_key = function
-  | Photometry.Both_cover -> "both"
-  | Photometry.Matching_only -> "matching"
-  | Photometry.Selected_only -> "selected"
-  | Photometry.Neither_covers -> "neither"
-
 let axis_bounds (trial : Photometry.inspected_trial) =
   match trial.target with
   | Photometry.Midpoint ->
@@ -89,7 +83,7 @@ let bind () =
     text menu "";
     Option.iter (fun (level, trials) ->
       Array.iteri (fun index trial ->
-        if filter = "all" || outcome_key (Photometry.coverage_outcome level trial) = filter then (
+        if filter = "all" || Photometry.coverage_outcome_key (Photometry.coverage_outcome level trial) = filter then (
           incr count;
           let value = string_of_int (index + 1) in
           let option = Dom_html.createOption document in

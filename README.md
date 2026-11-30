@@ -26,6 +26,8 @@ Under **Interval coverage**, choose **Transit depth** or **Transit midpoint** an
 
 Open **Inspect a trial** after a run to compare the two estimates and their intervals against the simulated value. Filter by outcome and choose a trial by its draw number. Changing the nominal level updates the intervals and the filtered list. The inspector keeps the current trial selected when it still matches the filter.
 
+**Download trials CSV** exports every trial at the displayed nominal level. Each row records the simulated value, both estimates and intervals, their coverage and search-limit flags, the paired outcome, and the setup query. Depth is in ppm and midpoint timing is in seconds relative to nominal. Each interval field is a JSON array of `[start, end]` pairs, so separate timing bands retain their gaps. A missing midpoint has a blank estimate and an empty interval array.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -402,6 +404,10 @@ Show 95% Wilson confidence intervals for the empirical rates. Offer 128- and 512
 
 Count agreements and disagreements on the shared stacks. Show the signed coverage gap with a 95% paired confidence interval. Verify the published numerical examples, agreement for identical fits, and instantaneous updates when switching levels.
 
-### v1.33 · Coverage trial inspector (current)
+### v1.33 · Coverage trial inspector
 
 Inspect the fitted estimates, intervals, and known value for a specific stack. Use the paired outcomes to filter the seeded trial list. Verify depth bounds, separate timing bands, missing timing estimates, and offline reproduction.
+
+### v1.34 · Coverage trial CSV export (current)
+
+Download one row per completed trial at the displayed nominal level. Verify that the exported bounds reproduce the coverage and endpoint counts, and that the embedded setup query reproduces the same file.

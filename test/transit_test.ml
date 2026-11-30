@@ -761,7 +761,30 @@ let test_timing_coverage () =
     require (low.covered < mid.covered && mid.covered < high.covered
              && low.edge_intervals < mid.edge_intervals && mid.edge_intervals < high.edge_intervals)
       "wider timing profiles should reach the truth and the search limits more often")
-    [ single_visit.matching; single_visit.selected ]
+    [ single_visit.matching; single_visit.selected ];
+  let transit =
+    { Transit.default with tilt = Five_half; brightness = Limb_darkening
+    ; photometry = Some setup; frame = Some 225 } in
+  let trials = Photometry.coverage_history single_visit in
+  let csv = Option.get (Transit_csv.render_coverage transit trials) in
+  let lines = Array.of_list (String.split_on_char '\n' csv) in
+  require (Array.length lines = 130 && lines.(129) = ""
+           && String.starts_with ~prefix:"trial,target,unit,nominal_coverage_percent," lines.(0))
+    "the coverage CSV should include every completed trial with a final line ending";
+  let quoted_fields number = Array.of_list (String.split_on_char '"' lines.(number)) in
+  let disjoint = quoted_fields 17 and missing = quoted_fields 115 in
+  require (String.starts_with ~prefix:"17,timing,seconds,68.3,1800," disjoint.(0)
+           && disjoint.(3) = "[[-3600,-3600],[2250,3420]]"
+           && Transit.from_query disjoint.(5) = Some transit && disjoint.(6) = "\r")
+    "CSV should retain separate timing bands, the simulated midpoint, and the saved query";
+  require (String.ends_with ~suffix:",," missing.(2) && missing.(3) = "[]"
+           && String.starts_with ~prefix:",false,false," missing.(4))
+    "a missing midpoint should export an empty estimate and no intervals";
+  let wider = { transit with photometry = Some (Photometry.with_coverage_level Ninety setup) } in
+  let wider_csv = Option.get (Transit_csv.render_coverage wider trials) in
+  require (wider_csv <> csv && Transit_csv.render_coverage transit (Array.sub trials 0 17) = None
+           && Transit_csv.render_coverage { transit with photometry = None } trials = None)
+    "the export should follow the requested level and require a completed coverage run"
 
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->

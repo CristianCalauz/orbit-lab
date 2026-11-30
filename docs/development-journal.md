@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Coverage trial CSV export
+
+In `v1.34.0`, **Download trials CSV** exports every completed trial at the displayed nominal level. The file includes both estimates and intervals, coverage and search-limit flags, the paired outcome, noise assumptions, and the setup query. The export reads the same saved trials as the inspector, so changing level uses the same estimates and updates the interval bounds and coverage flags.
+
+Timing is expressed in seconds relative to nominal midpoint and depth in ppm. Each interval field contains a JSON array of lower and upper bound pairs. This keeps separate timing bands intact in one CSV cell. A missing midpoint leaves an empty estimate and an empty interval list.
+
+In the saved 512-trial timing export, the interval bounds reproduce 475 covers for the matching fit and 226 for the independent fit. They also reproduce 36 and 7 trials at the search limit. Native tests verified separate bands, missing estimates, and saved query metadata. Edge checked keyboard download, cancelled runs, depth bounds, mobile layout, and byte-for-byte reproduction from the embedded query on a local copy.
+
 ## 2026-11-30 Coverage trial inspector
 
 In `v1.33.0`, **Inspect a trial** shows both estimates and intervals against the known depth or midpoint. The filter uses the same coverage decision as the aggregate report. Trials keep their original draw numbers as the filter and nominal level change. Completed runs retain fit summaries and timing profiles, so the inspector can regroup timing bands without generating another stack or fitting it again.

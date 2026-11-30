@@ -106,6 +106,7 @@ type inspected_trial =
     and in samples relative to nominal midpoint for timing. *)
 val coverage_history : coverage_result -> coverage_trial array
 val coverage_outcome : coverage_level -> coverage_trial -> coverage_outcome
+val coverage_outcome_key : coverage_outcome -> string
 val inspect_coverage_trial : coverage_level -> coverage_trial -> inspected_trial
 val timing_limit : int
 
