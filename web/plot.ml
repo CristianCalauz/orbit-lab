@@ -31,6 +31,19 @@ let canvas () =
     (Js.Opt.to_option (Dom_html.document##getElementById (Js.string element)))
     (fun element -> Js.Opt.to_option (Dom_html.CoerceTo.canvas element))
 
+let draw_on id draw =
+  let canvas = Dom_html.getElementById_coerce id Dom_html.CoerceTo.canvas |> Option.get in
+  let width = float_of_int canvas##.clientWidth and height = float_of_int canvas##.clientHeight in
+  if width > 0. && height > 0. then (
+    let ratio = min 2. (max 1. (Js.float_of_number Dom_html.window##.devicePixelRatio)) in
+    let pixels size = int_of_float (size *. ratio) in
+    if canvas##.width <> pixels width then canvas##.width := pixels width;
+    if canvas##.height <> pixels height then canvas##.height := pixels height;
+    let ctx = canvas##getContext Dom_html._2d_ in
+    ctx##setTransform (n ratio) (n 0.) (n 0.) (n ratio) (n 0.) (n 0.);
+    ctx##clearRect (n 0.) (n 0.) (n width) (n height);
+    draw ctx width height)
+
 let viewport (canvas : Dom_html.canvasElement Js.t) model (sample : sample) =
   let width = float_of_int canvas##.clientWidth in
   let height = float_of_int canvas##.clientHeight in

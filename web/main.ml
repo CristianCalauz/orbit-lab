@@ -61,11 +61,12 @@ let sandbox preset =
 
 let () =
   let query = Js.to_string Dom_html.window##.location##.search in
-  match Transit.from_query query, Transfer.from_query query, Comparison.from_query query with
-  | Some setup, _, _ ->
+  match Transit.from_query query, Transfer.from_query query, Comparison.from_query query, Accuracy.from_query query with
+  | Some setup, _, _, _ ->
     Transit_view.start ?coverage_trial:(Transit.coverage_trial_from_query setup query) setup
-  | None, Some setup, _ -> Transfer_view.start setup
-  | None, None, Some setup -> Compare_view.start setup
-  | None, None, None ->
+  | None, Some setup, _, _ -> Transfer_view.start setup
+  | None, None, Some setup, _ -> Compare_view.start setup
+  | None, None, None, Some setup -> Accuracy_view.start setup
+  | None, None, None, None ->
     let preset = Option.bind (List.assoc_opt "preset" (Query.parse query)) Scenario.of_key in
     sandbox (Option.value preset ~default:Scenario.Solar)

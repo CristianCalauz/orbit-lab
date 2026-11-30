@@ -1,4 +1,4 @@
 (library
  (name orbit)
- (modules physics camera orbit_shape orbit_estimate materials magnetism lagrange flyby scenario maneuver replay shared_setup session query comparison maneuver_comparison transfer photometry transit transit_csv telemetry)
+ (modules physics camera orbit_shape orbit_estimate materials magnetism lagrange flyby scenario maneuver replay shared_setup session query comparison accuracy maneuver_comparison transfer photometry transit transit_csv telemetry)
  (libraries yojson))

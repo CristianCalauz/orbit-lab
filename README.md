@@ -96,6 +96,12 @@ For two uniform concentric layers, the core's share of the radius is the cube ro
 
 The inspector lists missing dynamo inputs using the body’s spin and the user's assumptions about a conducting liquid and convection. Field strength remains unspecified until the user supplies it. A merger preserves material masses, while its layer structure and field are unspecified. [NASA planetary dynamo overview](https://science.gsfc.nasa.gov/attic/sunearthday.nasa.gov/2012/transit/dynamo.php)
 
+## Orbit accuracy lab
+
+Open **Accuracy lab** to compare the sandbox solver at a selected step size and at half that step size. Choose a circular orbit or one of three eccentricities. The same playhead updates both orbit paths and their position errors. **Peak error** jumps to the largest sampled error of the selected step. Links save the eccentricity, step count, and frame.
+
+The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation, solved by bisection at each of the 121 saved times. Both numerical runs use the production leapfrog integrator with its usual 0.000001 AU softening. The measured position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
+
 ## Guided comparison
 
 The reference run starts with the Sun, Earth, and an outer planet of 0.001 solar masses at 1.24 AU. The changed run multiplies only that mass. Both runs use the reference starting positions and velocities, so the changed planet’s velocity is held fixed even when its mass changes. The chart subtracts each run’s star position before overlaying Earth’s paths. Separation is the distance between Earth’s two positions at the same simulated time.
@@ -414,6 +420,10 @@ Inspect the fitted estimates, intervals, and known value for a specific stack. U
 
 Download one row per completed trial at the displayed nominal level. Verify that the exported bounds reproduce the coverage and endpoint counts, and that the embedded setup query reproduces the same file.
 
-### v1.35 · Shareable coverage trials (current)
+### v1.35 · Shareable coverage trials
 
 Link to a specific draw in a seeded coverage run. Verify that the link restores the trial, reveals its interval comparison, and opens from a local copy. Check cancellation and out-of-range trial numbers.
+
+### v1.36 · Orbit accuracy lab (current)
+
+Replay the sandbox solver at two step sizes beside a Kepler reference. Compare position error and energy drift across one revolution. Check the reference at both apsides, numerical convergence when halving the step, and share links that restore the same comparison.

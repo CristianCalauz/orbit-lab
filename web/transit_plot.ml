@@ -6,18 +6,7 @@ let color = Js.string
 
 let canvas id = Dom_html.getElementById_coerce id Dom_html.CoerceTo.canvas |> Option.get
 
-let draw_on id draw =
-  let canvas = canvas id in
-  let width = float_of_int canvas##.clientWidth and height = float_of_int canvas##.clientHeight in
-  if width > 0. && height > 0. then (
-    let ratio = min 2. (max 1. (Js.float_of_number Dom_html.window##.devicePixelRatio)) in
-    let pixels size = int_of_float (size *. ratio) in
-    if canvas##.width <> pixels width then canvas##.width := pixels width;
-    if canvas##.height <> pixels height then canvas##.height := pixels height;
-    let ctx = canvas##getContext Dom_html._2d_ in
-    ctx##setTransform (n ratio) (n 0.) (n 0.) (n ratio) (n 0.) (n 0.);
-    ctx##clearRect (n 0.) (n 0.) (n width) (n height);
-    draw ctx width height)
+let draw_on = Plot.draw_on
 
 let sky radius brightness (result : Transit.result) ~frame =
   draw_on "transit-sky" (fun ctx width height ->

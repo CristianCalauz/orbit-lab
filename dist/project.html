@@ -22,6 +22,7 @@
           <a href="index.html">Sandbox</a>
           <a href="index.html?compare=mass-v1&amp;mass=5">Compare runs</a>
           <a href="index.html?transfer=hohmann-v1">Transfer lab</a>
+          <a href="index.html?accuracy=orbit-v1">Accuracy lab</a>
           <a href="index.html?transit=light-curve-v1">Transit lab</a>
           <a href="project.html" aria-current="page">Project</a>
         </nav>
@@ -51,6 +52,15 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;frame=120">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="610" loading="lazy"
+              alt="Two orbit paths diverge from the Kepler reference. The 240-step run has about one quarter of the peak position error of the 120-step run.">
+            <div>
+              <h3>Measure the solver’s orbit error</h3>
+              <p>Compare the same orbit at two step sizes. Follow both paths against a Kepler reference and measure how much halving the step reduces error.</p>
+              <span class="experiment-action">Open Accuracy lab</span>
+            </div>
+          </a>
           <a class="panel project-experiment project-feature" href="index.html?transit=light-curve-v1&amp;radius=1&amp;tilt=5.5&amp;brightness=limb&amp;noise=3000&amp;visits=16&amp;seed=1&amp;noiseModel=correlated&amp;fitNoise=independent&amp;coverage=timing&amp;coverageLevel=95&amp;coverageTrials=512&amp;offset=20&amp;coverageTrial=25">
             <img src="assets/transit-lab.webp" width="890" height="448" loading="lazy"
               alt="Trial 25 shows both timing intervals covering the true midpoint at plus 30 minutes.">

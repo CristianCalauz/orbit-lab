@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Orbit accuracy lab
+
+In `v1.36.0`, **Accuracy lab** runs the production leapfrog solver at a selected step size and at half that step size. Both simulations start from the same two-body state at periapsis. The reference solves Kepler’s equation at the same 121 times across one orbit, and the charts use star-relative coordinates. The numerical runs retain the sandbox’s small gravitational softening. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on leapfrog](https://rebound.hanno-rein.de/integrators/leapfrog/)
+
+At eccentricity 0.6, increasing the step count from 120 to 240 reduced peak sampled position error from 55.96 million km to 14.12 million km, a factor of 3.96. Peak sampled energy drift fell from 2.06% to 0.51%. At eccentricity 0.8, the 240- and 480-step runs gave a smaller reduction of 2.63, illustrating how the measured ratio depends on the orbit and step size.
+
+Native tests checked the Kepler apsides, closure after one orbit, all preset pairs, and convergence. Edge checked playback, the jump to peak error, mobile layout, and reproduction of a shared frame from a local file.
+
 ## 2026-11-30 Shareable coverage trials
 
 In `v1.35.0`, **Share this trial** links to a specific draw in a seeded coverage experiment. The URL carries its one-based trial number and the analysis settings. On opening, the browser runs the experiment in batches, restores the trial, and moves focus to the inspector. The bookmark omits the animation frame so its URL stays stable while the light curve plays.
