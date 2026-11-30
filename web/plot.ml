@@ -1,0 +1,158 @@
+open Js_of_ocaml
+open Orbit
+open Physics
+
+let colors =
+  [| "#ffd27f"; "#79f2c1"; "#b4a5ff"; "#ff9d9d"; "#82c2ff"; "#f5a5db"; "#e4ee87" |]
+
+let color id = colors.(id mod Array.length colors)
+let label_font = "500 12px 'Cascadia Mono', Consolas, monospace"
+let element = "orbit-canvas"
+let n = Js.number_of_float
+
+type viewport = { width : float; height : float; scale : float }
+
+let canvas () =
+  Option.bind
+    (Js.Opt.to_option (Dom_html.document##getElementById (Js.string element)))
+    (fun element -> Js.Opt.to_option (Dom_html.CoerceTo.canvas element))
+
+let viewport (canvas : Dom_html.canvasElement Js.t) model =
+  let width = float_of_int canvas##.clientWidth in
+  let height = float_of_int canvas##.clientHeight in
+  let scale = min width height *. 0.37 *. model.Session.zoom /. Session.radial_extent model in
+  { width; height; scale }
+
+let screen view position =
+  (view.width *. 0.5 +. (position.x *. view.scale), view.height *. 0.5 -. (position.y *. view.scale))
+
+let radius view body =
+  let minimum = if body.mass > 0.1 then 9. else 4.5 in
+  max minimum (min 28. (body.radius *. view.scale))
+
+let circle ctx x y radius =
+  ctx##beginPath;
+  ctx##arc (n x) (n y) (n radius) (n 0.) (n (2. *. Float.pi)) Js._false
+
+let line ctx from_x from_y to_x to_y =
+  ctx##beginPath;
+  ctx##moveTo (n from_x) (n from_y);
+  ctx##lineTo (n to_x) (n to_y);
+  ctx##stroke
+
+let grid ctx view =
+  let cx, cy = screen view { x = 0.; y = 0. } in
+  ctx##.strokeStyle := Js.string "#233241";
+  ctx##.lineWidth := n 1.;
+  let intervals = [ 0.1; 0.25; 0.5; 1.; 2.; 5.; 10.; 20. ] in
+  let interval = List.find_opt (fun n -> n *. view.scale >= 52.) intervals |> Option.value ~default:20. in
+  let unit = interval *. view.scale in
+  let rings = min 30 (int_of_float (Float.hypot cx cy /. unit) + 1) in
+  for i = 1 to rings do
+    circle ctx cx cy (float_of_int i *. unit);
+    ctx##stroke
+  done;
+  line ctx cx 0. cx view.height;
+  line ctx 0. cy view.width cy;
+  ctx##.strokeStyle := Js.string "#5d758c";
+  line ctx (cx -. 5.) cy (cx +. 5.) cy;
+  line ctx cx (cy -. 5.) cx (cy +. 5.);
+  let y = view.height -. 19. in
+  line ctx 18. y (18. +. unit) y;
+  line ctx 18. (y -. 4.) 18. (y +. 4.);
+  line ctx (18. +. unit) (y -. 4.) (18. +. unit) (y +. 4.);
+  ctx##.fillStyle := Js.string "#92a4b4";
+  ctx##.font := Js.string label_font;
+  ctx##fillText (Js.string (Printf.sprintf "%g AU" interval)) (n 18.) (n (y -. 8.))
+
+let trail ctx view (replay : Session.replay) i id selected =
+  let first = max 0 (replay.index - 300) in
+  let first_x, first_y = screen view replay.frames.(first).bodies.(i).position in
+  ctx##.strokeStyle := Js.string (color id);
+  ctx##.globalAlpha := n (if selected then 0.67 else 0.33);
+  ctx##.lineWidth := n (if selected then 1.65 else 1.2);
+  ctx##beginPath;
+  ctx##moveTo (n first_x) (n first_y);
+  for frame = first + 1 to replay.index do
+    let x, y = screen view replay.frames.(frame).bodies.(i).position in
+    ctx##lineTo (n x) (n y)
+  done;
+  ctx##stroke;
+  ctx##.globalAlpha := n 1.
+
+let marker ctx view ~selected body =
+  let x, y = screen view body.position in
+  let r = radius view body in
+  let tint = Js.string (color body.id) in
+  if x >= -30. && x <= view.width +. 30. && y >= -30. && y <= view.height +. 30. then (
+    ctx##.strokeStyle := tint;
+    ctx##.lineWidth := n 1.;
+    ctx##.globalAlpha := n (if selected then 0.9 else 0.24);
+    circle ctx x y (r +. 6.);
+    ctx##stroke;
+    ctx##.globalAlpha := n 1.;
+    ctx##.fillStyle := tint;
+    ctx##.shadowColor := tint;
+    ctx##.shadowBlur := n (if selected then 15. else 9.);
+    circle ctx x y r;
+    ctx##fill;
+    ctx##.shadowBlur := n 0.;
+    ctx##.fillStyle := Js.string (if selected then "#ecfff6" else "#b8cad9");
+    ctx##.font := Js.string label_font;
+    ctx##.textAlign := Js.string (if x > view.width -. 110. then "right" else "left");
+    let label_x = if x > view.width -. 110. then x -. r -. 11. else x +. r +. 11. in
+    ctx##fillText (Js.string body.name) (n label_x) (n (y +. 4.));
+    ctx##.textAlign := Js.string "left")
+
+let last_draw = ref None
+
+let draw model =
+  Option.iter
+    (fun (canvas : Dom_html.canvasElement Js.t) ->
+      let view = viewport canvas model in
+      let pixel_ratio = min 2. (max 1. (Js.float_of_number Dom_html.window##.devicePixelRatio)) in
+      let sample = Session.current model in
+      let previous = !last_draw in
+      let same =
+        match previous with
+        | Some (old_canvas, old_sample, old_view, old_ratio, old_selected, old_trails) ->
+          canvas == old_canvas && sample == old_sample && view = old_view && pixel_ratio = old_ratio
+          && model.Session.selected = old_selected && model.Session.trails = old_trails
+        | None -> false
+      in
+      if not same && view.scale > 0. then (
+        last_draw := Some (canvas, sample, view, pixel_ratio, model.selected, model.trails);
+        let width = int_of_float (view.width *. pixel_ratio) in
+        let height = int_of_float (view.height *. pixel_ratio) in
+        if width <> canvas##.width then canvas##.width := width;
+        if height <> canvas##.height then canvas##.height := height;
+        let ctx = canvas##getContext Dom_html._2d_ in
+        ctx##setTransform (n pixel_ratio) (n 0.) (n 0.) (n pixel_ratio) (n 0.) (n 0.);
+        ctx##clearRect (n 0.) (n 0.) (n view.width) (n view.height);
+        grid ctx view;
+        (match model.mode with
+         | Replay replay when model.trails ->
+           Array.iteri (fun i body -> trail ctx view replay i body.id (body.id = model.selected)) sample.bodies
+         | Setup | Replay _ -> ());
+        Array.iter (fun body -> marker ctx view ~selected:(body.id = model.selected) body) sample.bodies))
+    (canvas ())
+
+let pick model (event : Dom_html.mouseEvent Js.t) =
+  match canvas () with
+  | None -> None
+  | Some canvas ->
+    let view = viewport canvas model in
+    let bounds = canvas##getBoundingClientRect in
+    let x = Js.float_of_number event##.clientX -. Js.float_of_number bounds##.left in
+    let y = Js.float_of_number event##.clientY -. Js.float_of_number bounds##.top in
+    Array.fold_left
+      (fun candidate body ->
+        let bx, by = screen view body.position in
+        let distance = Float.hypot (x -. bx) (y -. by) in
+        if distance > max 14. (radius view body +. 5.) then candidate
+        else
+          match candidate with
+          | Some (_, best_distance) when best_distance <= distance -> candidate
+          | _ -> Some (body.id, distance))
+      None (Session.current model).bodies
+    |> Option.map fst

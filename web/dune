@@ -1,0 +1,13 @@
+(library
+ (name browser_ui)
+ (wrapped false)
+ (modules browser plot)
+ (libraries orbit js_of_ocaml)
+ (preprocess (pps js_of_ocaml-ppx)))
+
+(executable
+ (name main)
+ (modules main)
+ (modes js)
+ (libraries orbit browser_ui js_of_ocaml)
+ (preprocess (pps js_of_ocaml-ppx)))

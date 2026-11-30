@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0b1018">
+    <meta name="description" content="Build a 2D planetary system, play its orbits, and inspect the physics at any point on the timeline.">
+    <title>Orbit Lab · 2D Gravity Sandbox</title>
+    <link rel="stylesheet" href="styles.css">
+    <script defer src="orbit.js"></script>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="masthead">
+        <div class="identity">
+          <span class="orbit-mark" aria-hidden="true"></span>
+          <div class="identity-text">
+            <h1>Orbit Lab</h1>
+            <p>A 2D gravity sandbox</p>
+          </div>
+        </div>
+        <div class="masthead-meta">Built in OCaml</div>
+      </header>
+      <main class="workspace">
+        <div class="simulation-column">
+          <section class="panel space" aria-labelledby="orbit-heading">
+            <div class="space-toolbar">
+              <div class="space-heading">
+                <h2 id="orbit-heading">Orbit view</h2>
+                <span id="plot-status" class="status">Setup</span>
+              </div>
+              <div class="view-actions">
+                <button id="trails" type="button" class="button small" aria-pressed="true">Trails</button>
+                <button id="zoom-out" type="button" class="button small zoom" aria-label="Zoom out">−</button>
+                <button id="fit" type="button" class="button small" title="Fit initial orbits">Fit</button>
+                <button id="zoom-in" type="button" class="button small zoom" aria-label="Zoom in">+</button>
+              </div>
+            </div>
+            <div class="space-frame">
+              <canvas id="orbit-canvas" aria-label="Orbital positions. Select a body from the system list to inspect it.">
+                Use the inspector to read a body’s orbital position.
+              </canvas>
+              <span class="reference-frame">Center of mass frame</span>
+            </div>
+          </section>
+          <section class="panel timeline" aria-labelledby="timeline-heading">
+            <div class="timeline-heading">
+              <h2 id="timeline-heading">Timeline</h2>
+              <span id="sim-time" class="clock">0.00 yr</span>
+            </div>
+            <input id="playhead" type="range" min="0" max="960" value="0" aria-label="Simulation time" disabled>
+            <div class="ticks" aria-hidden="true"><span>0 yr</span><span>2 yr</span><span>4 yr</span><span>6 yr</span><span>8 yr</span></div>
+            <div class="transport">
+              <div class="transport-buttons">
+                <button id="play" type="button" class="button primary">Start simulation</button>
+                <button id="restart" type="button" class="button" disabled>Restart</button>
+                <button id="step" type="button" class="button" disabled>Step</button>
+              </div>
+              <label class="speed-control">Speed
+                <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+              </label>
+            </div>
+          </section>
+        </div>
+        <aside class="sidebar">
+          <section class="panel inspector-panel" aria-labelledby="system-heading">
+            <div class="side-heading">
+              <h2 id="system-heading">System</h2>
+              <span class="body-count" id="body-count"></span>
+            </div>
+            <select id="scenario" aria-label="Scenario">
+              <option value="solar">Sun &amp; Earth</option>
+              <option value="binary">Binary stars</option>
+              <option value="encounter">Close encounter</option>
+            </select>
+            <p class="scenario-description" id="scenario-description"></p>
+            <ul id="body-list" class="body-list"></ul>
+            <button id="add-planet" type="button" class="button add-planet" aria-controls="planet-form" aria-expanded="false">+ Add planet</button>
+            <button id="edit-system" type="button" class="button add-planet" hidden>Edit initial conditions</button>
+            <form id="planet-form" class="planet-form" hidden>
+              <label class="field">Name<input id="planet-name" type="text" maxlength="40" placeholder="Optional"></label>
+              <div class="field-pair">
+                <label class="field">Mass (M☉)<input id="planet-mass" type="number" step="any" inputmode="decimal" required></label>
+                <label class="field">Body radius (AU)<input id="planet-radius" type="number" step="any" inputmode="decimal" required></label>
+              </div>
+              <label class="field">Orbit around<select id="orbit-parent"></select></label>
+              <div class="field-pair">
+                <label class="field">Orbit radius (AU)<input id="orbit-distance" type="number" step="any" inputmode="decimal" required></label>
+                <label class="field">Starting angle (°)<input id="orbit-angle" type="number" step="any" inputmode="decimal" required></label>
+              </div>
+              <p class="field-note">Starting velocity comes from a circular two-body orbit.</p>
+              <p id="form-error" class="error" role="alert" hidden></p>
+              <button type="submit" class="button primary">Place planet</button>
+            </form>
+          </section>
+          <section class="panel inspector-panel data-panel" aria-labelledby="inspector-heading">
+            <div class="side-heading">
+              <h2 id="inspector-heading">Inspector</h2>
+              <span id="inspector-time" class="body-count">0.00 yr</span>
+            </div>
+            <div class="selection-name"><span id="selected-swatch" class="swatch" aria-hidden="true"></span><h3 id="selected-name"></h3></div>
+            <dl class="stats-grid">
+              <div class="stat"><dt>Speed</dt><dd id="selected-speed"></dd></div>
+              <div class="stat"><dt>Distance from center</dt><dd id="selected-distance"></dd></div>
+              <div class="stat"><dt>Mass</dt><dd id="selected-mass"></dd></div>
+              <div class="stat"><dt>Body radius</dt><dd id="selected-radius"></dd></div>
+            </dl>
+            <p class="coordinates" id="selected-position"></p>
+            <button id="remove-body" type="button" class="button remove" hidden>Remove body</button>
+            <dl class="diagnostic"><dt title="Percent change in total energy from the initial frame">Energy drift</dt><dd id="energy-drift"></dd></dl>
+            <p id="overlap" class="field-note" hidden></p>
+          </section>
+        </aside>
+      </main>
+      <footer class="footer">Newtonian gravity · All bodies interact · Small bodies are enlarged on screen</footer>
+    </div>
+    <noscript>Orbit Lab needs JavaScript to run the simulation in your browser.</noscript>
+  </body>
+</html>

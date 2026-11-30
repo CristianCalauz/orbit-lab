@@ -1,0 +1,3 @@
+(test
+ (name physics_test)
+ (libraries orbit))
