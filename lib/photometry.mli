@@ -57,3 +57,16 @@ type result =
     they group equal minima. Fits use the assumed covariance, which defaults
     to the simulated model. *)
 val observe : setup -> flux:float array -> result
+
+type coverage_summary = { covered : int; rmse_ppm : float; reported_error_ppm : float }
+type coverage_result = { trials : int; matching : coverage_summary; selected : coverage_summary }
+type coverage_run
+
+(** Prepare a repeat experiment with fixed transit shape and timing. Each trial
+    uses a new synthetic stack shared by both fits. Returns [None] for zero noise
+    or a shape with no identifiable depth. *)
+val start_coverage : setup -> flux:float array -> coverage_run option
+
+(** Advance the same seeded stream and report cumulative coverage of the intervals
+    given by fitted depth plus or minus one standard error. *)
+val advance_coverage : coverage_run -> count:int -> coverage_result

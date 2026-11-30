@@ -901,6 +901,31 @@
                 <button id="transit-photometry-export" class="button small" type="button" disabled>Download CSV</button>
                 <a id="transit-photometry-download" hidden download></a>
               </div>
+              <section id="transit-coverage" class="transit-coverage" aria-labelledby="transit-coverage-title">
+                <h3 id="transit-coverage-title">Depth interval coverage</h3>
+                <p>Count how often fitted depth ± one standard error includes the true depth. Each seeded trial uses the same stack for both fits, with the transit shape and timing supplied.</p>
+                <div class="transit-coverage-action">
+                  <button id="transit-coverage-run" class="button small" type="button" disabled>Run 128 trials</button>
+                  <output id="transit-coverage-status"></output>
+                </div>
+                <div id="transit-coverage-results" hidden>
+                  <div class="transit-coverage-results">
+                    <div class="transit-coverage-card">
+                      <h4 id="transit-coverage-matching-label"></h4>
+                      <strong id="transit-coverage-matching-rate"></strong>
+                      <div id="transit-coverage-matching-bar" class="transit-coverage-bar" aria-hidden="true"></div>
+                      <p id="transit-coverage-matching-error"></p>
+                    </div>
+                    <div class="transit-coverage-card">
+                      <h4 id="transit-coverage-selected-label"></h4>
+                      <strong id="transit-coverage-selected-rate"></strong>
+                      <div id="transit-coverage-selected-bar" class="transit-coverage-bar transit-coverage-assumed" aria-hidden="true"></div>
+                      <p id="transit-coverage-selected-error"></p>
+                    </div>
+                  </div>
+                  <p class="transit-coverage-note">The dashed line marks 68.3% nominal coverage. Rates vary with the seed.</p>
+                </div>
+              </section>
             </details>
             <section class="panel timeline" aria-labelledby="transit-timeline-heading">
               <div class="timeline-heading">

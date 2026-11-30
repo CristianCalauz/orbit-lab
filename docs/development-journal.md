@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Depth interval coverage
+
+In `v1.28.0`, **Depth interval coverage** repeats a photometry setup 128 times. It reports the proportion of fitted depth intervals containing the true depth, the depth RMSE, and the reported standard error for each noise assumption.
+
+We hold the transit shape and time fixed so the experiment isolates depth. The stack noise is sampled directly from the distribution of the mean of independent Gaussian visits. Both fits use the same seeded stack in each trial. The browser processes short batches and discards an in-progress run when a photometry setting changes. [Morris, White and Crowther on paired simulation studies and coverage](https://pmc.ncbi.nlm.nih.gov/articles/PMC6492164/)
+
+With 3,000 ppm input noise, correlation 0.90, and 16 visits per stack, the matching fit covered the true depth in 85 of 128 trials (66.4%). The independent fit covered it in 22 trials (17.2%) and reported a standard error of 172 ppm alongside an actual depth RMSE of 656 ppm. Native tests checked reproducibility across batch sizes and the scaling with visit count. Edge verified keyboard controls, cancellation, mobile layout, and identical results over HTTP and from a local file.
+
 ## 2026-11-30 Photometry CSV export
 
 In `v1.27.0`, **Download CSV** exports one row for each of the 481 photometry samples, including the ideal curve, the first and stacked measurements, both fits, and raw and transformed residuals. Each row includes the noise and fit settings, the timing offsets, and the setup query with the current playhead.

@@ -33,6 +33,7 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
   let active = ref (Option.is_some initial) in
   let panel = get "transit-photometry" in
   let measurement = ref None in
+  let update_coverage = Transit_coverage.bind () in
   let noise = "transit-photometry-noise" and visits = "transit-photometry-visits" in
   let model = "transit-photometry-noise-model" in
   let fit_model = "transit-photometry-fit-noise" in
@@ -44,6 +45,7 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
     measurement := if !active then (
       let ideal = Array.map (fun (sample : Transit.reading) -> sample.flux) (!observation).samples in
       let result = Photometry.observe !options ~flux:ideal in
+      update_coverage (if (!options).noise_ppm > 0 && Option.is_some result.depths then Some (!options, ideal) else None);
       let rms = Printf.sprintf "%.1f ppm RMS" in
       set "transit-photometry-first-rms" (rms result.first_rms_ppm);
       set "transit-photometry-average-rms" (rms result.average_rms_ppm);
@@ -93,7 +95,7 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
         set "transit-photometry-ideal-depth" (Printf.sprintf "%.0f ppm" (1e6 *. (!observation).depth))) result.depths;
       disable "transit-photometry-new" ((!options).noise_ppm = 0);
       Some result
-    ) else None;
+    ) else (update_coverage None; None);
     disable "transit-photometry-export" (Option.is_none !measurement);
     redraw ()
   in

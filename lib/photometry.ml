@@ -116,6 +116,15 @@ let lag_one_correlation samples =
 
 let innovation_scale rho = sqrt (1. -. rho *. rho)
 
+let visit_noise rho draw =
+  let scale = innovation_scale rho in
+  let previous = ref 0. in
+  fun index ->
+    let innovation = draw () in
+    let value = if index = 0 then innovation else rho *. !previous +. scale *. innovation in
+    previous := value;
+    value
+
 (* Normalized Prais–Winsten transform. Under stationary AR(1), the first sample
    and the scaled innovations all have the same marginal standard deviation. *)
 let whiten rho =
@@ -125,8 +134,10 @@ let whiten rho =
     fun samples -> Array.mapi (fun i value ->
       if i = 0 then value else (value -. rho *. samples.(i - 1)) /. scale) samples
 
-let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm ~rho =
-  let peak = Array.fold_left (fun peak flux -> max peak (1. -. flux)) 0. ideal in
+let maximum_depth = Array.fold_left (fun peak flux -> max peak (1. -. flux)) 0.
+
+let prepare_depth_fit ~ideal ~search_timing ~rho =
+  let peak = maximum_depth ideal in
   if peak = 0. then None
   else
     let whiten = whiten rho in
@@ -185,24 +196,23 @@ let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rm
         ; standard_error_ppm = noise_ppm /. sqrt trial.power
         ; fitted_flux; residual; transformed_residual; timing; residual_lag }
       in
-      Some { first_depth = fit first sigma_ppm; average_depth = fit average expected_rms_ppm }
+      Some fit
+
+let shifted_flux setup flux =
+  shift ~outside:1. (Option.value setup.timing_offset ~default:0) flux
 
 let observe setup ~flux =
   let count = Array.length flux in
   let sigma_ppm = float_of_int setup.noise_ppm and visits = float_of_int setup.visits in
   let rho = correlation setup.noise_model in
-  let reference_flux = shift ~outside:1. (Option.value setup.timing_offset ~default:0) flux in
+  let reference_flux = shifted_flux setup flux in
   let first = Array.copy reference_flux and noise_sum = Array.make count 0. in
   if setup.noise_ppm > 0 then (
     let draw = gaussian setup.seed in
-    let scale = innovation_scale rho in
     for visit = 1 to setup.visits do
-      let previous = ref 0. in
+      let noise_at = visit_noise rho draw in
       Array.iteri (fun index ideal ->
-        let innovation = draw () in
-        let unit_noise = if index = 0 then innovation else rho *. !previous +. scale *. innovation in
-        previous := unit_noise;
-        let noise = sigma_ppm *. 1e-6 *. unit_noise in
+        let noise = sigma_ppm *. 1e-6 *. noise_at index in
         if visit = 1 then first.(index) <- ideal +. noise;
         noise_sum.(index) <- noise_sum.(index) +. noise) reference_flux
     done);
@@ -217,6 +227,67 @@ let observe setup ~flux =
   let expected_rms_ppm = sigma_ppm /. sqrt visits in
   let search_timing = Option.is_some setup.timing_offset in
   let fit_rho = correlation (assumed_noise_model setup) in
-  let depths = compare_depths ~ideal:flux ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm ~rho:fit_rho in
+  let depths = Option.map (fun fit ->
+    { first_depth = fit first sigma_ppm; average_depth = fit average expected_rms_ppm })
+    (prepare_depth_fit ~ideal:flux ~search_timing ~rho:fit_rho) in
   { reference_flux; first; average; first_rms_ppm = rms_ppm first; average_rms_ppm = rms_ppm average
   ; expected_rms_ppm; depths }
+
+type coverage_summary = { covered : int; rmse_ppm : float; reported_error_ppm : float }
+type coverage_result = { trials : int; matching : coverage_summary; selected : coverage_summary }
+
+type coverage_tally =
+  { mutable hits : int; mutable squared_error : float; standard_error_ppm : float }
+
+type coverage_run =
+  { sample : unit -> depth_fit * depth_fit
+  ; truth_ppm : float
+  ; matching_tally : coverage_tally
+  ; selected_tally : coverage_tally
+  ; mutable completed : int
+  }
+
+let start_coverage setup ~flux =
+  if setup.noise_ppm = 0 then None
+  else
+    let ideal = shifted_flux setup flux in
+    let rho = correlation setup.noise_model and fit_rho = correlation (assumed_noise_model setup) in
+    let prepare rho = prepare_depth_fit ~ideal ~search_timing:false ~rho in
+    let matching = prepare rho in
+    let selected = if fit_rho = rho then matching else prepare fit_rho in
+    match matching, selected with
+    | Some matching, Some selected ->
+      let sigma_ppm = float_of_int setup.noise_ppm /. sqrt (float_of_int setup.visits) in
+      let draw = gaussian setup.seed in
+      let sample () =
+        (* An average of independent Gaussian visits has the same temporal
+           covariance shape and a marginal deviation smaller by sqrt(visits). *)
+        let noise_at = visit_noise rho draw in
+        let samples = Array.mapi (fun i flux -> flux +. sigma_ppm *. 1e-6 *. noise_at i) ideal in
+        let matched = matching samples sigma_ppm in
+        matched, (if fit_rho = rho then matched else selected samples sigma_ppm)
+      in
+      let tally (fit : depth_fit) = { hits = 0; squared_error = 0.; standard_error_ppm = fit.standard_error_ppm } in
+      Some { sample; truth_ppm = 1e6 *. maximum_depth ideal
+           ; matching_tally = tally (matching ideal sigma_ppm); selected_tally = tally (selected ideal sigma_ppm)
+           ; completed = 0 }
+    | _ -> None
+
+let advance_coverage run ~count =
+  let add tally (fit : depth_fit) =
+    let error = fit.depth_ppm -. run.truth_ppm in
+    if abs_float error <= fit.standard_error_ppm then tally.hits <- tally.hits + 1;
+    tally.squared_error <- tally.squared_error +. error *. error
+  in
+  for _ = 1 to count do
+    let matching, selected = run.sample () in
+    add run.matching_tally matching;
+    add run.selected_tally selected;
+    run.completed <- run.completed + 1
+  done;
+  let summarize tally =
+    { covered = tally.hits
+    ; rmse_ppm = sqrt (tally.squared_error /. float_of_int (max 1 run.completed))
+    ; reported_error_ppm = tally.standard_error_ppm }
+  in
+  { trials = run.completed; matching = summarize run.matching_tally; selected = summarize run.selected_tally }

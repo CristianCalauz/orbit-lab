@@ -572,6 +572,45 @@ let test_photometry_csv () =
            && Transit_csv.render { setup with photometry = None } result = None)
     "CSV should leave unavailable fits empty and require an active photometry setup"
 
+let test_depth_coverage () =
+  let orbit = Transit.trajectory () in
+  let flux tilt =
+    let observation = Transit.observe orbit { Transit.default with tilt; brightness = Limb_darkening } in
+    Array.map (fun (sample : Transit.reading) -> sample.flux) observation.samples
+  in
+  let config ~noise_ppm ~visits =
+    Option.get (Photometry.make ~noise_ppm ~visits ~seed:1 ~timing_offset:(Some 20))
+    |> Photometry.with_noise_model Correlated
+    |> Photometry.with_fit_noise_model (Some Independent)
+  in
+  let ideal = flux Five_half in
+  let start setup = Option.get (Photometry.start_coverage setup ~flux:ideal) in
+  let experiment = config ~noise_ppm:3000 ~visits:16 in
+  let run = start experiment in
+  let partial = Photometry.advance_coverage run ~count:17 in
+  let final = Photometry.advance_coverage run ~count:111 in
+  require (partial.trials = 17 && final.trials = 128
+           && final = Photometry.advance_coverage (start experiment) ~count:128)
+    "split batches must reproduce the same seeded coverage run";
+  require (final.matching.covered >= 68 && final.matching.covered <= 108
+           && final.selected.covered < final.matching.covered
+           && final.selected.reported_error_ppm < final.selected.rmse_ppm
+           && final.matching.rmse_ppm /. final.matching.reported_error_ppm > 0.7
+           && final.matching.rmse_ppm /. final.matching.reported_error_ppm < 1.3)
+    "matched covariance should give calibrated uncertainty and the independent fit should under-cover";
+  let match_simulation = Photometry.with_fit_noise_model None experiment in
+  let matching = Photometry.advance_coverage (start match_simulation) ~count:128 in
+  require (matching.matching = matching.selected && matching.matching = final.matching)
+    "changing the selected fit must preserve the matched results on the shared stacks";
+  let one = Photometry.advance_coverage (start (config ~noise_ppm:3000 ~visits:1)) ~count:128 in
+  require (near 1e-7 one.matching.reported_error_ppm (4. *. final.matching.reported_error_ppm)
+           && near 1e-7 one.matching.rmse_ppm (4. *. final.matching.rmse_ppm)
+           && one.matching.covered = final.matching.covered && one.selected.covered = final.selected.covered)
+    "independent visits should scale Gaussian stack noise without changing the standardized errors";
+  require (Photometry.start_coverage (config ~noise_ppm:0 ~visits:16) ~flux:ideal = None
+           && Photometry.start_coverage experiment ~flux:(flux Eight) = None)
+    "coverage should require nonzero noise and a transit shape with depth information"
+
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
     List.iter (fun fit_method ->
@@ -652,4 +691,5 @@ let () =
   test_correlated_photometry ();
   test_fit_noise_assumption ();
   test_photometry_csv ();
+  test_depth_coverage ();
   test_query ()

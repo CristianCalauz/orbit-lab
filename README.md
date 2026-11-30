@@ -20,6 +20,8 @@ Open **Photometry and noise** to compare one simulated visit with the average of
 
 Use **Download CSV** at the bottom of the photometry panel to export the full 481-sample window with measurements, fitted values, and residuals.
 
+Under **Depth interval coverage**, choose **Run 128 trials** to compare how often the selected fit and the matching fit cover the known transit depth. Each shared setup reproduces the same trials when rerun.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -153,6 +155,8 @@ The timing profile keeps every tested midpoint whose refitted chi-square increas
 The photometry CSV records frames and times in seconds from nominal conjunction. The ideal, measured, and fitted flux columns are fractions of the unobscured star’s brightness. The two residual columns per fit give measured minus fitted flux in ppm, before and after the assumed covariance transform. Fit fields are empty when the observation has no fit. Fitted midpoint fields are populated when timing yields an estimate.
 
 Each row also records the noise models, input noise level, visit count, seed, and simulated and fitted midpoint offsets. Append `setup_query` to the Orbit Lab URL to reopen the experiment at the exported playhead. The browser creates the file from the current measurements. [RFC 4180 CSV format](https://www.rfc-editor.org/rfc/rfc4180)
+
+**Depth interval coverage** holds the transit shape and time fixed. Each seeded trial draws a fresh Gaussian stack with marginal noise `σ / √N` and the simulated model’s temporal correlation. This is the distribution of the mean of `N` independent visits. Both models fit the same stack, and an interval counts when depth ± one reported standard error contains the known depth. The panel also reports the root-mean-square error of the estimated depths. The reference rate is 68.3% for a correctly specified Gaussian fit with fixed shape and timing. A run of 128 trials has about four percentage points of sampling standard error near that reference rate. [Morris, White and Crowther on coverage in simulation studies](https://pmc.ncbi.nlm.nih.gov/articles/PMC6492164/)
 
 ## Sandbox setup files
 
@@ -364,6 +368,10 @@ Simulate brightness errors that persist across successive samples and fit depth 
 
 Refit the same observations with a different noise assumption. Compare the residual correlation, timing ranges, and nominal depth errors. Verify that changing the assumption preserves each measurement and that shared links reproduce both choices.
 
-### v1.27 · Transit photometry CSV export (current)
+### v1.27 · Transit photometry CSV export
 
 Download all 481 samples with their settings, fitted fluxes, and raw and transformed residuals. Verify that the CSV reproduces the displayed lag-1 correlation and that its embedded query recreates the same file.
+
+### v1.28 · Depth interval coverage (current)
+
+Run paired simulations to measure how often each fit’s interval covers the true transit depth. Compare empirical depth errors with reported standard errors. Verify seeded reproducibility, responsive batch execution, and invalidation when the photometry settings change.
