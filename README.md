@@ -14,7 +14,7 @@ In any sandbox system with two or more massive bodies, open **Rotating view** an
 
 Choose **Gravity assist** and start the simulation to compare two probes passing opposite sides of Giant. The orbit view follows the planet. Use **Closest pass** to see their speed near the planet, then **Departure** to compare each probe's outgoing speed with its approach.
 
-Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Change its radius or the viewing angle above its orbital plane. Choose **Limb darkening** to compare a star with a dimmer edge against a uniform disc. Under **Transit fit**, choose **Radius and angle** and turn on **Overlay the alternate fit** to compare the inferred geometry and curves under both profiles. **Share this frame** preserves the geometry, brightness model, fit method, overlay, and exact frame.
+Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Under **Transit fit**, choose **Radius and angle**, then open **Fit sensitivity** below the light curve. Click the error plot or move the trial-angle slider to compare the two stellar brightness models at the same angle. Turn on **Overlay the alternate trial** to see its shape on the light curve. **Share this frame** preserves the selected trial along with the observation and replay frame.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
@@ -131,6 +131,8 @@ The radius estimate fits the deepest saved sample with the stellar radius and pr
 **Whole light curve** searches for the radius that minimizes the squared difference between predicted and simulated brightness across all 481 saved samples. It evaluates a grid of radii, refines the best sampled interval with golden-section search, and checks the result against the deepest-sample estimate. Each fit reports the root-mean-square (RMS) residual over the same window in parts per million. Earlier links open with **Deepest sample** selected. [NASA on fitting transit observations](https://science.nasa.gov/citizen-science/exoplanet-watch/how-to-contribute/how-to-analyze-your-data/)
 
 **Radius and angle** uses the supplied orbit and stellar radius and searches from 0° to 8° above the orbital plane. For each candidate angle, it solves for the radius that matches the measured depth. It reports the angle and radius with the smallest RMS residual across all 481 samples. A grazing transit can give similar brightness curves at different radii and angles when the stellar brightness profiles differ. [Espinoza on planetary radius and transit impact parameter](https://arxiv.org/abs/1811.04859)
+
+**Fit sensitivity** samples the same depth-constrained error every 0.1° for both stellar models. Its log-spaced axis includes zero and makes small residuals visible beside large ones. The trial shows the radii and RMS errors at the selected angle while the Transit fit panel keeps the refined best fits. The light-curve plot scales to the depth of the observation while the trial panel is open. The residuals describe this simulated, noise-free observation. [Carter et al. on transit light-curve parameter sensitivity](https://arxiv.org/abs/0805.0238)
 
 ## Sandbox setup files
 
@@ -310,6 +312,10 @@ Estimate the planet radius from one measured depth under both brightness profile
 
 Fit the radius against every saved observation and report its RMS error. Compare the recovered radius and curve shape with the deepest-sample fit, and verify that sharing restores the method and playhead.
 
-### v1.19 · Joint transit radius and viewing angle (current)
+### v1.19 · Joint transit radius and viewing angle
 
 Use the measured depth to constrain the radius at each candidate angle, then compare the full light curve. Verify that the matching model recovers both parameters for central and grazing examples. Compare the alternate profile’s fitted geometry and share the resulting experiment.
+
+### v1.20 · Transit fit sensitivity (current)
+
+Plot the whole-curve error for both stellar models across the viewing angle range. Select a trial with the chart or keyboard, inspect its inferred radii and overlay, and share it with the exact transit frame. Verify that the trial and the chart agree and that older links open at their original best fit.

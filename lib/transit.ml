@@ -6,7 +6,7 @@ type brightness = Uniform | Limb_darkening
 type fit_method = Deepest | Whole_curve | Radius_and_angle
 type setup =
   { radius : radius; tilt : tilt; brightness : brightness
-  ; fit_method : fit_method; fit_overlay : bool; frame : int option }
+  ; fit_method : fit_method; fit_overlay : bool; trial : int option; frame : int option }
 
 let star_radius = 0.00465
 let radius_key = function Small -> "0.6" | Jupiter -> "1" | Large -> "1.4"
@@ -32,11 +32,18 @@ let intensity brightness radius =
 
 let intervals = 480
 let midpoint = intervals / 2
+let trial_steps = 80
+let trial_degrees index = float_of_int index *. degrees Eight /. float_of_int trial_steps
 let window_hours = 12.
 let hours frame = window_hours *. float_of_int (frame - midpoint) /. float_of_int intervals
 let default =
   { radius = Jupiter; tilt = Edge_on; brightness = Uniform
-  ; fit_method = Deepest; fit_overlay = false; frame = None }
+  ; fit_method = Deepest; fit_overlay = false; trial = None; frame = None }
+
+let index_of_string ~last value =
+  match int_of_string_opt value with
+  | Some index when string_of_int index = value && index >= 0 && index <= last -> Some index
+  | _ -> None
 
 let query setup =
   let base = "?transit=light-curve-v1&radius=" ^ radius_key setup.radius ^ "&tilt=" ^ tilt_key setup.tilt in
@@ -45,6 +52,10 @@ let query setup =
   in
   let base = if setup.fit_overlay then base ^ "&fit=on" else base in
   let base = match setup.fit_method with Deepest -> base | method_ -> base ^ "&method=" ^ fit_method_key method_ in
+  let base = match setup.fit_method, setup.trial with
+    | Radius_and_angle, Some index -> base ^ "&trial=" ^ string_of_int index
+    | _ -> base
+  in
   match setup.frame with None -> base | Some frame -> base ^ "&frame=" ^ string_of_int frame
 
 let from_query search =
@@ -52,16 +63,14 @@ let from_query search =
   if List.assoc_opt "transit" fields <> Some "light-curve-v1" then None
   else
     let read key parse = Option.bind (List.assoc_opt key fields) parse in
-    let frame = read "frame" (fun value ->
-      match int_of_string_opt value with
-      | Some frame when string_of_int frame = value && frame >= 0 && frame <= intervals -> Some frame
-      | _ -> None) in
+    let fit_method = Option.value (read "method" fit_method_of_key) ~default:default.fit_method in
     Some { radius = Option.value (read "radius" radius_of_key) ~default:default.radius
          ; tilt = Option.value (read "tilt" tilt_of_key) ~default:default.tilt
          ; brightness = Option.value (read "brightness" brightness_of_key) ~default:default.brightness
-         ; fit_method = Option.value (read "method" fit_method_of_key) ~default:default.fit_method
+         ; fit_method
          ; fit_overlay = List.assoc_opt "fit" fields = Some "on"
-         ; frame
+         ; trial = (if fit_method = Radius_and_angle then read "trial" (index_of_string ~last:trial_steps) else None)
+         ; frame = read "frame" (index_of_string ~last:intervals)
          }
 
 let acos_unit value = acos (max (-1.) (min 1. value))
@@ -194,6 +203,35 @@ let radius_at_depth brightness ~separation target =
   in
   bisect 0. (1. +. separation) 48
 
+let predict_flux brightness ratio separation = 1. -. predicted_depth brightness ~ratio ~separation
+
+let squared_error observation brightness ratio distances =
+  let sum = ref 0. in
+  Array.iteri (fun frame separation ->
+    let residual = predict_flux brightness ratio separation -. observation.samples.(frame).flux in
+    sum := !sum +. residual *. residual) distances;
+  !sum
+
+let rms_ppm count squared_error = 1e6 *. sqrt (squared_error /. float_of_int count)
+
+let match_peak observation moments distances brightness =
+  radius_at_depth brightness ~separation:distances.(moments.deepest) observation.depth
+
+let make_fit observation brightness angle_degrees ratio distances =
+  let flux = Array.map (predict_flux brightness ratio) distances in
+  let rms_ppm = rms_ppm (Array.length distances) (squared_error observation brightness ratio distances) in
+  { jupiter_radii = ratio *. star_radius /. planet_radius Jupiter; angle_degrees; rms_ppm; flux }
+
+let sin_squared angle = sin (angle *. Float.pi /. 180.) ** 2.
+
+(* Projected separation squared varies linearly with sin²(angle). *)
+let project_orbit trajectory =
+  let squares = Array.map (fun position ->
+    if position.x > 0. then (position.x /. star_radius) ** 2., (position.y /. star_radius) ** 2.
+    else 0., infinity) trajectory in
+  fun sine_squared ->
+    Array.map (fun (x_squared, y_squared) -> sqrt (y_squared +. x_squared *. sine_squared)) squares
+
 let minimize ~upper objective =
   let steps = 16 in
   let spacing = upper /. float_of_int steps in
@@ -220,55 +258,63 @@ let minimize ~upper objective =
 
 let fit_radius ~fit_method trajectory observation =
   Option.map (fun moments ->
-    let fixed = Array.map (fun (sample : reading) ->
-      if sample.in_front then norm sample.sky /. star_radius else infinity) observation.samples in
-    let measured = Array.map (fun (sample : reading) -> sample.flux) observation.samples in
-    let orbital_squares = lazy (Array.map (fun position ->
-      if position.x > 0. then (position.x /. star_radius) ** 2., (position.y /. star_radius) ** 2.
-      else 0., infinity) trajectory) in
-    let project sine_squared =
-      Array.map (fun (x_squared, y_squared) -> sqrt (y_squared +. x_squared *. sine_squared))
-        (Lazy.force orbital_squares)
-    in
+    let fixed = lazy (Array.map (fun (sample : reading) ->
+      if sample.in_front then norm sample.sky /. star_radius else infinity) observation.samples) in
+    let project = lazy (project_orbit trajectory) in
     let estimate brightness =
-      let predict ratio separation = 1. -. predicted_depth brightness ~ratio ~separation in
-      let squared_error ratio distances =
-        let sum = ref 0. in
-        Array.iteri (fun frame separation ->
-          let residual = predict ratio separation -. measured.(frame) in
-          sum := !sum +. residual *. residual) distances;
-        !sum
-      in
-      let match_peak distances =
-        radius_at_depth brightness ~separation:distances.(moments.deepest) observation.depth
-      in
+      let error = squared_error observation brightness in
+      let peak distances = match_peak observation moments distances brightness in
       let ratio, distances, angle_degrees =
         match fit_method with
-        | Deepest -> match_peak fixed, fixed, None
+        | Deepest ->
+          let distances = Lazy.force fixed in
+          peak distances, distances, None
         | Whole_curve ->
-          let outer = ref fixed.(moments.deepest) in
+          let distances = Lazy.force fixed in
+          let outer = ref distances.(moments.deepest) in
           Array.iteri (fun frame separation ->
-            if measured.(frame) < 1. then outer := max !outer separation) fixed;
+            if observation.samples.(frame).flux < 1. then outer := max !outer separation) distances;
           (* At this radius even the outermost dimmed sample blocks at least the
              measured peak. A larger radius can only increase the residuals. *)
           let upper = radius_at_depth brightness ~separation:!outer observation.depth in
-          let objective ratio = squared_error ratio fixed in
-          let candidate = minimize ~upper objective and baseline = match_peak fixed in
+          let objective ratio = error ratio distances in
+          let candidate = minimize ~upper objective and baseline = peak distances in
           let best = if objective candidate < objective baseline then candidate else baseline in
-          best, fixed, None
+          best, distances, None
         | Radius_and_angle ->
-          let upper = sin (degrees Eight *. Float.pi /. 180.) ** 2. in
-          (* Projected separation squared varies linearly with sin²(angle). *)
+          let project = Lazy.force project in
           let objective sine_squared =
             let distances = project sine_squared in
-            squared_error (match_peak distances) distances
+            error (peak distances) distances
           in
-          let best = minimize ~upper objective in
+          let best = minimize ~upper:(sin_squared (degrees Eight)) objective in
           let distances = project best in
-          match_peak distances, distances, Some (asin (sqrt best) *. 180. /. Float.pi)
+          peak distances, distances, Some (asin (sqrt best) *. 180. /. Float.pi)
       in
-      let flux = Array.map (predict ratio) distances in
-      let rms_ppm = 1e6 *. sqrt (squared_error ratio distances /. float_of_int (Array.length distances)) in
-      { jupiter_radii = ratio *. star_radius /. planet_radius Jupiter; angle_degrees; rms_ppm; flux }
+      make_fit observation brightness angle_degrees ratio distances
     in
     { uniform = estimate Uniform; limb_darkened = estimate Limb_darkening }) observation.moments
+
+type trial_error = { uniform_ppm : float; limb_ppm : float }
+
+let fit_sensitivity trajectory observation =
+  Option.map (fun moments ->
+    let project = project_orbit trajectory in
+    Array.init (trial_steps + 1) (fun index ->
+      let distances = project (sin_squared (trial_degrees index)) in
+      let error brightness =
+        let ratio = match_peak observation moments distances brightness in
+        rms_ppm (Array.length distances) (squared_error observation brightness ratio distances)
+      in
+      { uniform_ppm = error Uniform; limb_ppm = error Limb_darkening })) observation.moments
+
+let fit_trial ~index trajectory observation =
+  if index < 0 || index > trial_steps then None
+  else Option.map (fun moments ->
+    let degrees = trial_degrees index in
+    let distances = project_orbit trajectory (sin_squared degrees) in
+    let fit brightness =
+      let ratio = match_peak observation moments distances brightness in
+      make_fit observation brightness (Some degrees) ratio distances
+    in
+    { uniform = fit Uniform; limb_darkened = fit Limb_darkening }) observation.moments

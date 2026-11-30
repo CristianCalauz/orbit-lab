@@ -64,22 +64,29 @@ let sky radius brightness (result : Transit.result) ~frame =
 let left = 61.
 let right width = width -. 18.
 
-let curve (result : Transit.result) ~reference ~frame =
+let curve (result : Transit.result) ~reference ~frame ~inspect_depth =
   draw_on "transit-curve" (fun ctx width height ->
     let span = right width -. left in
     let top = 15. and bottom = height -. 28. in
+    let depth = max result.depth result.uniform_depth in
+    let step = if inspect_depth then
+        List.find_opt (fun step -> 3. *. step >= depth) [ 0.0005; 0.001; 0.002; 0.005; 0.01 ]
+        |> Option.value ~default:(depth /. 3.)
+      else 0.01 in
+    let decimals = if step < 0.001 then 2 else if step < 0.01 then 1 else 0 in
     let x index = left +. (span *. float_of_int index /. float_of_int Transit.intervals) in
-    let y flux = top +. ((1. -. flux) /. 0.03 *. (bottom -. top)) in
+    let y flux = top +. ((1. -. flux) /. (3. *. step) *. (bottom -. top)) in
     ctx##.font := color Plot.label_font;
     ctx##.lineWidth := n 1.;
     ctx##.strokeStyle := color "#2c3a47";
     ctx##.fillStyle := color "#a6b8c8";
     ctx##.textAlign := color "right";
-    List.iter (fun flux ->
+    for tick = 0 to 3 do
+      let flux = 1. -. float_of_int tick *. step in
       let row = y flux in
       Plot.line ctx left row (right width) row;
-      ctx##fillText (color (Printf.sprintf "%.0f%%" (100. *. flux))) (n (left -. 8.)) (n (row +. 4.)))
-      [ 1.; 0.99; 0.98; 0.97 ];
+      ctx##fillText (color (Printf.sprintf "%.*f%%" decimals (100. *. flux))) (n (left -. 8.)) (n (row +. 4.))
+    done;
     ctx##.textAlign := color "center";
     List.iter (fun index ->
       let column = x index in
@@ -104,10 +111,58 @@ let curve (result : Transit.result) ~reference ~frame =
     Plot.circle ctx cursor brightness 4.;
     ctx##fill)
 
-let select_frame (event : Dom_html.mouseEvent Js.t) =
-  let canvas = canvas "transit-curve" in
+let select_index id ~left ~last (event : Dom_html.mouseEvent Js.t) =
+  let canvas = canvas id in
   let bounds = canvas##getBoundingClientRect in
   let width = float_of_int canvas##.clientWidth in
   let x = Js.float_of_number event##.clientX -. Js.float_of_number bounds##.left in
   let fraction = max 0. (min 1. ((x -. left) /. (right width -. left))) in
-  int_of_float (Float.round (fraction *. float_of_int Transit.intervals))
+  int_of_float (Float.round (fraction *. float_of_int last))
+
+let select_frame = select_index "transit-curve" ~left ~last:Transit.intervals
+
+let sensitivity_left = 49.
+let select_trial = select_index "transit-sensitivity" ~left:sensitivity_left ~last:Transit.trial_steps
+
+let sensitivity (errors : Transit.trial_error array) ~trial =
+  draw_on "transit-sensitivity" (fun ctx width height ->
+    let right = right width and top = 14. and bottom = height -. 25. in
+    let span = right -. sensitivity_left in
+    let maximum = Array.fold_left (fun bound (error : Transit.trial_error) ->
+      max bound (max error.uniform_ppm error.limb_ppm)) 0. errors in
+    let ticks = [ 0.; 10.; 100.; 1_000.; 10_000.; 100_000.; 1_000_000. ] in
+    let upper = List.find (fun tick -> tick >= max 100. maximum) ticks in
+    let scale ppm = log1p (ppm /. 10.) in
+    let x index = sensitivity_left +. (span *. float_of_int index /. float_of_int Transit.trial_steps) in
+    let y ppm = bottom -. (scale ppm /. scale upper *. (bottom -. top)) in
+    ctx##.font := color Plot.label_font;
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := color "#2c3a47";
+    ctx##.fillStyle := color "#a6b8c8";
+    ctx##.textAlign := color "right";
+    List.iter (fun ppm ->
+      if ppm <= upper then (
+        let row = y ppm in
+        let label = if ppm < 1_000. then Printf.sprintf "%.0f" ppm else Printf.sprintf "%.0fk" (ppm /. 1_000.) in
+        Plot.line ctx sensitivity_left row right row;
+        ctx##fillText (color label) (n (sensitivity_left -. 8.)) (n (row +. 4.)))) ticks;
+    ctx##.textAlign := color "center";
+    List.iter (fun index ->
+      let column = x index in
+      Plot.line ctx column top column bottom;
+      ctx##fillText (color (Printf.sprintf "%.0f°" (Transit.trial_degrees index))) (n column) (n (bottom +. 17.)))
+      [ 0; Transit.trial_steps / 4; Transit.trial_steps / 2; 3 * Transit.trial_steps / 4; Transit.trial_steps ];
+    ctx##.strokeStyle := color "#e3ba84";
+    Plot.line ctx (x trial) top (x trial) bottom;
+    let series tint dash read =
+      ctx##.strokeStyle := color tint;
+      ctx##.lineWidth := n 1.8;
+      Plot.set_dash ctx dash;
+      Plot.stroke_path ctx ~first:0 ~last:Transit.trial_steps (fun i -> Some (x i, y (read errors.(i))));
+      Plot.set_dash ctx [||];
+      ctx##.fillStyle := color tint;
+      Plot.circle ctx (x trial) (y (read errors.(trial))) 3.5;
+      ctx##fill
+    in
+    series "#79f2c1" [||] (fun error -> error.limb_ppm);
+    series "#b9a7ff" [| 5.; 4. |] (fun error -> error.uniform_ppm))

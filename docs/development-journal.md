@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Transit fit sensitivity
+
+In `v1.20.0`, **Fit sensitivity** opens under the light curve when **Radius and angle** is selected for a transiting observation. The plot compares the residuals of both stellar brightness profiles at 81 angles from 0° to 8°. Select an angle using the plot or the slider to read the fitted radii and errors and overlay the alternate trial. The light-curve axis adapts to shallow dips while the panel is open.
+
+The plot reuses the joint fitter’s depth solver and geometry. It computes the error sweep on first inspection of an observation and caches it while the slider and playhead change. The trial radius and curve are computed for the selected angle, and the refined best fits remain visible. Older bookmarks open with the panel closed. [Carter et al. on transit light-curve parameter sensitivity](https://arxiv.org/abs/0805.0238)
+
+For the grazing limb-darkened observation, a 5.3° uniform-disc trial returns 0.601 Jupiter radii with 9.0 ppm RMS. The limb-darkened trial at that angle gives 0.736 Jupiter radii with 29.6 ppm RMS and reaches 0.0 ppm at 5.5°. Native checks compared trial curves with the sampled profile and checked the endpoints and flat observations. Edge verified the chart, keyboard control, overlay, bookmark restoration, and the layout at 320 pixels over HTTP and from a local file.
+
 ## 2026-11-30 Transit radius and viewing angle
 
 In `v1.19.0`, **Transit fit** estimates the planet radius and viewing angle under each stellar brightness profile. The orbit and stellar size are supplied. The Project page opens a saved comparison, and earlier bookmarks restore their original fit method.

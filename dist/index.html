@@ -761,10 +761,34 @@
                   <span><i aria-hidden="true"></i><span id="transit-observed-key">Limb darkening</span></span>
                   <span><i class="transit-reference-line" aria-hidden="true"></i><span id="transit-reference-key">Uniform disc</span></span>
                 </div>
-                <label class="transit-fit-check"><input id="transit-fit-overlay" type="checkbox" disabled> Overlay the alternate fit</label>
+                <label class="transit-fit-check"><input id="transit-fit-overlay" type="checkbox" disabled><span id="transit-overlay-label">Overlay the alternate fit</span></label>
               </div>
               <canvas id="transit-curve" role="img" title="Click the curve to seek" aria-label="Visible starlight as a percentage of unobscured brightness versus time from conjunction. Use the timeline for keyboard navigation."></canvas>
             </section>
+            <details id="transit-trials" class="panel space transit-trials" hidden>
+              <summary>Fit sensitivity</summary>
+              <div class="transit-trial-info">
+                <p>Each trial matches the observed depth. RMS error measures how closely it matches the full light curve. Radii are in Jupiter radii.</p>
+                <div class="transit-error-key">
+                  <span>RMS error (ppm, log-spaced)</span>
+                  <div class="compare-legend">
+                    <span><i class="transit-reference-line" aria-hidden="true"></i>Uniform disc</span>
+                    <span><i aria-hidden="true"></i>Limb darkening</span>
+                  </div>
+                </div>
+              </div>
+              <canvas id="transit-sensitivity" role="img" aria-label="Whole-curve error by viewing angle for the two stellar models. Use the trial angle slider to read values or click the chart to select an angle."></canvas>
+              <div class="transit-trial-data">
+                <label class="transit-trial-control" for="transit-trial-angle">Trial angle above orbital plane
+                  <output id="transit-trial-degrees" for="transit-trial-angle" class="clock"></output>
+                </label>
+                <input id="transit-trial-angle" type="range" min="0" max="80" value="0">
+                <dl class="compare-measurements transit-fit-grid">
+                  <div><dt>Uniform-disc trial</dt><dd><span id="transit-trial-uniform"></span> <small id="transit-trial-uniform-rms"></small></dd></div>
+                  <div><dt>Limb-darkened trial</dt><dd><span id="transit-trial-limb"></span> <small id="transit-trial-limb-rms"></small></dd></div>
+                </dl>
+              </div>
+            </details>
             <section class="panel timeline" aria-labelledby="transit-timeline-heading">
               <div class="timeline-heading">
                 <h2 id="transit-timeline-heading">Time from conjunction</h2>

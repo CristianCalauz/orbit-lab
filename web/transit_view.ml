@@ -6,15 +6,19 @@ let time frame =
   let elapsed = Transit.hours frame in
   if elapsed = 0. then "0.00 h" else Printf.sprintf "%+.2f h" elapsed
 
-let comparison (setup : Transit.setup) (observation : Transit.result) (fits : Transit.fits option) =
-  match setup.fit_overlay, fits with
-  | true, Some fits ->
-    let model, fit =
-      match setup.brightness with
-      | Transit.Uniform -> "Limb-darkened fit", fits.limb_darkened
-      | Transit.Limb_darkening -> "Uniform-disc fit", fits.uniform
-    in
-    Some ("Simulated curve", model, fit.flux)
+let alternate brightness (fits : Transit.fits) =
+  match brightness with
+  | Transit.Uniform -> "Limb-darkened", fits.limb_darkened
+  | Transit.Limb_darkening -> "Uniform-disc", fits.uniform
+
+let comparison (setup : Transit.setup) (observation : Transit.result) ~best ~trial =
+  let overlay label fits =
+    let model, fit = alternate setup.brightness fits in
+    Some ("Simulated curve", model ^ label, fit.flux)
+  in
+  match setup.fit_overlay, trial, best with
+  | true, Some fits, _ -> overlay " trial" fits
+  | true, None, Some fits -> overlay " fit" fits
   | _ when setup.brightness = Transit.Limb_darkening ->
     let uniform = Array.map (fun (sample : Transit.reading) -> sample.uniform_flux) observation.samples in
     Some ("Limb darkening", "Uniform disc", uniform)
@@ -28,12 +32,41 @@ let start (setup : Transit.setup) =
     result, Transit.fit_radius ~fit_method:setup.fit_method trajectory result
   in
   let measurement = ref (observe setup) in
+  let sensitivity (observation, _) = lazy (Transit.fit_sensitivity trajectory observation) in
+  let profile = ref (sensitivity !measurement) in
+  let trial = ref None in
   let reference = ref None in
   let compare () =
     let observation, fits = !measurement in
-    reference := comparison !selection observation fits
+    reference := comparison !selection observation ~best:fits ~trial:(Option.map snd !trial)
   in
-  compare ();
+  let render_trial () =
+    Option.iter (fun (index, (fits : Transit.fits)) ->
+      let angle = Printf.sprintf "%.1f°" (Transit.trial_degrees index) in
+      let reading id (fit : Transit.fit) =
+        set id (Printf.sprintf "%.3f Rⱼ" fit.jupiter_radii);
+        set (id ^ "-rms") (Printf.sprintf "%.1f ppm RMS" fit.rms_ppm)
+      in
+      set_input "transit-trial-angle" (string_of_int index);
+      attribute (get "transit-trial-angle") "aria-valuetext" angle;
+      set "transit-trial-degrees" angle;
+      reading "transit-trial-uniform" fits.uniform;
+      reading "transit-trial-limb" fits.limb_darkened;
+      Option.iter (Transit_plot.sensitivity ~trial:index) (Lazy.force !profile)) !trial
+  in
+  let trials = get "transit-trials" in
+  let refresh_trial () =
+    let observation, fits = !measurement in
+    let available = (!selection).fit_method = Transit.Radius_and_angle && Option.is_some fits in
+    hide "transit-trials" (not available);
+    if not available then selection := { !selection with trial = None };
+    trial := Option.bind (!selection).trial (fun index ->
+      Option.map (fun fits -> index, fits) (Transit.fit_trial ~index trajectory observation));
+    if Option.is_some !trial then attribute trials "open" ""
+    else trials##removeAttribute (string "open");
+    compare ();
+    render_trial ()
+  in
   let frame = ref (Option.value setup.frame ~default:Transit.midpoint) in
   let playing = ref false and sharing = ref false in
   let moments : (string * (Transit.moments -> int)) list =
@@ -48,6 +81,7 @@ let start (setup : Transit.setup) =
     let show_fit = (!selection).fit_overlay && Option.is_some fits in
     let compare_uniform = brightness = Transit.Limb_darkening && not show_fit in
     let clock = time !frame in
+    set "transit-overlay-label" (if Option.is_some !trial then "Overlay the alternate trial" else "Overlay the alternate fit");
     set "transit-time" clock;
     set "transit-flux" (Printf.sprintf "%.3f%%" (100. *. current.flux));
     set "transit-depth" (Printf.sprintf "%.3f%%" (100. *. observation.depth));
@@ -103,7 +137,8 @@ let start (setup : Transit.setup) =
       if Js.to_string (input "transit-url")##.value <> url then set "transit-share-status" "";
       set_input "transit-url" url);
     Transit_plot.sky (!selection).radius brightness observation ~frame:!frame;
-    Transit_plot.curve observation ~reference:(Option.map (fun (_, _, flux) -> flux) !reference) ~frame:!frame
+    Transit_plot.curve observation ~reference:(Option.map (fun (_, _, flux) -> flux) !reference)
+      ~frame:!frame ~inspect_depth:(Option.is_some !trial)
   in
   let seek index =
     playing := false;
@@ -113,14 +148,22 @@ let start (setup : Transit.setup) =
   let change setup =
     selection := setup;
     measurement := observe setup;
-    compare ();
+    profile := sensitivity !measurement;
+    refresh_trial ();
     seek !frame
+  in
+  let set_trial index =
+    if (!selection).trial <> index then (
+      selection := { !selection with trial = index };
+      refresh_trial ();
+      render ())
   in
   hide "sandbox" true;
   hide "transit" false;
   (get "sandbox-nav")##removeAttribute (string "aria-current");
   attribute (get "transit-nav") "aria-current" "page";
   attribute (get "transit-playhead") "max" (string_of_int Transit.intervals);
+  attribute (get "transit-trial-angle") "max" (string_of_int Transit.trial_steps);
   set_select "transit-radius" (Transit.radius_key setup.radius);
   set_select "transit-tilt" (Transit.tilt_key setup.tilt);
   set_select "transit-brightness" (Transit.brightness_key setup.brightness);
@@ -137,8 +180,25 @@ let start (setup : Transit.setup) =
       let observation, _ = !measurement in
       selection := { !selection with fit_method };
       measurement := observation, Transit.fit_radius ~fit_method trajectory observation;
-      compare ();
+      refresh_trial ();
       seek !frame) (Transit.fit_method_of_key (get_select "transit-fit-method")));
+  on trials (Dom_html.Event.make "toggle") (fun _ ->
+    if Js.to_bool (trials##hasAttribute (string "open")) then (
+      if Option.is_none (!selection).trial then (
+        let _, fits = !measurement in
+        let matching (fits : Transit.fits) =
+          match (!selection).brightness with Transit.Uniform -> fits.uniform | Transit.Limb_darkening -> fits.limb_darkened
+        in
+        let angle = Option.bind (Option.map matching fits) (fun fit -> fit.angle_degrees) in
+        Option.iter (fun angle ->
+          let index = Float.round (angle /. Transit.trial_degrees 1) |> int_of_float in
+          set_trial (Some index)) angle))
+    else set_trial None);
+  let trial_slider = input "transit-trial-angle" in
+  on trial_slider Dom_html.Event.input (fun _ ->
+    Option.iter (fun index -> set_trial (Some index)) (int_of_string_opt (Js.to_string trial_slider##.value)));
+  on (get "transit-sensitivity") Dom_html.Event.click (fun event ->
+    set_trial (Some (Transit_plot.select_trial event)));
   let overlay = input "transit-fit-overlay" in
   on overlay Dom_html.Event.change (fun _ ->
     selection := { !selection with fit_overlay = Js.to_bool overlay##.checked };
@@ -161,10 +221,11 @@ let start (setup : Transit.setup) =
     set "transit-share-status" "";
     render ());
   click "transit-copy" (Share_link.copy ~input_id:"transit-url" ~panel_id:"transit-share-box" ~status_id:"transit-share-status");
-  on Dom_html.window Dom_html.Event.resize (fun _ -> render ());
+  on Dom_html.window Dom_html.Event.resize (fun _ -> render_trial (); render ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       frame := min Transit.intervals (!frame + 3);
       if !frame = Transit.intervals then playing := false;
       render ()))) (Js.number_of_float 33.));
+  refresh_trial ();
   render ()

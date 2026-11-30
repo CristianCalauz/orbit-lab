@@ -228,12 +228,39 @@ let test_geometry_fit () =
            && not (near 0.01 (Option.get joint.uniform.angle_degrees) 5.5))
     "the mismatched brightness model should find a different angle for a closer grazing shape"
 
+let test_fit_sensitivity () =
+  let orbit = Transit.trajectory () in
+  let observation = Transit.observe orbit
+      { Transit.default with brightness = Limb_darkening; tilt = Five_half } in
+  let errors = Option.get (Transit.fit_sensitivity orbit observation) in
+  require (Array.length errors = 81 && Transit.trial_degrees 0 = 0. && Transit.trial_degrees 80 = 8.)
+    "sensitivity should include both ends of the 0.1 degree sweep";
+  let deepest = (Option.get observation.moments).deepest in
+  List.iter (fun index ->
+    let fits = Option.get (Transit.fit_trial ~index orbit observation) in
+    require (near 1e-9 fits.uniform.rms_ppm errors.(index).uniform_ppm
+             && near 1e-9 fits.limb_darkened.rms_ppm errors.(index).limb_ppm
+             && near 1e-10 fits.uniform.flux.(deepest) observation.samples.(deepest).flux
+             && near 1e-10 fits.limb_darkened.flux.(deepest) observation.samples.(deepest).flux)
+      "trial curves and sensitivity readings should agree and match the measured depth")
+    [ 0; 20; 53; 55; 80 ];
+  require (errors.(55).limb_ppm < 0.001
+           && errors.(53).limb_ppm > errors.(55).limb_ppm
+           && errors.(53).uniform_ppm < errors.(55).uniform_ppm)
+    "the brightness models should favour different angles for the grazing observation";
+  let miss = Transit.observe orbit { Transit.default with tilt = Eight } in
+  require (Transit.fit_sensitivity orbit miss = None
+           && Transit.fit_trial ~index:55 orbit miss = None
+           && Transit.fit_trial ~index:(-1) orbit observation = None
+           && Transit.fit_trial ~index:81 orbit observation = None)
+    "flat curves and out-of-range trial indices should leave the trial unavailable"
+
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
     List.iter (fun fit_method ->
       List.iter (fun fit_overlay ->
         List.iter (fun frame ->
-          let setup : Transit.setup = { radius; tilt; brightness; fit_method; fit_overlay; frame } in
+          let setup : Transit.setup = { radius; tilt; brightness; fit_method; fit_overlay; trial = None; frame } in
           require (Transit.from_query (Transit.query setup) = Some setup)
             "shared observations must restore geometry, brightness, fit method, overlay, and frame")
           [ None; Some 0; Some Transit.midpoint; Some Transit.intervals ])
@@ -241,6 +268,16 @@ let test_query () =
       [ Transit.Deepest; Whole_curve; Radius_and_angle ])
     [ Transit.Uniform; Limb_darkening ]) [ Transit.Edge_on; Two; Five_half; Eight ])
     [ Transit.Small; Jupiter; Large ];
+  List.iter (fun index ->
+    let setup = { Transit.default with fit_method = Radius_and_angle; trial = Some index; frame = Some 258 } in
+    require (Transit.from_query (Transit.query setup) = Some setup)
+      "shared observations should restore the selected trial angle")
+    [ 0; 53; Transit.trial_steps ];
+  let geometry = { Transit.default with fit_method = Radius_and_angle } in
+  List.iter (fun value ->
+    require (Transit.from_query ("?transit=light-curve-v1&method=geometry&trial=" ^ value) = Some geometry)
+      "invalid trial indices should leave the panel closed")
+    [ "-1"; "053"; "5.3"; "81" ];
   require (Transit.from_query "?transit=light-curve-v1&radius=unknown&tilt=NaN&frame=-1" = Some Transit.default
            && Transit.from_query "?transit=light-curve-v1&brightness=unknown&fit=unknown&method=unknown" = Some Transit.default
            && Transit.from_query "?transit=light-curve-v1&brightness=limb&fit=on&frame=240"
@@ -248,6 +285,7 @@ let test_query () =
            && Transit.from_query "?transit=light-curve-v1&radius=1.4&tilt=2&frame=258"
               = Some { Transit.default with radius = Large; tilt = Two; frame = Some 258 }
            && Transit.from_query "?transit=light-curve-v1&frame=481" = Some Transit.default
+           && Transit.from_query "?transit=light-curve-v1&trial=53" = Some Transit.default
            && Transit.from_query "?transit=unknown" = None
            && Transit.from_query "?transfer=hohmann-v1" = None)
     "unknown settings should use valid defaults and unrelated query routes should stay independent"
@@ -259,4 +297,5 @@ let () =
   test_radius_fit ();
   test_whole_curve_fit ();
   test_geometry_fit ();
+  test_fit_sensitivity ();
   test_query ()

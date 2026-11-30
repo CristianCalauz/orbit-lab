@@ -4,7 +4,7 @@ type brightness = Uniform | Limb_darkening
 type fit_method = Deepest | Whole_curve | Radius_and_angle
 type setup =
   { radius : radius; tilt : tilt; brightness : brightness
-  ; fit_method : fit_method; fit_overlay : bool; frame : int option }
+  ; fit_method : fit_method; fit_overlay : bool; trial : int option; frame : int option }
 
 val default : setup
 val star_radius : float
@@ -52,3 +52,16 @@ type fits = { uniform : fit; limb_darkened : fit }
     RMS uses all saved samples over the observing window.
     A flat curve gives no fit. *)
 val fit_radius : fit_method:fit_method -> trajectory -> result -> fits option
+
+(** Trial indices uniformly sample 0° to 8°, including both endpoints. *)
+val trial_steps : int
+val trial_degrees : int -> float
+
+type trial_error = { uniform_ppm : float; limb_ppm : float }
+
+(** Profile the whole-curve RMS residual at each trial, matching the observed
+    maximum dimming by adjusting the radius separately for each brightness profile. *)
+val fit_sensitivity : trajectory -> result -> trial_error array option
+
+(** Radius and predicted curve for each stellar model at a trial angle. *)
+val fit_trial : index:int -> trajectory -> result -> fits option

@@ -338,6 +338,16 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .transit-fit-method { margin-top: 0.75rem; }
 .transit-fit-check { display: flex; align-items: center; gap: 0.45rem; color: #dce7f0; font-size: 0.875rem; }
 .transit-fit-check input { accent-color: var(--accent); }
+.transit-trials > summary { padding: 0.75rem 0.95rem; cursor: pointer; font-weight: 650; }
+.transit-trials > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 0.6rem; }
+.transit-trials[open] > summary { border-bottom: 1px solid var(--border); }
+.transit-trial-info, .transit-trial-data { padding: 0.75rem 0.95rem; }
+.transit-trial-info p { margin: 0 0 0.65rem; color: var(--muted); }
+.transit-error-key, .transit-trial-control { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 1rem; }
+.transit-error-key { color: var(--muted); font-size: 0.82rem; }
+#transit-sensitivity { display: block; width: 100%; height: 11rem; background: #0d1620; cursor: crosshair; }
+.transit-trial-control { font-size: 0.875rem; }
+#transit-trial-angle { display: block; width: 100%; margin: 0.65rem 0 0.9rem; accent-color: var(--accent); cursor: ew-resize; }
 
 .project-identity { color: inherit; text-decoration: none; }
 .project-identity strong { display: block; font-size: clamp(1.85rem, 4vw, 2.5rem); line-height: 1; letter-spacing: -0.06em; font-weight: 650; }
