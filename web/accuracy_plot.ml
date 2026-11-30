@@ -69,10 +69,14 @@ let orbit (result : Accuracy.result) ~retrace ~frame =
     marker ctx coarse_color 4.5 (coarse frame);
     marker ctx fine_color 3. (fine frame))
 
-let error_chart (result : Accuracy.result) ~metric ~retrace ~frame =
+let error_chart (result : Accuracy.result) ~metric ~return_view ~retrace ~frame =
   Plot.draw_on "accuracy-error" (fun ctx width height ->
     let last = last_frame result retrace in
     let coarse, fine, peak, signed, left, tick = match retrace with
+      | Some (retrace : Accuracy.retrace) when return_view = Accuracy.Error_growth ->
+        Accuracy.return_growth retrace.coarse_return, Accuracy.return_growth retrace.fine_return,
+        max retrace.coarse_return.growth_peak_magnitude retrace.fine_return.growth_peak_magnitude,
+        true, 76., (fun value -> if value < 1. then Printf.sprintf "%.2g" value else distance_tick value)
       | Some (retrace : Accuracy.retrace) ->
         let sample (run : Accuracy.return_run) index = run.samples.(index).position_error in
         let peak (run : Accuracy.return_run) = sample run run.return_peak_frame in

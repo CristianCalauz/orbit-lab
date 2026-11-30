@@ -6,9 +6,10 @@ type convergence_axis = Steps_per_orbit | Force_evaluations
 type objective = Position_error | Energy_drift
 type error_metric =
   | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
+type return_view = Position_mismatch | Error_growth
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; axis : convergence_axis; objective : objective; round_trip : bool; turnaround : int option
+  ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
@@ -31,6 +32,8 @@ val force_evaluations : solver -> horizon -> int -> int
 val force_evaluations_through_frame : solver -> int -> int -> int
 val metric_key : error_metric -> string
 val metric_of_key : string -> error_metric
+val return_view_key : return_view -> string
+val return_view_of_key : string -> return_view option
 val budget_of_key : string -> float option
 val budget_key : float -> string
 val force_budget_of_key : string -> int64 option
@@ -54,6 +57,9 @@ type run =
   ; semimajor_peak_frame : int; eccentricity_peak_frame : int
   ; energy_peak_frame : int; angular_momentum_peak_frame : int; peak_energy_drift : float }
 type result = { reference : Physics.vector array; coarse : run; fine : run }
+
+(** Kepler reference angle from periapsis in degrees at the given forward frame. *)
+val reference_angle : result -> int -> float
 
 (** Compare the selected integrator at two step sizes to an unsoftened Kepler
     orbit. Position and velocity are star-relative in AU and AU/year. Position
@@ -89,7 +95,8 @@ val comparison : sweep -> resolution -> result
 type return_sample =
   { returned_position : Physics.vector; restored_velocity : Physics.vector
   ; position_error : float; velocity_error : float }
-type return_run = { samples : return_sample array; return_peak_frame : int }
+type return_run =
+  { samples : return_sample array; return_peak_frame : int; growth_peak_frame : int; growth_peak_magnitude : float }
 type retrace = { coarse_return : return_run; fine_return : return_run }
 
 (** Start at the chosen forward frame, or at the endpoint by default, with
@@ -98,6 +105,10 @@ type retrace = { coarse_return : return_run; fine_return : return_run }
     forward frame, after restoring the return velocity's direction. Units are
     AU and AU/year. *)
 val retrace : ?turnaround:int -> sweep -> resolution -> retrace
+
+(** Signed change in position mismatch over the preceding saved interval,
+    in kilometers per day. At the turnaround there is no preceding interval. *)
+val return_growth : return_run -> int -> float option
 val meters_per_second : float -> float
 
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }

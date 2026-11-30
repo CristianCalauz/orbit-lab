@@ -110,6 +110,8 @@ The angular momentum diagnostic measures the change in specific angular momentum
 
 In **Round-trip error**, use **Turnaround time** to reverse both bodies' velocities at any saved frame after the start. The return pass uses the original step size and runs for as long as the forward leg to that point. Return frame 0 matches the chosen turnaround, and **Return end** reports the residual position and velocity errors relative to the initial state. Velocity comparisons restore the original direction. The round-trip table reports the force evaluations for one pass to or from the turnaround. The sweep and budgets measure the full forward run. [Hut, Makino and McMillan on leapfrog and time symmetry](https://ntrs.nasa.gov/citations/19950050037)
 
+**Round-trip error growth** shows how many kilometers per day the position mismatch changes over each saved interval. The rate belongs to the end of the interval, and negative values show where the gap shrank. **Fastest growth** jumps to the largest positive rate for the selected step size. The angle buttons jump to the peak for either step size and show the Kepler reference angle measured from periapsis at the matched forward frame.
+
 **Final position error by turnaround** compares eight evenly spaced turnarounds across the full forward run at the two displayed step sizes. The dashed line marks the current turnaround. Choose a time in the table to jump to the end of its return and inspect the velocity error alongside the position error.
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. Both solvers use the same 0.000001 AU gravitational softening. Extending the run preserves the step size and the positions at earlier frames. Position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
@@ -128,7 +130,7 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 
 **Download replay CSV** writes two rows per saved frame, one for each step size displayed in the replay. Each row includes elapsed days, the Kepler position, the simulated position and velocity relative to the star, all five error measurements, and signed energy drift. The headers specify units, and unavailable orbital elements leave their cells empty. Use the `setup_query` column with the app’s `index.html` to reopen the same view and frame, including from a local copy.
 
-**Download return CSV** pairs each return state with its matching forward state and records the position and velocity errors at both step sizes. Its `setup_query` restores the turnaround and selected return frame.
+**Download return CSV** pairs each return state with its matching forward state and records the position and velocity errors at both step sizes. In **Round-trip error growth**, it also exports the signed rate in km/day and matched reference angle in degrees. The rate at the turnaround is empty because there is no preceding return interval. The `setup_query` restores the diagnostic, turnaround, and selected return frame.
 
 **Download turnaround CSV** writes the final position and velocity errors and the force evaluations per pass for both step sizes at each of the eight turnarounds. Each row's `setup_query` opens that turnaround at its return end.
 
@@ -514,6 +516,10 @@ Reverse both numerical runs and compare the return states with their matching fo
 
 Choose any saved forward frame as the turnaround while keeping the solver and integration step size fixed. Verify the matching forward states, evaluation counts, and the exported setup at the shortened duration.
 
-### v1.51 · Return error by turnaround (current)
+### v1.51 · Return error by turnaround
 
 Compare eight turnaround times in a single chart. Open individual returns from the table and verify the summary CSV against their final states, errors, and force evaluation counts.
+
+### v1.52 · Round-trip error growth (current)
+
+Measure the signed change in position mismatch over each saved return interval. Jump to the fastest growth for either step size and verify the rates and reference angles against the paired-state CSV.

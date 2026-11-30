@@ -459,3 +459,46 @@ let () =
         | _ -> failwith "invalid turnaround sweep row" in
       check (2 * index + 1) 120 sample.coarse_end;
       check (2 * index + 2) 240 sample.fine_end) samples) [ Leapfrog; Rk4 ]
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; solver = Rk4; round_trip = true
+    ; return_view = Error_growth; turnaround = Some 240; frame = Some 52 } in
+  let query = "?accuracy=orbit-v1&eccentricity=0.6&steps=120&orbits=4&solver=rk4&diagnostic=round-trip-growth&turnaround=240&frame=52" in
+  require (Accuracy.query setup = query && Accuracy.from_query query = Some setup)
+    "the saved growth view should preserve its solver, turnaround and return playhead";
+  let study = Accuracy.sweep ~solver:setup.solver ~horizon:setup.horizon setup.shape in
+  let forward = Accuracy.comparison study setup.resolution in
+  let turnaround = Accuracy.turnaround_frame setup in
+  let returned = Accuracy.retrace ~turnaround study setup.resolution in
+  let check (run : Accuracy.return_run) =
+    require (Accuracy.return_growth run 0 = None) "the turnaround has no preceding interval";
+    let peak = Option.get (Accuracy.return_growth run run.growth_peak_frame) in
+    let minimum = ref 0. in
+    for frame = 1 to turnaround do
+      let growth = Option.get (Accuracy.return_growth run frame) in
+      let change = run.samples.(frame).position_error -. run.samples.(frame - 1).position_error in
+      require (growth = Materials.kilometers change /. Accuracy.elapsed_days 1
+               && (growth < peak || growth = peak && frame >= run.growth_peak_frame))
+        "growth should be the signed change over the preceding interval with the first maximum selected";
+      minimum := min !minimum growth
+    done;
+    require (peak > 0. && run.growth_peak_magnitude = max peak (-. !minimum))
+      "the peak magnitude should cover the full signed range";
+    !minimum in
+  let coarse_min = check returned.coarse_return and fine_min = check returned.fine_return in
+  require (min coarse_min fine_min < 0.) "the eccentric return should include a contracting gap";
+  require (Accuracy.reference_angle forward 0 = 0.
+           && abs_float (Accuracy.reference_angle forward 60 -. 180.) < 1e-10
+           && Accuracy.reference_angle forward 120 = 0.)
+    "the reference angle should be measured from periapsis and wrap on each orbit";
+  let csv = Accuracy_csv.render_retrace setup forward returned in
+  let lines = String.split_on_char '\n' csv |> Array.of_list in
+  let initial = String.split_on_char ',' (String.trim lines.(1)) in
+  let frame = returned.coarse_return.growth_peak_frame in
+  let peak_row = String.split_on_char ',' (String.trim lines.(2 * frame + 1)) in
+  require (String.ends_with ~suffix:"position_error_growth_km_per_day,forward_reference_angle_deg,setup_query\r" lines.(0)
+           && List.nth initial 14 = ""
+           && float_of_string (List.nth peak_row 14) = Option.get (Accuracy.return_growth returned.coarse_return frame)
+           && float_of_string (List.nth peak_row 15) = Accuracy.reference_angle forward (turnaround - frame)
+           && Scanf.sscanf (List.nth peak_row 16) "%S" Fun.id = query)
+    "growth CSV rows should include exact rates and matched reference angles with reproducible settings"

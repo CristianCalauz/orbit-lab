@@ -19,6 +19,13 @@ let retrace_distance_label au =
   else if meters < 1e9 then Printf.sprintf "%.4gk km" (meters /. 1e6)
   else Printf.sprintf "%.4gM km" (meters /. 1e9)
 
+let growth_label = function
+  | None -> "—"
+  | Some rate ->
+    let sign = if rate > 0. then "+" else if rate < 0. then "−" else "" in
+    let magnitude = abs_float rate in
+    sign ^ (if magnitude >= 1e4 && magnitude < 1e6 then Printf.sprintf "%.0f" magnitude else Printf.sprintf "%.4g" magnitude)
+
 let percent_label value = Printf.sprintf "%.3g%%" value
 
 let objective_label = function
@@ -76,12 +83,14 @@ let start (setup : Accuracy.setup) =
   let force_choice = ref None in
   let turnaround_id = "accuracy-turnaround" in
   let snapshot () = { !selection with frame = Some !frame } in
+  let growth_view () = (!selection).round_trip && (!selection).return_view = Accuracy.Error_growth in
   let update_error_labels () =
     let metric = (!selection).metric in
     let returning = (!selection).round_trip in
     let conservation = conservation_name metric in
     let title, description, current, peak =
-      if returning then "Retrace error", "Meters from matching forward frame", "Current position mismatch", "Peak position mismatch"
+      if growth_view () then "Retrace error growth", "Signed change in mismatch (km/day)", "Current growth (km/day)", "Fastest growth (km/day)"
+      else if returning then "Retrace error", "Meters from matching forward frame", "Current position mismatch", "Peak position mismatch"
       else match metric with
       | Accuracy.Distance ->
         "Position error", "Distance from reference in km", "Current position error", "Peak position error"
@@ -112,7 +121,7 @@ let start (setup : Accuracy.setup) =
       ~some:(fun name -> "Run-end " ^ String.lowercase_ascii name ^ " drift") conservation);
     set "accuracy-results-heading" (if returning then "Round-trip measurements" else Option.fold ~none:"Measured error"
       ~some:(fun name -> name ^ " measurements") conservation);
-    set "accuracy-peak" (if Option.is_some conservation then "Peak drift" else "Peak error");
+    set "accuracy-peak" (if growth_view () then "Fastest growth" else if Option.is_some conservation then "Peak drift" else "Peak error");
     set "accuracy-orbit-heading" (if returning then "Return paths" else "Orbital paths");
     attribute (get "accuracy-orbit") "aria-label" (if returning then
       "Returning paths and the Kepler orbit. The markers follow elapsed return time."
@@ -124,6 +133,7 @@ let start (setup : Accuracy.setup) =
     set "accuracy-work-heading" (if returning then "Force evaluations per pass" else "Force evaluations");
     set "accuracy-export" (if returning then "Download return CSV" else "Download replay CSV");
     hide "accuracy-return-velocity-row" (not returning);
+    hide "accuracy-growth-angle-row" (not (growth_view ()));
     attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
   in
   let show_turnaround frame =
@@ -271,22 +281,33 @@ let start (setup : Accuracy.setup) =
       set ("accuracy-energy-" ^ suffix) summary;
       peak
     in
-    let render_return suffix (run : Accuracy.return_run) =
-      let current = run.samples.(!frame) and final = run.samples.(last_frame ()) in
-      let peak = run.samples.(run.return_peak_frame).position_error in
-      set ("accuracy-current-" ^ suffix) (retrace_distance_label current.position_error);
-      set ("accuracy-peak-" ^ suffix) (retrace_distance_label peak);
+    let count = Accuracy.steps (!selection).resolution in
+    let render_return suffix steps (run : Accuracy.return_run) =
+      let final = run.samples.(last_frame ()) in
       set ("accuracy-energy-" ^ suffix) (retrace_distance_label final.position_error);
       set ("accuracy-return-velocity-" ^ suffix) (Printf.sprintf "%.3g m/s" (Accuracy.meters_per_second final.velocity_error));
-      Some peak in
+      if growth_view () then (
+        let peak = Accuracy.return_growth run run.growth_peak_frame in
+        let angle = Accuracy.reference_angle !result (turnaround_frame () - run.growth_peak_frame) in
+        let angle_id = "accuracy-growth-angle-" ^ suffix in
+        set angle_id (Printf.sprintf "%.1f°" angle);
+        attribute (get angle_id) "aria-label"
+          (Printf.sprintf "Jump to fastest growth at %.1f degrees for %d steps per orbit" angle steps);
+        set ("accuracy-current-" ^ suffix) (growth_label (Accuracy.return_growth run !frame));
+        set ("accuracy-peak-" ^ suffix) (growth_label peak);
+        peak)
+      else (
+        let peak = run.samples.(run.return_peak_frame).position_error in
+        set ("accuracy-current-" ^ suffix) (retrace_distance_label run.samples.(!frame).position_error);
+        set ("accuracy-peak-" ^ suffix) (retrace_distance_label peak);
+        Some peak) in
     let peaks = match retrace with
-      | Some returned -> render_return "coarse" returned.coarse_return, render_return "fine" returned.fine_return
+      | Some returned -> render_return "coarse" count returned.coarse_return, render_return "fine" (2 * count) returned.fine_return
       | None -> render_run "coarse" (!result).coarse, render_run "fine" (!result).fine in
     let peak_ratio = match peaks with
       | Some coarse, Some fine when fine > 0. -> Printf.sprintf "%.2f×" (coarse /. fine)
       | _ -> "—" in
     set "accuracy-reduction" peak_ratio;
-    let count = Accuracy.steps (!selection).resolution in
     set "accuracy-coarse-label" (Printf.sprintf "%d steps" count);
     set "accuracy-fine-label" (Printf.sprintf "%d steps" (2 * count));
     let evaluations steps =
@@ -306,7 +327,7 @@ let start (setup : Accuracy.setup) =
       (if Option.is_some retrace then "Play return" else "Play from start") else "Play");
     render_share ();
     Accuracy_plot.orbit !result ~retrace ~frame:!frame;
-    Accuracy_plot.error_chart !result ~metric ~retrace ~frame:!frame
+    Accuracy_plot.error_chart !result ~metric ~return_view:(!selection).return_view ~retrace ~frame:!frame
   in
   let seek index =
     playing := false;
@@ -392,7 +413,7 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-steps" (string_of_int (Accuracy.steps setup.resolution));
   set_select "accuracy-horizon" (string_of_int (Accuracy.orbits setup.horizon));
   set_select "accuracy-solver" (Accuracy.solver_key setup.solver);
-  set_select "accuracy-metric" (if setup.round_trip then "round-trip" else Accuracy.metric_key setup.metric);
+  set_select "accuracy-metric" (if setup.round_trip then Accuracy.return_view_key setup.return_view else Accuracy.metric_key setup.metric);
   set_select "accuracy-axis" (Accuracy.axis_key setup.axis);
   set_select "accuracy-objective" (Accuracy.objective_key setup.objective);
   update_timeline ();
@@ -419,9 +440,11 @@ let start (setup : Accuracy.setup) =
     [ "accuracy-shape"; "accuracy-steps"; "accuracy-horizon"; "accuracy-solver" ];
   on (get "accuracy-metric") Dom_html.Event.change (fun _ ->
     let key = get_select "accuracy-metric" in
-    let round_trip = key = "round-trip" in
+    let return_view = Accuracy.return_view_of_key key in
+    let round_trip = Option.is_some return_view in
     let same_direction = round_trip = (!selection).round_trip in
-    selection := { !selection with metric = Accuracy.metric_of_key key; round_trip };
+    selection := { !selection with metric = Accuracy.metric_of_key key; round_trip
+      ; return_view = Option.value return_view ~default:Accuracy.Position_mismatch };
     update_timeline ();
     seek (if same_direction then !frame else turnaround_frame () - !frame);
     render_turnaround_sweep ());
@@ -442,9 +465,19 @@ let start (setup : Accuracy.setup) =
     Option.iter seek (int_of_string_opt (Js.to_string (input "accuracy-playhead")##.value)));
   click "accuracy-start" (fun () -> seek 0);
   click "accuracy-peak" (fun () ->
-    let peak = if (!selection).round_trip then (return_pass ()).coarse_return.return_peak_frame
+    let peak = if (!selection).round_trip then (
+        let run = (return_pass ()).coarse_return in
+        if growth_view () then run.growth_peak_frame else run.return_peak_frame)
       else Accuracy.error_peak_frame (!selection).metric (!result).coarse in
     seek peak);
+  let jump_to_growth choose =
+    if growth_view () then (
+      let run : Accuracy.return_run = choose (return_pass ()) in
+      seek run.growth_peak_frame;
+      (get "accuracy-playhead")##focus)
+  in
+  click "accuracy-growth-angle-coarse" (fun () -> jump_to_growth (fun returned -> returned.coarse_return));
+  click "accuracy-growth-angle-fine" (fun () -> jump_to_growth (fun returned -> returned.fine_return));
   click "accuracy-end" (fun () -> seek (last_frame ()));
   click "accuracy-play" (fun () ->
     if !frame = last_frame () then frame := 0;
@@ -462,9 +495,10 @@ let start (setup : Accuracy.setup) =
     let suffix = match setup.solver with Accuracy.Leapfrog -> "" | Accuracy.Rk4 -> "-rk4" in
     let cut = if setup.round_trip && turnaround_frame () < forward_last () then
         Printf.sprintf "-turn%d" (turnaround_frame ()) else "" in
-    let filename = Printf.sprintf "orbit-lab-%s-e%s-%d-orbits-%d-%d%s%s.csv"
+    let growth = if growth_view () then "-growth" else "" in
+    let filename = Printf.sprintf "orbit-lab-%s-e%s-%d-orbits-%d-%d%s%s%s.csv"
       (if setup.round_trip then "return" else "accuracy")
-      (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) steps (2 * steps) suffix cut in
+      (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) steps (2 * steps) suffix cut growth in
     let contents = if setup.round_trip then Accuracy_csv.render_retrace setup !result (return_pass ())
       else Accuracy_csv.render setup !result in
     download_csv ~link_id:"accuracy-download" ~filename contents);

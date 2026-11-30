@@ -1127,6 +1127,7 @@
                   <option value="energy">Energy drift</option>
                   <option value="angular-momentum">Angular momentum drift</option>
                   <option value="round-trip">Round-trip error</option>
+                  <option value="round-trip-growth">Round-trip error growth</option>
                 </optgroup>
               </select>
             </label>
@@ -1191,6 +1192,11 @@
               <tbody>
                 <tr><th id="accuracy-current-heading" scope="row">Current position error</th><td id="accuracy-current-coarse"></td><td id="accuracy-current-fine"></td></tr>
                 <tr><th id="accuracy-peak-heading" scope="row">Peak position error</th><td id="accuracy-peak-coarse"></td><td id="accuracy-peak-fine"></td></tr>
+                <tr id="accuracy-growth-angle-row" hidden>
+                  <th scope="row">Reference angle at fastest growth</th>
+                  <td><button id="accuracy-growth-angle-coarse" type="button" class="button small"></button></td>
+                  <td><button id="accuracy-growth-angle-fine" type="button" class="button small"></button></td>
+                </tr>
                 <tr><th id="accuracy-energy-heading" scope="row">Peak energy drift</th><td id="accuracy-energy-coarse"></td><td id="accuracy-energy-fine"></td></tr>
                 <tr id="accuracy-return-velocity-row" hidden><th scope="row">Final velocity error</th><td id="accuracy-return-velocity-coarse"></td><td id="accuracy-return-velocity-fine"></td></tr>
                 <tr><th id="accuracy-work-heading" scope="row">Force evaluations</th><td id="accuracy-work-coarse"></td><td id="accuracy-work-fine"></td></tr>
@@ -1302,6 +1308,7 @@
           <p>Energy drift is the signed change from the initial energy, divided by its magnitude. Peak drift uses the largest absolute change across the saved frames. Use Run end to inspect the final state.</p>
           <p>Angular momentum drift measures the change in the cross product of the star-relative position and velocity, as a percentage of its initial magnitude.</p>
           <p>The round trip reverses both velocities at the chosen turnaround and integrates back over the same elapsed time. Position and velocity errors compare matching forward states after restoring the return velocity direction. The sweep and budgets describe the full forward run.</p>
+          <p>Round-trip error growth measures the change in position mismatch over each saved interval in km/day. Each rate belongs to the end of its interval. Negative rates mean the gap shrank. The reference angle is measured from periapsis at the matching forward frame.</p>
         </section>
       </main>
       <footer class="footer">Newtonian gravity · Sandbox markers are enlarged · Built in OCaml</footer>

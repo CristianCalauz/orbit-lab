@@ -8,9 +8,10 @@ type convergence_axis = Steps_per_orbit | Force_evaluations
 type objective = Position_error | Energy_drift
 type error_metric =
   | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
+type return_view = Position_mismatch | Error_growth
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; axis : convergence_axis; objective : objective; round_trip : bool; turnaround : int option
+  ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
@@ -29,7 +30,7 @@ let time frame = period *. float_of_int frame /. float_of_int intervals_per_orbi
 let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
-  ; axis = Steps_per_orbit; objective = Position_error; round_trip = false; turnaround = None
+  ; axis = Steps_per_orbit; objective = Position_error; round_trip = false; return_view = Position_mismatch; turnaround = None
   ; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
@@ -48,6 +49,10 @@ let metric_of_key = function
   | "radial" -> Radial | "transverse" -> Transverse
   | "semimajor-axis" -> Semimajor_axis | "eccentricity" -> Eccentricity
   | "energy" -> Energy_change | "angular-momentum" -> Angular_momentum_change | _ -> Distance
+
+let return_view_key = function Position_mismatch -> "round-trip" | Error_growth -> "round-trip-growth"
+let return_view_of_key = function
+  | "round-trip" -> Some Position_mismatch | "round-trip-growth" -> Some Error_growth | _ -> None
 
 let solver_key = function Leapfrog -> "leapfrog" | Rk4 -> "rk4"
 let solver_of_key = function "rk4" -> Rk4 | _ -> Leapfrog
@@ -99,7 +104,7 @@ let query setup =
   let base = match setup.solver with Leapfrog -> base | Rk4 -> base ^ "&solver=rk4" in
   let base = match setup.axis with Steps_per_orbit -> base | Force_evaluations -> base ^ "&axis=force" in
   let base = match setup.objective with Position_error -> base | Energy_drift -> base ^ "&objective=energy" in
-  let base = if setup.round_trip then base ^ "&diagnostic=round-trip" else match setup.metric with
+  let base = if setup.round_trip then base ^ "&diagnostic=" ^ return_view_key setup.return_view else match setup.metric with
     | Distance -> base
     | (Radial | Transverse) as metric -> base ^ "&component=" ^ metric_key metric
     | (Semimajor_axis | Eccentricity) as metric -> base ^ "&element=" ^ metric_key metric
@@ -129,13 +134,13 @@ let from_query search =
       | Some index when index >= first && index <= last && string_of_int index = value -> Some index
       | _ -> None) in
     let diagnostic = List.assoc_opt "diagnostic" fields in
-    let round_trip = diagnostic = Some "round-trip" in
+    let return_view = Option.bind diagnostic return_view_of_key in
+    let round_trip = Option.is_some return_view in
     let last = intervals horizon in
     let turnaround = if round_trip then read_frame "turnaround" 1 (last - 1) else None in
     let frame = read_frame "frame" 0 (Option.value turnaround ~default:last) in
     let metric =
-      match diagnostic, List.assoc_opt "element" fields, List.assoc_opt "component" fields with
-      | Some "round-trip", _, _ -> Distance
+      if round_trip then Distance else match diagnostic, List.assoc_opt "element" fields, List.assoc_opt "component" fields with
       | Some "energy", _, _ -> Energy_change
       | Some "angular-momentum", _, _ -> Angular_momentum_change
       | _, Some "semimajor-axis", _ -> Semimajor_axis
@@ -151,6 +156,7 @@ let from_query search =
          ; objective = Option.fold ~none:default.objective ~some:objective_of_key (List.assoc_opt "objective" fields)
          ; metric
          ; round_trip
+         ; return_view = Option.value return_view ~default:default.return_view
          ; turnaround
          ; budget_km = read "budgetKm" budget_of_key
          ; force_budget = read "budgetForce" force_budget_of_key
@@ -170,9 +176,21 @@ type convergence_sample = { steps : int; peak_error : float; objective_peak : fl
 type sweep = { reference_orbit : vector array; runs : run array; solver : solver; horizon : horizon; shape : shape }
 
 type return_sample = { returned_position : vector; restored_velocity : vector; position_error : float; velocity_error : float }
-type return_run = { samples : return_sample array; return_peak_frame : int }
+type return_run =
+  { samples : return_sample array; return_peak_frame : int; growth_peak_frame : int; growth_peak_magnitude : float }
 type retrace = { coarse_return : return_run; fine_return : return_run }
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }
+
+let reference_angle result frame =
+  let point = result.reference.(frame) in
+  let angle = atan2 point.y point.x *. (180. /. Float.pi) in
+  if angle < 0. then angle +. 360. else angle
+
+let growth_per_day samples frame =
+  Materials.kilometers (samples.(frame).position_error -. samples.(frame - 1).position_error) /. elapsed_days 1
+
+let return_growth run frame =
+  if frame = 0 then None else Some (growth_per_day run.samples frame)
 
 let error_value metric reading =
   match metric with
@@ -360,9 +378,16 @@ let retrace ?turnaround sweep resolution =
     let samples = Array.mapi (fun frame sample ->
       return_sample forward.readings.(turnaround - frame) sample.bodies) frames in
     let peak = ref 0 in
-    Array.iteri (fun frame sample ->
-      if sample.position_error > samples.(!peak).position_error then peak := frame) samples;
-    { samples; return_peak_frame = !peak } in
+    let growth_peak_frame = ref 1 and growth_peak = ref neg_infinity and growth_peak_magnitude = ref 0. in
+    for frame = 1 to turnaround do
+      if samples.(frame).position_error > samples.(!peak).position_error then peak := frame;
+      let growth = growth_per_day samples frame in
+      if growth > !growth_peak then (
+        growth_peak := growth;
+        growth_peak_frame := frame);
+      growth_peak_magnitude := max !growth_peak_magnitude (abs_float growth)
+    done;
+    { samples; return_peak_frame = !peak; growth_peak_frame = !growth_peak_frame; growth_peak_magnitude = !growth_peak_magnitude } in
   let count = steps resolution in
   { coarse_return = run count forward.coarse; fine_return = run (2 * count) forward.fine }
 

@@ -31,20 +31,26 @@ let render_retrace (setup : Accuracy.setup) (forward : Accuracy.result) (retrace
   let output = Buffer.create 65536 in
   let query = Accuracy.query setup and steps = Accuracy.steps setup.resolution in
   let last = Array.length retrace.coarse_return.samples - 1 in
+  let growth = setup.return_view = Accuracy.Error_growth in
+  let diagnostics = if growth then [ "position_error_growth_km_per_day"; "forward_reference_angle_deg" ] else [] in
   let header = String.concat ","
-    [ "return_frame"; "return_elapsed_days"; "forward_frame"; "steps_per_orbit"
-    ; "forward_x_au"; "forward_y_au"; "forward_vx_au_per_year"; "forward_vy_au_per_year"
-    ; "returned_x_au"; "returned_y_au"; "restored_vx_au_per_year"; "restored_vy_au_per_year"
-    ; "position_error_km"; "velocity_error_m_per_s"; "setup_query" ] in
+    ([ "return_frame"; "return_elapsed_days"; "forward_frame"; "steps_per_orbit"
+     ; "forward_x_au"; "forward_y_au"; "forward_vx_au_per_year"; "forward_vy_au_per_year"
+     ; "returned_x_au"; "returned_y_au"; "restored_vx_au_per_year"; "restored_vy_au_per_year"
+     ; "position_error_km"; "velocity_error_m_per_s" ] @ diagnostics @ [ "setup_query" ]) in
   Buffer.add_string output header;
   Buffer.add_string output "\r\n";
   let write frame elapsed steps (run : Accuracy.run) (returned : Accuracy.return_run) =
     let forward_frame = last - frame in
     let matched = run.readings.(forward_frame) and sample = returned.samples.(frame) in
-    Printf.bprintf output "%d,%.17g,%d,%d,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,\"%s\"\r\n"
+    Printf.bprintf output "%d,%.17g,%d,%d,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,"
       frame elapsed forward_frame steps matched.position.x matched.position.y matched.velocity.x matched.velocity.y
       sample.returned_position.x sample.returned_position.y sample.restored_velocity.x sample.restored_velocity.y
-      (Materials.kilometers sample.position_error) (Accuracy.meters_per_second sample.velocity_error) query in
+      (Materials.kilometers sample.position_error) (Accuracy.meters_per_second sample.velocity_error);
+    if growth then (
+      Option.iter (Printf.bprintf output "%.17g") (Accuracy.return_growth returned frame);
+      Printf.bprintf output ",%.17g," (Accuracy.reference_angle forward forward_frame));
+    Printf.bprintf output "\"%s\"\r\n" query in
   for frame = 0 to last do
     let elapsed = Accuracy.elapsed_days frame in
     write frame elapsed steps forward.coarse retrace.coarse_return;

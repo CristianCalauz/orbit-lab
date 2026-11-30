@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Round-trip error growth
+
+In `v1.52.0`, the growth view divides the change in position mismatch by the time between adjacent saved frames. Each signed reading belongs to the end of its interval. Both peak buttons use the matching forward sample to locate the reference orbit at that instant. The return CSV in this view adds the signed rate and the reference angle from periapsis.
+
+In the RK4 example at eccentricity 0.6, the return starts after two reference orbits. At 120 steps per orbit, the gap is shrinking at 774.5 km/day after 368.3 days of return time. It grows fastest at 718.3 days, at about 12,508 km/day. At 240 steps per orbit, the peak drops to 392.8 km/day. Both peaks occur at a matched reference angle of 53.5° in this example. The native tests verify the signed differences and export, and Edge reconstructs the rates and reference angles independently from the CSV. It also verifies that the two angle buttons reach different frames when the peaks differ. A follow-up could overlay rates at the same reference angles on successive orbits.
+
 ## 2026-11-30 Return error by turnaround
 
 In `v1.51.0`, the round-trip view compares eight evenly spaced turnaround times from one eighth of the chosen horizon to its endpoint. The sweep computes one forward trajectory per step size and reuses its saved states for the eight returns. Moving the turnaround marker reuses the completed sweep. Its table links each sample to the end of its return. The summary CSV records both final errors, the force evaluations per pass, and a replay query for each row.

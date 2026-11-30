@@ -4,7 +4,8 @@
 val render : Accuracy.setup -> Accuracy.result -> string
 
 (** Export paired forward and return states from the same replay at each
-    return frame. Restored velocities are expressed in the forward direction. *)
+    return frame. Restored velocities are expressed in the forward direction.
+    The growth view adds the signed rate and matched Kepler reference angle. *)
 val render_retrace : Accuracy.setup -> Accuracy.result -> Accuracy.retrace -> string
 
 (** Export final round-trip errors at each sampled turnaround and step size.

@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=round-trip&amp;turnaround=240&amp;budgetKm=1000000&amp;budgetForce=1921&amp;frame=240">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="564" loading="lazy"
-              alt="Eight measured turnarounds show the RK4 return error rising from 17.69 kilometers at half an orbit to 1,553 kilometers at four orbits.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=round-trip-growth&amp;turnaround=240&amp;frame=236">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="908" loading="lazy"
+              alt="An eccentric orbit and a signed error growth chart mark the peak at a reference angle of 53.5 degrees.">
             <div>
-              <h3>Compare eight orbital turnarounds</h3>
-              <p>See how far RK4 ends from its starting point after reversing at eight times. Choose a measured turnaround to open its replay.</p>
+              <h3>Find where a return orbit diverges fastest</h3>
+              <p>See where the gap grows and shrinks during an eccentric return. Jump to the fastest growth for either integration step size.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>
