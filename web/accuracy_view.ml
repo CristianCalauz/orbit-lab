@@ -14,6 +14,10 @@ let signed_label value magnitude =
   if value = 0. || magnitude = "0 m" || magnitude = "0" then magnitude
   else (if value < 0. then "−" else "+") ^ magnitude
 
+let kepler_peak_label component km =
+  let magnitude = distance_in_km_label (abs_float km) in
+  if component = Accuracy.Total then magnitude else signed_label km magnitude
+
 let retrace_distance_label au =
   let meters = 1000. *. Materials.kilometers au in
   if meters = 0. then "0 m"
@@ -76,6 +80,8 @@ let start (setup : Accuracy.setup) =
   let result = ref (Accuracy.comparison (fst (study_pair ())) setup.resolution) in
   let retrace_cache = ref None in
   let phase_cache = ref None in
+  let eccentricity_cache = ref None in
+  let eccentricity_rows = ref None in
   let turnaround_cache = ref None in
   let forward_last () = Accuracy.intervals (!selection).horizon in
   let turnaround_frame () = Accuracy.turnaround_frame !selection in
@@ -97,6 +103,7 @@ let start (setup : Accuracy.setup) =
   let turnaround_id = "accuracy-turnaround" in
   let phase_step_id = "accuracy-phase-step" in
   let component_id = "accuracy-kepler-component" in
+  let eccentricity_component_id = "accuracy-eccentricity-component" in
   let snapshot () = { !selection with frame = Some !frame } in
   let growth_view () = (!selection).round_trip && (!selection).return_view = Accuracy.Error_growth in
   let kepler_phase () = not (!selection).round_trip && (!selection).metric = Accuracy.Kepler_phase in
@@ -162,6 +169,7 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-return-velocity-row" (not returning);
     hide "accuracy-growth-angle-row" (not (growth_view ()));
     hide "accuracy-phase" (not (phase_visible ()));
+    hide "accuracy-eccentricity-sweep" (not (kepler_phase ()));
     attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
   in
   let show_turnaround frame =
@@ -509,9 +517,7 @@ let start (setup : Accuracy.setup) =
               let content = Dom_html.createDiv document in
               let value = Dom_html.createSpan document in
               attribute content "class" "accuracy-phase-peak";
-              let label = if forward then
-                  let magnitude = distance_in_km_label (abs_float sample.value) in
-                  if signed then signed_label sample.value magnitude else magnitude
+              let label = if forward then kepler_peak_label component sample.value
                 else growth_label (Some sample.value) in
               text value label;
               add content value;
@@ -571,6 +577,69 @@ let start (setup : Accuracy.setup) =
         turnaround_cache := Some (samples, buttons));
       render_turnaround_selection ())
   in
+  let eccentricity_samples horizon =
+    match !eccentricity_cache with
+    | Some (cached, samples) when cached = horizon -> samples
+    | _ ->
+      let samples = Accuracy.kepler_eccentricity_sweep ~horizon in
+      eccentricity_cache := Some (horizon, samples);
+      samples
+  in
+  let rec render_eccentricity_panel () =
+    if kepler_phase () then (
+      let setup = !selection in
+      let component = setup.kepler_component and horizon = setup.horizon in
+      let samples = eccentricity_samples horizon in
+      let key = horizon, component in
+      let rows = match !eccentricity_rows with
+        | Some (cached, rows) when key = cached -> rows
+        | _ ->
+          let title = match component with Accuracy.Total -> "Peak position error"
+            | Accuracy.Radial_component -> "Peak radial error" | Accuracy.Transverse_component -> "Peak transverse error" in
+          set "accuracy-eccentricity-heading" (title ^ " by eccentricity");
+          let work solver = Accuracy.force_evaluations solver horizon (Accuracy.steps (Accuracy.matched_resolution solver)) in
+          set "accuracy-eccentricity-work" (Printf.sprintf "%d reference %s · %d Leapfrog and %d RK4 force evaluations"
+            (Accuracy.orbits horizon) (if horizon = Accuracy.One_orbit then "orbit" else "orbits")
+            (work Accuracy.Leapfrog) (work Accuracy.Rk4));
+          let table = get "accuracy-eccentricity-rows" in
+          text table "";
+          let rows = Array.map (fun (sample : Accuracy.kepler_eccentricity_sample) ->
+            let row = Dom_html.createTr document in
+            let heading = Dom_html.createTh document in
+            let eccentricity = Accuracy.shape_key sample.shape in
+            attribute heading "scope" "row";
+            text heading eccentricity;
+            add row heading;
+            List.iter (fun (solver, peaks) ->
+              let peak = Accuracy.component_peak component peaks in
+              let resolution = Accuracy.matched_resolution solver in
+              let button = Dom_html.createButton document and cell = Dom_html.createTd document in
+              attribute button "class" "button small";
+              attribute button "type" "button";
+              let name = if solver = Accuracy.Leapfrog then "Leapfrog" else "RK4" in
+              let label = kepler_peak_label component peak.value in
+              attribute button "aria-label" (Printf.sprintf "Open %s at eccentricity %s and peak %s" name eccentricity label);
+              text button label;
+              on button Dom_html.Event.click (fun _ ->
+                set_select "accuracy-shape" eccentricity;
+                set_select "accuracy-steps" (string_of_int (Accuracy.steps resolution));
+                set_select "accuracy-solver" (Accuracy.solver_key solver);
+                select_study sample.shape resolution horizon solver;
+                seek peak.frame;
+                render_phase_panel ();
+                render_eccentricity_panel ();
+                (get "accuracy-playhead")##focus);
+              add cell button;
+              add row cell) [ Accuracy.Leapfrog, sample.leapfrog_peaks; Accuracy.Rk4, sample.rk4_peaks ];
+            add table row;
+            row) samples in
+          eccentricity_rows := Some (key, rows);
+          rows in
+      Array.iteri (fun index row ->
+        if samples.(index).shape = setup.shape then attribute row "data-current" ""
+        else row##removeAttribute (string "data-current")) rows;
+      Accuracy_plot.eccentricity_chart samples ~component ~active:setup.shape)
+  in
   let recalculate () =
     match Accuracy.shape_of_key (get_select "accuracy-shape"),
           Accuracy.resolution_of_key (get_select "accuracy-steps"),
@@ -580,6 +649,7 @@ let start (setup : Accuracy.setup) =
       select_study shape resolution horizon solver;
       seek !frame;
       render_phase_panel ();
+      render_eccentricity_panel ();
       render_turnaround_sweep ()
     | _ -> ()
   in
@@ -596,6 +666,7 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-objective" (Accuracy.objective_key setup.objective);
   set_select phase_step_id (Accuracy.phase_view_key setup.phase_view);
   set_select component_id (Accuracy.position_component_key setup.kepler_component);
+  set_select eccentricity_component_id (Accuracy.position_component_key setup.kepler_component);
   update_phase_step_labels ();
   update_timeline ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
@@ -629,17 +700,23 @@ let start (setup : Accuracy.setup) =
     update_timeline ();
     seek (if same_direction then !frame else turnaround_frame () - !frame);
     render_phase_panel ();
+    render_eccentricity_panel ();
     render_turnaround_sweep ());
   on (get phase_step_id) Dom_html.Event.change (fun _ ->
     selection := { !selection with phase_view = Accuracy.phase_view_of_key (get_select phase_step_id) };
     render_phase_panel ();
     render_share ());
-  on (get component_id) Dom_html.Event.change (fun _ ->
-    let kepler_component = Accuracy.position_component_of_key (get_select component_id) in
+  let change_component id =
+    let key = get_select id in
+    let kepler_component = Accuracy.position_component_of_key key in
     selection := { !selection with kepler_component };
+    set_select component_id key;
+    set_select eccentricity_component_id key;
     update_error_labels ();
     render ();
-    render_phase_panel ());
+    render_phase_panel ();
+    render_eccentricity_panel () in
+  List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> change_component id)) [ component_id; eccentricity_component_id ];
   let read_turnaround () = int_of_string_opt (Js.to_string (input turnaround_id)##.value) in
   on (input turnaround_id) Dom_html.Event.input (fun _ -> Option.iter show_turnaround (read_turnaround ()));
   on (input turnaround_id) Dom_html.Event.change (fun _ ->
@@ -707,6 +784,13 @@ let start (setup : Accuracy.setup) =
         else Printf.sprintf "orbit-lab-phase-e%s-%d-orbits-turn%d.csv" shape orbits (turnaround_frame ()) in
       download_csv ~link_id:"accuracy-phase-download" ~filename (Accuracy_csv.render_matched_phase ~forward setup matched)
     | _ -> ());
+  click "accuracy-eccentricity-export" (fun () ->
+    if kepler_phase () then (
+      let setup = !selection in
+      let filename = Printf.sprintf "orbit-lab-eccentricity-%d-orbits-%s.csv"
+        (Accuracy.orbits setup.horizon) (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-eccentricity-download" ~filename
+        (Accuracy_csv.render_eccentricity_sweep setup (eccentricity_samples setup.horizon))));
   click "accuracy-turnaround-export" (fun () ->
     Option.iter (fun (samples, _) ->
       let setup = !selection in
@@ -715,7 +799,7 @@ let start (setup : Accuracy.setup) =
         (Accuracy.steps setup.resolution) (Accuracy.solver_key setup.solver) in
       download_csv ~link_id:"accuracy-turnaround-download" ~filename (Accuracy_csv.render_turnaround_sweep setup samples))
       !turnaround_cache);
-  on Dom_html.window Dom_html.Event.resize (fun _ -> render (); render_sweep (); render_turnaround_selection ());
+  on Dom_html.window Dom_html.Event.resize (fun _ -> render (); render_sweep (); render_turnaround_selection (); render_eccentricity_panel ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       let last = last_frame () and stride = Accuracy.intervals_per_orbit in
@@ -726,4 +810,5 @@ let start (setup : Accuracy.setup) =
   render ();
   render_sweep ();
   render_phase_panel ();
+  render_eccentricity_panel ();
   render_turnaround_sweep ()

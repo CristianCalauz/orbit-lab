@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;frame=471#accuracy-phase">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="838" loading="lazy"
-              alt="Signed radial error charts compare leapfrog’s outward peaks with RK4’s inward peaks on the same scale.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;frame=471#accuracy-eccentricity-sweep">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="418" loading="lazy"
+              alt="Signed radial peaks for leapfrog and RK4 at four eccentricities show both methods peaking inward at 0.8.">
             <div>
-              <h3>See which way each solver drifts</h3>
-              <p>Compare radial and transverse errors over four eccentric orbits at nearly equal force counts. Open either solver at the largest error by magnitude.</p>
+              <h3>See how eccentricity changes solver error</h3>
+              <p>Compare four orbit shapes at nearly equal force counts. Switch position components or open any measured peak in the replay.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

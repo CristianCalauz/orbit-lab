@@ -222,6 +222,58 @@ let turnaround_chart samples ~turnaround =
     series coarse_color (fun sample -> sample.coarse_end);
     series fine_color (fun sample -> sample.fine_end))
 
+let eccentricity_chart samples ~component ~active =
+  Plot.draw_on "accuracy-eccentricity-chart" (fun ctx width height ->
+    let signed = component <> Accuracy.Total in
+    let knee = 1000. in
+    let scale value =
+      let units = abs_float value /. knee in
+      Float.copy_sign (if units <= 1. then units else 1. +. log10 units) value in
+    let unscale layer = if layer <= 1. then knee *. layer else knee *. (10. ** (layer -. 1.)) in
+    let scaled peaks = scale (Accuracy.component_peak component peaks).value in
+    let peak = Array.fold_left (fun peak (sample : Accuracy.kepler_eccentricity_sample) ->
+      max peak (max (abs_float (scaled sample.leapfrog_peaks)) (abs_float (scaled sample.rk4_peaks)))) 0. samples in
+    let ceiling = if peak = 0. then 1. else 1.08 *. peak in
+    let floor = if signed then -.ceiling else 0. in
+    let left = 68. and right = width -. 18. and top = 16. and bottom = height -. 33. in
+    let last = Array.length samples - 1 in
+    let max_eccentricity = Accuracy.eccentricity samples.(last).shape in
+    let x shape = left +. (right -. left) *. Accuracy.eccentricity shape /. max_eccentricity in
+    let y value = bottom -. (bottom -. top) *. (value -. floor) /. (ceiling -. floor) in
+    let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+    ctx##.lineWidth := n 1.;
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.textAlign := Js.string "right";
+    let layers = int_of_float (Float.floor ceiling) in
+    let spacing = max 1 ((layers + 2) / 3) in
+    let levels = if layers = 0 then [ ceiling *. 0.5; ceiling ]
+      else List.init (layers / spacing) (fun index -> float_of_int ((index + 1) * spacing)) in
+    let ticks = if signed then List.rev_map Float.neg levels @ (0. :: levels) else 0. :: levels in
+    List.iter (fun layer ->
+      let py = y layer in
+      ctx##.strokeStyle := Js.string (if layer = 0. then "#65798e" else "#2b3a49");
+      Plot.line ctx left py right py;
+      let sign = if layer < 0. then "−" else if signed && layer > 0. then "+" else "" in
+      label (sign ^ distance_tick (unscale (abs_float layer))) (left -. 8.) (py +. 4.)) ticks;
+    ctx##.textAlign := Js.string "center";
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    Array.iter (fun (sample : Accuracy.kepler_eccentricity_sample) ->
+      let px = x sample.shape in
+      Plot.line ctx px top px bottom;
+      label (Accuracy.shape_key sample.shape) px (height -. 10.)) samples;
+    ctx##.strokeStyle := Js.string reference_color;
+    Plot.set_dash ctx [| 3.; 3. |];
+    Plot.line ctx (x active) top (x active) bottom;
+    Plot.set_dash ctx [||];
+    let series color peaks =
+      let point (sample : Accuracy.kepler_eccentricity_sample) = x sample.shape, y (scaled (peaks sample)) in
+      path ctx ~last color [||] (fun index -> Some (point samples.(index)));
+      Array.iter (fun (sample : Accuracy.kepler_eccentricity_sample) ->
+        marker ctx color (if sample.shape = active then 5.5 else 3.5) (point sample)) samples in
+    series sweep_color (fun sample -> sample.leapfrog_peaks);
+    series rk4_color (fun sample -> sample.rk4_peaks))
+
 let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in

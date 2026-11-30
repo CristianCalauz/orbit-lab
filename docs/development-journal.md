@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Sweep eccentricity at matched work
+
+In `v1.57.0`, the matched Kepler view compares peak total distance, radial error, and transverse error across all four supported eccentricities. It computes one trajectory per solver and eccentricity, then reuses the three peaks when the selected component changes. The chart uses a linear scale near zero and a logarithmic scale beyond 1,000 km in magnitude to show small and large signed errors together. Every table peak and CSV query opens its measured eccentricity, solver, and frame.
+
+For four reference orbits, leapfrog uses 1,921 force evaluations and RK4 uses 1,920 at every eccentricity. Leapfrog’s largest radial error is 4.814 million km outward at eccentricity 0.6 and 171.363 million km inward at 0.8. RK4’s corresponding peaks are 938,353 km and 290.139 million km inward. Native tests matched each component’s peak to its forward replay. Edge checked all eight radial links, the synchronized selectors, and byte-for-byte offline CSV reproduction. A follow-up could find the least work that stays within a signed error tolerance at each eccentricity.
+
 ## 2026-11-30 Match radial and transverse error by phase
 
 In `v1.56.0`, the matched Kepler comparison reuses the forward replay’s two signed position projections. Both solvers share a symmetric vertical scale for the selected component. The table selects the largest absolute error in each orbit and retains its sign. The replay chart, peak links, and CSV use the same selected component.

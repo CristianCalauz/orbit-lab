@@ -21,6 +21,7 @@ val shape_key : shape -> string
 val shape_of_key : string -> shape option
 val steps : resolution -> int
 val resolution_of_key : string -> resolution option
+val matched_resolution : solver -> resolution
 val orbits : horizon -> int
 val horizon_of_key : string -> horizon option
 val solver_key : solver -> string
@@ -139,6 +140,16 @@ val matched_phase_work : turnaround:int -> sweep * sweep -> phase_work_run * pha
     periapsis closes one curve at 360 degrees and starts the next at zero.
     Component peaks use their largest absolute magnitude and keep the sign. *)
 val matched_kepler_phase : ?component:position_component -> sweep * sweep -> phase_work_run * phase_work_run
+
+type kepler_peak_set = { distance : phase_sample; radial : phase_sample; transverse : phase_sample }
+type kepler_eccentricity_sample = { shape : shape; leapfrog_peaks : kepler_peak_set; rk4_peaks : kepler_peak_set }
+
+val component_peak : position_component -> kepler_peak_set -> phase_sample
+
+(** Measure all three position peaks for the matched pair across the four
+    supported eccentricities. Values are signed kilometers, and the closing
+    periapsis of each complete orbit is reported as 360 degrees. *)
+val kepler_eccentricity_sweep : horizon:horizon -> kepler_eccentricity_sample array
 val meters_per_second : float -> float
 
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }

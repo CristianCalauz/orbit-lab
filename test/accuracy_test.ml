@@ -657,3 +657,47 @@ let () =
           "the CSV should keep the original sign and open the same component and frame"
       | _ -> failwith "invalid matched component CSV row") rk4.cycles)
     [ Radial_component, "radial", Radial; Transverse_component, "transverse", Transverse ]
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; metric = Kepler_phase; kepler_component = Radial_component } in
+  let sweep = Accuracy.kepler_eccentricity_sweep ~horizon:setup.horizon in
+  require (Array.map (fun (sample : Accuracy.kepler_eccentricity_sample) -> sample.shape) sweep
+           = [| Circle; Mild_ellipse; Eccentric; High_eccentricity |])
+    "the matched comparison should cover all four eccentricities in order";
+  let components = [ Accuracy.Total; Radial_component; Transverse_component ] in
+  Array.iter (fun (sample : Accuracy.kepler_eccentricity_sample) ->
+    let check solver peaks =
+      let resolution = Accuracy.matched_resolution solver in
+      let forward = Accuracy.compare { setup with shape = sample.shape; solver; resolution } in
+      List.iter (fun component ->
+        let metric = Accuracy.component_metric component in
+        let peak = Accuracy.component_peak component peaks in
+        let frame = Accuracy.error_peak_frame metric forward.coarse in
+        let angle = if frame > 0 && frame mod 120 = 0 then 360. else Accuracy.reference_angle forward frame in
+        let value = Materials.kilometers (Option.get (Accuracy.error_value metric forward.coarse.readings.(frame))) in
+        require (peak.frame = frame && peak.angle = angle && peak.value = value)
+          "each signed eccentricity peak should match the standalone replay exactly") components in
+    check Leapfrog sample.leapfrog_peaks;
+    check Rk4 sample.rk4_peaks) sweep;
+  let csv = Accuracy_csv.render_eccentricity_sweep setup sweep in
+  let lines = String.split_on_char '\n' csv |> Array.of_list in
+  require (Array.length lines = 10
+           && String.starts_with ~prefix:"eccentricity,solver,steps_per_orbit,force_evaluations," lines.(0)
+           && String.ends_with ~suffix:"radial_error_km,setup_query\r" lines.(0))
+    "the cross-eccentricity export should record both solvers and the selected component";
+  Array.iteri (fun index (sample : Accuracy.kepler_eccentricity_sample) ->
+    let check offset solver peaks =
+      let resolution = Accuracy.matched_resolution solver in
+      let point = Accuracy.component_peak setup.kepler_component peaks in
+      match String.split_on_char ',' (String.trim lines.(2 * index + offset)) with
+      | [ shape; method_; steps; work; frame; angle; value; query ] ->
+        require (shape = Accuracy.shape_key sample.shape && method_ = Accuracy.solver_key solver
+                 && int_of_string steps = Accuracy.steps resolution
+                 && int_of_string work = Accuracy.force_evaluations solver setup.horizon (Accuracy.steps resolution)
+                 && int_of_string frame = point.frame && float_of_string angle = point.angle && float_of_string value = point.value
+                 && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id)
+                    = Some { setup with shape = sample.shape; solver; resolution; frame = Some point.frame })
+          "each exported peak should preserve its shape, solver, component, and work"
+      | _ -> failwith "invalid eccentricity sweep row" in
+    check 1 Leapfrog sample.leapfrog_peaks;
+    check 2 Rk4 sample.rk4_peaks) sweep

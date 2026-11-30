@@ -15,3 +15,6 @@ val render_turnaround_sweep : Accuracy.setup -> Accuracy.turnaround_sample array
 (** Export both solvers' peak rates per matched orbit, or their one-way Kepler
     position errors with [forward]. *)
 val render_matched_phase : ?forward:bool -> Accuracy.setup -> (Accuracy.phase_work_run * Accuracy.phase_work_run) -> string
+
+(** Export the selected component's peak for both solvers at each eccentricity. *)
+val render_eccentricity_sweep : Accuracy.setup -> Accuracy.kepler_eccentricity_sample array -> string

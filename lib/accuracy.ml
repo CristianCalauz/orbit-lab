@@ -94,6 +94,7 @@ let step_counts = [| 120; 240; 480; 960 |]
 let resolution_index = function Steps_120 -> 0 | Steps_240 -> 1 | Steps_480 -> 2
 let steps resolution = step_counts.(resolution_index resolution)
 let resolution_of_key = function "120" -> Some Steps_120 | "240" -> Some Steps_240 | "480" -> Some Steps_480 | _ -> None
+let matched_resolution = function Leapfrog -> Steps_480 | Rk4 -> Steps_120
 
 let valid_budget value = Float.is_finite value && value > 0.
 
@@ -214,10 +215,11 @@ type return_run =
 type retrace = { coarse_return : return_run; fine_return : return_run }
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }
 
-let reference_angle result frame =
-  let point = result.reference.(frame) in
+let angle_from_periapsis point =
   let angle = atan2 point.y point.x *. (180. /. Float.pi) in
   if angle < 0. then angle +. 360. else angle
+
+let reference_angle result frame = angle_from_periapsis result.reference.(frame)
 
 let growth_per_day samples frame =
   Materials.kilometers (samples.(frame).position_error -. samples.(frame - 1).position_error) /. elapsed_days 1
@@ -468,7 +470,7 @@ let phase_work_pair (leapfrog, rk4) measure =
     let last, cycles, magnitude = measure sweep count forward in
     { solver = sweep.solver; resolution; evaluations = force_evaluations_through_frame sweep.solver last count
     ; cycles; magnitude } in
-  summarize leapfrog Steps_480, summarize rk4 Steps_120
+  summarize leapfrog (matched_resolution Leapfrog), summarize rk4 (matched_resolution Rk4)
 
 let matched_phase_work ~turnaround studies =
   phase_work_pair studies (fun sweep count forward ->
@@ -482,6 +484,27 @@ let matched_kepler_phase ?(component = Total) studies =
     let run = forward.coarse in
     let peak = abs_float (position_error run.readings.(error_peak_frame metric run)) in
     Array.length forward.reference - 1, kepler_phase_cycles ~position_error forward run, Materials.kilometers peak)
+
+type kepler_peak_set = { distance : phase_sample; radial : phase_sample; transverse : phase_sample }
+type kepler_eccentricity_sample = { shape : shape; leapfrog_peaks : kepler_peak_set; rk4_peaks : kepler_peak_set }
+
+let component_peak component peaks =
+  match component with Total -> peaks.distance | Radial_component -> peaks.radial | Transverse_component -> peaks.transverse
+
+let kepler_eccentricity_sweep ~horizon =
+  Array.map (fun shape ->
+    let reference, run = prepare shape horizon in
+    let peaks solver =
+      let result = run solver (steps (matched_resolution solver)) in
+      let peak metric =
+        let frame = error_peak_frame metric result in
+        let angle = if frame > 0 && frame mod intervals_per_orbit = 0 then 360.
+          else angle_from_periapsis reference.(frame) in
+        let value = Option.get (error_value metric result.readings.(frame)) |> Materials.kilometers in
+        { frame; angle; value } in
+      { distance = peak Distance; radial = peak Radial; transverse = peak Transverse } in
+    { shape; leapfrog_peaks = peaks Leapfrog; rk4_peaks = peaks Rk4 })
+    [| Circle; Mild_ellipse; Eccentric; High_eccentricity |]
 
 let turnaround_sweep sweep resolution =
   let forward = comparison sweep resolution in

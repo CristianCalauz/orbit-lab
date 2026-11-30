@@ -75,25 +75,28 @@ let render_turnaround_sweep (setup : Accuracy.setup) samples =
     write frame elapsed query (2 * steps) sample.fine_end) samples;
   Buffer.contents output
 
+let position_error_column = function
+  | Accuracy.Total -> "position_error_km"
+  | Accuracy.Radial_component -> "radial_error_km"
+  | Accuracy.Transverse_component -> "transverse_error_km"
+
+let kepler_peak_query (setup : Accuracy.setup) ~shape ~solver ~resolution ~frame =
+  Accuracy.query { setup with shape; solver; resolution; frame = Some frame; metric = Accuracy.Kepler_phase; round_trip = false }
+
 let render_matched_phase ?(forward = false) (setup : Accuracy.setup) ((leapfrog, rk4) : Accuracy.phase_work_run * Accuracy.phase_work_run) =
   let output = Buffer.create 4096 in
   Buffer.add_string output "forward_orbit,solver,steps_per_orbit,force_evaluations_per_pass,";
   let sample_columns =
-    if forward then
-      let label = match setup.kepler_component with
-        | Accuracy.Total -> "position_error_km"
-        | Accuracy.Radial_component -> "radial_error_km"
-        | Accuracy.Transverse_component -> "transverse_error_km" in
-      "forward_frame,reference_angle_deg," ^ label
+    if forward then "forward_frame,reference_angle_deg," ^ position_error_column setup.kepler_component
     else "return_frame,reference_angle_deg,position_error_growth_km_per_day" in
   Buffer.add_string output (sample_columns ^ ",setup_query\r\n");
   let write orbit (run : Accuracy.phase_work_run) =
     let cycle = run.cycles.(orbit) in
     let peak = cycle.points.(cycle.peak_index) in
-    let selected = { setup with solver = run.solver; resolution = run.resolution; frame = Some peak.frame } in
-    let query = Accuracy.query (if forward then
-        { selected with metric = Accuracy.Kepler_phase; round_trip = false }
-      else { selected with round_trip = true; return_view = Accuracy.Error_growth; phase_view = Accuracy.Matched_work }) in
+    let query =
+      if forward then kepler_peak_query setup ~shape:setup.shape ~solver:run.solver ~resolution:run.resolution ~frame:peak.frame
+      else Accuracy.query { setup with solver = run.solver; resolution = run.resolution; frame = Some peak.frame
+        ; round_trip = true; return_view = Accuracy.Error_growth; phase_view = Accuracy.Matched_work } in
     Printf.bprintf output "%d,%s,%d,%d,%d,%.17g,%.17g,\"%s\"\r\n"
       (orbit + 1) (Accuracy.solver_key run.solver) (Accuracy.steps run.resolution) run.evaluations
       peak.frame peak.angle peak.value query in
@@ -101,4 +104,21 @@ let render_matched_phase ?(forward = false) (setup : Accuracy.setup) ((leapfrog,
     write orbit leapfrog;
     write orbit rk4
   done;
+  Buffer.contents output
+
+let render_eccentricity_sweep (setup : Accuracy.setup) samples =
+  let output = Buffer.create 4096 in
+  Printf.bprintf output "eccentricity,solver,steps_per_orbit,force_evaluations,forward_frame,reference_angle_deg,%s,setup_query\r\n"
+    (position_error_column setup.kepler_component);
+  let write shape solver peaks =
+    let resolution = Accuracy.matched_resolution solver in
+    let steps = Accuracy.steps resolution in
+    let work = Accuracy.force_evaluations solver setup.horizon steps in
+    let peak = Accuracy.component_peak setup.kepler_component peaks in
+    let query = kepler_peak_query setup ~shape ~solver ~resolution ~frame:peak.frame in
+    Printf.bprintf output "%s,%s,%d,%d,%d,%.17g,%.17g,\"%s\"\r\n"
+      (Accuracy.shape_key shape) (Accuracy.solver_key solver) steps work peak.frame peak.angle peak.value query in
+  Array.iter (fun (sample : Accuracy.kepler_eccentricity_sample) ->
+    write sample.shape Accuracy.Leapfrog sample.leapfrog_peaks;
+    write sample.shape Accuracy.Rk4 sample.rk4_peaks) samples;
   Buffer.contents output
