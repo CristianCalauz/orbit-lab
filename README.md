@@ -4,6 +4,8 @@ Orbit Lab is a browser sandbox for planar Newtonian gravity. Place a planet, cha
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
+The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
+
 ## Build
 
 The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static site, and all calculations run on the device.
@@ -25,13 +27,48 @@ On Windows, `.\build.cmd` runs the same checks and stages the browser bundle. It
 
 [`lib/physics.ml`](lib/physics.ml) contains the integrator. [`lib/scenario.ml`](lib/scenario.ml) validates initial conditions, and [`lib/session.ml`](lib/session.ml) defines the model and typed actions. [`web/browser.ml`](web/browser.ml) and [`web/plot.ml`](web/plot.ml) connect that model to the browser. The native OCaml checks cover the two-body orbit, momentum and energy conservation, time reversal, invalid input, and replay.
 
-## Portfolio plan
+## Development roadmap
 
-| Milestone | Deliverable | How to show it |
-| --- | --- | --- |
-| First playable version | Place bodies, run mutual gravity, scrub the timeline, and inspect the current state. | Start with the binary preset so visitors can immediately see that both bodies move. |
-| Compare experiments | Duplicate a setup and change one mass or starting velocity. Display both trajectories and chart the resulting separation over time. | Compare the original close encounter with a run where one planet is half as massive. |
-| Explain the physics | Mark closest approaches and plot energy and angular momentum. Add a timestep comparison to show numerical error. | Offer guided examples that link notable moments on the chart to the corresponding frame. |
-| Finish the portfolio version | Move the UI to Bonsai on a supported Linux build environment, add shareable initial conditions, and publish a short write-up with the demo. | Let a visitor open a preconfigured experiment and rerun it without setting up OCaml. |
+### v0.1 · Gravity sandbox (current)
 
-The native Windows build uses js_of_ocaml's browser bindings. The OCaml state machine is independent of the browser, so a Bonsai frontend can use the same actions and physics on a supported toolchain. Keep collision outcomes and free placement as extensions once the comparison workflow is in place.
+Create planets with a mass, radius, and starting orbit. Run planar mutual gravity, return to the initial conditions, and inspect any frame with the timeline. Keep the two-body orbit, close encounter, and deterministic replay as regression cases for the later releases.
+
+### v0.2 · Planet composition
+
+Keep manual mass and radius as a creation option. Add a composition option where the user chooses a mass and enters percentages **by mass** for a short list of elements, such as iron, nickel, silicon, and carbon. Give each material a documented reference density and physical state. Show the total while editing and require it to reach 100% before placing the planet.
+
+Estimate the volume by adding each component's mass divided by its reference density. Derive the mean density and spherical radius from that total volume. The motion stays in a plane, and the planet's density calculation uses a three-dimensional sphere. With manual mass and radius, show the mean density calculated from those two inputs. Label the composition result as an estimate based on additive volumes and constant material densities. A future materials catalog can add minerals and layered interiors.
+
+**Done when** a pure element reproduces its catalog density, invalid mixes are rejected, and two bodies of equal mass get different radii when their recipes have different densities. Use an iron-rich and a silicon-rich planet as the demo.
+
+### v0.3 · Moons, asteroids, and larger systems
+
+Use the same underlying body model for stars, planets, moons, and asteroids. The selected primary defines the initial orbit. During the run, every massive body responds to the gravity of the other massive bodies. Add a tracer option for asteroid belts. Tracers respond to massive bodies and contribute zero gravity, which keeps a large belt tractable. [REBOUND test particles](https://rebound.hanno-rein.de/ipython_examples/Testparticles/)
+
+Add a planet–moon preset and let the camera follow the selected planet. The current minimum orbit radius is 0.2 AU and the gravity softening length is 0.003 AU, so adding a realistic close moon needs changes to the input ranges and gravity settings. Choose a step size and softening length appropriate to the smallest supported orbit and compare the result with a run at a finer resolution. Keep the physics step, saved timeline interval, and display refresh independent.
+
+**Done when** the moon preset resolves a stable orbit and its measured period agrees with an isolated two-body reference to a documented tolerance. A second preset should show a small asteroid belt being perturbed by a planet.
+
+### v0.4 · Browser performance
+
+Start collecting timings before raising the body count. Measure solver time, time to first playable frame, display frame times, and replay memory. Begin with direct pairwise gravity for massive bodies and one-way gravity for tracers. Move the solver to a dedicated Web Worker that streams snapshots, so the timeline and controls stay responsive during calculation. Reuse numeric buffers and bound the trail and replay data. Consider a Barnes–Hut quadtree only if profiling shows that massive-body force calculations exceed budget, and compare its error against direct summation. [HTML Standard on Web Workers](https://html.spec.whatwg.org/multipage/workers.html#scope) · [REBOUND gravity solvers](https://rebound.hanno-rein.de/gravity/)
+
+**Proposed benchmark** is 32 massive bodies and 500 tracers on a named desktop and browser, with a 95th-percentile display frame time of at most 20 ms during playback. Record the simulation rate and memory alongside frame time. Keep the two-body accuracy and replay checks in the benchmark so speed improvements have a numerical reference.
+
+### v0.5 · Spin, impacts, and mergers
+
+First add a spin period, direction, and visible surface marker. Use a single spin axis perpendicular to the orbital plane for the first model. Next detect contact between physical radii during a physics step, including fast bodies that cross between saved frames. Record the impact as a timeline event and let the user scrub to the moments before and after it. [REBOUND collision checks](https://rebound.hanno-rein.de/collisions/)
+
+Start with one collision outcome, a perfectly inelastic merger. Preserve total mass, each material's mass, and linear momentum. Use the incoming spin and orbital angular momentum about the impact pair's center of mass to set the remnant's spin under a simple spherical model. Track impact energy loss separately from numerical energy drift. Save stable body IDs and event order so the inspector and timeline can follow the remnant. Bounce, fragmentation, and tidal effects can follow once mergers work.
+
+**Done when** a fast crossing produces an impact event, a head-on merger conserves mass and momentum, an off-center impact transfers angular momentum into spin, and replay shows the same bodies on either side of the event.
+
+### v0.6 · Magnetic fields and richer materials
+
+Element percentages can help describe the ingredients for a core. A field model also needs an electrically conducting liquid, a source of convection, and rotation. Start with an explicitly illustrative dipole where the user supplies the strength. Add a simplified dynamo model only once the planet has inputs for conductive layers and convection. Show the assumptions alongside any result. [NASA planetary dynamo overview](https://science.gsfc.nasa.gov/attic/sunearthday.nasa.gov/2012/transit/dynamo.php)
+
+**Done when** the inspector distinguishes the composition, the interior assumptions, and the illustrative field. An iron-rich recipe by itself should leave the field unspecified.
+
+### Portfolio release
+
+Keep the physics, materials, and event timeline in separate OCaml modules. A Bonsai frontend on a supported Linux build can reuse the engine and typed playback actions. Build one guided comparison that changes a single input, overlays both runs, and links its key timeline events. Package that example as a shareable setup and document the numerical assumptions and benchmark results alongside the demo.
