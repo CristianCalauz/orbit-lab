@@ -1158,9 +1158,30 @@
             </table>
           </section>
         </div>
+        <div id="accuracy-sweep" class="accuracy-grid">
+          <section class="panel space" aria-labelledby="accuracy-convergence-heading">
+            <div class="space-toolbar">
+              <h2 id="accuracy-convergence-heading">Peak error by resolution</h2>
+              <div class="compare-legend">
+                <span><i class="accuracy-measured-line"></i>Measured</span>
+                <span><i class="accuracy-reference-line"></i>Second-order guide</span>
+              </div>
+            </div>
+            <canvas id="accuracy-convergence" role="img" aria-label="Logarithmic chart of peak position error in kilometers for 120 through 960 steps per orbit."></canvas>
+            <p class="field-note accuracy-sweep-axis">Steps per orbit and peak error in km, both on log scales</p>
+          </section>
+          <section class="panel inspector-panel compare-assumptions" aria-labelledby="accuracy-sweep-heading">
+            <h2 id="accuracy-sweep-heading">Resolution sweep</h2>
+            <table class="accuracy-table accuracy-sweep-table">
+              <thead><tr><th scope="col">Steps per orbit</th><th scope="col">Peak error</th><th scope="col">Order from previous</th></tr></thead>
+              <tbody id="accuracy-sweep-rows"></tbody>
+            </table>
+            <p>Order 2 means the measured peak error drops by a factor of four when the step is halved. The dashed guide is anchored at the finest measured error.</p>
+          </section>
+        </div>
         <section class="panel inspector-panel compare-assumptions">
           <h2>Experiment setup</h2>
-          <p>Both runs start at periapsis with a 1 AU semimajor axis. The Kepler reference uses point masses. The sandbox solver uses its usual gravitational softening of 0.000001 AU. Peak values are measured across 121 saved frames.</p>
+          <p>All runs start at periapsis with a 1 AU semimajor axis. The Kepler reference uses point masses. The sandbox solver uses its usual gravitational softening of 0.000001 AU. Peak values are measured across 121 saved frames.</p>
         </section>
       </main>
       <footer class="footer">Newtonian gravity · Sandbox markers are enlarged · Built in OCaml</footer>

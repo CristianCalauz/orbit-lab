@@ -22,3 +22,18 @@ type result = { reference : Physics.vector array; coarse : run; fine : run }
     orbit. All positions are star-relative. Position errors use AU and peak
     energy drift is an absolute percentage measured at the saved frames. *)
 val compare : setup -> result
+
+val peak_error : run -> float
+
+type sweep
+type convergence_sample = { steps : int; peak_error : float; observed_order : float option }
+
+(** Evaluate the same orbit at 120, 240, 480 and 960 steps. *)
+val sweep : shape -> sweep
+
+(** Reuse the two trajectories from the sweep that match this resolution. *)
+val comparison : sweep -> resolution -> result
+
+(** Report peak errors in AU. The observed order compares each error with
+    the preceding resolution's error under a factor-of-two step refinement. *)
+val convergence : sweep -> convergence_sample array

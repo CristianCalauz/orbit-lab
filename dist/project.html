@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;frame=120">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="610" loading="lazy"
-              alt="Two orbit paths diverge from the Kepler reference. The 240-step run has about one quarter of the peak position error of the 120-step run.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=240&amp;frame=60">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="366" loading="lazy"
+              alt="At eccentricity 0.8, peak error falls across the four resolutions. The observed order rises from 1.31 to 1.72.">
             <div>
               <h3>Measure the solver’s orbit error</h3>
-              <p>Compare the same orbit at two step sizes. Follow both paths against a Kepler reference and measure how much halving the step reduces error.</p>
+              <p>Compare four resolutions against a Kepler reference. See how much error falls at each step size, then replay a selected pair.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

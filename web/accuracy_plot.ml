@@ -5,18 +5,25 @@ let n = Js.number_of_float
 let coarse_color = "#ffd27f"
 let fine_color = "#79f2c1"
 let reference_color = "#b3c8de"
+let sweep_color = "#82c2ff"
 
-let path ctx color pattern point =
+let path ctx ~last color pattern point =
   ctx##.strokeStyle := Js.string color;
   ctx##.lineWidth := n 2.;
   Plot.set_dash ctx pattern;
-  Plot.stroke_path ctx ~first:0 ~last:Accuracy.intervals (fun frame -> Some (point frame));
+  Plot.stroke_path ctx ~first:0 ~last (fun frame -> Some (point frame));
   Plot.set_dash ctx [||]
 
 let marker ctx color radius (x, y) =
   ctx##.fillStyle := Js.string color;
   Plot.circle ctx x y radius;
   ctx##fill
+
+let kilometer_tick value =
+  if value >= 1e9 then Printf.sprintf "%.3gB" (value /. 1e9)
+  else if value >= 1e6 then Printf.sprintf "%.3gM" (value /. 1e6)
+  else if value >= 1000. then Printf.sprintf "%.3gk" (value /. 1000.)
+  else Printf.sprintf "%.0f" value
 
 let orbit (result : Accuracy.result) ~frame =
   Plot.draw_on "accuracy-orbit" (fun ctx width height ->
@@ -40,9 +47,9 @@ let orbit (result : Accuracy.result) ~frame =
     let coarse index = screen result.coarse.readings.(index).position in
     let fine index = screen result.fine.readings.(index).position in
     let exact index = screen result.reference.(index) in
-    path ctx coarse_color [||] coarse;
-    path ctx fine_color [||] fine;
-    path ctx reference_color [| 3.; 6. |] exact;
+    path ctx ~last:Accuracy.intervals coarse_color [||] coarse;
+    path ctx ~last:Accuracy.intervals fine_color [||] fine;
+    path ctx ~last:Accuracy.intervals reference_color [| 3.; 6. |] exact;
     marker ctx "#fff1b8" 5. (star_x, star_y);
     marker ctx reference_color 6. (exact frame);
     marker ctx coarse_color 4.5 (coarse frame);
@@ -50,17 +57,11 @@ let orbit (result : Accuracy.result) ~frame =
 
 let error_chart (result : Accuracy.result) ~frame =
   Plot.draw_on "accuracy-error" (fun ctx width height ->
-    let peak (run : Accuracy.run) = run.readings.(run.peak_frame).error in
-    let ceiling = 1.05 *. max (peak result.coarse) (peak result.fine) in
+    let ceiling = 1.05 *. max (Accuracy.peak_error result.coarse) (Accuracy.peak_error result.fine) in
     let left = 62. and right = width -. 22. and top = 16. and bottom = height -. 33. in
     let x index = left +. (right -. left) *. float_of_int index /. float_of_int Accuracy.intervals in
     let y error = bottom -. (bottom -. top) *. error /. ceiling in
     let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
-    let km distance =
-      let value = Materials.kilometers distance in
-      if value >= 1e6 then Printf.sprintf "%.2fM" (value /. 1e6)
-      else if value >= 1000. then Printf.sprintf "%.1fk" (value /. 1000.)
-      else Printf.sprintf "%.0f" value in
     ctx##.lineWidth := n 1.;
     ctx##.strokeStyle := Js.string "#2b3a49";
     ctx##.fillStyle := Js.string reference_color;
@@ -69,7 +70,7 @@ let error_chart (result : Accuracy.result) ~frame =
     List.iter (fun error ->
       let py = y error in
       Plot.line ctx left py right py;
-      label (km error) (left -. 8.) (py +. 4.)) [ 0.; ceiling *. 0.5; ceiling ];
+      label (kilometer_tick (Materials.kilometers error)) (left -. 8.) (py +. 4.)) [ 0.; ceiling *. 0.5; ceiling ];
     ctx##.textAlign := Js.string "center";
     List.iter (fun index ->
       let px = x index in
@@ -77,8 +78,8 @@ let error_chart (result : Accuracy.result) ~frame =
       label (Printf.sprintf "%.0f d" (365.25 *. Accuracy.time index)) px (height -. 10.))
       [ 0; Accuracy.intervals / 2; Accuracy.intervals ];
     let series (run : Accuracy.run) index = x index, y run.readings.(index).error in
-    path ctx coarse_color [||] (series result.coarse);
-    path ctx fine_color [||] (series result.fine);
+    path ctx ~last:Accuracy.intervals coarse_color [||] (series result.coarse);
+    path ctx ~last:Accuracy.intervals fine_color [||] (series result.fine);
     ctx##.lineWidth := n 1.;
     ctx##.strokeStyle := Js.string reference_color;
     Plot.set_dash ctx [| 3.; 3. |];
@@ -86,3 +87,42 @@ let error_chart (result : Accuracy.result) ~frame =
     Plot.set_dash ctx [||];
     marker ctx coarse_color 4. (series result.coarse frame);
     marker ctx fine_color 3.5 (series result.fine frame))
+
+let convergence samples ~selected_steps =
+  Plot.draw_on "accuracy-convergence" (fun ctx width height ->
+    let last = Array.length samples - 1 in
+    let measured = Array.map (fun (sample : Accuracy.convergence_sample) ->
+      log10 (Materials.kilometers sample.peak_error)) samples in
+    (* The quadratic guide passes through the finest measured point. *)
+    let guide index = measured.(last) +. (float_of_int (last - index) *. log10 4.) in
+    let low = floor (Array.fold_left min (guide last) measured) in
+    let high = ceil (Array.fold_left max (guide 0) measured) in
+    let left = 62. and right = width -. 22. and top = 16. and bottom = height -. 33. in
+    let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
+    let y log_error = bottom -. (bottom -. top) *. (log_error -. low) /. (high -. low) in
+    let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.textAlign := Js.string "right";
+    for tick = int_of_float low to int_of_float high do
+      let power = float_of_int tick in
+      let py = y power in
+      Plot.line ctx left py right py;
+      label (kilometer_tick (10. ** power)) (left -. 8.) (py +. 4.)
+    done;
+    ctx##.textAlign := Js.string "center";
+    Array.iteri (fun index (sample : Accuracy.convergence_sample) ->
+      let px = x index in
+      Plot.line ctx px top px bottom;
+      label (string_of_int sample.steps) px (height -. 10.)) samples;
+    let point index = x index, y measured.(index) in
+    path ctx ~last sweep_color [||] point;
+    path ctx ~last reference_color [| 5.; 5. |] (fun index -> x index, y (guide index));
+    Array.iteri (fun index (sample : Accuracy.convergence_sample) ->
+      let color, radius =
+        if sample.steps = selected_steps then coarse_color, 5.5
+        else if sample.steps = 2 * selected_steps then fine_color, 5.5
+        else sweep_color, 4. in
+      marker ctx color radius (point index)) samples)

@@ -18,7 +18,9 @@ let shape_of_key = function
   | "0" -> Some Circle | "0.3" -> Some Mild_ellipse
   | "0.6" -> Some Eccentric | "0.8" -> Some High_eccentricity | _ -> None
 
-let steps = function Steps_120 -> 120 | Steps_240 -> 240 | Steps_480 -> 480
+let step_counts = [| 120; 240; 480; 960 |]
+let resolution_index = function Steps_120 -> 0 | Steps_240 -> 1 | Steps_480 -> 2
+let steps resolution = step_counts.(resolution_index resolution)
 let resolution_of_key = function "120" -> Some Steps_120 | "240" -> Some Steps_240 | "480" -> Some Steps_480 | _ -> None
 
 let query setup =
@@ -44,6 +46,10 @@ let from_query search =
 type reading = { position : vector; error : float }
 type run = { readings : reading array; peak_frame : int; peak_energy_drift : float }
 type result = { reference : vector array; coarse : run; fine : run }
+type convergence_sample = { steps : int; peak_error : float; observed_order : float option }
+type sweep = { reference_orbit : vector array; runs : run array }
+
+let peak_error run = run.readings.(run.peak_frame).error
 
 let reference_position e frame =
   if frame = 0 || frame = intervals then { x = 1. -. e; y = 0. }
@@ -70,8 +76,8 @@ let initial_bodies e =
                ; spin = 0.; phase = 0. } in
   recenter [| star; planet |]
 
-let compare setup =
-  let e = eccentricity setup.shape in
+let prepare shape =
+  let e = eccentricity shape in
   let reference = Array.init (intervals + 1) (reference_position e) in
   let initial = initial_bodies e in
   let initial_energy = energy initial in
@@ -89,5 +95,28 @@ let compare setup =
       { position; error }) frames in
     { readings; peak_frame = !peak_frame; peak_energy_drift = !peak_energy_drift }
   in
+  reference, run
+
+let compare setup =
+  let reference, run = prepare setup.shape in
   let count = steps setup.resolution in
   { reference; coarse = run count; fine = run (2 * count) }
+
+let sweep shape =
+  let reference_orbit, run = prepare shape in
+  { reference_orbit; runs = Array.map run step_counts }
+
+let comparison sweep resolution =
+  let index = resolution_index resolution in
+  { reference = sweep.reference_orbit; coarse = sweep.runs.(index); fine = sweep.runs.(index + 1) }
+
+let convergence sweep =
+  Array.mapi (fun index run ->
+    let error = peak_error run in
+    let observed_order =
+      if index = 0 then None
+      else
+        let previous = peak_error sweep.runs.(index - 1) in
+        if previous > 0. && error > 0. then Some (log (previous /. error) /. log 2.)
+        else None in
+    { steps = step_counts.(index); peak_error = error; observed_order }) sweep.runs

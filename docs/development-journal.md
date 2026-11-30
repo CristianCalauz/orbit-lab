@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Resolution sweep and observed order
+
+In `v1.37.0`, Accuracy lab reports the peak sampled position error at 120, 240, 480, and 960 steps per orbit. All runs share the same two-body start and the same 121 reference times. The replay selects two of the four saved trajectories. The new chart and table mark which pair the replay shows.
+
+The observed order between adjacent step counts is `log₂(previous error / current error)`. The chart’s dashed second-order guide passes through the finest measured point. At eccentricity 0.6, the observed orders are 1.99, 2.01, and 2.00. At eccentricity 0.8, they rise from 1.31 to 1.39 to 1.72, and the peak error falls from 515.95 million km to 24.00 million km over the full sweep. [NASA on observed convergence order](https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html?force_isolation=true)
+
+Native tests checked that every sweep pair reproduces the direct pair calculation and that each observed order reproduces its measured error ratio. Edge checked the pair highlights, recomputation on eccentricity changes, mobile layout, and reproduction from a shared local setup.
+
 ## 2026-11-30 Orbit accuracy lab
 
 In `v1.36.0`, **Accuracy lab** runs the production leapfrog solver at a selected step size and at half that step size. Both simulations start from the same two-body state at periapsis. The reference solves Kepler’s equation at the same 121 times across one orbit, and the charts use star-relative coordinates. The numerical runs retain the sandbox’s small gravitational softening. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on leapfrog](https://rebound.hanno-rein.de/integrators/leapfrog/)

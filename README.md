@@ -102,6 +102,8 @@ Open **Accuracy lab** to compare the sandbox solver at a selected step size and 
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation, solved by bisection at each of the 121 saved times. Both numerical runs use the production leapfrog integrator with its usual 0.000001 AU softening. The measured position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
 
+The **Resolution sweep** measures peak position error at 120, 240, 480, and 960 steps per orbit. Each row’s observed order is `log₂(previous error / current error)`. At order 2, halving the step cuts the measured error to one quarter. The log-log chart shows a second-order guide through the finest measured point. Changing eccentricity computes the sweep. Picking a step count reuses the saved trajectories. [NASA on estimating convergence order from the log-log slope](https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html?force_isolation=true)
+
 ## Guided comparison
 
 The reference run starts with the Sun, Earth, and an outer planet of 0.001 solar masses at 1.24 AU. The changed run multiplies only that mass. Both runs use the reference starting positions and velocities, so the changed planet’s velocity is held fixed even when its mass changes. The chart subtracts each run’s star position before overlaying Earth’s paths. Separation is the distance between Earth’s two positions at the same simulated time.
@@ -424,6 +426,10 @@ Download one row per completed trial at the displayed nominal level. Verify that
 
 Link to a specific draw in a seeded coverage run. Verify that the link restores the trial, reveals its interval comparison, and opens from a local copy. Check cancellation and out-of-range trial numbers.
 
-### v1.36 · Orbit accuracy lab (current)
+### v1.36 · Orbit accuracy lab
 
 Replay the sandbox solver at two step sizes beside a Kepler reference. Compare position error and energy drift across one revolution. Check the reference at both apsides, numerical convergence when halving the step, and share links that restore the same comparison.
+
+### v1.37 · Resolution sweep and observed order (current)
+
+Measure peak position error at four resolutions and compare the observed order with a second-order guide. Verify that the sweep agrees with all three replay pairs and that shared setups reproduce the same data.

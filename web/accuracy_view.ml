@@ -11,19 +11,48 @@ let distance_label au =
 
 let start (setup : Accuracy.setup) =
   let selection = ref setup in
-  let result = ref (Accuracy.compare setup) in
+  let study = ref (Accuracy.sweep setup.shape) in
+  let result = ref (Accuracy.comparison !study setup.resolution) in
   let frame = ref (Option.value setup.frame ~default:(!result).coarse.peak_frame) in
   let playing = ref false and sharing = ref false in
+  let render_sweep () =
+    let samples = Accuracy.convergence !study in
+    let selected_steps = Accuracy.steps (!selection).resolution in
+    let rows = get "accuracy-sweep-rows" in
+    text rows "";
+    Array.iter (fun (sample : Accuracy.convergence_sample) ->
+      let row = Dom_html.createTr document in
+      let heading = Dom_html.createTh document in
+      let pair =
+        if sample.steps = selected_steps then "selected step"
+        else if sample.steps = 2 * selected_steps then "half step"
+        else "" in
+      attribute heading "scope" "row";
+      if pair <> "" then (
+        attribute row "data-pair" pair;
+        attribute heading "aria-label" (Printf.sprintf "%d steps, %s" sample.steps pair));
+      text heading (string_of_int sample.steps);
+      add row heading;
+      let cell value =
+        let node = Dom_html.createTd document in
+        text node value;
+        add row node
+      in
+      cell (distance_label sample.peak_error);
+      cell (Option.fold ~none:"—" ~some:(Printf.sprintf "%.2f") sample.observed_order);
+      add rows row) samples;
+    Accuracy_plot.convergence samples ~selected_steps
+  in
   let render () =
     let render_run suffix (run : Accuracy.run) =
       set ("accuracy-current-" ^ suffix) (distance_label run.readings.(!frame).error);
-      set ("accuracy-peak-" ^ suffix) (distance_label run.readings.(run.peak_frame).error);
+      set ("accuracy-peak-" ^ suffix) (distance_label (Accuracy.peak_error run));
       set ("accuracy-energy-" ^ suffix) (Printf.sprintf "%.3g%%" run.peak_energy_drift)
     in
     let coarse = (!result).coarse and fine = (!result).fine in
     render_run "coarse" coarse;
     render_run "fine" fine;
-    let reduction = coarse.readings.(coarse.peak_frame).error /. fine.readings.(fine.peak_frame).error in
+    let reduction = Accuracy.peak_error coarse /. Accuracy.peak_error fine in
     set "accuracy-reduction" (Printf.sprintf "%.2f×" reduction);
     let count = Accuracy.steps (!selection).resolution in
     set "accuracy-coarse-label" (Printf.sprintf "%d steps" count);
@@ -52,8 +81,10 @@ let start (setup : Accuracy.setup) =
   let recalculate () =
     match Accuracy.shape_of_key (get_select "accuracy-shape"), Accuracy.resolution_of_key (get_select "accuracy-steps") with
     | Some shape, Some resolution ->
+      if shape <> (!selection).shape then study := Accuracy.sweep shape;
       selection := { Accuracy.shape; resolution; frame = None };
-      result := Accuracy.compare !selection;
+      result := Accuracy.comparison !study resolution;
+      render_sweep ();
       seek !frame
     | _ -> ()
   in
@@ -79,10 +110,11 @@ let start (setup : Accuracy.setup) =
     set "accuracy-share-status" "";
     render ());
   click "accuracy-copy" (Share_link.copy ~input_id:"accuracy-url" ~panel_id:"accuracy-share-box" ~status_id:"accuracy-share-status");
-  on Dom_html.window Dom_html.Event.resize (fun _ -> render ());
+  on Dom_html.window Dom_html.Event.resize (fun _ -> render (); render_sweep ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       incr frame;
       if !frame = Accuracy.intervals then playing := false;
       render ()))) (Js.number_of_float 33.));
-  render ()
+  render ();
+  render_sweep ()
