@@ -341,3 +341,45 @@ let () =
   let rk4_drift = check_momentum replay.coarse in
   require (leapfrog_drift < 1e-10 && rk4_drift > 1e-7 && drift replay.coarse.readings.(480) < 0.)
     "leapfrog should conserve specific angular momentum to round-off and RK4 should show a signed loss for this run"
+
+let () =
+  let setup =
+    { Accuracy.default with shape = Circle; horizon = Four_orbits; round_trip = true
+    ; axis = Force_evaluations; objective = Energy_drift; force_budget = Some 1921L; frame = Some 480 } in
+  let query = "?accuracy=orbit-v1&eccentricity=0&steps=120&orbits=4&axis=force&objective=energy&diagnostic=round-trip&budgetForce=1921&frame=480" in
+  require (Accuracy.query setup = query && Accuracy.from_query query = Some setup
+           && Accuracy.compare setup = Accuracy.compare { setup with round_trip = false })
+    "the return view should share independently from the forward comparison";
+  let last = Accuracy.intervals setup.horizon in
+  let check (forward : Accuracy.run) (run : Accuracy.return_run) =
+    require (Array.length run.samples = last + 1 && run.samples.(0).position_error = 0.
+             && run.samples.(0).velocity_error = 0.
+             && run.samples.(0).returned_position = forward.readings.(last).position)
+      "each return starts at the exact forward endpoint";
+    let peak = run.samples.(run.return_peak_frame).position_error in
+    Array.iteri (fun frame (sample : Accuracy.return_sample) ->
+      let matched = forward.readings.(last - frame) in
+      require (sample.position_error = Physics.distance sample.returned_position matched.position
+               && sample.velocity_error = Physics.distance sample.restored_velocity matched.velocity
+               && Float.is_finite sample.velocity_error && sample.position_error <= peak)
+        "each return sample should compare with its mirrored forward frame") run.samples;
+    run.samples.(last) in
+  let leapfrog = Accuracy.sweep ~horizon:setup.horizon setup.shape in
+  let rk4 = Accuracy.sweep ~solver:Rk4 ~horizon:setup.horizon setup.shape in
+  let first = Accuracy.retrace leapfrog Steps_480 and second = Accuracy.retrace rk4 Steps_120 in
+  let forward_leapfrog = Accuracy.comparison leapfrog Steps_480 and forward_rk4 = Accuracy.comparison rk4 Steps_120 in
+  let lf = check forward_leapfrog.coarse first.coarse_return in
+  ignore (check forward_leapfrog.fine first.fine_return);
+  let coarse = check forward_rk4.coarse second.coarse_return in
+  let fine = check forward_rk4.fine second.fine_return in
+  require (lf.position_error < 1e-10 && lf.velocity_error < 1e-9
+           && coarse.position_error > 1e-7 && coarse.position_error > fine.position_error
+           && coarse.velocity_error > fine.velocity_error)
+    "leapfrog should return near round-off and RK4 should improve with step refinement in this experiment";
+  let csv_setup = { setup with solver = Rk4 } in
+  let csv = Accuracy_csv.render_retrace csv_setup forward_rk4 second in
+  let restored = Option.get (Accuracy.from_query (Accuracy.query csv_setup)) in
+  require (csv = Accuracy_csv.render_retrace restored forward_rk4 (Accuracy.retrace rk4 restored.resolution)
+           && String.starts_with ~prefix:"return_frame,return_elapsed_days,forward_frame,steps_per_orbit," csv
+           && List.length (String.split_on_char '\n' csv) = 2 * (last + 1) + 2)
+    "a return export should reproduce both resolution rows at every elapsed frame"

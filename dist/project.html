@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=angular-momentum&amp;budgetKm=1000000&amp;budgetForce=1921&amp;frame=480">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="829" loading="lazy"
-              alt="Over four circular reference orbits, RK4 loses more angular momentum at 120 steps per orbit than at 240.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=round-trip&amp;budgetKm=1000000&amp;budgetForce=1921&amp;frame=480">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="860" loading="lazy"
+              alt="RK4 return error rises to about 1,553 kilometers at 120 steps per orbit and 48.5 kilometers at 240.">
             <div>
-              <h3>Track angular momentum over time</h3>
-              <p>Compare how two step sizes conserve angular momentum and reproduce the drift from the exported positions and velocities.</p>
+              <h3>Reverse an orbit and measure the return</h3>
+              <p>Replay the return leg at two step sizes and compare its final position and velocity with the starting state.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

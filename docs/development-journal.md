@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Round-trip reversibility
+
+In `v1.49.0`, Accuracy lab stores each forward run's endpoint and reverses both velocities there. The return pass reuses the same solver, step size, and duration. Return frame zero matches the forward endpoint, and the last return frame is compared with the initial state. The timeline plots position mismatch and the table includes the final velocity error after restoring its direction. The return CSV pairs both states, with units and the setup needed to reproduce the replay. [Hut, Makino and McMillan on leapfrog and time symmetry](https://ntrs.nasa.gov/citations/19950050037)
+
+The circular example advances four orbits and then returns for the same duration. At 1,921 force evaluations per pass, leapfrog at 480 steps per orbit finishes 12.7 mm from its starting position. At 1,920 evaluations per pass, RK4 at 120 steps per orbit finishes about 1,553 km away with a velocity error of 0.309 m/s. RK4 at 240 steps per orbit reduces the final position error to 48.5 km. These measurements describe retracing consistency. The Kepler comparison gives the one-way position error. Native and Edge checks verified the mirrored frame mapping, CSV residuals, and all 72 replay settings. A future experiment could vary the turnaround time to measure how return errors grow with the length of the forward run.
+
 ## 2026-11-30 Angular momentum drift replay
 
 In `v1.48.0`, Accuracy lab measures specific angular momentum from the cross product of the star-relative position and velocity. The replay shows the signed change divided by the initial magnitude, expressed as a percentage. It also shows the largest sampled magnitude and the run-end reading. The CSV provides the state needed to reconstruct the diagnostic, and its setup query saves the selected replay view. [JPL Fundamentals of Orbital Mechanics, §7.2.2](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf)

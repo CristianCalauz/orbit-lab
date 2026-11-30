@@ -1123,9 +1123,10 @@
                   <option value="semimajor-axis">Semimajor axis</option>
                   <option value="eccentricity">Eccentricity</option>
                 </optgroup>
-                <optgroup label="Conservation">
+                <optgroup label="Solver diagnostics">
                   <option value="energy">Energy drift</option>
                   <option value="angular-momentum">Angular momentum drift</option>
+                  <option value="round-trip">Round-trip error</option>
                 </optgroup>
               </select>
             </label>
@@ -1184,7 +1185,8 @@
                 <tr><th id="accuracy-current-heading" scope="row">Current position error</th><td id="accuracy-current-coarse"></td><td id="accuracy-current-fine"></td></tr>
                 <tr><th id="accuracy-peak-heading" scope="row">Peak position error</th><td id="accuracy-peak-coarse"></td><td id="accuracy-peak-fine"></td></tr>
                 <tr><th id="accuracy-energy-heading" scope="row">Peak energy drift</th><td id="accuracy-energy-coarse"></td><td id="accuracy-energy-fine"></td></tr>
-                <tr><th scope="row">Force evaluations</th><td id="accuracy-work-coarse"></td><td id="accuracy-work-fine"></td></tr>
+                <tr id="accuracy-return-velocity-row" hidden><th scope="row">Final velocity error</th><td id="accuracy-return-velocity-coarse"></td><td id="accuracy-return-velocity-fine"></td></tr>
+                <tr><th id="accuracy-work-heading" scope="row">Force evaluations</th><td id="accuracy-work-coarse"></td><td id="accuracy-work-fine"></td></tr>
               </tbody>
             </table>
             <div class="accuracy-export">
@@ -1267,6 +1269,7 @@
           <p>Element drift compares the size and shape of the Kepler orbit fitted to the simulated position and velocity at each saved frame with the reference orbit. Semimajor axis is shown for bound ellipses. Eccentricity is unitless.</p>
           <p>Energy drift is the signed change from the initial energy, divided by its magnitude. Peak drift uses the largest absolute change across the saved frames. Use Run end to inspect the final state.</p>
           <p>Angular momentum drift measures the change in the cross product of the star-relative position and velocity, as a percentage of its initial magnitude.</p>
+          <p>The round trip reverses each run's velocities at its forward endpoint and integrates for the same duration. Return time starts at that turnaround. Position and velocity errors compare matching forward states after restoring the return velocity direction. The sweep and budgets describe the forward pass.</p>
         </section>
       </main>
       <footer class="footer">Newtonian gravity · Sandbox markers are enlarged · Built in OCaml</footer>

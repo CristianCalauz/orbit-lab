@@ -10,7 +10,7 @@ type error_metric =
   | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; axis : convergence_axis; objective : objective
+  ; axis : convergence_axis; objective : objective; round_trip : bool
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
@@ -26,7 +26,8 @@ let time frame = period *. float_of_int frame /. float_of_int intervals_per_orbi
 let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
-  ; axis = Steps_per_orbit; objective = Position_error; budget_km = None; force_budget = None; frame = None }
+  ; axis = Steps_per_orbit; objective = Position_error; round_trip = false
+  ; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
 let axis_of_key = function "force" -> Force_evaluations | _ -> Steps_per_orbit
@@ -91,7 +92,7 @@ let query setup =
   let base = match setup.solver with Leapfrog -> base | Rk4 -> base ^ "&solver=rk4" in
   let base = match setup.axis with Steps_per_orbit -> base | Force_evaluations -> base ^ "&axis=force" in
   let base = match setup.objective with Position_error -> base | Energy_drift -> base ^ "&objective=energy" in
-  let base = match setup.metric with
+  let base = if setup.round_trip then base ^ "&diagnostic=round-trip" else match setup.metric with
     | Distance -> base
     | (Radial | Transverse) as metric -> base ^ "&component=" ^ metric_key metric
     | (Semimajor_axis | Eccentricity) as metric -> base ^ "&element=" ^ metric_key metric
@@ -116,8 +117,11 @@ let from_query search =
       match int_of_string_opt value with
       | Some index when index >= 0 && index <= intervals horizon && string_of_int index = value -> Some index
       | _ -> None) in
+    let diagnostic = List.assoc_opt "diagnostic" fields in
+    let round_trip = diagnostic = Some "round-trip" in
     let metric =
-      match List.assoc_opt "diagnostic" fields, List.assoc_opt "element" fields, List.assoc_opt "component" fields with
+      match diagnostic, List.assoc_opt "element" fields, List.assoc_opt "component" fields with
+      | Some "round-trip", _, _ -> Distance
       | Some "energy", _, _ -> Energy_change
       | Some "angular-momentum", _, _ -> Angular_momentum_change
       | _, Some "semimajor-axis", _ -> Semimajor_axis
@@ -132,6 +136,7 @@ let from_query search =
          ; axis = Option.fold ~none:default.axis ~some:axis_of_key (List.assoc_opt "axis" fields)
          ; objective = Option.fold ~none:default.objective ~some:objective_of_key (List.assoc_opt "objective" fields)
          ; metric
+         ; round_trip
          ; budget_km = read "budgetKm" budget_of_key
          ; force_budget = read "budgetForce" force_budget_of_key
          ; frame }
@@ -141,12 +146,17 @@ type reading =
   ; semimajor_error : float option; eccentricity_error : float option
   ; energy_drift_percent : float; angular_momentum_drift_percent : float }
 type run =
-  { readings : reading array; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
+  { readings : reading array; final_bodies : body array
+  ; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
   ; semimajor_peak_frame : int; eccentricity_peak_frame : int
   ; energy_peak_frame : int; angular_momentum_peak_frame : int; peak_energy_drift : float }
 type result = { reference : vector array; coarse : run; fine : run }
 type convergence_sample = { steps : int; peak_error : float; objective_peak : float; observed_order : float option }
 type sweep = { reference_orbit : vector array; runs : run array; solver : solver; horizon : horizon }
+
+type return_sample = { returned_position : vector; restored_velocity : vector; position_error : float; velocity_error : float }
+type return_run = { samples : return_sample array; return_peak_frame : int }
+type retrace = { coarse_return : return_run; fine_return : return_run }
 
 let error_value metric reading =
   match metric with
@@ -247,23 +257,27 @@ let element_errors e ~star planet =
       | _ -> None in
     semimajor_error, Option.map (fun value -> value -. e) orbit.eccentricity
 
+let integrate solver horizon steps initial =
+  let intervals = intervals horizon in
+  let duration = period *. float_of_int (orbits horizon) in
+  let subdivisions = steps / intervals_per_orbit in
+  let max_step = (period /. float_of_int intervals_per_orbit) /. float_of_int subdivisions in
+  match solver with
+  | Leapfrog -> trajectory ~duration ~intervals ~max_step initial
+  | Rk4 -> rk4_trajectory ~intervals ~subdivisions ~dt:max_step initial
+
 let prepare shape horizon =
   let e = eccentricity shape in
   let intervals = intervals horizon in
   let cycle = Array.init intervals_per_orbit (reference_position e) in
   let radials = Array.map (fun point -> scale (1. /. norm point) point) cycle in
   let reference = Array.init (intervals + 1) (fun frame -> cycle.(frame mod intervals_per_orbit)) in
-  let duration = period *. float_of_int (orbits horizon) in
   let initial = initial_bodies e in
   let initial_energy = energy initial in
   let initial_position, initial_velocity = relative_state initial.(0) initial.(1) in
   let initial_momentum = cross initial_position initial_velocity in
   let run solver steps =
-    let subdivisions = steps / intervals_per_orbit in
-    let max_step = (period /. float_of_int intervals_per_orbit) /. float_of_int subdivisions in
-    let frames = match solver with
-      | Leapfrog -> trajectory ~duration ~intervals ~max_step initial
-      | Rk4 -> rk4_trajectory ~intervals ~subdivisions ~dt:max_step initial in
+    let frames = integrate solver horizon steps initial in
     let readings = Array.mapi (fun frame sample ->
       let star = sample.bodies.(0) and planet = sample.bodies.(1) in
       let position, velocity = relative_state star planet in
@@ -277,7 +291,7 @@ let prepare shape horizon =
       { position; velocity; error = norm offset; radial_error; transverse_error
       ; semimajor_error; eccentricity_error; energy_drift_percent; angular_momentum_drift_percent }) frames in
     let energy_peak_frame = peak_index Energy_change readings in
-    { readings; peak_frame = peak_index Distance readings
+    { readings; final_bodies = frames.(intervals).bodies; peak_frame = peak_index Distance readings
     ; radial_peak_frame = peak_index Radial readings; transverse_peak_frame = peak_index Transverse readings
     ; semimajor_peak_frame = peak_index Semimajor_axis readings; eccentricity_peak_frame = peak_index Eccentricity readings
     ; energy_peak_frame; angular_momentum_peak_frame = peak_index Angular_momentum_change readings
@@ -304,6 +318,28 @@ let solver_sweeps ~horizon shape =
 let comparison sweep resolution =
   let index = resolution_index resolution in
   { reference = sweep.reference_orbit; coarse = sweep.runs.(index); fine = sweep.runs.(index + 1) }
+
+let retrace sweep resolution =
+  let forward = comparison sweep resolution in
+  let run steps forward =
+    let last = Array.length forward.readings - 1 in
+    let turnaround = Array.map (fun (body : body) -> { body with velocity = scale (-1.) body.velocity }) forward.final_bodies in
+    let frames = integrate sweep.solver sweep.horizon steps turnaround in
+    let samples = Array.mapi (fun frame sample ->
+      let returned_position, return_velocity = relative_state sample.bodies.(0) sample.bodies.(1) in
+      let restored_velocity = scale (-1.) return_velocity in
+      let matched = forward.readings.(last - frame) in
+      { returned_position; restored_velocity
+      ; position_error = distance returned_position matched.position
+      ; velocity_error = distance restored_velocity matched.velocity }) frames in
+    let peak = ref 0 in
+    Array.iteri (fun frame sample ->
+      if sample.position_error > samples.(!peak).position_error then peak := frame) samples;
+    { samples; return_peak_frame = !peak } in
+  let count = steps resolution in
+  { coarse_return = run count forward.coarse; fine_return = run (2 * count) forward.fine }
+
+let meters_per_second speed = 1000. *. Materials.kilometers speed /. (365.25 *. 86400.)
 
 let convergence ?(objective = Position_error) sweep =
   Array.mapi (fun index run ->

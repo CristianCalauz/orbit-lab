@@ -20,22 +20,30 @@ let marker ctx color radius (x, y) =
   Plot.circle ctx x y radius;
   ctx##fill
 
-let kilometer_tick value =
+let distance_tick value =
   if value >= 1e9 then Printf.sprintf "%.3gB" (value /. 1e9)
   else if value >= 1e6 then Printf.sprintf "%.3gM" (value /. 1e6)
   else if value >= 1000. then Printf.sprintf "%.3gk" (value /. 1000.)
   else Printf.sprintf "%.0f" value
 
-let orbit (result : Accuracy.result) ~frame =
+let orbit (result : Accuracy.result) ~retrace ~frame =
   Plot.draw_on "accuracy-orbit" (fun ctx width height ->
     let last = Array.length result.reference - 1 in
+    let coarse_position, fine_position, reference_frame = match retrace with
+      | None ->
+        (fun index -> result.coarse.readings.(index).position),
+        (fun index -> result.fine.readings.(index).position), frame
+      | Some (retrace : Accuracy.retrace) ->
+        (fun index -> retrace.coarse_return.samples.(index).returned_position),
+        (fun index -> retrace.fine_return.samples.(index).returned_position), last - frame in
     let bound (min_x, max_x, min_y, max_y) (point : Physics.vector) =
       min min_x point.x, max max_x point.x, min min_y point.y, max max_y point.y in
     let limits = Array.fold_left bound (0., 0., 0., 0.) result.reference in
-    let extend limits (run : Accuracy.run) =
-      Array.fold_left (fun bounds (reading : Accuracy.reading) -> bound bounds reading.position)
-        limits run.readings in
-    let min_x, max_x, min_y, max_y = extend (extend limits result.coarse) result.fine in
+    let extend limits position =
+      let bounds = ref limits in
+      for index = 0 to last do bounds := bound !bounds (position index) done;
+      !bounds in
+    let min_x, max_x, min_y, max_y = extend (extend limits coarse_position) fine_position in
     let view : Plot.viewport =
       { width; height; scale = min ((width -. 44.) /. (max_x -. min_x)) ((height -. 44.) /. (max_y -. min_y))
       ; center = { x = (min_x +. max_x) *. 0.5; y = (min_y +. max_y) *. 0.5 }
@@ -46,29 +54,42 @@ let orbit (result : Accuracy.result) ~frame =
     ctx##.lineWidth := n 1.;
     Plot.line ctx 0. star_y width star_y;
     Plot.line ctx star_x 0. star_x height;
-    let coarse index = screen result.coarse.readings.(index).position in
-    let fine index = screen result.fine.readings.(index).position in
+    let coarse index = screen (coarse_position index) in
+    let fine index = screen (fine_position index) in
     let exact index = screen result.reference.(index) in
     path ctx ~last coarse_color [||] (fun index -> Some (coarse index));
     path ctx ~last fine_color [||] (fun index -> Some (fine index));
     path ctx ~last:Accuracy.intervals_per_orbit reference_color [| 3.; 6. |] (fun index -> Some (exact index));
     marker ctx "#fff1b8" 5. (star_x, star_y);
-    marker ctx reference_color 6. (exact frame);
+    marker ctx reference_color 6. (exact reference_frame);
     marker ctx coarse_color 4.5 (coarse frame);
     marker ctx fine_color 3. (fine frame))
 
-let error_chart (result : Accuracy.result) ~metric ~frame =
+let error_chart (result : Accuracy.result) ~metric ~retrace ~frame =
   Plot.draw_on "accuracy-error" (fun ctx width height ->
     let last = Array.length result.reference - 1 in
-    let magnitude run = Option.value (Accuracy.peak_magnitude metric run) ~default:0. in
-    let peak = max (magnitude result.coarse) (magnitude result.fine) in
+    let coarse, fine, peak, signed, left, tick = match retrace with
+      | Some (retrace : Accuracy.retrace) ->
+        let sample (run : Accuracy.return_run) index = run.samples.(index).position_error in
+        let peak (run : Accuracy.return_run) = sample run run.return_peak_frame in
+        let tick au =
+          let meters = 1000. *. Materials.kilometers au in
+          if meters < 1. then Printf.sprintf "%.2g" meters else distance_tick meters in
+        (fun index -> Some (sample retrace.coarse_return index)),
+        (fun index -> Some (sample retrace.fine_return index)),
+        max (peak retrace.coarse_return) (peak retrace.fine_return), false, 76., tick
+      | None ->
+        let sample (run : Accuracy.run) index = Accuracy.error_value metric run.readings.(index) in
+        let magnitude run = Option.value (Accuracy.peak_magnitude metric run) ~default:0. in
+        let left, tick = match metric with
+          | Accuracy.Eccentricity -> 76., Printf.sprintf "%.2g"
+          | Accuracy.Energy_change | Accuracy.Angular_momentum_change -> 76., Printf.sprintf "%.2g%%"
+          | _ -> 62., (fun value -> distance_tick (Materials.kilometers value)) in
+        sample result.coarse, sample result.fine, max (magnitude result.coarse) (magnitude result.fine),
+        metric <> Accuracy.Distance, left, tick in
     let ceiling = if peak = 0. then 1e-12 else 1.05 *. peak in
-    let signed = metric <> Accuracy.Distance in
     let floor = if signed then -.ceiling else 0. in
     let right_margin = if last = Accuracy.intervals_per_orbit then 22. else 31. in
-    let left = match metric with
-      | Accuracy.Eccentricity | Accuracy.Energy_change | Accuracy.Angular_momentum_change -> 76.
-      | _ -> 62. in
     let right = width -. right_margin and top = 16. and bottom = height -. 33. in
     let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
     let y error = bottom -. (bottom -. top) *. (error -. floor) /. (ceiling -. floor) in
@@ -83,12 +104,7 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
       ctx##.strokeStyle := Js.string (if signed && error = 0. then "#65798e" else "#2b3a49");
       Plot.line ctx left py right py;
       let sign = if error < 0. then "−" else if signed && error > 0. then "+" else "" in
-      let magnitude = abs_float error in
-      let tick = match metric with
-        | Accuracy.Eccentricity -> Printf.sprintf "%.2g" magnitude
-        | Accuracy.Energy_change | Accuracy.Angular_momentum_change -> Printf.sprintf "%.2g%%" magnitude
-        | _ -> kilometer_tick (Materials.kilometers magnitude) in
-      label (sign ^ tick) (left -. 8.) (py +. 4.))
+      label (sign ^ tick (abs_float error)) (left -. 8.) (py +. 4.))
       (if signed then [ floor; 0.; ceiling ] else [ 0.; ceiling *. 0.5; ceiling ]);
     ctx##.textAlign := Js.string "center";
     let sections = if last = Accuracy.intervals_per_orbit then 2 else 4 in
@@ -97,17 +113,16 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
       Plot.line ctx px top px bottom;
       label (Printf.sprintf "%.0f d" (Accuracy.elapsed_days index)) px (height -. 10.))
       (List.init (sections + 1) (fun section -> section * last / sections));
-    let series (run : Accuracy.run) index =
-      Option.map (fun value -> x index, y value) (Accuracy.error_value metric run.readings.(index)) in
-    path ctx ~last coarse_color [||] (series result.coarse);
-    path ctx ~last fine_color [||] (series result.fine);
+    let series sample index = Option.map (fun value -> x index, y value) (sample index) in
+    path ctx ~last coarse_color [||] (series coarse);
+    path ctx ~last fine_color [||] (series fine);
     ctx##.lineWidth := n 1.;
     ctx##.strokeStyle := Js.string reference_color;
     Plot.set_dash ctx [| 3.; 3. |];
     Plot.line ctx (x frame) top (x frame) bottom;
     Plot.set_dash ctx [||];
-    Option.iter (marker ctx coarse_color 4.) (series result.coarse frame);
-    Option.iter (marker ctx fine_color 3.5) (series result.fine frame))
+    Option.iter (marker ctx coarse_color 4.) (series coarse frame);
+    Option.iter (marker ctx fine_color 3.5) (series fine frame))
 
 let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
@@ -153,7 +168,7 @@ let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~select
       Plot.line ctx left py right py;
       let value = 10. ** power in
       let tick = if not position then Printf.sprintf "%.2g%%" value
-        else if value < 1. then Printf.sprintf "%.3g" value else kilometer_tick value in
+        else if value < 1. then Printf.sprintf "%.3g" value else distance_tick value in
       label tick (left -. 8.) (py +. 4.)
     done;
     ctx##.textAlign := Js.string "center";

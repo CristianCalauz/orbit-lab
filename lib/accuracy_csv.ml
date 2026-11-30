@@ -26,3 +26,28 @@ let render (setup : Accuracy.setup) (result : Accuracy.result) =
     write frame elapsed reference steps result.coarse.readings.(frame);
     write frame elapsed reference (2 * steps) result.fine.readings.(frame)) result.reference;
   Buffer.contents output
+
+let render_retrace (setup : Accuracy.setup) (forward : Accuracy.result) (retrace : Accuracy.retrace) =
+  let output = Buffer.create 65536 in
+  let query = Accuracy.query setup and steps = Accuracy.steps setup.resolution in
+  let last = Array.length forward.reference - 1 in
+  let header = String.concat ","
+    [ "return_frame"; "return_elapsed_days"; "forward_frame"; "steps_per_orbit"
+    ; "forward_x_au"; "forward_y_au"; "forward_vx_au_per_year"; "forward_vy_au_per_year"
+    ; "returned_x_au"; "returned_y_au"; "restored_vx_au_per_year"; "restored_vy_au_per_year"
+    ; "position_error_km"; "velocity_error_m_per_s"; "setup_query" ] in
+  Buffer.add_string output header;
+  Buffer.add_string output "\r\n";
+  let write frame elapsed steps (run : Accuracy.run) (returned : Accuracy.return_run) =
+    let forward_frame = last - frame in
+    let matched = run.readings.(forward_frame) and sample = returned.samples.(frame) in
+    Printf.bprintf output "%d,%.17g,%d,%d,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,\"%s\"\r\n"
+      frame elapsed forward_frame steps matched.position.x matched.position.y matched.velocity.x matched.velocity.y
+      sample.returned_position.x sample.returned_position.y sample.restored_velocity.x sample.restored_velocity.y
+      (Materials.kilometers sample.position_error) (Accuracy.meters_per_second sample.velocity_error) query in
+  for frame = 0 to last do
+    let elapsed = Accuracy.elapsed_days frame in
+    write frame elapsed steps forward.coarse retrace.coarse_return;
+    write frame elapsed (2 * steps) forward.fine retrace.fine_return
+  done;
+  Buffer.contents output

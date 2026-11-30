@@ -8,7 +8,7 @@ type error_metric =
   | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; axis : convergence_axis; objective : objective
+  ; axis : convergence_axis; objective : objective; round_trip : bool
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
@@ -47,7 +47,8 @@ type reading =
   ; semimajor_error : float option; eccentricity_error : float option
   ; energy_drift_percent : float; angular_momentum_drift_percent : float }
 type run =
-  { readings : reading array; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
+  { readings : reading array; final_bodies : Physics.body array
+  ; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
   ; semimajor_peak_frame : int; eccentricity_peak_frame : int
   ; energy_peak_frame : int; angular_momentum_peak_frame : int; peak_energy_drift : float }
 type result = { reference : Physics.vector array; coarse : run; fine : run }
@@ -82,6 +83,19 @@ val solver_sweeps : horizon:horizon -> shape -> sweep * sweep
 
 (** Reuse the two trajectories from the sweep that match this resolution. *)
 val comparison : sweep -> resolution -> result
+
+type return_sample =
+  { returned_position : Physics.vector; restored_velocity : Physics.vector
+  ; position_error : float; velocity_error : float }
+type return_run = { samples : return_sample array; return_peak_frame : int }
+type retrace = { coarse_return : return_run; fine_return : return_run }
+
+(** Start at each forward endpoint with reversed velocities. Sample the return
+    in elapsed return time. Errors compare each state with the corresponding
+    forward frame, after restoring the return velocity's direction. Units are
+    AU and AU/year. *)
+val retrace : sweep -> resolution -> retrace
+val meters_per_second : float -> float
 
 (** Position error is in AU, and energy drift is a percentage. The observed
     order compares the selected peak with the preceding resolution's peak. *)
