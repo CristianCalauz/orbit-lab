@@ -21,7 +21,7 @@ let test_geometry () =
 
 let test_orbit () =
   let orbit = Transit.trajectory () in
-  let observe radius tilt = Transit.observe orbit { radius; tilt; frame = None } in
+  let observe radius tilt = Transit.observe orbit { Transit.default with radius; tilt } in
   let full = observe Jupiter Edge_on in
   let radius = Transit.planet_radius Jupiter in
   let depth = (radius /. Transit.star_radius) ** 2. in
@@ -55,14 +55,74 @@ let test_orbit () =
       "viewing angle must distinguish a grazing dip from a miss")
     [ Transit.Small; Jupiter; Large ]
 
+(* Independent vertical strips through the overlap. Integrate intensity along each
+   strip analytically, then sum the strips across the projected planet. *)
+let strip_depth ratio separation =
+  let width = min 1. (separation +. ratio) -. max (-1.) (separation -. ratio) in
+  let start = max (-1.) (separation -. ratio) in
+  let steps = 8192 in
+  let step = width /. float_of_int steps in
+  let sum = ref 0. in
+  for i = 0 to steps - 1 do
+    let x = start +. (float_of_int i +. 0.5) *. step in
+    let star_chord = 1. -. x *. x in
+    let radial = x -. separation in
+    let planet_chord = ratio *. ratio -. radial *. radial in
+    let height = sqrt (min star_chord planet_chord) in
+    let arc = asin (min 1. (height /. sqrt star_chord)) in
+    let meridian = height *. sqrt (max 0. (star_chord -. height *. height)) +. star_chord *. arc in
+    sum := !sum +. (0.8 *. height) +. (0.6 *. meridian)
+  done;
+  !sum *. step /. (0.8 *. Float.pi)
+
+let test_limb_darkening () =
+  let orbit = Transit.trajectory () in
+  let observe radius tilt brightness = Transit.observe orbit { Transit.default with radius; tilt; brightness } in
+  let ratio = Transit.planet_radius Jupiter /. Transit.star_radius in
+  let uniform = observe Jupiter Edge_on Uniform in
+  let full = observe Jupiter Edge_on Limb_darkening in
+  let central_mu = (2. /. 3.) *. (1. -. ((1. -. ratio *. ratio) ** 1.5)) in
+  let central_depth = (0.4 *. ratio *. ratio +. 0.6 *. central_mu) /. 0.8 in
+  require (Transit.intensity Uniform 1. = 1. && Transit.intensity Limb_darkening 0. = 1.
+           && near 1e-14 (Transit.intensity Limb_darkening 1.) 0.4
+           && near 1e-7 full.depth central_depth && full.depth > uniform.depth
+           && full.samples.(210).flux > full.samples.(Transit.midpoint).flux)
+    "the darker limb should produce a rounded, deeper central transit with the analytic normalization";
+  let grazing = observe Jupiter Five_half Limb_darkening in
+  let deepest = (Option.get grazing.moments).deepest in
+  let separation = Physics.norm grazing.samples.(deepest).sky /. Transit.star_radius in
+  require (grazing.kind = Grazing && grazing.depth < grazing.uniform_depth
+           && near 1e-8 grazing.depth (strip_depth ratio separation))
+    "the grazing dip should block less light and agree with an independent integration";
+  List.iter (fun radius ->
+    List.iter (fun tilt ->
+      let uniform = observe radius tilt Uniform and dark = observe radius tilt Limb_darkening in
+      require (dark.kind = uniform.kind && dark.moments = uniform.moments && dark.uniform_depth = uniform.depth)
+        "limb darkening must preserve the geometry and contact times";
+      Array.iteri (fun frame (sample : Transit.reading) ->
+        require (sample.uniform_flux = uniform.samples.(frame).flux
+                 && sample.sky = uniform.samples.(frame).sky
+                 && sample.flux >= 0.97 && sample.flux <= 1.
+                 && (uniform.samples.(frame).flux < 1. || sample.flux = 1.)
+                 && near 1e-7 sample.flux dark.samples.(Transit.intervals - frame).flux)
+          "both curves share a symmetric geometric transit and remain on the chart scale")
+        dark.samples)
+      [ Transit.Edge_on; Two; Five_half; Eight ])
+    [ Transit.Small; Jupiter; Large ]
+
 let test_query () =
-  List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun frame ->
-    let setup : Transit.setup = { radius; tilt; frame } in
-    require (Transit.from_query (Transit.query setup) = Some setup)
-      "shared observations must restore the exact geometry and frame")
-    [ None; Some 0; Some Transit.midpoint; Some Transit.intervals ]) [ Transit.Edge_on; Two; Five_half; Eight ])
+  List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
+    List.iter (fun frame ->
+      let setup : Transit.setup = { radius; tilt; brightness; frame } in
+      require (Transit.from_query (Transit.query setup) = Some setup)
+        "shared observations must restore the exact geometry, brightness model, and frame")
+      [ None; Some 0; Some Transit.midpoint; Some Transit.intervals ])
+    [ Transit.Uniform; Limb_darkening ]) [ Transit.Edge_on; Two; Five_half; Eight ])
     [ Transit.Small; Jupiter; Large ];
   require (Transit.from_query "?transit=light-curve-v1&radius=unknown&tilt=NaN&frame=-1" = Some Transit.default
+           && Transit.from_query "?transit=light-curve-v1&brightness=unknown" = Some Transit.default
+           && Transit.from_query "?transit=light-curve-v1&radius=1.4&tilt=2&frame=258"
+              = Some { Transit.default with radius = Large; tilt = Two; frame = Some 258 }
            && Transit.from_query "?transit=light-curve-v1&frame=481" = Some Transit.default
            && Transit.from_query "?transit=unknown" = None
            && Transit.from_query "?transfer=hohmann-v1" = None)
@@ -71,4 +131,5 @@ let test_query () =
 let () =
   test_geometry ();
   test_orbit ();
+  test_limb_darkening ();
   test_query ()

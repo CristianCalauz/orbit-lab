@@ -14,7 +14,7 @@ In any sandbox system with two or more massive bodies, open **Rotating view** an
 
 Choose **Gravity assist** and start the simulation to compare two probes passing opposite sides of Giant. The orbit view follows the planet. Use **Closest pass** to see their speed near the planet, then **Departure** to compare each probe's outgoing speed with its approach.
 
-Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Change the planet’s radius or the angle above its orbital plane. Use the timeline or click the light curve to seek. **Share this frame** preserves the viewing geometry and exact frame.
+Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Change its radius or the angle above its orbital plane. Choose **Limb darkening** to compare a star with a dimmer edge against a uniform disc. Use the timeline or click the light curve to seek. **Share this frame** preserves the geometry, brightness model, and exact frame.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
@@ -120,9 +120,11 @@ Giant has 0.001 solar masses and starts in a circular orbit 5.2 AU from the Sun.
 
 [`lib/transit.ml`](lib/transit.ml) solves one circular orbit segment with a 1-solar-mass star and a 0.001-solar-mass planet at 0.05 AU. The 12-hour replay contains 481 samples spaced 90 seconds apart. The planet's mass and the solved positions stay fixed while radius and viewing angle change. [NASA on the transit method](https://science.nasa.gov/exoplanets/whats-a-transit/)
 
-The observer sees two discs drawn at the same scale. The planet is opaque, and the star has uniform brightness. The model divides the overlap area by the area of the stellar disc to calculate the dimming. For a full transit, the maximum fractional dimming is the square of the planet-to-star radius ratio. The **First dimming** and **Last dimming** jumps use the sampled frames. The duration uses linear interpolation between samples at the two contacts. [NASA’s geometric transit model](https://science.nasa.gov/wp-content/uploads/2023/09/Transit_Math-2.pdf) · [NASA Exoplanet Archive's radius convention](https://exoplanetarchive.ipac.caltech.edu/docs/atmospheres/atmospheres_calc.html)
+The observer sees two discs drawn at the same scale. The planet is opaque. In the default uniform model, dimming is the overlap area divided by the area of the stellar disc. For a full transit, the maximum fractional dimming is the square of the planet-to-star radius ratio. The **First dimming** and **Last dimming** jumps use the sampled frames. The duration uses linear interpolation between samples at the two contacts. [NASA’s geometric transit model](https://science.nasa.gov/wp-content/uploads/2023/09/Transit_Math-2.pdf) · [NASA Exoplanet Archive's radius convention](https://exoplanetarchive.ipac.caltech.edu/docs/atmospheres/atmospheres_calc.html)
 
 The default Jupiter-sized planet reaches 1.056% dimming in a 3.20-hour edge-on transit. At 5.5° above the orbital plane, the maximum dip is 0.321%. The 8° view misses the star.
+
+The linear limb-darkening model uses a fixed coefficient of 0.6. At a fraction `r` of the stellar radius, the relative surface intensity is `1 − 0.6 × (1 − √(1 − r²))`. The model integrates the blocked portions of concentric rings and normalizes each curve to its own total unobscured light. The Jupiter-sized example reaches 1.318% dimming edge-on and 0.215% at 5.5°. Both curves use the same geometric contacts. Links without a brightness setting open the uniform model. [Mandel and Agol on transit light curves](https://faculty.washington.edu/agol/MandelAgol2002.pdf)
 
 ## Sandbox setup files
 
@@ -286,6 +288,10 @@ Choose and swap two massive starting bodies in any sandbox system. Verify that t
 
 Compare two flybys on opposite sides of a moving planet. Measure the change in Sun-relative and planet-relative speed at the same distance on approach and departure. Inspect the closest saved passes and share either departure frame.
 
-### v1.15 · Transit lab (current)
+### v1.15 · Transit lab
 
 Project the same solved orbit from several angles and calculate the light curve from the overlapping discs. Verify that a larger planet produces a deeper dip, a grazing chord has a smaller dip, and a miss leaves the light curve flat. Share the selected geometry and time.
+
+### v1.16 · Stellar limb darkening (current)
+
+Compare two stellar brightness profiles at the same radius, angle, and time. Verify that a brighter centre deepens a central transit, a dimmer limb weakens a grazing transit, and both models agree on the contact times. Save the selected profile with the observation.

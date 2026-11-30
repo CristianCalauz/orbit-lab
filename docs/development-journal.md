@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Stellar limb darkening
+
+In `v1.16.0`, Transit Lab can shade the star from a bright centre to a dimmer edge. It overlays the uniform-disc light curve at the same planet radius and viewing angle. The Project page opens a saved comparison. Links from the previous release still select the uniform model.
+
+We used a fixed linear coefficient of 0.6. The model combines the analytic overlap area with an intensity integral over the covered annuli. A change of integration variable smooths the ends of the partially covered band before applying Simpson’s rule. The geometry still determines the contact times. [Mandel and Agol on transit light curves](https://faculty.washington.edu/agol/MandelAgol2002.pdf)
+
+For the Jupiter-sized planet, maximum dimming rose from 1.056% to 1.318% edge-on and fell from 0.321% to 0.215% at 5.5°. Native checks agreed with an analytic central transit and an independent vertical-strip integral for a grazing transit. Edge verified both profiles, the curve overlay, shared observations, and layouts down to 320 pixels over HTTP and from a local file.
+
 ## 2026-11-30 Transit lab
 
 In `v1.15.0`, **Transit lab** connects the orbit solver to a simulated observation. The telescope view and light curve follow the same playhead. Visitors can change radius and angle above the orbital plane, jump between contacts, and share a particular observation.

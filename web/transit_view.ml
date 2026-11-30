@@ -20,10 +20,20 @@ let start (setup : Transit.setup) =
   let render () =
     let observation = !result in
     let current = observation.samples.(!frame) in
+    let brightness = (!selection).brightness in
+    let compare_uniform = brightness = Transit.Limb_darkening in
     let clock = time !frame in
     set "transit-time" clock;
     set "transit-flux" (Printf.sprintf "%.3f%%" (100. *. current.flux));
     set "transit-depth" (Printf.sprintf "%.3f%%" (100. *. observation.depth));
+    hide "transit-uniform-reading" (not compare_uniform);
+    hide "transit-comparison-key" (not compare_uniform);
+    set "transit-uniform-depth" (Printf.sprintf "%.3f%%" (100. *. observation.uniform_depth));
+    set "transit-model-description"
+      (if compare_uniform then
+         "The star’s edge is 40% as bright as its centre in this model. Both curves use the same planet radius, orbit, and viewing angle."
+       else
+         "The star has uniform brightness. The planet blocks light where the two discs overlap. Its mass and circular orbit at 0.05 AU stay fixed as you change its radius.");
     set "transit-kind" (match observation.kind with Full -> "Full transit" | Grazing -> "Grazing transit" | Miss -> "No transit");
     set "transit-duration"
       (Option.fold ~none:"—" ~some:(fun (m : Transit.moments) -> Printf.sprintf "%.2f h" m.duration_hours) observation.moments);
@@ -42,8 +52,8 @@ let start (setup : Transit.setup) =
       let url = Share_link.absolute (Transit.query { !selection with frame = Some !frame }) in
       if Js.to_string (input "transit-url")##.value <> url then set "transit-share-status" "";
       set_input "transit-url" url);
-    Transit_plot.sky (!selection).radius observation ~frame:!frame;
-    Transit_plot.curve observation ~frame:!frame
+    Transit_plot.sky (!selection).radius brightness observation ~frame:!frame;
+    Transit_plot.curve observation ~compare_uniform ~frame:!frame
   in
   let seek index =
     playing := false;
@@ -62,10 +72,14 @@ let start (setup : Transit.setup) =
   attribute (get "transit-playhead") "max" (string_of_int Transit.intervals);
   set_select "transit-radius" (Transit.radius_key setup.radius);
   set_select "transit-tilt" (Transit.tilt_key setup.tilt);
+  set_select "transit-brightness" (Transit.brightness_key setup.brightness);
   on (select "transit-radius") Dom_html.Event.change (fun _ ->
     Option.iter (fun radius -> change { !selection with radius }) (Transit.radius_of_key (get_select "transit-radius")));
   on (select "transit-tilt") Dom_html.Event.change (fun _ ->
     Option.iter (fun tilt -> change { !selection with tilt }) (Transit.tilt_of_key (get_select "transit-tilt")));
+  on (select "transit-brightness") Dom_html.Event.change (fun _ ->
+    Option.iter (fun brightness -> change { !selection with brightness })
+      (Transit.brightness_of_key (get_select "transit-brightness")));
   let slider = input "transit-playhead" in
   on slider Dom_html.Event.input (fun _ -> Option.iter seek (int_of_string_opt (Js.to_string slider##.value)));
   on (get "transit-curve") Dom_html.Event.click (fun event -> seek (Transit_plot.select_frame event));
