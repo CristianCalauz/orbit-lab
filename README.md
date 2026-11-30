@@ -12,6 +12,8 @@ In the sandbox, use **Share setup** to copy a link or download a setup file. Ope
 
 After starting a simulation, use **Replay telemetry** below the timeline. Plot the selected body’s speed, its separation from a reference body, or the system’s energy drift. Click the chart or either extreme value to jump to its saved frame. Use **Pin current frame** to compare another point on the timeline, or **Download CSV** to export the selected series.
 
+Open **Orbit estimate** in the Inspector to read the selected body’s instantaneous orbit relative to a massive body. The estimate follows the playhead and draws a bound ellipse or a portion of an open path.
+
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
 To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
@@ -94,6 +96,12 @@ For an ellipse, the starting distance is periapsis. Given periapsis distance `r�
 
 The forecast describes the initial pair. Other bodies can change the distances and period in the replay. Shared setups store the resulting position and velocity using the existing file format.
 
+## Orbit estimates during replay
+
+The inspector subtracts the reference body's position and velocity from the selected body's saved state. From that relative state, it calculates specific orbital energy, angular momentum, and the eccentricity vector for ideal Newtonian two-body gravity. The sign of the energy distinguishes a bound ellipse from an unbound hyperbola, with a small tolerance around the parabolic escape threshold. Radial motion has negligible angular momentum and displays its own status. [JPL Orbital Mechanics](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf)
+
+Each estimate describes one frame and one choice of reference. The simulation continues to integrate all bodies with softened forces. Open paths display a finite arc around the encounter. Period and apoapsis are available for closed orbits. [JPL Horizons on osculating elements](https://ssd.jpl.nasa.gov/horizons/manual.html)
+
 ## Impact outcomes
 
 **Merge bodies** makes a remnant that carries the incoming mass, linear and angular momentum, and material inventory. The inspector accounts for the signed energy change at contact when calculating drift.
@@ -166,6 +174,10 @@ The placement editor previews eccentricity, orbital direction, and two-body turn
 
 Run an identical starting system with a merger or an elastic rebound. The timeline reports each outcome and its contact measurement. Rebound history preserves both bodies’ tracks, and sharing a setup carries its collision rule.
 
-### v1.3 · Pinned telemetry and CSV export (current)
+### v1.3 · Pinned telemetry and CSV export
 
 Compare any two saved frames using a pinned reference in the telemetry chart. Export speed, separation, or corrected energy drift as tabular data with explicit time and measurement units.
+
+### v1.4 · Orbit inspector (current)
+
+Inspect the instantaneous two-body orbit around a chosen reference. Read its classification, direction, eccentricity, apsides, period, and specific orbital energy while setting up or replaying a system.

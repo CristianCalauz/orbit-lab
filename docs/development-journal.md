@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Orbit inspector
+
+In `v1.4.0`, **Orbit estimate** fits an instantaneous two-body conic from a saved frame. The Inspector lets the user pick a massive reference and shows eccentricity, direction, specific energy, the apsides, and period where defined. The sketch uses the same relative position as the estimate. It displays a full bound ellipse or a finite arc around an unbound encounter. [JPL on orbital elements at one instant](https://ssd.jpl.nasa.gov/orbits_doc.html)
+
+The native checks cover circular, elliptic, parabolic, hyperbolic, and radial states, including a near-parabolic drawing and invariance when both bodies share a common position and velocity offset. Edge reproduced the clockwise example’s 0.7 to 2.8 AU apsides, accepted a new reference, and cleared the estimate when a merger left no reference in the frame. Rewinding restored the reference. The Worker and local-file modes agreed on the saved estimates.
+
+The 532-body browser benchmark measured a 16.8 ms 95th-percentile frame interval with the Inspector open.
+
 ## 2026-11-30 Pinned telemetry and CSV export
 
 In `v1.3.0`, the telemetry chart can pin a saved frame and show how the reading at the playhead differs from it. The pin stays at its time when the measurement changes. A new replay clears it. Missing values stay blank when a body is absent, and the difference between two energy drift readings is shown in percentage points.

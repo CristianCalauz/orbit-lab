@@ -340,6 +340,32 @@
               </dl>
               <p id="dynamo-status" class="field-note"></p>
             </section>
+            <details id="orbit-inspector" class="orbit-inspector">
+              <summary>Orbit estimate</summary>
+              <div class="orbit-inspector-content">
+                <label id="orbit-reference-field" class="field">Relative to
+                  <select id="orbit-reference"></select>
+                </label>
+                <p id="orbit-inspector-empty" class="field-note" hidden></p>
+                <div id="orbit-elements" class="orbit-elements" hidden>
+                  <div class="orbit-classification">
+                    <strong id="orbit-conic"></strong><span id="orbit-sense"></span>
+                  </div>
+                  <figure id="orbit-estimate-figure" class="orbit-preview">
+                    <canvas id="orbit-estimate-canvas" width="320" height="156" aria-hidden="true"></canvas>
+                    <figcaption><span id="orbit-estimate-primary"></span><span class="start-point">Current position</span></figcaption>
+                  </figure>
+                  <dl class="stats-grid">
+                    <div class="stat"><dt>Eccentricity</dt><dd id="estimated-eccentricity"></dd></div>
+                    <div class="stat"><dt>Period</dt><dd id="estimated-orbit-period"></dd></div>
+                    <div class="stat"><dt>Periapsis</dt><dd id="estimated-periapsis"></dd></div>
+                    <div class="stat"><dt>Apoapsis</dt><dd id="estimated-apoapsis"></dd></div>
+                    <div class="stat orbit-energy"><dt>Specific orbital energy</dt><dd id="estimated-orbit-energy"></dd></div>
+                  </dl>
+                  <p class="field-note">The estimate fits a two-body orbit to this frame. The simulation includes every body and uses softened gravity.</p>
+                </div>
+              </div>
+            </details>
             <p class="coordinates" id="selected-position"></p>
             <button id="remove-body" type="button" class="button remove" hidden>Remove body</button>
             <dl class="diagnostic"><dt title="Percent change in total energy from the initial frame, after accounting for impacts">Energy drift</dt><dd id="energy-drift"></dd></dl>

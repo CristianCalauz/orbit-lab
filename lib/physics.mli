@@ -37,6 +37,7 @@ val circular_orbit : around:body -> mass:float -> distance:float -> phase:float 
 val periapsis_orbit :
   around:body -> mass:float -> distance:float -> apoapsis:float -> phase:float -> clockwise:bool -> vector * vector
 val is_tracer : body -> bool
+val gravity : float
 val softening : float
 val shortest_period : body array -> float
 val energy : body array -> float
