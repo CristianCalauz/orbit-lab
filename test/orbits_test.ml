@@ -84,7 +84,7 @@ let test_lagrange () =
     let frame = Option.get (Lagrange.frame_at (Session.body_position sample)) in
     let l1 = Lagrange.displacement frame ~equilibrium:Lagrange.l1 (find Lagrange.l1_probe_id) in
     let l4 = Lagrange.displacement frame ~equilibrium:Lagrange.l4 (find Lagrange.l4_probe_id) in
-    let secondary = Lagrange.local frame (find Lagrange.secondary_id) in
+    let secondary = Camera.local frame (find Lagrange.secondary_id) in
     require (abs_float secondary.y < 1e-12 && secondary.x > 0.98 && secondary.x < 1.)
       "the secondary should stay on the positive x-axis in the rotating frame";
     l1, l4
@@ -105,18 +105,12 @@ let test_lagrange () =
   let l1, l4 = displacements before and finer_l1, finer_l4 = displacements fine.(intervals / 8) in
   require (abs_float (l1 -. finer_l1) < 1e-4 && abs_float (l4 -. finer_l4) < 1e-4)
     "the early probe motion should converge when the step is halved";
-  let frame = Option.get (Lagrange.frame ~primary:{ x = 4.; y = 7. } ~secondary:{ x = 4.; y = 8. }) in
-  let point = Lagrange.local frame (add frame.origin { x = -2.; y = 3. }) in
-  require (distance point { x = 3.; y = 2. } < 1e-12
-           && Lagrange.frame ~primary:point ~secondary:point = None
-           && Lagrange.frame_at (fun _ -> None) = None)
-    "the transform should honor translation and rotation and handle an unavailable pair";
-  require (model.rotating && Session.lagrange_active model && model.selected = Lagrange.l4_probe_id)
+  require (Option.is_some model.rotation && Session.lagrange_active model && model.selected = Lagrange.l4_probe_id)
     "the experiment should open in the rotating view with the L4 probe selected";
   let followed = Session.update model Session.Toggle_follow in
   let rotated = Session.update followed Session.Toggle_rotation in
-  require (not followed.rotating && followed.followed = Some Lagrange.l4_probe_id
-           && rotated.rotating && rotated.followed = None)
+  require (followed.rotation = None && followed.followed = Some Lagrange.l4_probe_id
+           && rotated.rotation = model.rotation && rotated.followed = None)
     "the camera should switch cleanly between following and rotating";
   require (not (Session.lagrange_active (Session.update model (Session.Remove Lagrange.secondary_id))))
     "editing the baseline must hide the equilibrium comparison";
@@ -128,8 +122,34 @@ let test_lagrange () =
         "built-in links and full setup files must preserve the Lagrange experiment"
     | Error message -> failwith message) [ true; false ]
 
+let test_camera () =
+  let model = Session.make Scenario.Binary in
+  let first = model.initial.bodies.(0) and second = model.initial.bodies.(1) in
+  let rotating = Session.update model Session.Toggle_rotation in
+  let pair = Option.get rotating.rotation in
+  let swapped = Session.update rotating (Session.Set_rotation (second.id, first.id)) in
+  let reverse = Option.get swapped.rotation in
+  let position id = Some (if id = first.id then { x = 4.; y = 7. } else { x = 4.; y = 8. }) in
+  let frame = Option.get (Camera.frame_at pair position) and reversed = Option.get (Camera.frame_at reverse position) in
+  let point = add frame.origin { x = -2.; y = 3. } in
+  let near a b = distance a b < 1e-12 in
+  require (near frame.origin { x = 4.; y = 7. +. (second.mass /. (first.mass +. second.mass)) }
+           && near frame.origin reversed.origin
+           && near (Camera.local frame point) { x = 3.; y = 2. }
+           && near (Camera.local reversed point) { x = -3.; y = -2. })
+    "the transform must translate by the weighted barycenter and flip both axes when swapped";
+  require (Camera.frame_at pair (fun _ -> Some point) = None
+           && Camera.frame_at pair (fun id -> if id = first.id then Some point else None) = None)
+    "a coincident or unavailable pair must have no projection";
+  require (Session.update rotating (Session.Set_rotation (first.id, first.id)) == rotating
+           && Session.update rotating (Session.Set_rotation (first.id, 999)) == rotating
+           && (Session.update swapped Session.Toggle_rotation).rotation = None
+           && (Session.update swapped (Session.Remove second.id)).rotation = None)
+    "removing a rotation or submitting an invalid axis must leave valid camera state"
+
 let () =
   test_moon ();
   test_tracers ();
   test_creation ();
-  test_lagrange ()
+  test_lagrange ();
+  test_camera ()

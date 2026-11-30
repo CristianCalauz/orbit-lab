@@ -52,22 +52,9 @@ let initial_bodies () =
     [| primary; { secondary with position = secondary_position; velocity = secondary_velocity }
      ; probe l1_probe_id "L1 probe" l1; probe l4_probe_id "L4 probe" l4 |]
 
-type frame = { origin : vector; axis : vector }
+let primaries =
+  Option.get (Camera.pair [| primary; secondary |] ~primary:primary_id ~secondary:secondary_id)
 
-let frame ~primary ~secondary =
-  let separation = subtract secondary primary in
-  let length = norm separation in
-  if length <= 0. || not (Float.is_finite length) then None
-  else Some { origin = add primary (scale fraction separation); axis = scale (1. /. length) separation }
+let frame_at = Camera.frame_at primaries
 
-let frame_at position =
-  match position primary_id, position secondary_id with
-  | Some primary, Some secondary -> frame ~primary ~secondary
-  | _ -> None
-
-let local frame point =
-  let relative = subtract point frame.origin in
-  { x = frame.axis.x *. relative.x +. frame.axis.y *. relative.y
-  ; y = frame.axis.x *. relative.y -. frame.axis.y *. relative.x }
-
-let displacement frame ~equilibrium position = distance equilibrium (local frame position)
+let displacement frame ~equilibrium position = distance equilibrium (Camera.local frame position)

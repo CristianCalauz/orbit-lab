@@ -49,7 +49,7 @@ type t =
   ; speed : int
   ; trails : bool
   ; followed : int option
-  ; rotating : bool
+  ; rotation : Camera.pair option
   ; zoom : float
   }
 
@@ -81,6 +81,7 @@ type action =
   | Toggle_trails
   | Toggle_follow
   | Toggle_rotation
+  | Set_rotation of int * int
   | Zoom of float
   | Fit
 
@@ -116,12 +117,16 @@ let default_draft ~kind bodies =
   ; clockwise = false
   }
 
+let default_rotation preset (system : Scenario.system) =
+  if preset = Scenario.Lagrange_demo && Scenario.lagrange_baseline system then Camera.default_pair system.bodies
+  else None
+
 let make_system preset (system : Scenario.system) =
   let bodies = system.bodies in
   let lunar = preset = Scenario.Moon_demo in
-  let lagrange = preset = Scenario.Lagrange_demo && Scenario.lagrange_baseline system in
+  let rotation = default_rotation preset system in
   let selected =
-    if lagrange then Lagrange.l4_probe_id
+    if Option.is_some rotation then Lagrange.l4_probe_id
     else bodies.(if lunar then 0 else min 1 (Array.length bodies - 1)).id
   in
   { preset
@@ -139,7 +144,7 @@ let make_system preset (system : Scenario.system) =
   ; speed = 1
   ; trails = true
   ; followed = (if lunar then Some selected else None)
-  ; rotating = lagrange
+  ; rotation
   ; zoom = 1.
   }
 
@@ -156,8 +161,15 @@ let body_position (sample : sample) id =
 
 let shared_setup model : Shared_setup.t =
   let frame = match model.mode with Setup -> None | Replay replay -> Some replay.index in
+  let default = if model.maneuvers = [] then default_rotation model.preset model.system else None in
+  let rotation =
+    if model.rotation = default then Shared_setup.Default
+    else match model.rotation with
+    | Some pair -> Shared_setup.Pair (pair.primary, pair.secondary)
+    | None -> Shared_setup.Off
+  in
   { preset = model.preset; system = model.system; collision = model.collision; maneuvers = model.maneuvers
-  ; selected = model.selected; frame }
+  ; selected = model.selected; frame; rotation }
 
 let edit_draft draft field value =
   match field with
@@ -392,8 +404,14 @@ let schedule_maneuver model run reference direction delta_km_s =
 let load_shared model (setup : Shared_setup.t) =
   let fresh = make_system setup.preset setup.system in
   let selected = if Array.exists (fun body -> body.id = setup.selected) setup.system.bodies then setup.selected else fresh.selected in
-  let followed = Option.map (fun _ -> selected) fresh.followed in
-  let fresh = { fresh with collision = setup.collision; maneuvers = setup.maneuvers; selected; followed
+  let rotation, followed =
+    match setup.rotation with
+    | Default ->
+      (if setup.maneuvers = [] then fresh.rotation else None), Option.map (fun _ -> selected) fresh.followed
+    | Off -> None, None
+    | Pair (primary, secondary) -> Camera.pair setup.system.bodies ~primary ~secondary, None
+  in
+  let fresh = { fresh with collision = setup.collision; maneuvers = setup.maneuvers; selected; followed; rotation
               ; speed = model.speed; trails = model.trails } in
   match setup.frame with None -> fresh | Some index -> start_run ~requested:(index, setup.selected) fresh
 
@@ -434,6 +452,9 @@ let update model action =
       selected = fallback model.selected
     ; draft = { model.draft with parent = fallback model.draft.parent }
     ; followed = (if model.followed = Some id then None else model.followed)
+    ; rotation = (match model.rotation with
+        | Some pair when id = pair.primary || id = pair.secondary -> None
+        | rotation -> rotation)
     ; error = None
     }
   | Start, Setup when Array.length model.initial.bodies >= 2 ->
@@ -467,14 +488,21 @@ let update model action =
   | Toggle_trails, _ -> { model with trails = not model.trails }
   | Toggle_follow, _ ->
     { model with followed = (if Option.is_some model.followed then None else Some model.selected)
-    ; rotating = false; zoom = 1. }
-  | Toggle_rotation, _ when lagrange_active model ->
-    { model with followed = None; rotating = not model.rotating; zoom = 1. }
+    ; rotation = None; zoom = 1. }
+  | Toggle_rotation, _ ->
+    (match model.rotation, Camera.default_pair model.initial.bodies with
+     | Some _, _ -> { model with followed = None; rotation = None; zoom = 1. }
+     | None, Some pair -> { model with followed = None; rotation = Some pair; zoom = 1. }
+     | None, None -> model)
+  | Set_rotation (primary, secondary), _ ->
+    (match Camera.pair model.initial.bodies ~primary ~secondary with
+     | Some pair -> { model with followed = None; rotation = Some pair }
+     | None -> model)
   | Zoom amount, _ -> { model with zoom = max 0.15 (min 32. (model.zoom *. amount)) }
   | Fit, _ -> { model with zoom = 1. }
   | _ -> model
 
-let radial_extent model =
+let radial_extent ~rotating model =
   let bodies = model.initial.bodies in
   let focus_bodies =
     match model.mode with
@@ -483,7 +511,13 @@ let radial_extent model =
     | _ -> bodies
   in
   match Option.bind model.followed (fun id -> Array.find_opt (fun body -> body.id = id) focus_bodies) with
-  | None -> Array.fold_left (fun bound body -> max bound (norm body.position +. body.radius)) 1e-4 bodies
+  | None ->
+    let rotation =
+      if rotating then Option.bind model.rotation (fun pair -> Camera.frame_at pair (body_position model.initial))
+      else None
+    in
+    let origin = match rotation with Some frame -> frame.origin | None -> { x = 0.; y = 0. } in
+    Array.fold_left (fun bound body -> max bound (distance origin body.position +. body.radius)) 1e-4 bodies
   | Some origin ->
     let closest =
       Array.fold_left

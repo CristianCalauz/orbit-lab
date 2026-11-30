@@ -1,5 +1,7 @@
 open Physics
 
+type rotation = Default | Off | Pair of int * int
+
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
@@ -7,6 +9,7 @@ type t =
   ; maneuvers : maneuver list
   ; selected : int
   ; frame : int option
+  ; rotation : rotation
   }
 
 let max_bytes = 512 * 1024
@@ -67,14 +70,22 @@ let encode ~compact setup =
   in
   let json : Yojson.Safe.t =
     let version =
-      match setup.maneuvers, setup.collision with
-      | [], Merge -> [ "version", `Int 1 ]
-      | [], Elastic -> [ "version", `Int 2; "collision", `String "elastic" ]
-      | [ maneuver ], collision ->
+      match setup.rotation, setup.maneuvers, setup.collision with
+      | Default, [], Merge -> [ "version", `Int 1 ]
+      | Default, [], Elastic -> [ "version", `Int 2; "collision", `String "elastic" ]
+      | Default, [ maneuver ], collision ->
         [ "version", `Int 3; "collision", `String (collision_key collision); "maneuver", encode_maneuver maneuver ]
-      | maneuvers, collision ->
+      | Default, maneuvers, collision ->
         [ "version", `Int 4; "collision", `String (collision_key collision)
         ; "maneuvers", `List (List.map encode_maneuver maneuvers) ]
+      | rotation, maneuvers, collision ->
+        let encoded =
+          match rotation with
+          | Pair (primary, secondary) -> `Assoc [ "primary", `Int primary; "secondary", `Int secondary ]
+          | Off | Default -> `Null
+        in
+        [ "version", `Int 5; "collision", `String (collision_key collision)
+        ; "maneuvers", `List (List.map encode_maneuver maneuvers); "rotation", encoded ]
     in
     `Assoc (version @
       [ "preset", `String (Scenario.key setup.preset)
@@ -218,7 +229,7 @@ let decode input =
       let collision =
         match version with
         | 1 -> Merge
-        | 2 | 3 | 4 ->
+        | 2 | 3 | 4 | 5 ->
           (match string (read fields "collision") with
            | "elastic" -> Elastic
            | "merge" when version >= 3 -> Merge
@@ -233,9 +244,10 @@ let decode input =
       let maneuvers =
         match version with
         | 3 -> [ read_maneuver (read fields "maneuver") ]
-        | 4 ->
+        | 4 | 5 ->
           (match read fields "maneuvers" with
-           | `List values when values <> [] && List.length values <= intervals -> List.map read_maneuver values
+           | `List values when (version = 5 || values <> []) && List.length values <= intervals ->
+             List.map read_maneuver values
            | _ -> invalid "Expected a list of scheduled maneuvers.")
         | _ -> []
       in
@@ -245,7 +257,18 @@ let decode input =
       Option.iter (fun index ->
         require (Array.length system.bodies >= 2 && index >= 0 && index <= intervals)
           "This replay frame is unavailable.") frame;
-      Ok { preset; system; collision; maneuvers; selected; frame }
+      let rotation =
+        if version < 5 then Default
+        else match read fields "rotation" with
+        | `Null -> Off
+        | value ->
+          let fields = object_fields value in
+          let primary = int (read fields "primary") and secondary = int (read fields "secondary") in
+          require (Option.is_some (Camera.pair system.bodies ~primary ~secondary))
+            "Choose distinct massive bodies for the rotating view.";
+          Pair (primary, secondary)
+      in
+      Ok { preset; system; collision; maneuvers; selected; frame; rotation }
     with
     | Invalid message -> Error message
     | Yojson.Json_error _ | Stack_overflow -> Error "This file does not contain a valid Orbit Lab setup."

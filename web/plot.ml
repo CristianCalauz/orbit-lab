@@ -21,7 +21,7 @@ type viewport =
   ; scale : float
   ; center : vector
   ; followed : int option
-  ; rotation : Lagrange.frame option
+  ; rotation : Camera.frame option
   }
 
 let canvas () =
@@ -32,14 +32,12 @@ let canvas () =
 let viewport (canvas : Dom_html.canvasElement Js.t) model (sample : sample) =
   let width = float_of_int canvas##.clientWidth in
   let height = float_of_int canvas##.clientHeight in
-  let scale = min width height *. 0.37 *. model.Session.zoom /. Session.radial_extent model in
   let target =
     Option.bind model.Session.followed (fun id -> Array.find_opt (fun body -> body.id = id) sample.bodies)
   in
-  let rotation =
-    if model.rotating && Session.lagrange_active model then Lagrange.frame_at (Session.body_position sample)
-    else None
-  in
+  let rotation = Option.bind model.rotation (fun pair -> Camera.frame_at pair (Session.body_position sample)) in
+  let extent = Session.radial_extent ~rotating:(Option.is_some rotation) model in
+  let scale = min width height *. 0.37 *. model.zoom /. extent in
   let center =
     match rotation, target with
     | Some frame, _ -> frame.origin
@@ -53,7 +51,7 @@ let screen_relative view position =
 
 let screen view position =
   screen_relative view
-    (match view.rotation with Some frame -> Lagrange.local frame position | None -> subtract position view.center)
+    (match view.rotation with Some frame -> Camera.local frame position | None -> subtract position view.center)
 
 let radius view body =
   if is_tracer body then 1.8
@@ -119,18 +117,17 @@ let grid ctx view =
   in
   ctx##fillText (Js.string label) (n 18.) (n (y -. 8.))
 
-let trail ctx view (replay : Session.replay) ~lagrange body selected =
+let trail ctx view (replay : Session.replay) ~first ~bases ~lagrange body selected =
   let position frame =
     let at body = Replay.position replay.track ~frame ~body in
-    match at body.id, view.rotation, view.followed with
+    match at body.id, bases, view.followed with
     | None, _, _ -> None
-    | Some point, Some _, _ ->
-      Option.map (fun basis -> screen_relative view (Lagrange.local basis point)) (Lagrange.frame_at at)
+    | Some point, Some frames, _ ->
+      Option.map (fun basis -> screen_relative view (Camera.local basis point)) frames.(frame - first)
     | Some point, None, None -> Some (screen view point)
     | Some point, None, Some target ->
       Option.map (fun origin -> screen_relative view (subtract point origin)) (at target)
   in
-  let first = max 0 (replay.index - 300) in
   ctx##.strokeStyle := Js.string (body_color ~lagrange body);
   ctx##.globalAlpha := n (if selected || (lagrange && is_tracer body) then 0.8 else 0.33);
   ctx##.lineWidth := n (if selected then 1.65 else 1.2);
@@ -170,7 +167,8 @@ let marker ctx view ~time ~lagrange ~selected ~show_label body =
       ctx##fill;
       ctx##.shadowBlur := n 0.;
       if body.spin <> 0. then (
-        let angle = body.phase +. (body.spin *. time) in
+        let frame_angle = Option.fold ~none:0. ~some:(fun (frame : Camera.frame) -> atan2 frame.axis.y frame.axis.x) view.rotation in
+        let angle = body.phase +. (body.spin *. time) -. frame_angle in
         let offset = 0.61 *. r in
         ctx##.fillStyle := Js.string "#122338";
         circle ctx (x +. (offset *. cos angle)) (y -. (offset *. sin angle)) (max 1.3 (r *. 0.16));
@@ -180,7 +178,7 @@ let marker ctx view ~time ~lagrange ~selected ~show_label body =
         ctx##.font := Js.string label_font;
         let near_edge = x > view.width -. 110. in
         let alignment, label_x, label_y =
-          if near_edge && Option.is_some view.rotation && body.id = Lagrange.secondary_id then
+          if near_edge && lagrange && Option.is_some view.rotation && body.id = Lagrange.secondary_id then
             "center", x, y +. r +. 16.
           else if near_edge then "right", x -. r -. 11., y +. 4.
           else "left", x +. r +. 11., y +. 4.
@@ -189,13 +187,14 @@ let marker ctx view ~time ~lagrange ~selected ~show_label body =
         ctx##fillText (Js.string body.name) (n label_x) (n label_y);
         ctx##.textAlign := Js.string "left"))
 
-let equilibrium_points ctx view =
+let equilibrium_points ctx view ~reverse =
   ctx##.strokeStyle := Js.string "#a4b5c6";
   ctx##.fillStyle := Js.string "#cfdae5";
   ctx##.font := Js.string label_font;
   ctx##.lineWidth := n 1.;
   ctx##.textAlign := Js.string "center";
   List.iter (fun (label, point) ->
+    let point = if reverse then scale (-1.) point else point in
     let x, y = screen_relative view point in
     circle ctx x y 7.;
     ctx##stroke;
@@ -230,15 +229,25 @@ let draw model =
         ctx##setTransform (n pixel_ratio) (n 0.) (n 0.) (n pixel_ratio) (n 0.) (n 0.);
         ctx##clearRect (n 0.) (n 0.) (n view.width) (n view.height);
         grid ctx view;
-        if Option.is_some view.rotation then equilibrium_points ctx view;
+        (match model.rotation, view.rotation with
+         | Some pair, Some _ when lagrange -> equilibrium_points ctx view ~reverse:(pair.primary = Lagrange.secondary_id)
+         | _ -> ());
         let crowded = Array.length sample.bodies > 100 in
         let notable body = not (is_tracer body) && (not crowded || body.mass >= 1e-8) in
         (match model.mode with
          | Replay replay when model.trails ->
+           let first = max 0 (replay.index - 300) in
+           let bases =
+             match model.rotation, view.rotation with
+             | Some pair, Some _ ->
+               Some (Array.init (replay.index - first + 1) (fun index ->
+                 Camera.frame_at pair (fun body -> Replay.position replay.track ~frame:(first + index) ~body)))
+             | _ -> None
+           in
            Array.iter
              (fun body ->
                let selected = body.id = model.selected in
-               if lagrange || notable body || selected then trail ctx view replay ~lagrange body selected)
+               if lagrange || notable body || selected then trail ctx view replay ~first ~bases ~lagrange body selected)
              sample.bodies
          | Setup | Replay _ -> ());
         if not lagrange then tracer_points ctx view ~selected:model.selected sample.bodies;

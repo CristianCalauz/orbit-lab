@@ -43,6 +43,12 @@
                 <button id="zoom-in" type="button" class="button small zoom" aria-label="Zoom in">+</button>
               </div>
             </div>
+            <div id="rotation-controls" class="rotation-controls" role="group" aria-label="Rotating frame bodies" hidden>
+              <label class="field">Primary<select id="rotation-primary"></select></label>
+              <label class="field">Secondary<select id="rotation-secondary"></select></label>
+              <button id="rotation-swap" class="button small" type="button" title="Reverse the frame’s x-axis">Swap bodies</button>
+              <p id="rotation-unavailable" class="field-note" role="status" hidden>The pair is unavailable at this frame. The plot uses the simulation frame.</p>
+            </div>
             <div class="space-frame">
               <canvas id="orbit-canvas" aria-label="Orbital positions. Select a body from the system list to inspect it.">
                 Use the inspector to read a body’s orbital position.

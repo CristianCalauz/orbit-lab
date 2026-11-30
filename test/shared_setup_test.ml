@@ -7,7 +7,7 @@ let valid = function Ok setup -> setup | Error message -> failwith message
 let compare (original : Shared_setup.t) (restored : Shared_setup.t) =
   require (original.preset = restored.preset && original.selected = restored.selected
            && original.collision = restored.collision && original.maneuvers = restored.maneuvers
-           && original.frame = restored.frame)
+           && original.frame = restored.frame && original.rotation = restored.rotation)
     "setup metadata changed on restore";
   require (original.system.bodies = restored.system.bodies) "starting conditions changed on restore";
   Array.iter (fun body ->
@@ -46,7 +46,7 @@ let test_roundtrip () =
   in
   let system = Scenario.remove (valid (Scenario.add ~magnetism:field base planet)) ~id:1 in
   let setup : Shared_setup.t =
-    { preset = Solar; system; collision = Merge; maneuvers = []; selected = 2; frame = None }
+    { preset = Solar; system; collision = Merge; maneuvers = []; selected = 2; frame = None; rotation = Default }
   in
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:true setup)));
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:false setup)));
@@ -61,6 +61,35 @@ let test_roundtrip () =
 let replace key value = function
   | `Assoc fields -> `Assoc ((key, value) :: List.remove_assoc key fields)
   | _ -> failwith "expected object"
+
+let test_rotation_archive () =
+  let model = Session.make Scenario.Belt_demo in
+  let rotating = Session.update model (Session.Set_rotation (1, 0)) in
+  let snapshot = Session.shared_setup rotating in
+  let maneuvers = [ { frame = 240; body_id = 1; delta = { x = 0.; y = 0.1 } } ] in
+  let setup = { snapshot with frame = Some 720; maneuvers; collision = Elastic } in
+  let compact = Shared_setup.encode ~compact:true setup in
+  let json = Yojson.Safe.from_string compact in
+  require (snapshot.rotation = Pair (1, 0) && Yojson.Safe.Util.member "version" json = `Int 5)
+    "a rotated pair must be written to a version-five setup";
+  List.iter (fun compact ->
+    let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact setup)) in
+    compare setup restored;
+    let session = Session.update model (Session.Load_shared restored) in
+    require (session.rotation = rotating.rotation && session.followed = None)
+      "both setup formats must restore the rotated pair in order")
+    [ true; false ];
+  List.iter (fun (primary, secondary) ->
+    let pair = `Assoc [ "primary", `Int primary; "secondary", `Int secondary ] in
+    let invalid = Yojson.Safe.to_string (replace "rotation" pair json) in
+    require (Result.is_error (Shared_setup.decode invalid))
+      "duplicate, missing, and massless reference bodies must be rejected")
+    [ 1, 1; 0, 999; 0, 2 ];
+  let lagrange = Session.make Scenario.Lagrange_demo in
+  let off = Session.update lagrange Session.Toggle_rotation |> Session.shared_setup in
+  let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact:true off)) in
+  require (restored.rotation = Off && (Session.update model (Session.Load_shared restored)).rotation = None)
+    "turning off a preset's rotating view must survive sharing"
 
 let test_rejection () =
   let setup = Session.shared_setup (Session.make Scenario.Solar) in
@@ -110,7 +139,7 @@ let test_restore_replay () =
   let remnant =
     match !impacts with [ _, { outcome = Merger body; _ } ] -> body.id | _ -> failwith "expected one merger"
   in
-  let setup = { (Session.shared_setup model) with frame = Some intervals; selected = remnant } in
+  let setup = { (Session.shared_setup model) with frame = Some intervals; selected = remnant; rotation = Pair (0, 1) } in
   let restored = Session.update (Session.make Scenario.Solar) (Load_shared setup) in
   require ((Session.current restored).time = 0.) "loading should wait for available data";
   let restored = Session.update restored (Receive (1, buffer, List.rev !impacts, [])) in
@@ -118,9 +147,15 @@ let test_restore_replay () =
   require (after == restored && after.selected = remnant
            && (Session.shared_setup after).frame = Some intervals
            && Array.length (Session.current after).bodies = 1)
-    "shared merger frame and selection must restore paused"
+    "shared merger frame and selection must restore paused";
+  let frame model = Option.bind model.Session.rotation
+      (fun pair -> Camera.frame_at pair (Session.body_position (Session.current model))) in
+  require (after.rotation = restored.rotation && frame after = None
+           && Option.is_some (frame (Session.update after (Session.Seek 0))))
+    "the chosen pair should resume rotating when seeking before a merger"
 
 let () =
   test_roundtrip ();
+  test_rotation_archive ();
   test_rejection ();
   test_restore_replay ()

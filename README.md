@@ -10,6 +10,8 @@ Open **Transfer lab** to send a probe from 1 AU toward a circular orbit at 0.72,
 
 Choose **Lagrange points** in the sandbox and start the simulation. Both probes begin 0.01 AU from equilibrium. Use **End of run** to compare their distances after four years. Toggle **Rotating view** to watch the same saved motion from the usual simulation frame.
 
+In any sandbox system with two or more massive bodies, open **Rotating view** and choose the two starting bodies that define the frame. **Swap bodies** reverses the axis at the same playhead position. Try **Eccentric orbits** with the Sun and Circle as the pair to watch Ellipse move in their frame. **Share setup** saves the active pair and current time.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -98,13 +100,19 @@ A one-solar-mass Sun and a 0.01-solar-mass Giant start on circular orbits about 
 
 [`lib/lagrange.ml`](lib/lagrange.ml) finds L1 by bisecting the horizontal acceleration balance with the solver's softened gravity. Both probes receive the same diagonal position offset and start at rest relative to the rotating frame. Their subsequent motion uses the normal solver. The rotating view projects each saved position and each point on the trail using that frame's barycenter and Sun–Giant axis. The readings are distances from the original equilibrium points. The built-in initial conditions enable the overlay. Edited systems open in the standard sandbox view.
 
+## Rotating reference frames
+
+[`lib/camera.ml`](lib/camera.ml) centers the view on the selected pair's mass-weighted barycenter and points the positive x-axis from the primary to the secondary. Each trail point uses the pair's orientation at its own saved frame. Positions on the plot are still in AU, so the bodies can move closer together or farther apart along the axis. The solver and telemetry use the original simulation state. [JPL's barycentric rotating frame convention](https://ssd.jpl.nasa.gov/tools/periodic_orbits.html)
+
+If an impact removes either reference body, the plot returns to the simulation frame at those times. Seek back before the impact to use the saved pair again. The Lagrange preset opens in its original Sun–Giant frame. Swapping those bodies also flips the displayed equilibrium points.
+
 ## Sandbox setup files
 
 [`lib/shared_setup.ml`](lib/shared_setup.ml) writes and validates a versioned JSON snapshot. Downloaded files store every starting body in order, with its ID, type, mass, radius, position, velocity, spin, composition, and magnetic settings. `frame` is the saved interval index, or `null` for initial conditions. `selected` identifies the body to inspect. Units match the solver, with spin in radians per year, phase in radians, and dipole strength in microteslas.
 
 The link encodes the same setup in the URL fragment. An unmodified preset can use its preset key in place of a body list. Files allow up to 512 KiB, enough for the sandbox’s 32 massive bodies and 500 tracers. After opening a replay frame, the browser recomputes the trajectory and pauses at that frame. Invalid input is reported before replacing the current run.
 
-Setups without a maneuver use version 1 for mergers and version 2 for elastic rebounds. Version 3 records a single planned maneuver. Version 4 stores several maneuvers in chronological order. Each entry records its saved frame, target body ID, and velocity increment in AU/year. The playhead frame is stored separately, so a link can open at any saved point in the changed replay.
+Setups with the default view and no maneuvers use version 1 for mergers and version 2 for elastic rebounds. Version 3 records one planned maneuver and version 4 stores a sequence. Each entry records its saved frame, target body ID, and velocity increment in AU/year. Version 5 stores a custom rotating pair as two ordered starting body IDs, or records that the default rotating view was switched off. It carries the collision rule, maneuvers, and saved frame. Versions 1 through 4 restore their preset's default view.
 
 ## Replay telemetry
 
@@ -248,6 +256,10 @@ Calculate and simulate a Hohmann transfer between circular orbits. Compare the a
 
 Adjust the arrival burn from 0% to 150%. Compare the ideal and simulated orbit at the arrival frame, follow the resulting trajectory, and share a custom burn and timeline position. Check that the arrival radius stays fixed as the opposite turning point moves.
 
-### v1.12 · Lagrange points (current)
+### v1.12 · Lagrange points
 
 Compare a massless probe near L1 with one near L4. Use a rotating camera to hold the massive bodies on the same axis and verify the difference in the two probes' distances from equilibrium. Share a saved frame using the sandbox's existing setup links.
+
+### v1.13 · Rotating reference frames (current)
+
+Choose and swap two massive starting bodies in any sandbox system. Verify that their trails follow the rotating axis at each saved frame, the original view returns when a reference body merges, and a shared link restores the ordered pair and playhead.

@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Rotating reference frames
+
+In `v1.13.0`, the sandbox lets visitors choose any two massive starting bodies for the rotating view. The primary and secondary set the direction of the horizontal axis, and the plot still uses AU. The Project page links to an **Eccentric orbits** replay with Circle first and the Sun second.
+
+We moved the coordinate transform out of the Lagrange experiment and reused it for any valid pair. The renderer calculates one frame transform per trail sample and shares it across bodies. A merger can end the chosen pair's history. The plot uses simulation coordinates at those frames and returns to the chosen pair when the visitor seeks back before the impact.
+
+Version 5 setups record the ordered pair or store an explicit switch out of a preset's rotating view. The existing formats still open with their original defaults. Native checks covered mass-weighted translation, reversing the axis, missing bodies, and setup round trips. Edge verified the same view and playhead in both solver modes, with correct canvas selection and controls down to 320 pixels.
+
 ## 2026-11-30 Lagrange points
 
 In `v1.12.0`, the **Lagrange points** scenario compares two massless probes in a circular Sun–Giant system. The rotating view keeps the massive bodies on the same axis, marks L1 and L4, and shows each probe's distance from its equilibrium point at the playhead. A saved replay on the Project page opens at 2.67 years. [NASA on Lagrange points](https://science.nasa.gov/solar-system/resources/faq/what-are-lagrange-points/)

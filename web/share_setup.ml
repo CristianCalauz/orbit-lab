@@ -114,5 +114,5 @@ let bind ~model dispatch =
       let current = Session.shared_setup model in
       if previous.preset <> current.preset || previous.system != current.system
          || previous.collision <> current.collision || previous.maneuvers <> current.maneuvers || previous.selected <> current.selected
-         || previous.frame <> current.frame then panel false)
+         || previous.frame <> current.frame || previous.rotation <> current.rotation then panel false)
       !captured

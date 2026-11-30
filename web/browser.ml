@@ -188,7 +188,50 @@ let render_form model setup =
 let followed_body model (sample : sample) =
   Option.bind model.followed (fun id -> Array.find_opt (fun body -> body.id = id) sample.bodies)
 
-let render_timeline model (sample : sample) ~lagrange setup =
+let last_rotation_choices = ref None
+
+let render_rotation model sample =
+  let initial = model.initial.bodies in
+  hide "rotate-frame" (Option.is_none (Camera.default_pair initial));
+  attribute (get "rotate-frame") "aria-pressed" (string_of_bool (Option.is_some model.rotation));
+  hide "rotation-controls" (Option.is_none model.rotation);
+  let caption =
+    match model.rotation with
+    | None ->
+      (match followed_body model sample with None -> "Simulation frame" | Some body -> "Following " ^ body.name)
+    | Some pair ->
+      let unchanged =
+        match !last_rotation_choices with
+        | Some (old_bodies, old_pair) -> old_bodies == initial && old_pair = pair
+        | None -> false
+      in
+      if not unchanged then (
+        last_rotation_choices := Some (initial, pair);
+        let fill id selected excluded =
+          let menu = select id in
+          text menu "";
+          Array.iter (fun (body : body) ->
+            if not (is_tracer body) then (
+              let option = Dom_html.createOption document in
+              option##.value := string (string_of_int body.id);
+              option##.disabled := Js.bool (body.id = excluded);
+              text option body.name;
+              add menu option)) initial;
+          set_select id (string_of_int selected)
+        in
+        fill "rotation-primary" pair.primary pair.secondary;
+        fill "rotation-secondary" pair.secondary pair.primary);
+      let available = Option.is_some (Camera.frame_at pair (Session.body_position sample)) in
+      hide "rotation-unavailable" available;
+      if available then (
+        let name id = (Option.get (Array.find_opt (fun body -> body.id = id) initial)).name in
+        "Rotating with " ^ name pair.primary ^ " and " ^ name pair.secondary)
+      else "Simulation frame"
+  in
+  set "reference-frame" caption;
+  attribute (get "reference-frame") "title" caption
+
+let render_timeline model (sample : sample) setup =
   let planned = model.timeline.intervals in
   let index, last, playing, calculating, restoring =
     match model.mode with
@@ -223,12 +266,7 @@ let render_timeline model (sample : sample) ~lagrange setup =
   attribute follow "aria-pressed" (string_of_bool (Option.is_some followed));
   attribute follow "title"
     (if Option.is_some followed then "Return to the center of mass view" else "Center the view on the selected body");
-  let rotating = lagrange && model.rotating in
-  hide "rotate-frame" (not lagrange);
-  attribute (get "rotate-frame") "aria-pressed" (string_of_bool rotating);
-  set "reference-frame"
-    (if rotating then "Rotating with Sun and Giant"
-     else match followed with None -> "Simulation frame" | Some body -> "Following " ^ body.name);
+  render_rotation model sample;
   disable "zoom-out" (model.zoom <= 0.15);
   disable "zoom-in" (model.zoom >= 32.)
 
@@ -641,7 +679,7 @@ let render model =
     last_selected := Some model.selected;
     List.iter (fun (id, button) -> attribute button "aria-pressed" (string_of_bool (id = model.selected))) !body_buttons);
   render_form model setup;
-  render_timeline model sample ~lagrange setup;
+  render_timeline model sample setup;
   render_inspector model sample ~lagrange setup;
   render_lagrange model sample lagrange;
   render_maneuvers model;
@@ -691,6 +729,12 @@ let bind ~model dispatch =
   click "trails" (fun () -> dispatch Toggle_trails);
   click "follow" (fun () -> dispatch Toggle_follow);
   click "rotate-frame" (fun () -> dispatch Toggle_rotation);
+  List.iter (fun id -> on (select id) Dom_html.Event.change (fun _ ->
+    match int_of_string_opt (get_select "rotation-primary"), int_of_string_opt (get_select "rotation-secondary") with
+    | Some primary, Some secondary -> dispatch (Set_rotation (primary, secondary))
+    | _ -> ())) [ "rotation-primary"; "rotation-secondary" ];
+  click "rotation-swap" (fun () ->
+    Option.iter (fun (pair : Camera.pair) -> dispatch (Set_rotation (pair.secondary, pair.primary))) (model ()).rotation);
   click "lagrange-end" (fun () -> dispatch (Seek (model ()).timeline.intervals));
   click "zoom-out" (fun () -> dispatch (Zoom 0.8));
   click "zoom-in" (fun () -> dispatch (Zoom 1.25));

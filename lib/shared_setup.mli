@@ -1,3 +1,5 @@
+type rotation = Default | Off | Pair of int * int
+
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
@@ -5,6 +7,7 @@ type t =
   ; maneuvers : Physics.maneuver list
   ; selected : int
   ; frame : int option
+  ; rotation : rotation
   }
 
 val max_bytes : int
