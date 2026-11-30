@@ -4,10 +4,11 @@ type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
 type horizon = One_orbit | Four_orbits | Eight_orbits
 type solver = Leapfrog | Rk4
+type convergence_axis = Steps_per_orbit | Force_evaluations
 type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; budget_km : float option; frame : int option }
+  ; axis : convergence_axis; budget_km : float option; frame : int option }
 
 let intervals_per_orbit = 120
 let orbits = function One_orbit -> 1 | Four_orbits -> 4 | Eight_orbits -> 8
@@ -22,7 +23,10 @@ let time frame = period *. float_of_int frame /. float_of_int intervals_per_orbi
 let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
-  ; budget_km = None; frame = None }
+  ; axis = Steps_per_orbit; budget_km = None; frame = None }
+
+let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
+let axis_of_key = function "force" -> Force_evaluations | _ -> Steps_per_orbit
 
 let metric_key = function
   | Distance -> "distance" | Radial -> "radial" | Transverse -> "transverse"
@@ -68,6 +72,7 @@ let query setup =
     | One_orbit -> base
     | horizon -> Printf.sprintf "%s&orbits=%d" base (orbits horizon) in
   let base = match setup.solver with Leapfrog -> base | Rk4 -> base ^ "&solver=rk4" in
+  let base = match setup.axis with Steps_per_orbit -> base | Force_evaluations -> base ^ "&axis=force" in
   let base = match setup.metric with
     | Distance -> base
     | (Radial | Transverse) as metric -> base ^ "&component=" ^ metric_key metric
@@ -100,6 +105,7 @@ let from_query search =
          ; resolution = Option.value (read "steps" resolution_of_key) ~default:default.resolution
          ; horizon
          ; solver = Option.fold ~none:default.solver ~some:solver_of_key (List.assoc_opt "solver" fields)
+         ; axis = Option.fold ~none:default.axis ~some:axis_of_key (List.assoc_opt "axis" fields)
          ; metric
          ; budget_km = read "budgetKm" budget_of_key
          ; frame }

@@ -106,7 +106,7 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
     Option.iter (marker ctx coarse_color 4.) (series result.coarse frame);
     Option.iter (marker ctx fine_color 3.5) (series result.fine frame))
 
-let convergence samples ~other_samples ~solver ~selected_steps ~budget_km =
+let convergence samples ~other_samples ~solver ~horizon ~axis ~selected_steps ~budget_km =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in
     let log_error (sample : Accuracy.convergence_sample) = log10 (Materials.kilometers sample.peak_error) in
@@ -115,10 +115,25 @@ let convergence samples ~other_samples ~solver ~selected_steps ~budget_km =
     let guide index = measured.(last) +. (float_of_int (last - index) *. order *. log10 2.) in
     let low = floor (Array.fold_left min (Array.fold_left min (guide last) measured) other) in
     let high = ceil (Array.fold_left max (Array.fold_left max (guide 0) measured) other) in
-    let color, other_color = match solver with
-      | Accuracy.Leapfrog -> sweep_color, rk4_color | Accuracy.Rk4 -> rk4_color, sweep_color in
-    let left = 62. and right = width -. 22. and top = 16. and bottom = height -. 33. in
-    let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
+    let color, other_color, other_solver = match solver with
+      | Accuracy.Leapfrog -> sweep_color, rk4_color, Accuracy.Rk4
+      | Accuracy.Rk4 -> rk4_color, sweep_color, Accuracy.Leapfrog in
+    let x_value method_ steps = match axis with
+      | Accuracy.Steps_per_orbit -> steps
+      | Accuracy.Force_evaluations -> Accuracy.force_evaluations method_ horizon steps in
+    let steps = Array.to_list samples |> List.map (fun (sample : Accuracy.convergence_sample) -> sample.steps) in
+    let ticks = match axis with
+      | Accuracy.Steps_per_orbit -> steps
+      | Accuracy.Force_evaluations ->
+        List.concat_map (fun steps -> [ steps * Accuracy.orbits horizon; x_value Accuracy.Rk4 steps ]) steps
+        |> List.sort_uniq Int.compare in
+    let log_count count = log10 (float_of_int count) in
+    let first_tick = log_count (List.hd ticks) in
+    let last_tick = List.fold_left max 0 ticks |> log_count in
+    let right_margin = if axis = Accuracy.Force_evaluations then 29. else 22. in
+    let left = 62. and right = width -. right_margin and top = 16. and bottom = height -. 33. in
+    let x count = left +. (right -. left) *. (log_count count -. first_tick) /. (last_tick -. first_tick) in
+    let sample_x method_ index = x (x_value method_ samples.(index).steps) in
     let y log_error = bottom -. (bottom -. top) *. (log_error -. low) /. (high -. low) in
     let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
     ctx##.lineWidth := n 1.;
@@ -134,10 +149,10 @@ let convergence samples ~other_samples ~solver ~selected_steps ~budget_km =
       label (if km < 1. then Printf.sprintf "%.3g" km else kilometer_tick km) (left -. 8.) (py +. 4.)
     done;
     ctx##.textAlign := Js.string "center";
-    Array.iteri (fun index (sample : Accuracy.convergence_sample) ->
-      let px = x index in
+    List.iter (fun tick ->
+      let px = x tick in
       Plot.line ctx px top px bottom;
-      label (string_of_int sample.steps) px (height -. 10.)) samples;
+      label (string_of_int tick) px (height -. 10.)) ticks;
     Option.iter (fun budget ->
       let log_budget = log10 budget in
       let color = Js.string "#c4a6ff" in
@@ -151,12 +166,13 @@ let convergence samples ~other_samples ~solver ~selected_steps ~budget_km =
         ctx##.textAlign := Js.string "left";
         if log_budget < low then label "Budget below chart" (left +. 7.) (bottom -. 8.)
         else label "Budget above chart" (left +. 7.) (top +. 15.))) budget_km;
-    let point index = x index, y measured.(index) in
-    path ctx ~last reference_color [| 5.; 5. |] (fun index -> Some (x index, y (guide index)));
-    path ctx ~last other_color [||] (fun index -> Some (x index, y other.(index)));
+    let point index = sample_x solver index, y measured.(index) in
+    let other_point index = sample_x other_solver index, y other.(index) in
+    path ctx ~last reference_color [| 5.; 5. |] (fun index -> Some (sample_x solver index, y (guide index)));
+    path ctx ~last other_color [||] (fun index -> Some (other_point index));
     path ctx ~last color [||] (fun index -> Some (point index));
     Array.iteri (fun index (sample : Accuracy.convergence_sample) ->
-      marker ctx other_color 3.5 (x index, y other.(index));
+      marker ctx other_color 3.5 (other_point index);
       let color, radius =
         if sample.steps = selected_steps then coarse_color, 5.5
         else if sample.steps = 2 * selected_steps then fine_color, 5.5

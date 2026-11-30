@@ -68,7 +68,15 @@ let start (setup : Accuracy.setup) =
   let render_sweep () =
     let study, other = study_pair () in
     let samples = Accuracy.convergence study in
-    let solver = (!selection).solver in
+    let { Accuracy.solver; horizon; axis; _ } = !selection in
+    let heading, horizontal_label, column = match axis with
+      | Accuracy.Steps_per_orbit -> "Peak position error by resolution", "Steps per orbit", "Order from previous"
+      | Accuracy.Force_evaluations -> "Peak position error by work", "Force evaluations over the full run", "Force evaluations" in
+    set "accuracy-convergence-heading" heading;
+    set "accuracy-sweep-axis-label" (horizontal_label ^ " and peak error in km, both on log scales");
+    set "accuracy-sweep-detail" column;
+    attribute (get "accuracy-convergence") "aria-label"
+      ("Logarithmic chart of leapfrog and RK4 peak position error in kilometers by " ^ String.lowercase_ascii horizontal_label ^ ".");
     set "accuracy-order-guide" (match solver with Accuracy.Leapfrog -> "Second-order guide" | Accuracy.Rk4 -> "Fourth-order guide");
     let budget_km = (!selection).budget_km in
     let recommendation =
@@ -113,13 +121,16 @@ let start (setup : Accuracy.setup) =
         add row node
       in
       cell (distance_label sample.peak_error);
-      cell (Option.fold ~none:"—" ~some:(Printf.sprintf "%.2f") sample.observed_order);
+      cell (match axis with
+        | Accuracy.Steps_per_orbit -> Option.fold ~none:"—" ~some:(Printf.sprintf "%.2f") sample.observed_order
+        | Accuracy.Force_evaluations -> string_of_int (Accuracy.force_evaluations solver horizon sample.steps));
       Option.iter (fun limit ->
         let meets = Accuracy.meets_budget ~budget_km:limit sample in
         attribute row "data-budget" (if meets then "within" else "over");
         cell (if meets then "Within" else "Over")) budget_km;
       add rows row) samples;
-    Accuracy_plot.convergence samples ~other_samples:(Accuracy.convergence other) ~solver ~selected_steps ~budget_km
+    Accuracy_plot.convergence samples ~other_samples:(Accuracy.convergence other) ~solver ~horizon ~axis
+      ~selected_steps ~budget_km
   in
   let render_share () =
     hide "accuracy-share-box" (not !sharing);
@@ -190,6 +201,7 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-horizon" (string_of_int (Accuracy.orbits setup.horizon));
   set_select "accuracy-solver" (Accuracy.solver_key setup.solver);
   set_select "accuracy-metric" (Accuracy.metric_key setup.metric);
+  set_select "accuracy-axis" (Accuracy.axis_key setup.axis);
   update_horizon ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
   on (input budget_id) Dom_html.Event.input (fun _ ->
@@ -207,6 +219,10 @@ let start (setup : Accuracy.setup) =
     selection := { !selection with metric = Accuracy.metric_of_key (get_select "accuracy-metric") };
     update_error_labels ();
     seek !frame);
+  on (get "accuracy-axis") Dom_html.Event.change (fun _ ->
+    selection := { !selection with axis = Accuracy.axis_of_key (get_select "accuracy-axis") };
+    render_sweep ();
+    render_share ());
   on (input "accuracy-playhead") Dom_html.Event.input (fun _ ->
     Option.iter seek (int_of_string_opt (Js.to_string (input "accuracy-playhead")##.value)));
   click "accuracy-start" (fun () -> seek 0);

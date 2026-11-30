@@ -2,10 +2,11 @@ type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
 type horizon = One_orbit | Four_orbits | Eight_orbits
 type solver = Leapfrog | Rk4
+type convergence_axis = Steps_per_orbit | Force_evaluations
 type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; budget_km : float option; frame : int option }
+  ; axis : convergence_axis; budget_km : float option; frame : int option }
 
 val default : setup
 val eccentricity : shape -> float
@@ -18,6 +19,8 @@ val horizon_of_key : string -> horizon option
 val solver_key : solver -> string
 val solver_of_key : string -> solver
 val solver_order : solver -> int
+val axis_key : convergence_axis -> string
+val axis_of_key : string -> convergence_axis
 (** Force evaluations for the collision-free replay, including leapfrog's initial evaluation. *)
 val force_evaluations : solver -> horizon -> int -> int
 val metric_key : error_metric -> string

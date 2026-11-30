@@ -110,6 +110,8 @@ The **Resolution sweep** plots both solvers at 120, 240, 480, and 960 steps per 
 
 **Force evaluations** counts calls to the gravitational acceleration calculation in each replay. In this collision-free setup, leapfrog uses one per step plus initialization. RK4 uses four per step. At eccentricity 0.6 over four orbits, 120 RK4 steps per orbit use 1,920 evaluations and peak at 2.477 million km of position error. At 480 steps per orbit, leapfrog uses 1,921 and peaks at 14.001 million km.
 
+Set **Horizontal axis** to **Force evaluations** to compare both methods on a shared logarithmic work scale. The sweep table shows exact evaluation counts for the selected solver in this view. The position error budget still uses the measured peak in kilometers. Shared links and the CSV setup query preserve the axis choice.
+
 Enter a **Peak position error budget** in kilometers to find the fewest tested steps per orbit whose measured peak is within budget for the selected solver. The table and budget use total position error. The table marks each qualifying run and can open a replay pair that includes the recommended resolution. If the budget is below all four results, the planner shows the lowest measured error. Shared frames also preserve the budget.
 
 **Download replay CSV** writes two rows per saved frame, one for each step size displayed in the replay. Each row includes elapsed days, the Kepler position, the simulated position and velocity relative to the star, all five error measurements, and signed energy drift. The headers specify units, and unavailable orbital elements leave their cells empty. Use the `setup_query` column with the app’s `index.html` to reopen the same view and frame, including from a local copy.
@@ -464,6 +466,10 @@ Compare the fitted orbit's instantaneous semimajor axis and eccentricity with th
 
 Export both step sizes at every saved frame. Verify that the exported state reproduces the measured errors and that the embedded setup regenerates the same file offline.
 
-### v1.43 · Leapfrog and RK4 comparison (current)
+### v1.43 · Leapfrog and RK4 comparison
 
 Compare both solvers against the same reference, count force evaluations, and apply the error budget to the selected solver. Verify RK4 refinement, compatibility with leapfrog links, and exact offline export reproduction.
+
+### v1.44 · Position error by computational work (current)
+
+Plot the peak errors of both solvers against exact force counts on a shared axis. Verify that near-equal work aligns on the chart and that a shared setup restores the work view offline.

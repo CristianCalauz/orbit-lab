@@ -188,6 +188,13 @@ let () =
 
 let () =
   let setup = { Accuracy.default with solver = Rk4; horizon = Four_orbits; frame = Some 480 } in
+  let work_view = { setup with axis = Force_evaluations } in
+  let steps_link = "?accuracy=orbit-v1&eccentricity=0.6&steps=120&orbits=4&solver=rk4&frame=480" in
+  let work_link = "?accuracy=orbit-v1&eccentricity=0.6&steps=120&orbits=4&solver=rk4&axis=force&frame=480" in
+  require (Accuracy.query setup = steps_link && Accuracy.query work_view = work_link
+           && Accuracy.from_query work_link = Some work_view
+           && Accuracy.from_query (steps_link ^ "&axis=unknown") = Some setup)
+    "work bookmarks should save their axis and preserve the meaning of old links";
   require (Accuracy.from_query (Accuracy.query setup) = Some setup
            && Accuracy.from_query "?accuracy=orbit-v1&solver=unknown" = Some Accuracy.default
            && Accuracy.solver_order Leapfrog = 2 && Accuracy.solver_order Rk4 = 4
@@ -198,6 +205,7 @@ let () =
   let leapfrog_reference = Accuracy.comparison leapfrog setup.resolution in
   let runge_kutta = Accuracy.comparison rk4 setup.resolution in
   require (runge_kutta = Accuracy.compare setup && runge_kutta.reference = leapfrog_reference.reference
+           && runge_kutta = Accuracy.compare work_view
            && leapfrog_reference = Accuracy.compare { setup with solver = Leapfrog }
            && runge_kutta.coarse.readings.(0) = leapfrog_reference.coarse.readings.(0)
            && runge_kutta.coarse.readings.(1) <> leapfrog_reference.coarse.readings.(1))

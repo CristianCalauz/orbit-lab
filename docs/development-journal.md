@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Position error by computational work
+
+In `v1.44.0`, the resolution sweep can plot both solvers by steps per orbit or by force evaluations over the full run. The work view uses a shared logarithmic scale and plots each run at its exact evaluation count, including leapfrog's initial evaluation. The table shows those counts for the active solver. Switching axes reuses the measured errors, and both bookmarks and CSV setup queries capture the selection.
+
+In the four-orbit example, RK4 at 1,920 evaluations and leapfrog at 1,921 line up near the same tick. Their measured peaks are 2.477 million km and 14.001 million km. Edge checked all eight marker coordinates, identical errors in both views, and offline restoration of the work view and CSV. Native tests check compatibility with previous links. A future planner could use an evaluation cap to find the lowest measured error available within it.
+
 ## 2026-11-30 Leapfrog and RK4 comparison
 
 In `v1.43.0`, Accuracy lab plots leapfrog and classical RK4 against the same Kepler reference. RK4 integrates the relative two-body position and velocity and reconstructs the barycentric pair for the existing diagnostics. Both methods share the softened force law. The replay, budget, convergence guide, and CSV follow the selected solver. The lab counts acceleration evaluations across the full run to compare numerical work. [MIT on the classical RK4 method](https://web.mit.edu/10.001/Web/Course_Notes/Differential_Equations_Notes/node5.html)
