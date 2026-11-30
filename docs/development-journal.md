@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Mid-transit timing
+
+In `v1.23.0`, **Fit mid-transit time** can shift the simulated transit by −30, 0, or +30 minutes. The single visit and averaged visits each report an inferred midpoint. A vertical marker shows it on the focused light curve, and the share link preserves the simulated shift.
+
+The fitter uses the known shape and tests 81 integer sample shifts across ±60 minutes. It reuses the centered depth and baseline calculation at each step. It picks the positive dip with the greatest reduction in squared error from a flat curve. The chart shows the central six hours, and the fit uses the full 12-hour window. The depth standard error is conditional on the selected midpoint. [Price and Rogers on transit timing and observational cadence](https://arxiv.org/abs/1408.4124)
+
+With 3,000 ppm input noise and a +30-minute simulated shift, the saved grazing transit gives +27.0 minutes for the first visit and +30.0 minutes after averaging 16 visits. The fitted depths are 952 and 2,064 ppm against the ideal depth of 2,149 ppm. Native tests covered the three injected offsets without noise and the flat-curve case. Edge checked timing markers, shared and older bookmarks, and layouts down to 320 pixels over HTTP and from a local file.
+
 ## 2026-11-30 Transit depth from noisy measurements
 
 In `v1.22.0`, the photometry charts fit a depth and baseline to the first visit and the averaged observations. A dashed line shows each fit against the simulated measurements. The fit uses a unit-depth template from the supplied transit shape and timing. The readouts compare the inferred depths, one standard error on either side, and the ideal depth.

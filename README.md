@@ -16,7 +16,7 @@ Choose **Gravity assist** and start the simulation to compare two probes passing
 
 Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Under **Transit fit**, choose **Radius and angle**, then open **Fit sensitivity** below the light curve. Click the error plot or move the trial-angle slider to compare the two stellar brightness models at the same angle. Turn on **Overlay the alternate trial** to see its shape on the light curve. **Share this frame** preserves the selected trial along with the observation and replay frame.
 
-Open **Photometry and noise** to compare one simulated visit with the average of 1, 4, or 16 visits. Each chart overlays the fitted transit depth and reports its uncertainty. Change the noise level, draw a new sample, or save a link that reproduces the exact measurements and fits.
+Open **Photometry and noise** to compare one simulated visit with the average of 1, 4, or 16 visits. Turn on **Fit mid-transit time** and choose a simulated offset to see how well each curve recovers it. Change the noise level, draw a new sample, or save a link that reproduces the exact measurements and fits.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
@@ -139,6 +139,8 @@ The radius estimate fits the deepest saved sample with the stellar radius and pr
 **Photometry and noise** layers independent Gaussian measurement noise over the ideal 481-point light curve. The 12-hour visits share the same conjunction time, and the stack averages the measurements at each corresponding frame. Both charts use the same scale in parts per million relative to the unobscured star. The panel compares the measured RMS scatter around the ideal curve with the expected scatter `σ / √N` for `N` visits. The setup assumes known alignment and independent noise. Transit fit continues to use the ideal curve. [Pont, Zucker and Queloz on white and correlated noise in transit photometry](https://arxiv.org/abs/astro-ph/0608597)
 
 The photometry depth fit scales the supplied transit shape so its maximum dimming is one. It fits a constant baseline and a signed depth against all measured samples. If `t` is the unit-depth shape, the depth standard error is `σ / sqrt(sum((t − mean(t))²))` using the known per-sample noise `σ` for the first visit or averaged stack. The reported interval is one standard error with the shape and timing held fixed. A varying transit shape supplies the contrast needed to estimate depth against the baseline. [Carter et al. on transit light-curve uncertainties](https://arxiv.org/abs/0805.0238)
+
+**Fit mid-transit time** simulates an early, on-time, or late transit by shifting the reference signal for every visit. The fitter tries 81 shifts from −60 to +60 minutes, spaced 90 seconds apart. For each it solves for depth and baseline and ranks positive dips by their reduction in squared error from a flat curve. The charts focus on the central six hours and mark the fitted midpoint. The depth standard error is conditional on that midpoint, and the fit uses all 481 samples. [Price and Rogers on transit timing precision and cadence](https://arxiv.org/abs/1408.4124)
 
 ## Sandbox setup files
 
@@ -330,6 +332,10 @@ Plot the whole-curve error for both stellar models across the viewing angle rang
 
 Simulate noisy measurements and average aligned visits. Compare their RMS scatter with the prediction for independent noise. Verify that changing the number of visits preserves the first observation and that a shared seed reproduces both plots.
 
-### v1.22 · Transit depth from noisy measurements (current)
+### v1.22 · Transit depth from noisy measurements
 
 Fit the depth and baseline for a supplied transit shape. Compare the fitted curves and standard errors for one visit and the averaged stack. Verify recovery with zero noise and check that a constant shape leaves depth undetermined.
+
+### v1.23 · Mid-transit timing (current)
+
+Shift the simulated timing and recover the midpoint from the noisy observations. Compare the timing of the first visit with the stack and share the injected offset and noise seed. Verify exact recovery for early and late noise-free transits and preserve the depth-only fit in older bookmarks.

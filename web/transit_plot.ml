@@ -167,20 +167,25 @@ let sensitivity (errors : Transit.trial_error array) ~trial =
     series "#79f2c1" [||] (fun error -> error.limb_ppm);
     series "#b9a7ff" [| 5.; 4. |] (fun error -> error.uniform_ppm))
 
-let photometry ~ideal (result : Photometry.result) =
+let photometry ~focus_timing (result : Photometry.result) =
+  let ideal = result.reference_flux in
+  let first = if focus_timing then Transit.intervals / 4 else 0 in
+  let last = Transit.intervals - first in
   let ppm flux = 1e6 *. (flux -. 1.) in
   let low = ref 0. and high = ref 0. in
   let include_series = Array.iter (fun flux ->
     let value = ppm flux in
     low := min !low value;
     high := max !high value) in
-  let fitted pick = Option.map (fun depths -> (pick depths : Photometry.depth_fit).fitted_flux) result.depths in
+  let fitted pick = Option.map pick result.depths in
   let charts =
     [ "transit-photometry-first", result.first, fitted (fun depths -> depths.first_depth)
     ; "transit-photometry-average", result.average, fitted (fun depths -> depths.average_depth) ]
   in
   include_series ideal;
-  List.iter (fun (_, measured, fit) -> include_series measured; Option.iter include_series fit) charts;
+  List.iter (fun (_, measured, fit) ->
+    include_series measured;
+    Option.iter (fun (fit : Photometry.depth_fit) -> include_series fit.fitted_flux) fit) charts;
   let target = max 400. (!high -. !low) /. 4. in
   let magnitude = 10. ** floor (log10 target) in
   let step = magnitude *. List.find (fun factor -> magnitude *. factor >= target) [ 1.; 2.; 2.5; 5.; 10. ] in
@@ -188,7 +193,7 @@ let photometry ~ideal (result : Photometry.result) =
   let last_tick = max 1 (int_of_float (ceil (!high /. step))) in
   let plot (id, samples, fit) = draw_on id (fun ctx width height ->
     let right = right width and top = 14. and bottom = height -. 25. in
-    let x index = left +. (right -. left) *. float_of_int index /. float_of_int Transit.intervals in
+    let x index = left +. (right -. left) *. float_of_int (index - first) /. float_of_int (last - first) in
     let y value =
       top +. (float_of_int last_tick -. (value /. step)) *. (bottom -. top)
         /. float_of_int (last_tick - first_tick)
@@ -210,22 +215,28 @@ let photometry ~ideal (result : Photometry.result) =
       let column = x index in
       Plot.line ctx column top column bottom;
       ctx##fillText (color (Printf.sprintf "%.0f h" (Transit.hours index))) (n column) (n (bottom +. 17.)))
-      [ 0; Transit.midpoint; Transit.intervals ];
+      [ first; Transit.midpoint; last ];
+    Option.iter (fun (fit : Photometry.depth_fit) ->
+      Option.iter (fun offset ->
+        let column = x (Transit.midpoint + offset) in
+        ctx##.strokeStyle := color "#8d7957";
+        Plot.line ctx column top column bottom) fit.midpoint_offset) fit;
     ctx##.fillStyle := color "#c8bbff";
     ctx##.globalAlpha := n 0.62;
-    Array.iteri (fun index flux ->
-      ctx##fillRect (n (x index -. 1.)) (n (y (ppm flux) -. 1.)) (n 2.) (n 2.)) samples;
+    for index = first to last do
+      ctx##fillRect (n (x index -. 1.)) (n (y (ppm samples.(index)) -. 1.)) (n 2.) (n 2.)
+    done;
     ctx##.globalAlpha := n 1.;
     ctx##.strokeStyle := color "#79f2c1";
     ctx##.lineWidth := n 1.7;
     let trace flux =
-      Plot.stroke_path ctx ~first:0 ~last:Transit.intervals (fun index -> Some (x index, y (ppm flux.(index))))
+      Plot.stroke_path ctx ~first ~last (fun index -> Some (x index, y (ppm flux.(index))))
     in
     trace ideal;
-    Option.iter (fun flux ->
+    Option.iter (fun (fit : Photometry.depth_fit) ->
       ctx##.strokeStyle := color "#ffd27f";
       Plot.set_dash ctx [| 5.; 4. |];
-      trace flux;
+      trace fit.fitted_flux;
       Plot.set_dash ctx [||]) fit)
   in
   List.iter plot charts

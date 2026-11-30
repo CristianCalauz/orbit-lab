@@ -1,23 +1,30 @@
-type setup = { noise_ppm : int; visits : int; seed : int }
+type setup = { noise_ppm : int; visits : int; seed : int; timing_offset : int option }
 
 let max_seed = 999_999
-let default = { noise_ppm = 3000; visits = 16; seed = 1 }
+let default = { noise_ppm = 3000; visits = 16; seed = 1; timing_offset = None }
+let timing_limit = 40
 
-let make ~noise_ppm ~visits ~seed =
+let timing_offset_of_key = function
+  | "-20" -> Some (-20) | "0" -> Some 0 | "20" -> Some 20 | _ -> None
+
+let make ~noise_ppm ~visits ~seed ~timing_offset =
   if List.mem noise_ppm [ 0; 300; 1000; 3000 ]
      && List.mem visits [ 1; 4; 16 ] && seed >= 1 && seed <= max_seed
-  then Some { noise_ppm; visits; seed }
+     && List.mem timing_offset [ None; Some (-20); Some 0; Some 20 ]
+  then Some { noise_ppm; visits; seed; timing_offset }
   else None
 
 let next_sample setup = { setup with seed = (setup.seed mod max_seed) + 1 }
 
 type depth_fit =
-  { depth_ppm : float; standard_error_ppm : float; fitted_flux : float array }
+  { depth_ppm : float; standard_error_ppm : float; fitted_flux : float array
+  ; midpoint_offset : int option }
 
 type depth_comparison = { first_depth : depth_fit; average_depth : depth_fit }
 
 type result =
-  { first : float array
+  { reference_flux : float array
+  ; first : float array
   ; average : float array
   ; first_rms_ppm : float
   ; average_rms_ppm : float
@@ -38,52 +45,89 @@ let gaussian seed =
     let v = uniform () in
     sqrt (-2. *. log u) *. cos (2. *. Float.pi *. v)
 
-let compare_depths ~ideal ~first ~average ~sigma_ppm ~expected_rms_ppm =
+let shift ~outside offset values =
+  if offset = 0 then values
+  else
+    let count = Array.length values in
+    Array.init count (fun index ->
+      let source = index - offset in
+      if source < 0 || source >= count then outside else values.(source))
+
+type template =
+  { offset : int; shape : float array; centered : float array
+  ; mean_shape : float; power : float }
+
+let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm =
   let peak = Array.fold_left (fun peak flux -> max peak (1. -. flux)) 0. ideal in
   if peak = 0. then None
   else
     let count = float_of_int (Array.length ideal) in
     let mean values = Array.fold_left ( +. ) 0. values /. count in
-    let shape = Array.map (fun flux -> (1. -. flux) /. peak) ideal in
-    let mean_shape = mean shape in
-    let centered = Array.map (fun weight -> weight -. mean_shape) shape in
-    let power = Array.fold_left (fun sum weight -> sum +. weight *. weight) 0. centered in
-    if power = 0. then None
+    let nominal_shape = Array.map (fun flux -> (1. -. flux) /. peak) ideal in
+    let at_offset offset =
+      let shape = shift ~outside:0. offset nominal_shape in
+      let mean_shape = mean shape in
+      let centered = Array.map (fun weight -> weight -. mean_shape) shape in
+      let power = Array.fold_left (fun sum weight -> sum +. weight *. weight) 0. centered in
+      { offset; shape; centered; mean_shape; power }
+    in
+    let nominal = at_offset 0 in
+    if nominal.power = 0. then None
     else
+      let candidates =
+        if search_timing then
+          List.init (2 * timing_limit) (fun i ->
+            let distance = (i / 2) + 1 in
+            at_offset (if i mod 2 = 0 then -distance else distance))
+          |> List.filter (fun trial -> trial.power > 0.)
+        else []
+      in
       let fit samples noise_ppm =
         let mean_flux = mean samples in
-        let cross = ref 0. in
-        Array.iteri (fun index weight ->
-          cross := !cross +. weight *. (mean_flux -. samples.(index))) centered;
-        let depth = !cross /. power in
-        let baseline = mean_flux +. depth *. mean_shape in
+        let solve trial =
+          let cross = ref 0. in
+          Array.iteri (fun index weight ->
+            cross := !cross +. weight *. (mean_flux -. samples.(index))) trial.centered;
+          (* Squared error reduction relative to a flat curve with a free baseline. *)
+          let gain = if !cross > 0. then !cross *. !cross /. trial.power else 0. in
+          gain, !cross
+        in
+        let gain, cross = solve nominal in
+        let trial, gain, cross = List.fold_left (fun ((_, best_gain, _) as best) trial ->
+          let gain, cross = solve trial in
+          if gain > best_gain then trial, gain, cross else best) (nominal, gain, cross) candidates in
+        let depth = cross /. trial.power in
+        let baseline = mean_flux +. depth *. trial.mean_shape in
         { depth_ppm = 1e6 *. depth
-        ; standard_error_ppm = noise_ppm /. sqrt power
-        ; fitted_flux = Array.map (fun weight -> baseline -. depth *. weight) shape }
+        ; standard_error_ppm = noise_ppm /. sqrt trial.power
+        ; fitted_flux = Array.map (fun weight -> baseline -. depth *. weight) trial.shape
+        ; midpoint_offset = (if search_timing && gain > 0. then Some trial.offset else None) }
       in
       Some { first_depth = fit first sigma_ppm; average_depth = fit average expected_rms_ppm }
 
 let observe setup ~flux =
   let count = Array.length flux in
   let sigma_ppm = float_of_int setup.noise_ppm and visits = float_of_int setup.visits in
-  let first = Array.copy flux and noise_sum = Array.make count 0. in
+  let reference_flux = shift ~outside:1. (Option.value setup.timing_offset ~default:0) flux in
+  let first = Array.copy reference_flux and noise_sum = Array.make count 0. in
   if setup.noise_ppm > 0 then (
     let draw = gaussian setup.seed in
     for visit = 1 to setup.visits do
       Array.iteri (fun index ideal ->
         let noise = sigma_ppm *. 1e-6 *. draw () in
         if visit = 1 then first.(index) <- ideal +. noise;
-        noise_sum.(index) <- noise_sum.(index) +. noise) flux
+        noise_sum.(index) <- noise_sum.(index) +. noise) reference_flux
     done);
-  let average = Array.mapi (fun index ideal -> ideal +. noise_sum.(index) /. visits) flux in
+  let average = Array.mapi (fun index ideal -> ideal +. noise_sum.(index) /. visits) reference_flux in
   let rms_ppm measured =
     let sum = ref 0. in
     Array.iteri (fun index value ->
-      let error = value -. flux.(index) in
+      let error = value -. reference_flux.(index) in
       sum := !sum +. error *. error) measured;
     1e6 *. sqrt (!sum /. float_of_int (max 1 count))
   in
   let expected_rms_ppm = sigma_ppm /. sqrt visits in
-  let depths = compare_depths ~ideal:flux ~first ~average ~sigma_ppm ~expected_rms_ppm in
-  { first; average; first_rms_ppm = rms_ppm first; average_rms_ppm = rms_ppm average
+  let search_timing = Option.is_some setup.timing_offset in
+  let depths = compare_depths ~ideal:flux ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm in
+  { reference_flux; first; average; first_rms_ppm = rms_ppm first; average_rms_ppm = rms_ppm average
   ; expected_rms_ppm; depths }

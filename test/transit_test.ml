@@ -260,7 +260,7 @@ let test_photometry () =
   let observation = Transit.observe orbit { Transit.default with tilt = Five_half; brightness = Limb_darkening } in
   let flux = Array.map (fun (sample : Transit.reading) -> sample.flux) observation.samples in
   let measure ~noise_ppm ~visits ~seed =
-    let config = Option.get (Photometry.make ~noise_ppm ~visits ~seed) in
+    let config = Option.get (Photometry.make ~noise_ppm ~visits ~seed ~timing_offset:None) in
     Photometry.observe config ~flux
   in
   let single = measure ~noise_ppm:3000 ~visits:1 ~seed:1 in
@@ -294,7 +294,7 @@ let test_photometry () =
 let test_photometry_depth () =
   let box = [| 1.; 1.; 0.9999; 0.9999; 1.; 1. |] in
   let measure noise_ppm visits =
-    let config = Option.get (Photometry.make ~noise_ppm ~visits ~seed:3) in
+    let config = Option.get (Photometry.make ~noise_ppm ~visits ~seed:3 ~timing_offset:None) in
     Photometry.observe config ~flux:box
   in
   let single = measure 3000 1 and stack = measure 3000 16 in
@@ -323,6 +323,45 @@ let test_photometry_depth () =
       "a constant or empty template has no identifiable depth")
     [ [||]; Array.make 6 1.; Array.make 6 0.99 ]
 
+let test_photometry_timing () =
+  let orbit = Transit.trajectory () in
+  let observe tilt =
+    Transit.observe orbit { Transit.default with tilt; brightness = Limb_darkening }
+  in
+  let flux (observation : Transit.result) =
+    Array.map (fun (sample : Transit.reading) -> sample.flux) observation.samples
+  in
+  let ideal = observe Five_half in
+  let signal = flux ideal in
+  let config ~noise_ppm ~visits offset =
+    Option.get (Photometry.make ~noise_ppm ~visits ~seed:1 ~timing_offset:(Some offset))
+  in
+  List.iter (fun offset ->
+    let result = Photometry.observe (config ~noise_ppm:0 ~visits:16 offset) ~flux:signal in
+    let fits = Option.get result.depths in
+    let center = Transit.midpoint + offset in
+    require (near 1e-12 result.reference_flux.(center) signal.(Transit.midpoint)
+             && result.reference_flux.(0) = 1. && result.reference_flux.(Transit.intervals) = 1.
+             && result.first = result.reference_flux && result.average = result.reference_flux)
+      "shifting the injected signal should preserve the nominal dip and pad to the stellar baseline";
+    require (fits.first_depth.midpoint_offset = Some offset
+             && fits.average_depth.midpoint_offset = Some offset
+             && near 1e-7 fits.average_depth.depth_ppm (1e6 *. ideal.depth)
+             && fits.average_depth.standard_error_ppm = 0.
+             && Array.for_all2 (near 1e-12) fits.average_depth.fitted_flux result.average)
+      "the timing search should recover the injected midpoint and depth with zero noise")
+    [ -20; 0; 20 ];
+  let single = Photometry.observe (config ~noise_ppm:3000 ~visits:1 20) ~flux:signal
+  and stack = Photometry.observe (config ~noise_ppm:3000 ~visits:16 20) ~flux:signal in
+  let single_fit = Option.get single.depths and stack_fit = Option.get stack.depths in
+  require (single_fit.first_depth = single_fit.average_depth
+           && single_fit.first_depth = stack_fit.first_depth
+           && abs (Option.get stack_fit.average_depth.midpoint_offset - 20) <= 6)
+    "the timing fit should keep the first visit and recover the seeded stacked transit near its injected time";
+  let flat = Photometry.observe (config ~noise_ppm:3000 ~visits:16 20) ~flux:(flux (observe Eight)) in
+  require (flat.depths = None && Array.for_all ((=) 1.) flat.reference_flux)
+    "a missed transit should leave the fit unavailable in timing mode"
+
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
     List.iter (fun fit_method ->
@@ -346,6 +385,14 @@ let test_query () =
   let photo = { geometry with trial = Some 55; photometry = Some Photometry.default; frame = Some 225 } in
   require (Transit.from_query (Transit.query photo) = Some photo)
     "a bookmark should retain photometry, trial and frame settings together";
+  List.iter (fun offset ->
+    let config = Option.get (Photometry.make ~noise_ppm:3000 ~visits:16 ~seed:1 ~timing_offset:(Some offset)) in
+    let timed = { photo with photometry = Some config } in
+    require (Transit.from_query (Transit.query timed) = Some timed)
+      "photometry links should retain signed offsets and distinguish zero offset from fixed timing")
+    [ -20; 0; 20 ];
+  require (Transit.from_query (Transit.query photo ^ "&offset=21") = Some photo)
+    "an unsupported timing offset should keep the existing depth fit";
   List.iter (fun fields ->
     require (Transit.from_query ("?transit=light-curve-v1&" ^ fields) = Some Transit.default)
       "partial and invalid photometry settings should leave the panel closed")
@@ -377,4 +424,5 @@ let () =
   test_fit_sensitivity ();
   test_photometry ();
   test_photometry_depth ();
+  test_photometry_timing ();
   test_query ()

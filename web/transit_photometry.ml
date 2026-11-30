@@ -2,6 +2,10 @@ open Js_of_ocaml
 open Orbit
 open Browser
 
+let minutes offset =
+  let time = 60. *. Transit.hours (Transit.midpoint + offset) in
+  if offset = 0 then "0.0 min" else Printf.sprintf "%+.1f min" time
+
 let start ~initial (observation : Transit.result) ~on_change =
   let observation = ref observation in
   let options = ref (Option.value initial ~default:Photometry.default) in
@@ -9,8 +13,9 @@ let start ~initial (observation : Transit.result) ~on_change =
   let panel = get "transit-photometry" in
   let measurement = ref None in
   let noise = "transit-photometry-noise" and visits = "transit-photometry-visits" in
+  let timing = "transit-photometry-timing" and offset = "transit-photometry-offset" in
   let redraw () =
-    Option.iter (fun (ideal, result) -> Transit_plot.photometry ~ideal result) !measurement
+    Option.iter (Transit_plot.photometry ~focus_timing:(Option.is_some (!options).timing_offset)) !measurement
   in
   let refresh () =
     measurement := if !active then (
@@ -21,6 +26,11 @@ let start ~initial (observation : Transit.result) ~on_change =
       set "transit-photometry-average-rms" (rms result.average_rms_ppm);
       set "transit-photometry-expected" (Printf.sprintf "%.1f ppm" result.expected_rms_ppm);
       let has_depths = Option.is_some result.depths in
+      let fits_timing = Option.is_some (!options).timing_offset in
+      set "transit-photometry-fit-key-text" (if fits_timing then "Timing and depth fit" else "Depth fit");
+      hide "transit-photometry-offset-control" (not fits_timing);
+      List.iter (fun id -> hide id (not (has_depths && fits_timing)))
+        [ "transit-photometry-first-time-row"; "transit-photometry-average-time-row" ];
       List.iter (fun id -> hide id (not has_depths))
         [ "transit-photometry-depth-key"; "transit-photometry-first-depth-row"
         ; "transit-photometry-average-depth-row"; "transit-photometry-ideal-row"
@@ -28,11 +38,19 @@ let start ~initial (observation : Transit.result) ~on_change =
       Option.iter (fun (depths : Photometry.depth_comparison) ->
         let depth (fit : Photometry.depth_fit) =
           Printf.sprintf "%.0f ± %.0f ppm" fit.depth_ppm fit.standard_error_ppm in
+        let midpoint (fit : Photometry.depth_fit) =
+          Option.fold ~none:"—" ~some:minutes fit.midpoint_offset in
         set "transit-photometry-first-depth" (depth depths.first_depth);
         set "transit-photometry-average-depth" (depth depths.average_depth);
+        set "transit-photometry-first-time" (midpoint depths.first_depth);
+        set "transit-photometry-average-time" (midpoint depths.average_depth);
+        set "transit-photometry-depth-help" (if fits_timing then
+          "The timing fit searches ±60 minutes from nominal in 1.5-minute steps. Depth uncertainty is one standard error at the fitted time."
+        else
+          "The fit uses the supplied transit shape and timing. The ± value gives one standard error under independent noise.");
         set "transit-photometry-ideal-depth" (Printf.sprintf "%.0f ppm" (1e6 *. (!observation).depth))) result.depths;
       disable "transit-photometry-new" ((!options).noise_ppm = 0);
-      Some (ideal, result)
+      Some result
     ) else None;
     redraw ()
   in
@@ -43,20 +61,25 @@ let start ~initial (observation : Transit.result) ~on_change =
   let select_options () =
     match int_of_string_opt (get_select noise), int_of_string_opt (get_select visits) with
     | Some noise_ppm, Some visits ->
+      let timing_offset = if Js.to_bool (input timing)##.checked then
+          Photometry.timing_offset_of_key (get_select offset)
+        else None in
       Option.iter (fun config ->
         options := config;
-        publish ()) (Photometry.make ~noise_ppm ~visits ~seed:(!options).seed)
+        publish ()) (Photometry.make ~noise_ppm ~visits ~seed:(!options).seed ~timing_offset)
     | _ -> ()
   in
   set_select noise (string_of_int (!options).noise_ppm);
   set_select visits (string_of_int (!options).visits);
+  set_checked timing (Option.is_some (!options).timing_offset);
+  Option.iter (fun frames -> set_select offset (string_of_int frames)) (!options).timing_offset;
   if !active then attribute panel "open" "";
   on panel (Dom_html.Event.make "toggle") (fun _ ->
     let opened = Js.to_bool (panel##hasAttribute (string "open")) in
     if opened <> !active then (
       active := opened;
       publish ()));
-  List.iter (fun id -> on (select id) Dom_html.Event.change (fun _ -> select_options ())) [ noise; visits ];
+  List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> select_options ())) [ noise; visits; timing; offset ];
   click "transit-photometry-new" (fun () ->
     options := Photometry.next_sample !options;
     publish ());
