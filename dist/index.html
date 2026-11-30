@@ -826,6 +826,7 @@
                   <div class="compare-legend">
                     <span><i aria-hidden="true"></i>Ideal light curve</span>
                     <span id="transit-photometry-depth-key" hidden><i class="transit-photometry-fit" aria-hidden="true"></i><span id="transit-photometry-fit-key-text">Depth fit</span></span>
+                    <span id="transit-photometry-range-key" hidden><i class="transit-photometry-range-key" aria-hidden="true"></i>Timing range</span>
                     <span><i class="transit-photometry-point" aria-hidden="true"></i>Simulated measurements</span>
                   </div>
                 </div>
@@ -843,6 +844,10 @@
                   <div id="transit-photometry-first-time-row" class="transit-photometry-depth" hidden>
                     <span>Fitted midpoint</span><output id="transit-photometry-first-time"></output>
                   </div>
+                  <div id="transit-photometry-first-range-row" class="transit-photometry-depth" hidden>
+                    <span>Timing range</span><output id="transit-photometry-first-range"></output>
+                    <small id="transit-photometry-first-range-limit" hidden>Reaches search limit</small>
+                  </div>
                 </figure>
                 <figure>
                   <figcaption>
@@ -856,6 +861,10 @@
                   <div id="transit-photometry-average-time-row" class="transit-photometry-depth" hidden>
                     <span>Fitted midpoint</span><output id="transit-photometry-average-time"></output>
                   </div>
+                  <div id="transit-photometry-average-range-row" class="transit-photometry-depth" hidden>
+                    <span>Timing range</span><output id="transit-photometry-average-range"></output>
+                    <small id="transit-photometry-average-range-limit" hidden>Reaches search limit</small>
+                  </div>
                 </figure>
               </div>
               <div class="transit-photometry-expectation">
@@ -864,6 +873,7 @@
                   <span>Expected RMS after averaging <strong id="transit-photometry-expected"></strong></span>
                 </div>
                 <p id="transit-photometry-depth-help" hidden>The fit uses the supplied transit shape and timing. The ± value gives one standard error under independent noise.</p>
+                <p id="transit-photometry-range-help" hidden>Shading marks trial times within one χ² unit of the best fit.</p>
               </div>
             </details>
             <section class="panel timeline" aria-labelledby="transit-timeline-heading">

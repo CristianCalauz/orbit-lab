@@ -16,7 +16,7 @@ Choose **Gravity assist** and start the simulation to compare two probes passing
 
 Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Under **Transit fit**, choose **Radius and angle**, then open **Fit sensitivity** below the light curve. Click the error plot or move the trial-angle slider to compare the two stellar brightness models at the same angle. Turn on **Overlay the alternate trial** to see its shape on the light curve. **Share this frame** preserves the selected trial along with the observation and replay frame.
 
-Open **Photometry and noise** to compare one simulated visit with the average of 1, 4, or 16 visits. Turn on **Fit mid-transit time** and choose a simulated offset to see how well each curve recovers it. Change the noise level, draw a new sample, or save a link that reproduces the exact measurements and fits.
+Open **Photometry and noise** to compare one simulated visit with the average of 1, 4, or 16 visits. Turn on **Fit mid-transit time** to see the best midpoint and the shaded ranges supported by each set of measurements. Change the simulated offset, noise level, or visit count. A shared link reproduces the measurements and fits.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
@@ -141,6 +141,8 @@ The radius estimate fits the deepest saved sample with the stellar radius and pr
 The photometry depth fit scales the supplied transit shape so its maximum dimming is one. It fits a constant baseline and a signed depth against all measured samples. If `t` is the unit-depth shape, the depth standard error is `σ / sqrt(sum((t − mean(t))²))` using the known per-sample noise `σ` for the first visit or averaged stack. The reported interval is one standard error with the shape and timing held fixed. A varying transit shape supplies the contrast needed to estimate depth against the baseline. [Carter et al. on transit light-curve uncertainties](https://arxiv.org/abs/0805.0238)
 
 **Fit mid-transit time** simulates an early, on-time, or late transit by shifting the reference signal for every visit. The fitter tries 81 shifts from −60 to +60 minutes, spaced 90 seconds apart. For each it solves for depth and baseline and ranks positive dips by their reduction in squared error from a flat curve. The charts focus on the central six hours and mark the fitted midpoint. The depth standard error is conditional on that midpoint, and the fit uses all 481 samples. [Price and Rogers on transit timing precision and cadence](https://arxiv.org/abs/1408.4124)
+
+The timing profile keeps every tested midpoint whose refitted squared error is within one sample noise variance of the minimum. This is a `Δχ² ≤ 1` cutoff under the known independent-noise model. Separate qualifying regions appear as separate bands on the 90-second grid. A range that touches −60 or +60 minutes is marked at the search limit. With zero noise, the bands show the trial times tied for the minimum. [CERN Minuit2 guide on profile-based parameter errors](https://root.cern.ch/doc/v636/Minuit2Page.html)
 
 ## Sandbox setup files
 
@@ -336,6 +338,10 @@ Simulate noisy measurements and average aligned visits. Compare their RMS scatte
 
 Fit the depth and baseline for a supplied transit shape. Compare the fitted curves and standard errors for one visit and the averaged stack. Verify recovery with zero noise and check that a constant shape leaves depth undetermined.
 
-### v1.23 · Mid-transit timing (current)
+### v1.23 · Mid-transit timing
 
 Shift the simulated timing and recover the midpoint from the noisy observations. Compare the timing of the first visit with the stack and share the injected offset and noise seed. Verify exact recovery for early and late noise-free transits and preserve the depth-only fit in older bookmarks.
+
+### v1.24 · Transit timing uncertainty (current)
+
+Shade the tested midpoints within one chi-square unit of the best fit under the supplied noise model. Verify that separate ranges keep their gaps, limits are flagged, and the noise-free example identifies its exact midpoint.

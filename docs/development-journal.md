@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Transit timing uncertainty
+
+In `v1.24.0`, the first and averaged photometry plots shade the timing ranges that fit nearly as well as their chosen midpoints. The numeric readouts keep separate solutions visible and flag any range that reaches the search limit.
+
+We retain the squared error reduction at each of the 81 shifts after refitting depth and baseline. The difference between its reduction and the best reduction gives the increase in squared error. A trial remains in the range when that increase is at most one variance of the simulated per-sample noise. This gives the `Δχ² ≤ 1` profile on the existing grid and reduces to equal minima with zero noise. [CERN Minuit2 guide on refitting nuisance parameters and interpreting the profile](https://root.cern.ch/doc/v636/Minuit2Page.html)
+
+For the saved grazing transit with a +30-minute injection, one visit supports +19.5 to +34.5 minutes and a separate point at the −60-minute search limit. The 16-visit stack gives +30.0 to +31.5 minutes. Native tests compared the ranges with a direct squared-error calculation and checked disjoint and search-edge cases. Edge checked the drawn endpoints, noise-free result, and shared and older bookmarks over HTTP and from a local file.
+
 ## 2026-11-30 Mid-transit timing
 
 In `v1.23.0`, **Fit mid-transit time** can shift the simulated transit by −30, 0, or +30 minutes. The single visit and averaged visits each report an inferred midpoint. A vertical marker shows it on the focused light curve, and the share link preserves the simulated shift.

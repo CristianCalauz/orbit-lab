@@ -5,9 +5,14 @@ val make : noise_ppm:int -> visits:int -> seed:int -> timing_offset:int option -
 val timing_offset_of_key : string -> int option
 val next_sample : setup -> setup
 
+type timing_range = { first_offset : int; last_offset : int }
+
+type timing_fit =
+  { midpoint_offset : int; ranges : timing_range list; reaches_limit : bool }
+
 type depth_fit =
   { depth_ppm : float; standard_error_ppm : float; fitted_flux : float array
-  ; midpoint_offset : int option }
+  ; timing : timing_fit option }
 
 type depth_comparison = { first_depth : depth_fit; average_depth : depth_fit }
 
@@ -28,5 +33,7 @@ type result =
     amplitude and a constant baseline. Its standard error uses the supplied
     per-sample noise level. A timing offset shifts the injection by that many
     samples and enables a search over integer shifts up to 40 samples on
-    either side of nominal. A midpoint is reported for a positive dip. *)
+    either side of nominal. For a positive dip, timing ranges group adjacent
+    trial offsets within one chi-square unit of the best fit. With zero noise,
+    they group equal minima. *)
 val observe : setup -> flux:float array -> result

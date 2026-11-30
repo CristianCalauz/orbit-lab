@@ -198,6 +198,16 @@ let photometry ~focus_timing (result : Photometry.result) =
       top +. (float_of_int last_tick -. (value /. step)) *. (bottom -. top)
         /. float_of_int (last_tick - first_tick)
     in
+    let timing = Option.bind fit (fun (fit : Photometry.depth_fit) -> fit.timing) in
+    Option.iter (fun (estimate : Photometry.timing_fit) ->
+      ctx##.fillStyle := color "#ffd27f";
+      ctx##.globalAlpha := n 0.2;
+      List.iter (fun (range : Photometry.timing_range) ->
+        let a = x (Transit.midpoint + range.first_offset) in
+        let b = x (Transit.midpoint + range.last_offset) in
+        let width = max 2. (b -. a) in
+        ctx##fillRect (n ((a +. b -. width) /. 2.)) (n top) (n width) (n (bottom -. top))) estimate.ranges;
+      ctx##.globalAlpha := n 1.) timing;
     ctx##.font := color Plot.label_font;
     ctx##.lineWidth := n 1.;
     ctx##.fillStyle := color "#a6b8c8";
@@ -216,11 +226,10 @@ let photometry ~focus_timing (result : Photometry.result) =
       Plot.line ctx column top column bottom;
       ctx##fillText (color (Printf.sprintf "%.0f h" (Transit.hours index))) (n column) (n (bottom +. 17.)))
       [ first; Transit.midpoint; last ];
-    Option.iter (fun (fit : Photometry.depth_fit) ->
-      Option.iter (fun offset ->
-        let column = x (Transit.midpoint + offset) in
-        ctx##.strokeStyle := color "#8d7957";
-        Plot.line ctx column top column bottom) fit.midpoint_offset) fit;
+    Option.iter (fun (estimate : Photometry.timing_fit) ->
+      let column = x (Transit.midpoint + estimate.midpoint_offset) in
+      ctx##.strokeStyle := color "#8d7957";
+      Plot.line ctx column top column bottom) timing;
     ctx##.fillStyle := color "#c8bbff";
     ctx##.globalAlpha := n 0.62;
     for index = first to last do

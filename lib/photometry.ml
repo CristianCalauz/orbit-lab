@@ -16,9 +16,14 @@ let make ~noise_ppm ~visits ~seed ~timing_offset =
 
 let next_sample setup = { setup with seed = (setup.seed mod max_seed) + 1 }
 
+type timing_range = { first_offset : int; last_offset : int }
+
+type timing_fit =
+  { midpoint_offset : int; ranges : timing_range list; reaches_limit : bool }
+
 type depth_fit =
   { depth_ppm : float; standard_error_ppm : float; fitted_flux : float array
-  ; midpoint_offset : int option }
+  ; timing : timing_fit option }
 
 type depth_comparison = { first_depth : depth_fit; average_depth : depth_fit }
 
@@ -57,6 +62,22 @@ type template =
   { offset : int; shape : float array; centered : float array
   ; mean_shape : float; power : float }
 
+let timing_fit ~noise_ppm ~best ~best_gain trials =
+  (* Gain subtracts the trial's squared error from the same flat model.
+     A difference of one noise variance corresponds to one chi-square unit. *)
+  let tolerance = (noise_ppm *. 1e-6) ** 2. in
+  let offsets = List.filter_map (fun (trial, gain, _) ->
+    if best_gain -. gain <= tolerance then Some trial.offset else None) trials
+    |> List.sort Int.compare in
+  let ranges = List.fold_left (fun ranges offset ->
+    match ranges with
+    | previous :: rest when offset = previous.last_offset + 1 ->
+      { previous with last_offset = offset } :: rest
+    | _ -> { first_offset = offset; last_offset = offset } :: ranges) [] offsets
+    |> List.rev in
+  { midpoint_offset = best.offset; ranges
+  ; reaches_limit = List.exists (fun offset -> abs offset = timing_limit) offsets }
+
 let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rms_ppm =
   let peak = Array.fold_left (fun peak flux -> max peak (1. -. flux)) 0. ideal in
   if peak = 0. then None
@@ -90,18 +111,23 @@ let compare_depths ~ideal ~search_timing ~first ~average ~sigma_ppm ~expected_rm
             cross := !cross +. weight *. (mean_flux -. samples.(index))) trial.centered;
           (* Squared error reduction relative to a flat curve with a free baseline. *)
           let gain = if !cross > 0. then !cross *. !cross /. trial.power else 0. in
-          gain, !cross
+          trial, gain, !cross
         in
-        let gain, cross = solve nominal in
-        let trial, gain, cross = List.fold_left (fun ((_, best_gain, _) as best) trial ->
-          let gain, cross = solve trial in
-          if gain > best_gain then trial, gain, cross else best) (nominal, gain, cross) candidates in
+        let nominal_fit = solve nominal in
+        let alternatives = List.map solve candidates in
+        let trial, gain, cross = List.fold_left (fun ((_, best_gain, _) as best) ((_, gain, _) as fit) ->
+          if gain > best_gain then fit else best) nominal_fit alternatives in
         let depth = cross /. trial.power in
         let baseline = mean_flux +. depth *. trial.mean_shape in
+        let timing =
+          if search_timing && gain > 0. then
+            Some (timing_fit ~noise_ppm ~best:trial ~best_gain:gain (nominal_fit :: alternatives))
+          else None
+        in
         { depth_ppm = 1e6 *. depth
         ; standard_error_ppm = noise_ppm /. sqrt trial.power
         ; fitted_flux = Array.map (fun weight -> baseline -. depth *. weight) trial.shape
-        ; midpoint_offset = (if search_timing && gain > 0. then Some trial.offset else None) }
+        ; timing }
       in
       Some { first_depth = fit first sigma_ppm; average_depth = fit average expected_rms_ppm }
 

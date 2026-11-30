@@ -2,9 +2,24 @@ open Js_of_ocaml
 open Orbit
 open Browser
 
-let minutes offset =
+let minute_value offset =
   let time = 60. *. Transit.hours (Transit.midpoint + offset) in
-  if offset = 0 then "0.0 min" else Printf.sprintf "%+.1f min" time
+  if offset = 0 then "0.0" else Printf.sprintf "%+.1f" time
+
+let minutes offset = minute_value offset ^ " min"
+
+let render_timing id estimate =
+  let times (range : Photometry.timing_range) =
+    if range.first_offset = range.last_offset then minutes range.first_offset
+    else minute_value range.first_offset ^ " to " ^ minutes range.last_offset
+  in
+  hide (id ^ "-range-row") (Option.is_none estimate);
+  hide (id ^ "-range-limit") (not (Option.fold ~none:false
+    ~some:(fun (fit : Photometry.timing_fit) -> fit.reaches_limit) estimate));
+  set (id ^ "-time") (Option.fold ~none:"—"
+    ~some:(fun (fit : Photometry.timing_fit) -> minutes fit.midpoint_offset) estimate);
+  set (id ^ "-range") (Option.fold ~none:""
+    ~some:(fun (fit : Photometry.timing_fit) -> String.concat ", " (List.map times fit.ranges)) estimate)
 
 let start ~initial (observation : Transit.result) ~on_change =
   let observation = ref observation in
@@ -27,10 +42,20 @@ let start ~initial (observation : Transit.result) ~on_change =
       set "transit-photometry-expected" (Printf.sprintf "%.1f ppm" result.expected_rms_ppm);
       let has_depths = Option.is_some result.depths in
       let fits_timing = Option.is_some (!options).timing_offset in
+      let first_timing = Option.bind result.depths (fun depths -> depths.first_depth.timing)
+      and average_timing = Option.bind result.depths (fun depths -> depths.average_depth.timing) in
+      let has_ranges = Option.is_some first_timing || Option.is_some average_timing in
       set "transit-photometry-fit-key-text" (if fits_timing then "Timing and depth fit" else "Depth fit");
       hide "transit-photometry-offset-control" (not fits_timing);
       List.iter (fun id -> hide id (not (has_depths && fits_timing)))
         [ "transit-photometry-first-time-row"; "transit-photometry-average-time-row" ];
+      hide "transit-photometry-range-key" (not has_ranges);
+      hide "transit-photometry-range-help" (not has_ranges);
+      set "transit-photometry-range-help"
+        (if (!options).noise_ppm = 0 then "Shading marks exact matches on the trial grid."
+         else "Shading marks trial times within one χ² unit of the best fit.");
+      render_timing "transit-photometry-first" first_timing;
+      render_timing "transit-photometry-average" average_timing;
       List.iter (fun id -> hide id (not has_depths))
         [ "transit-photometry-depth-key"; "transit-photometry-first-depth-row"
         ; "transit-photometry-average-depth-row"; "transit-photometry-ideal-row"
@@ -38,12 +63,8 @@ let start ~initial (observation : Transit.result) ~on_change =
       Option.iter (fun (depths : Photometry.depth_comparison) ->
         let depth (fit : Photometry.depth_fit) =
           Printf.sprintf "%.0f ± %.0f ppm" fit.depth_ppm fit.standard_error_ppm in
-        let midpoint (fit : Photometry.depth_fit) =
-          Option.fold ~none:"—" ~some:minutes fit.midpoint_offset in
         set "transit-photometry-first-depth" (depth depths.first_depth);
         set "transit-photometry-average-depth" (depth depths.average_depth);
-        set "transit-photometry-first-time" (midpoint depths.first_depth);
-        set "transit-photometry-average-time" (midpoint depths.average_depth);
         set "transit-photometry-depth-help" (if fits_timing then
           "The timing fit searches ±60 minutes from nominal in 1.5-minute steps. Depth uncertainty is one standard error at the fitted time."
         else

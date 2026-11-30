@@ -344,8 +344,13 @@ let test_photometry_timing () =
              && result.reference_flux.(0) = 1. && result.reference_flux.(Transit.intervals) = 1.
              && result.first = result.reference_flux && result.average = result.reference_flux)
       "shifting the injected signal should preserve the nominal dip and pad to the stellar baseline";
-    require (fits.first_depth.midpoint_offset = Some offset
-             && fits.average_depth.midpoint_offset = Some offset
+    let expected : Photometry.timing_fit =
+      { midpoint_offset = offset
+      ; ranges = [ { first_offset = offset; last_offset = offset } ]
+      ; reaches_limit = false }
+    in
+    require (fits.first_depth.timing = Some expected
+             && fits.average_depth.timing = Some expected
              && near 1e-7 fits.average_depth.depth_ppm (1e6 *. ideal.depth)
              && fits.average_depth.standard_error_ppm = 0.
              && Array.for_all2 (near 1e-12) fits.average_depth.fitted_flux result.average)
@@ -356,11 +361,43 @@ let test_photometry_timing () =
   let single_fit = Option.get single.depths and stack_fit = Option.get stack.depths in
   require (single_fit.first_depth = single_fit.average_depth
            && single_fit.first_depth = stack_fit.first_depth
-           && abs (Option.get stack_fit.average_depth.midpoint_offset - 20) <= 6)
+           && abs ((Option.get stack_fit.average_depth.timing).midpoint_offset - 20) <= 6)
     "the timing fit should keep the first visit and recover the seeded stacked transit near its injected time";
   let flat = Photometry.observe (config ~noise_ppm:3000 ~visits:16 20) ~flux:(flux (observe Eight)) in
   require (flat.depths = None && Array.for_all ((=) 1.) flat.reference_flux)
     "a missed transit should leave the fit unavailable in timing mode"
+
+let test_timing_ranges () =
+  let count = Transit.intervals + 1 in
+  let flux = Array.init count (fun i -> if i = Transit.midpoint then 0.9999 else 1.) in
+  let check seed expected_midpoint expected_ranges reaches_limit =
+    let config = Option.get (Photometry.make ~noise_ppm:3000 ~visits:1 ~seed ~timing_offset:(Some 0)) in
+    let result = Photometry.observe config ~flux in
+    let fit = Option.get (Option.get result.depths).first_depth.timing in
+    let total = Array.fold_left ( +. ) 0. result.first in
+    let mean = total /. float_of_int count in
+    let squared_error offset =
+      let frame = Transit.midpoint + offset in
+      let within = result.first.(frame) in
+      let outside = (total -. within) /. float_of_int (count - 1) in
+      let sum = ref 0. in
+      Array.iteri (fun index measured ->
+        let predicted = if within >= outside then mean else if index = frame then within else outside in
+        let residual = measured -. predicted in
+        sum := !sum +. residual *. residual) result.first;
+      !sum
+    in
+    let minimum = squared_error expected_midpoint in
+    let included = List.init 81 (fun index -> index - 40)
+      |> List.filter (fun offset -> squared_error offset -. minimum <= 0.003 ** 2.) in
+    let displayed = List.concat_map (fun (range : Photometry.timing_range) ->
+      List.init (range.last_offset - range.first_offset + 1) (fun index -> range.first_offset + index)) fit.ranges in
+    require (fit.midpoint_offset = expected_midpoint && fit.ranges = expected_ranges
+             && fit.reaches_limit = reaches_limit && displayed = included)
+      "reported timing ranges should match a brute-force least-squares profile without joining gaps"
+  in
+  check 2 8 [ { Photometry.first_offset = 2; last_offset = 2 }; { first_offset = 8; last_offset = 8 } ] false;
+  check 41 (-40) [ { Photometry.first_offset = -40; last_offset = -40 }; { first_offset = -35; last_offset = -35 } ] true
 
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
@@ -425,4 +462,5 @@ let () =
   test_photometry ();
   test_photometry_depth ();
   test_photometry_timing ();
+  test_timing_ranges ();
   test_query ()
