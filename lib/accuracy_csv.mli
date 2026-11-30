@@ -22,3 +22,7 @@ val render_eccentricity_sweep : Accuracy.setup -> Accuracy.kepler_eccentricity_s
 (** Export each least-work fit or closest tested result and its replay link. *)
 val render_component_tolerance :
   Accuracy.setup -> limit:float -> Accuracy.eccentricity_tolerance_sample array -> string
+
+(** Export the exact least-work thresholds for both solvers and linked peaks. *)
+val render_tolerance_curve :
+  Accuracy.setup -> (Accuracy.tolerance_breakpoint array * Accuracy.tolerance_breakpoint array) -> string

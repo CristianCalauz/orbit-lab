@@ -518,6 +518,7 @@ type component_work_sample = { steps : int; evaluations : int; peaks : kepler_pe
 type component_work_study = (shape * component_work_sample array * component_work_sample array) array
 type tolerance_result = { run : component_work_sample; meets : bool }
 type eccentricity_tolerance_sample = { shape : shape; leapfrog_fit : tolerance_result; rk4_fit : tolerance_result }
+type tolerance_breakpoint = { tolerance_km : float; run : component_work_sample }
 
 let kepler_work_study ~horizon =
   Array.map (fun shape ->
@@ -528,9 +529,11 @@ let kepler_work_study ~horizon =
         ; peaks = kepler_peaks reference (run solver steps) }) step_counts in
     shape, measure Leapfrog, measure Rk4) supported_shapes
 
+let component_magnitude component run = abs_float (component_peak component run.peaks).value
+
 let component_tolerance_plan study ~component ~limit =
   if not (valid_budget limit) then invalid_arg "The component tolerance must be positive and finite";
-  let magnitude sample = abs_float (component_peak component sample.peaks).value in
+  let magnitude = component_magnitude component in
   let fit samples =
     match Array.find_opt (fun sample -> magnitude sample <= limit) samples with
     | Some run -> { run; meets = true }
@@ -539,6 +542,17 @@ let component_tolerance_plan study ~component ~limit =
         samples.(0) samples in
       { run; meets = false } in
   Array.map (fun (shape, leapfrog, rk4) -> { shape; leapfrog_fit = fit leapfrog; rk4_fit = fit rk4 }) study
+
+let component_tolerance_curve study ~shape ~component =
+  let _, leapfrog, rk4 = Array.find_opt (fun (candidate, _, _) -> candidate = shape) study |> Option.get in
+  let breakpoints runs =
+    let add (smallest, points) run =
+      let tolerance_km = component_magnitude component run in
+      if tolerance_km < smallest then tolerance_km, { tolerance_km; run } :: points
+      else smallest, points in
+    let _, points = Array.fold_left add (infinity, []) runs in
+    Array.of_list points in
+  breakpoints leapfrog, breakpoints rk4
 
 let turnaround_sweep sweep resolution =
   let forward = comparison sweep resolution in

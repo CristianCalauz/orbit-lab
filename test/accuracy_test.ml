@@ -771,3 +771,50 @@ let () =
       | _ -> failwith "invalid component tolerance CSV row" in
     verify 1 Leapfrog sample.leapfrog_fit;
     verify 2 Rk4 sample.rk4_fit) tight
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; metric = Kepler_phase; kepler_component = Radial_component
+    ; component_tolerance_km = Some 2e6 } in
+  let study = Accuracy.kepler_work_study ~horizon:setup.horizon in
+  let check index shape component =
+    let leapfrog, rk4 = Accuracy.component_tolerance_curve study ~shape ~component in
+    let check_curve (points : Accuracy.tolerance_breakpoint array) select =
+      let plan limit : Accuracy.tolerance_result = select (Accuracy.component_tolerance_plan study ~component ~limit).(index) in
+      require (Array.length points > 0 && Array.length points <= 4)
+        "each solver should offer up to four measured work changes";
+      require (not (plan (points.(0).tolerance_km *. 0.5)).meets)
+        "the smallest threshold should begin the feasible part of the curve";
+      Array.iteri (fun index (point : Accuracy.tolerance_breakpoint) ->
+        let fit : Accuracy.tolerance_result = plan point.tolerance_km in
+        require (fit.meets && fit.run = point.run
+                 && point.tolerance_km = abs_float (Accuracy.component_peak component point.run.peaks).value)
+          "an exact measured threshold should select its least-work run";
+        if index > 0 then (
+          let preceding = points.(index - 1) in
+          require (point.tolerance_km > preceding.tolerance_km && point.run.evaluations < preceding.run.evaluations
+                   && (plan ((point.tolerance_km +. preceding.tolerance_km) *. 0.5)).run = preceding.run)
+            "between thresholds the earlier work choice should hold")) points in
+    check_curve leapfrog (fun (sample : Accuracy.eccentricity_tolerance_sample) -> sample.leapfrog_fit);
+    check_curve rk4 (fun (sample : Accuracy.eccentricity_tolerance_sample) -> sample.rk4_fit) in
+  List.iteri (fun index shape ->
+    List.iter (check index shape) [ Accuracy.Total; Radial_component; Transverse_component ])
+    [ Accuracy.Circle; Mild_ellipse; Eccentric; High_eccentricity ];
+  let leapfrog, rk4 = Accuracy.component_tolerance_curve study ~shape:setup.shape ~component:setup.kepler_component in
+  let csv = Accuracy_csv.render_tolerance_curve setup (leapfrog, rk4) in
+  let lines = String.split_on_char '\n' csv |> Array.of_list in
+  require (Array.length lines = Array.length leapfrog + Array.length rk4 + 2
+           && String.starts_with ~prefix:"eccentricity,solver,steps_per_orbit,force_evaluations,minimum_tolerance_km," lines.(0))
+    "the curve CSV should export only the work changes";
+  let point = leapfrog.(0) in
+  let peak = Accuracy.component_peak setup.kepler_component point.run.peaks in
+  match String.split_on_char ',' (String.trim lines.(1)) with
+  | [ "0.6"; "leapfrog"; steps; work; threshold; frame; angle; error; column; query ] ->
+    require (int_of_string steps = point.run.steps && int_of_string work = point.run.evaluations
+             && float_of_string threshold = point.tolerance_km && int_of_string frame = peak.frame
+             && float_of_string angle = peak.angle && float_of_string error = peak.value
+             && column = (if point.run.steps = 960 then "half_step" else "selected_step")
+             && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some {
+               setup with resolution = Accuracy.resolution_to_show point.run.steps
+               ; frame = Some peak.frame; component_tolerance_km = Some point.tolerance_km })
+      "the exported threshold should load the exact tolerance and replay column"
+  | _ -> failwith "invalid tolerance curve row"

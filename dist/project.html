@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;frame=471#accuracy-component-planner">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="508" loading="lazy"
-              alt="A radial tolerance of two million kilometers compares the least tested work for both solvers across four eccentricities.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;frame=471#accuracy-tolerance-curve">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="564" loading="lazy"
+              alt="Leapfrog and RK4 work curves step down as looser radial tolerances admit cheaper runs.">
             <div>
-              <h3>Choose solver work for an error tolerance</h3>
-              <p>See which step counts meet a radial error limit across four eccentricities, then open a measured peak in the replay.</p>
+              <h3>See how tolerance changes solver work</h3>
+              <p>Compare the exact limits where each solver can use fewer steps. Select a threshold to open its measured peak.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

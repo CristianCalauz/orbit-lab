@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Chart work across error tolerances
+
+In `v1.59.0`, the work curve reuses the tolerance planner’s measured peaks. It adds a step only when a more expensive run lowers the smallest error magnitude seen so far. Reading the curve from tighter to looser tolerances shows when cheaper runs become eligible. The table exposes every exact threshold and opens the corresponding peak. The curve CSV preserves the signed measurement, work, and replay column.
+
+For four orbits at eccentricity 0.6, RK4 uses 1,920 force evaluations at a 2 million km radial tolerance and 15,360 at 1,000 km. Its tightest tested threshold is about 69.6 km. Leapfrog’s tightest tested threshold is about 1.273 million km. Native tests checked the inclusive thresholds and the constant work between them. Edge verified the drawn staircases, all peak links for the example, and byte-for-byte offline reproduction. A follow-up could show which tested horizons fit a tolerance and a work limit simultaneously.
+
 ## 2026-11-30 Plan solver work for an error tolerance
 
 In `v1.58.0`, the component tolerance planner measures both solvers at all four tested step counts and eccentricities. It keeps the measured peaks for the selected horizon so editing the tolerance or switching components reuses the same runs. The planner chooses the first work count whose largest sampled absolute error is at or under the tolerance. If all tested resolutions exceed it, the table labels the smallest measured magnitude **Closest tested**. A 960-step result opens the half-step column in the 480/960 replay.

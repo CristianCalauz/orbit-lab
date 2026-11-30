@@ -274,6 +274,69 @@ let eccentricity_chart samples ~component ~active =
     series sweep_color (fun sample -> sample.leapfrog_peaks);
     series rk4_color (fun sample -> sample.rk4_peaks))
 
+let tolerance_chart (leapfrog, rk4) ~horizon ~limit =
+  Plot.draw_on "accuracy-tolerance-chart" (fun ctx width height ->
+    let thresholds = Array.to_list leapfrog @ Array.to_list rk4
+      |> List.filter_map (fun (point : Accuracy.tolerance_breakpoint) ->
+        if point.tolerance_km > 0. then Some (log10 point.tolerance_km) else None) in
+    let minimum = List.fold_left min infinity thresholds in
+    let maximum = List.fold_left max neg_infinity thresholds in
+    let padding = max 0.15 (0.08 *. (maximum -. minimum)) in
+    let low = if thresholds = [] then -1. else minimum -. padding in
+    let high = if thresholds = [] then 1. else maximum +. padding in
+    let base = 120 * Accuracy.orbits horizon in
+    let bottom_work = log10 (float_of_int base) -. 0.07 in
+    let top_work = log10 (float_of_int (32 * base)) +. 0.07 in
+    let left = 62. and right = width -. 26. and top = 16. and bottom = height -. 33. in
+    let x logarithm = left +. (right -. left) *. (logarithm -. low) /. (high -. low) in
+    let y work = bottom -. (bottom -. top) *. (log10 (float_of_int work) -. bottom_work) /. (top_work -. bottom_work) in
+    let x_tolerance value = if value > 0. then x (max low (min high (log10 value))) else left in
+    let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.textAlign := Js.string "right";
+    for power = 0 to 5 do
+      let work = base lsl power in
+      let py = y work in
+      Plot.line ctx left py right py;
+      label (string_of_int work) (left -. 8.) (py +. 4.)
+    done;
+    ctx##.textAlign := Js.string "center";
+    let first = int_of_float (ceil low) and last = int_of_float (floor high) in
+    let gap = max 1 ((last - first + 1) / (if width < 360. then 2 else 4) + 1) in
+    let decades = if first <= last then
+        List.init ((last - first) / gap + 1) (fun index -> float_of_int (first + index * gap))
+      else [ (low +. high) *. 0.5 ] in
+    List.iter (fun decade ->
+      let px = x decade and km = 10. ** decade in
+      Plot.line ctx px top px bottom;
+      label (if km < 1. then Printf.sprintf "%.2g" km else distance_tick km) px (height -. 10.)) decades;
+    ctx##.strokeStyle := Js.string reference_color;
+    Plot.set_dash ctx [| 3.; 3. |];
+    let active = x_tolerance limit in
+    Plot.line ctx active top active bottom;
+    Plot.set_dash ctx [||];
+    if log10 limit < low then (
+      ctx##.textAlign := Js.string "left";
+      label "Below range" (left +. 6.) (top +. 14.))
+    else if log10 limit > high then (
+      ctx##.textAlign := Js.string "right";
+      label "Above range" (right -. 6.) (top +. 14.));
+    let series color dash points =
+      let length = Array.length points in
+      let plot (point : Accuracy.tolerance_breakpoint) = x_tolerance point.tolerance_km, y point.run.evaluations in
+      let step index =
+        let point = index / 2 in
+        let _, py = plot points.(point) in
+        if index mod 2 = 0 then Some (plot points.(point))
+        else Some ((if point + 1 = length then right else fst (plot points.(point + 1))), py) in
+      path ctx ~last:(2 * length - 1) color dash step;
+      Array.iter (fun point -> marker ctx color 3.5 (plot point)) points in
+    series sweep_color [||] leapfrog;
+    series rk4_color [| 6.; 4. |] rk4)
+
 let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in

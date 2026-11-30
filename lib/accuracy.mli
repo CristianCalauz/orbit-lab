@@ -165,6 +165,13 @@ val kepler_work_study : horizon:horizon -> component_work_study
     favoring less work. *)
 val component_tolerance_plan :
   component_work_study -> component:position_component -> limit:float -> eccentricity_tolerance_sample array
+
+type tolerance_breakpoint = { tolerance_km : float; run : component_work_sample }
+
+(** The exact inclusive tolerance thresholds at which each solver's least
+    tested work changes, in increasing order of tolerance. *)
+val component_tolerance_curve :
+  component_work_study -> shape:shape -> component:position_component -> tolerance_breakpoint array * tolerance_breakpoint array
 val meters_per_second : float -> float
 
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }
