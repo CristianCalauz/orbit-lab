@@ -61,7 +61,7 @@ let description = function
   | Moon_demo -> "Follow Earth as the Moon completes a roughly 27-day orbit. The timeline covers 180 days."
   | Belt_demo -> "A giant planet perturbs 48 asteroid tracers. Select a dot to follow its trail."
   | Large_belt -> "Explore an extended belt with 32 massive bodies and 500 tracers. Select a body to see its trail."
-  | Impact_demo -> "Two worlds collide off center. Use the impact marker to compare their incoming motion with the remnant’s spin."
+  | Impact_demo -> "Two worlds collide off center. Choose an impact outcome and use the timeline to inspect the contact."
   | Interior_demo -> "Inspect a planet with an iron core, forsterite mantle, and an illustrative dipole field."
   | Eccentric_demo -> "An elliptical orbit runs clockwise inside a counterclockwise circle. Plot either body’s separation from the Sun."
 

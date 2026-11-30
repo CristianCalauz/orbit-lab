@@ -37,7 +37,7 @@ let test_stream () =
   require (distance_range.highest = { frame = 1; value = 3. } && value drift ~frame:1 = Some 2.)
     "separation and energy should extend as soon as the frame is saved";
   let remnant = world 3 1. 4. 0. in
-  let hit = { time = 1.75; first_slot = 0; second_slot = 1; remnant; kinetic_loss = 25.; energy_change = -25. } in
+  let hit = { time = 1.75; first_slot = 0; second_slot = 1; outcome = Merger remnant; kinetic_loss = 25.; energy_change = -25. } in
   append track 2 ~impacts:[ 2, hit ] [ -123.; 1.; 0.; 4.; 0.; 0.; 0.; 0.; 0. ];
   refresh_all ();
   let new_body = create track (Speed 3) in

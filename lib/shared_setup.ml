@@ -3,6 +3,7 @@ open Physics
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
+  ; collision : collision_rule
   ; selected : int
   ; frame : int option
   }
@@ -59,11 +60,15 @@ let encode ~compact setup =
     else `List (Array.to_list (Array.map (body setup.system) setup.system.bodies))
   in
   let json : Yojson.Safe.t =
-    `Assoc
-      [ "version", `Int 1; "preset", `String (Scenario.key setup.preset)
+    let version =
+      match setup.collision with Merge -> [ "version", `Int 1 ]
+      | Elastic -> [ "version", `Int 2; "collision", `String "elastic" ]
+    in
+    `Assoc (version @
+      [ "preset", `String (Scenario.key setup.preset)
       ; "selected", `Int setup.selected; "frame", nullable (fun value -> `Int value) setup.frame
       ; "bodies", bodies
-      ]
+      ])
   in
   if compact then Yojson.Safe.to_string json else Yojson.Safe.pretty_to_string json
 
@@ -184,7 +189,13 @@ let decode input =
   else
     try
       let fields = object_fields (Yojson.Safe.from_string input) in
-      require (int (read fields "version") = 1) "This setup version is unsupported.";
+      let collision =
+        match int (read fields "version") with
+        | 1 -> Merge
+        | 2 when string (read fields "collision") = "elastic" -> Elastic
+        | 2 -> invalid "Unknown collision rule."
+        | _ -> invalid "This setup version is unsupported."
+      in
       let preset = find Scenario.key (string (read fields "preset")) Scenario.presets "Unknown scenario." in
       let system = read_system preset (read fields "bodies") in
       let selected = int (read fields "selected") in
@@ -193,7 +204,7 @@ let decode input =
       Option.iter (fun index ->
         require (Array.length system.bodies >= 2 && index >= 0 && index <= (Scenario.timeline preset system).intervals)
           "This replay frame is unavailable.") frame;
-      Ok { preset; system; selected; frame }
+      Ok { preset; system; collision; selected; frame }
     with
     | Invalid message -> Error message
     | Yojson.Json_error _ | Stack_overflow -> Error "This file does not contain a valid Orbit Lab setup."

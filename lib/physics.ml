@@ -12,11 +12,13 @@ type body =
   }
 
 type sample = { time : float; bodies : body array; energy : float }
+type collision_rule = Merge | Elastic
+type impact_outcome = Merger of body | Elastic_rebound of { normal_speed : float }
 type impact =
   { time : float
   ; first_slot : int
   ; second_slot : int
-  ; remnant : body
+  ; outcome : impact_outcome
   ; kinetic_loss : float
   ; energy_change : float
   }
@@ -231,7 +233,7 @@ let drift s dt =
 
 (* During a leapfrog drift, relative positions move along a line. Solve for
    the first contact along that segment, including a pass through the sphere. *)
-let first_contact s dt =
+let first_contact ~collision s dt =
   let earliest = ref infinity in
   let pair = ref None in
   for_each_massive_pair s.groups (fun i j ->
@@ -241,11 +243,12 @@ let first_contact s dt =
     let c = (dx *. dx) +. (dy *. dy) -. (radius *. radius) in
     let approach = (dx *. vx) +. (dy *. vy) in
     let time =
-      if c <= 0. then 0.
+      if c <= 0. then (if collision = Merge || approach < 0. then 0. else infinity)
       else if approach >= 0. then infinity
       else
         let discriminant = (approach *. approach) -. (((vx *. vx) +. (vy *. vy)) *. c) in
-        if discriminant < 0. then infinity else c /. (sqrt discriminant -. approach)
+        if discriminant < 0. || (collision = Elastic && discriminant = 0.) then infinity
+        else c /. (sqrt discriminant -. approach)
     in
     if time <= dt && time < !earliest then (
       earliest := time;
@@ -292,15 +295,15 @@ let merge s ~time i j =
   s.active.(j) <- false;
   let massive = Array.to_list s.groups.massive |> List.filter (fun slot -> slot <> j) |> Array.of_list in
   s.groups <- { s.groups with massive };
-  { time; first_slot = i; second_slot = j; remnant
+  { time; first_slot = i; second_slot = j; outcome = Merger remnant
   ; kinetic_loss = max 0. (kinetic -. (0.5 *. moment *. spin *. spin))
   ; energy_change = state_energy s -. before
   }
 
-let rec advance s ~time ~on_impact dt =
+let rec advance_mergers s ~time ~on_impact dt =
   let half = 0.5 *. dt in
   kick s half;
-  match (if dt >= 0. then first_contact s dt else None) with
+  match (if dt >= 0. then first_contact ~collision:Merge s dt else None) with
   | None ->
     drift s dt;
     accelerations s;
@@ -316,7 +319,62 @@ let rec advance s ~time ~on_impact dt =
     let time = time +. elapsed in
     on_impact (merge s ~time i j);
     accelerations s;
-    advance s ~time ~on_impact (dt -. elapsed)
+    advance_mergers s ~time ~on_impact (dt -. elapsed)
+
+let rebound s ~time i j =
+  let dx = s.x.(j) -. s.x.(i) and dy = s.y.(j) -. s.y.(i) in
+  let vx = s.vx.(j) -. s.vx.(i) and vy = s.vy.(j) -. s.vy.(i) in
+  let separation = Float.hypot dx dy in
+  let closing = -.((dx *. vx) +. (dy *. vy)) /. separation in
+  if closing > 0. then (
+    let nx = dx /. separation and ny = dy /. separation in
+    let total = s.masses.(i) +. s.masses.(j) in
+    let first = 2. *. closing *. (s.masses.(j) /. total) in
+    let second = 2. *. closing *. (s.masses.(i) /. total) in
+    s.vx.(i) <- s.vx.(i) -. (first *. nx);
+    s.vy.(i) <- s.vy.(i) -. (first *. ny);
+    s.vx.(j) <- s.vx.(j) +. (second *. nx);
+    s.vy.(j) <- s.vy.(j) +. (second *. ny);
+    Some { time; first_slot = i; second_slot = j; outcome = Elastic_rebound { normal_speed = closing }
+         ; kinetic_loss = 0.; energy_change = 0. })
+  else None
+
+let drift_elastic s ~time ~on_impact dt contact =
+  let count = Array.length s.groups.massive in
+  let rec bounce time remaining simultaneous = function
+    | None -> drift s remaining
+    | Some (elapsed, i, j) ->
+      drift s elapsed;
+      let time = time +. elapsed in
+      Option.iter on_impact (rebound s ~time i j);
+      let rest = remaining -. elapsed in
+      let simultaneous = if rest < remaining then 0 else simultaneous + 1 in
+      if simultaneous > count * count then failwith "Elastic contacts did not separate";
+      bounce time rest simultaneous (first_contact ~collision:Elastic s rest)
+  in
+  bounce time dt 0 contact
+
+let advance_elastic s ~time ~on_impact dt =
+  let rec integrate time dt refinements =
+    let half = 0.5 *. dt in
+    kick s half;
+    let contact = if dt >= 0. then first_contact ~collision:Elastic s dt else None in
+    match contact with
+    | Some _ when refinements > 0 && half > 0. ->
+      (* A rebound can reverse a large velocity within the step. Local subdivision
+         puts the gravity kicks closer to the contact on either side. *)
+      kick s (-.half);
+      integrate time half (refinements - 1);
+      integrate (time +. half) half (refinements - 1)
+    | _ ->
+      drift_elastic s ~time ~on_impact dt contact;
+      accelerations s;
+      kick s half
+  in
+  integrate time dt 7
+
+let advance collision =
+  match collision with Merge -> advance_mergers | Elastic -> advance_elastic
 
 let bodies_at s =
   let active = ref [] in
@@ -325,25 +383,25 @@ let bodies_at s =
   done;
   Array.of_list !active
 
-let step ~dt bodies =
+let step ?(collision = Merge) ~dt bodies =
   let s = state bodies in
   accelerations s;
-  advance s ~time:0. ~on_impact:ignore dt;
+  advance collision s ~time:0. ~on_impact:ignore dt;
   bodies_at s
 
 type run =
-  { state : state; dt : float; substeps : int; mutable time : float; mutable impacts : impact list }
+  { state : state; collision : collision_rule; dt : float; substeps : int; mutable time : float; mutable impacts : impact list }
 
-let prepare ~duration ~intervals ~max_step initial =
+let prepare ?(collision = Merge) ~duration ~intervals ~max_step initial =
   let state = state initial in
   let sample_interval = duration /. float_of_int intervals in
   let substeps = max 1 (int_of_float (ceil (sample_interval /. max_step))) in
   accelerations state;
-  { state; dt = sample_interval /. float_of_int substeps; substeps; time = 0.; impacts = [] }
+  { state; collision; dt = sample_interval /. float_of_int substeps; substeps; time = 0.; impacts = [] }
 
 let next_frame run =
   for _ = 1 to run.substeps do
-    advance run.state ~time:run.time ~on_impact:(fun impact -> run.impacts <- impact :: run.impacts) run.dt;
+    advance run.collision run.state ~time:run.time ~on_impact:(fun impact -> run.impacts <- impact :: run.impacts) run.dt;
     run.time <- run.time +. run.dt
   done
 
@@ -363,8 +421,8 @@ let write_frame run write =
     write (offset + 3) s.vy.(i)
   done
 
-let trajectory ~duration ~intervals ~max_step initial =
-  let run = prepare ~duration ~intervals ~max_step initial in
+let trajectory ?(collision = Merge) ~duration ~intervals ~max_step initial =
+  let run = prepare ~collision ~duration ~intervals ~max_step initial in
   Array.init (intervals + 1) (fun index ->
     if index > 0 then next_frame run;
     { time = duration *. float_of_int index /. float_of_int intervals

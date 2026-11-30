@@ -1,6 +1,7 @@
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
+  ; collision : Physics.collision_rule
   ; selected : int
   ; frame : int option
   }

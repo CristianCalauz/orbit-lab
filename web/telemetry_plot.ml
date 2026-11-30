@@ -66,13 +66,16 @@ let background ctx view labels series impacts =
     label ctx (Printf.sprintf "%.3g %s" (view.time_span *. fraction) view.time_unit) column (view.height -. 9.)
   done;
   ctx##.strokeStyle := Js.string "#b99360";
+  let last_frame = ref (-1) in
   List.iter (fun (event : Replay.event) ->
-    let column = x view event.frame in
-    let dash = ref top in
-    while !dash < bottom view do
-      Plot.line ctx column !dash column (min (bottom view) (!dash +. 4.));
-      dash := !dash +. 8.
-    done) impacts;
+    if event.frame <> !last_frame then (
+      last_frame := event.frame;
+      let column = x view event.frame in
+      let dash = ref top in
+      while !dash < bottom view do
+        Plot.line ctx column !dash column (min (bottom view) (!dash +. 4.));
+        dash := !dash +. 8.
+      done)) impacts;
   ctx##.strokeStyle := Js.string "#79f2c1";
   ctx##.lineWidth := n 1.75;
   ctx##beginPath;

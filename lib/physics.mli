@@ -13,11 +13,13 @@ type body =
   }
 
 type sample = { time : float; bodies : body array; energy : float }
+type collision_rule = Merge | Elastic
+type impact_outcome = Merger of body | Elastic_rebound of { normal_speed : float }
 type impact =
   { time : float
   ; first_slot : int
   ; second_slot : int
-  ; remnant : body
+  ; outcome : impact_outcome
   ; kinetic_loss : float
   ; energy_change : float
   }
@@ -38,11 +40,11 @@ val is_tracer : body -> bool
 val softening : float
 val shortest_period : body array -> float
 val energy : body array -> float
-val step : dt:float -> body array -> body array
+val step : ?collision:collision_rule -> dt:float -> body array -> body array
 type run
-val prepare : duration:float -> intervals:int -> max_step:float -> body array -> run
+val prepare : ?collision:collision_rule -> duration:float -> intervals:int -> max_step:float -> body array -> run
 val next_frame : run -> unit
 val take_impacts : run -> impact list
 val write_frame : run -> (int -> float -> unit) -> unit
-val trajectory : duration:float -> intervals:int -> max_step:float -> body array -> sample array
+val trajectory : ?collision:collision_rule -> duration:float -> intervals:int -> max_step:float -> body array -> sample array
 val overlap : body array -> (body * body) option

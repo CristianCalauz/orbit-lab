@@ -5,7 +5,8 @@ let require condition message = if not condition then failwith message
 let valid = function Ok setup -> setup | Error message -> failwith message
 
 let compare (original : Shared_setup.t) (restored : Shared_setup.t) =
-  require (original.preset = restored.preset && original.selected = restored.selected && original.frame = restored.frame)
+  require (original.preset = restored.preset && original.selected = restored.selected
+           && original.collision = restored.collision && original.frame = restored.frame)
     "setup metadata changed on restore";
   require (original.system.bodies = restored.system.bodies) "starting conditions changed on restore";
   Array.iter (fun body ->
@@ -43,9 +44,16 @@ let test_roundtrip () =
     ; parent = 0; distance = 1.7; phase = 161.; spin_hours = -0.01 }
   in
   let system = Scenario.remove (valid (Scenario.add ~magnetism:field base planet)) ~id:1 in
-  let setup : Shared_setup.t = { preset = Solar; system; selected = 2; frame = None } in
+  let setup : Shared_setup.t = { preset = Solar; system; collision = Merge; selected = 2; frame = None } in
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:true setup)));
-  compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:false setup)))
+  compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:false setup)));
+  let impact = Session.make Scenario.Impact_demo in
+  let rebound = Session.update impact (Session.Set_collision Elastic) |> Session.shared_setup in
+  let rebound = { rebound with frame = Some 128 } in
+  let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact:true rebound)) in
+  compare rebound restored;
+  require ((Session.update impact (Session.Load_shared restored)).collision = Elastic)
+    "loading a rebound frame should configure the solver"
 
 let replace key value = function
   | `Assoc fields -> `Assoc ((key, value) :: List.remove_assoc key fields)
@@ -60,7 +68,8 @@ let test_rejection () =
   let first, second = match bodies with [ first; second ] -> first, second | _ -> assert false in
   reject "not JSON";
   reject (String.make (Shared_setup.max_bytes + 1) ' ');
-  reject_json (replace "version" (`Int 2) json);
+  reject_json (replace "version" (`Int 3) json);
+  reject_json (replace "collision" (`String "invalid") (replace "version" (`Int 2) json));
   reject_json (replace "frame" (`Int 961) json);
   reject_json (replace "bodies" (`List []) json);
   reject_json (replace "bodies" (`List [ first; first ]) json);
@@ -84,7 +93,7 @@ let test_restore_replay () =
     write_frame run (fun offset value -> buffer.{((frame - 1) * width) + offset} <- value)
   done;
   let remnant =
-    match !impacts with [ _, impact ] -> impact.remnant.id | _ -> failwith "expected one merger"
+    match !impacts with [ _, { outcome = Merger body; _ } ] -> body.id | _ -> failwith "expected one merger"
   in
   let setup = { (Session.shared_setup model) with frame = Some intervals; selected = remnant } in
   let restored = Session.update (Session.make Scenario.Solar) (Load_shared setup) in

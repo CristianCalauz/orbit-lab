@@ -18,7 +18,7 @@ To build a planet from elements and minerals, open **Add body**, select **Compos
 
 Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. **Large asteroid belt** demonstrates 32 massive bodies and 500 tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
 
-Choose **Glancing impact** and start the simulation to see two worlds merge. Select the diamond on the timeline to inspect the remnant, or use **Before** and **After** to compare the adjacent saved frames. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
+Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
 
 Choose **Eccentric orbits** to compare a clockwise ellipse with a counterclockwise circle. To create your own, open **Orbit shape** while placing a body. Eccentricity 0 produces a circle, and values between 0 and 1 produce ellipses. An ellipse starts at its closest point to its primary. The preview displays its closest and farthest distances and estimated period.
 
@@ -76,6 +76,8 @@ The share link records the experiment version, mass multiplier, and saved frame 
 
 The link encodes the same setup in the URL fragment. An unmodified preset can use its preset key in place of a body list. Files allow up to 512 KiB, enough for the sandbox’s 32 massive bodies and 500 tracers. After opening a replay frame, the browser recomputes the trajectory and pauses at that frame. Invalid input is reported before replacing the current run.
 
+Merger setups use the original version 1 snapshot. Elastic replays and setups use version 2 and record `"collision": "elastic"` so a shared frame is recomputed with the chosen rule.
+
 ## Replay telemetry
 
 The telemetry reads directly from the replay buffer as frames become available. **Orbital speed** is the magnitude of the selected body’s velocity in the simulation frame. **Body separation** is the distance between the selected body and its chosen reference. Each trace uses saved values for the named bodies, with gaps when either body is absent. Dashed lines mark the first saved frame after an impact. A merger remnant has its own trace.
@@ -87,6 +89,12 @@ The telemetry reads directly from the replay buffer as frames become available. 
 For an ellipse, the starting distance is periapsis. Given periapsis distance `rₚ` and eccentricity `e`, the semi-major axis is `rₚ / (1 − e)` and apoapsis is `rₚ (1 + e) / (1 − e)`. The preview uses ideal Kepler geometry and period. The initial velocity is tangential, and its magnitude comes from matching energy at both turning points in the solver's softened potential. Orbital direction selects the sign of that velocity relative to the primary. The circular default keeps its original starting state. [JPL Orbital Mechanics](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf) · [NASA’s Kepler laws](https://science.nasa.gov/solar-system/orbits-and-keplers-laws/)
 
 The forecast describes the initial pair. Other bodies can change the distances and period in the replay. Shared setups store the resulting position and velocity using the existing file format.
+
+## Impact outcomes
+
+**Merge bodies** makes a remnant that carries the incoming mass, linear and angular momentum, and material inventory. The inspector accounts for the signed energy change at contact when calculating drift.
+
+**Elastic rebound** models frictionless hard spheres with a coefficient of restitution of 1. At contact, an equal and opposite impulse reverses relative motion along the line joining the centers. The tangential motion and each body's spin stay the same. Both bodies keep their identity and composition in replay. The impulse conserves kinetic energy, and local timestep subdivision places the gravity kicks closer to the contact. The drift chart shows the numerical error from integrating the motion. [MIT on frictionless impulses](https://underactuated.csail.mit.edu/multibody.html) · [REBOUND hard-sphere collisions](https://rebound.hanno-rein.de/collisions/)
 
 ## Development roadmap
 
@@ -120,7 +128,7 @@ Bodies can spin about an axis perpendicular to the orbital plane. A moving surfa
 
 The impact model merges both bodies into a single sphere, conserving mass, linear momentum, angular momentum, and the mass of each known material. The remnant normally uses the sum of the original volumes. A grazing remnant can expand so its spin fits within the incoming kinetic energy. The event reports kinetic energy dissipated during the merger. The energy drift display accounts separately for the signed change in the simulation's total energy at contact. [OpenStax on inelastic collisions](https://openstax.org/books/physics/pages/8-key-equations) · [OpenStax on angular momentum conservation](https://openstax.org/books/university-physics-volume-1/pages/11-3-conservation-of-angular-momentum)
 
-**Verified** fast crossings, near misses, momentum conservation, stable event order, composition, and deterministic replay on either side of contact. The **Glancing impact** preset uses steps of up to one minute to resolve the approach. Bounce, fragmentation, and tidal effects remain later extensions.
+**Verified** fast crossings, near misses, momentum conservation, stable event order, composition, and deterministic replay on either side of contact. The **Glancing impact** preset uses steps of up to one minute to resolve the approach. Fragmentation and tidal effects remain later extensions.
 
 ### v0.6 · Magnetic fields and richer materials
 
@@ -146,6 +154,10 @@ Read speed, separation, and corrected energy drift as time series. The chart fol
 
 The project overview links to the guided mass comparison, lunar replay, impact, layered world, and large belt. It documents the simulation, replay architecture, and measured browser performance. The build pins its direct dependencies and runs native tests before compiling both browser bundles.
 
-### v1.1 · Elliptical and clockwise orbits (current)
+### v1.1 · Elliptical and clockwise orbits
 
 The placement editor previews eccentricity, orbital direction, and two-body turning points. **Eccentric orbits** shows a clockwise ellipse whose separation from the Sun ranges from about 0.7 to 2.8 AU. The original circular placements and share links remain compatible.
+
+### v1.2 · Elastic rebounds (current)
+
+Run an identical starting system with a merger or an elastic rebound. The timeline reports each outcome and its contact measurement. Rebound history preserves both bodies’ tracks, and sharing a setup carries its collision rule.

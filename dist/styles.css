@@ -77,9 +77,10 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .impact-markers { position: absolute; inset: 0 0.45rem; pointer-events: none; }
 .impact-mark { position: absolute; bottom: 0.08rem; width: 1.2rem; height: 1.15rem; padding: 0; transform: translateX(-50%); background: transparent; border: 0; pointer-events: auto; }
 .impact-mark::before { content: ""; position: absolute; left: 50%; bottom: 0.38rem; width: 0.48rem; height: 0.48rem; background: #ffd27f; border: 1px solid #111a25; border-radius: 1px; transform: translateX(-50%) rotate(45deg); }
+.impact-mark.rebound::before { background: #82c2ff; border-radius: 50%; transform: translateX(-50%); }
 .impact-section { border-top: 1px solid var(--border); margin-top: 0.9rem; padding-top: 0.8rem; }
 .impact-section h3 { font-size: 0.9rem; }
-.impact-list { list-style: none; padding: 0; display: grid; gap: 0.55rem; margin: 0.55rem 0 0; }
+.impact-list { list-style: none; padding: 0; display: grid; gap: 0.55rem; margin: 0.55rem 0 0; max-height: 19rem; overflow-y: auto; }
 .impact-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.55rem 0.9rem; padding: 0.55rem 0.7rem; background: #0d1620; border: 1px solid var(--border); border-radius: 0.48rem; }
 .impact-entry strong { font-size: 0.875rem; }
 .impact-entry .impact-meta { color: var(--muted); font: 0.79rem var(--mono); margin-top: 0.28rem; }
@@ -116,6 +117,8 @@ select, .field input { color: #edf2f7; background-color: #0d1620; border: 1px so
 select { appearance: none; padding-right: 2rem; background-image: linear-gradient(45deg, transparent 50%, #a6b6c6 50%), linear-gradient(135deg, #a6b6c6 50%, transparent 50%); background-position: right 14px center, right 9px center; background-size: 5px 5px; background-repeat: no-repeat; }
 .inspector-panel > select, .field input, .field select { width: 100%; }
 .scenario-description { color: var(--muted); line-height: 1.5; font-size: 0.875rem; margin: 0.6rem 0 0.85rem; min-height: 2.6rem; }
+.collision-field { margin-bottom: 0.75rem; }
+.collision-field select:disabled { cursor: default; }
 .body-list { display: grid; gap: 0.35rem; list-style: none; padding: 0; }
 .tracer-details { margin-top: 0.65rem; border: 1px solid var(--border); border-radius: 0.46rem; background: #0d1620; }
 .tracer-details summary { padding: 0.55rem 0.65rem; color: #b7c7d4; font-size: 0.875rem; cursor: pointer; }

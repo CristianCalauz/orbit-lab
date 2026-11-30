@@ -35,15 +35,17 @@ let read_body data offset =
   ; phase = data.{offset + 8}
   }
 
-let encode (timeline : Scenario.timeline) bodies =
-  let data = Replay.buffer (3 + (body_width * Array.length bodies)) in
+let input_width = 4
+let encode ~collision (timeline : Scenario.timeline) bodies =
+  let data = Replay.buffer (input_width + (body_width * Array.length bodies)) in
   data.{0} <- timeline.duration;
   data.{1} <- float_of_int timeline.intervals;
   data.{2} <- timeline.max_step;
-  Array.iteri (fun i body -> write_body data (3 + (body_width * i)) body) bodies;
+  data.{3} <- (match collision with Merge -> 0. | Elastic -> 1.);
+  Array.iteri (fun i body -> write_body data (input_width + (body_width * i)) body) bodies;
   to_js data
 
-let event_width = 4 + body_width + 2
+let event_width = 5 + body_width + 2
 
 let encode_impacts impacts =
   let data = Replay.buffer (event_width * List.length impacts) in
@@ -54,7 +56,13 @@ let encode_impacts impacts =
       data.{offset + 1} <- impact.time;
       data.{offset + 2} <- float_of_int impact.first_slot;
       data.{offset + 3} <- float_of_int impact.second_slot;
-      write_body data (offset + 4) impact.remnant;
+      (match impact.outcome with
+       | Merger remnant ->
+         data.{offset + 4} <- 0.;
+         write_body data (offset + 5) remnant
+       | Elastic_rebound { normal_speed } ->
+         data.{offset + 4} <- 1.;
+         data.{offset + 5} <- normal_speed);
       data.{offset + event_width - 2} <- impact.kinetic_loss;
       data.{offset + event_width - 1} <- impact.energy_change)
     impacts;
@@ -66,11 +74,17 @@ let decode_impacts values =
   if length mod event_width <> 0 then invalid_arg "Invalid impact data";
   List.init (length / event_width) (fun i ->
     let offset = event_width * i in
+    let outcome =
+      match data.{offset + 4} with
+      | 0. -> Merger (read_body data (offset + 5))
+      | 1. -> Elastic_rebound { normal_speed = data.{offset + 5} }
+      | _ -> invalid_arg "Invalid impact outcome"
+    in
     ( int_of_float data.{offset}
     , { time = data.{offset + 1}
       ; first_slot = int_of_float data.{offset + 2}
       ; second_slot = int_of_float data.{offset + 3}
-      ; remnant = read_body data (offset + 4)
+      ; outcome
       ; kinetic_loss = data.{offset + event_width - 2}
       ; energy_change = data.{offset + event_width - 1}
       } ))
@@ -83,23 +97,26 @@ type job =
   ; mutable elapsed_ms : float
   }
 
-let create (timeline : Scenario.timeline) bodies =
+let create ~collision (timeline : Scenario.timeline) bodies =
   let { Scenario.duration; intervals; max_step } = timeline in
   let started = now () in
-  let run = Physics.prepare ~duration ~intervals ~max_step bodies in
+  let run = Physics.prepare ~collision ~duration ~intervals ~max_step bodies in
   { run; width = Replay.width (Array.length bodies); intervals; next = 1; elapsed_ms = now () -. started }
 
 let decode values =
   let data = from_js values in
   let length = Bigarray.Array1.dim data in
-  if length < 3 || (length - 3) mod body_width <> 0 then invalid_arg "Invalid orbit input";
+  if length < input_width || (length - input_width) mod body_width <> 0 then invalid_arg "Invalid orbit input";
   let timeline : Scenario.timeline =
     { duration = data.{0}; intervals = int_of_float data.{1}; max_step = data.{2} }
   in
   let bodies =
-    Array.init ((length - 3) / body_width) (fun i -> read_body data (3 + (body_width * i)))
+    Array.init ((length - input_width) / body_width) (fun i -> read_body data (input_width + (body_width * i)))
   in
-  create timeline bodies
+  let collision =
+    match data.{3} with 0. -> Merge | 1. -> Elastic | _ -> invalid_arg "Invalid collision rule"
+  in
+  create ~collision timeline bodies
 
 let complete job = job.next > job.intervals
 

@@ -36,7 +36,7 @@ let sandbox preset =
       (match action with Session.Receive _ -> schedule_render () | _ -> render ());
       match next.mode with
       | Session.Replay run when run_changed ->
-        stop_work := Driver.start ~timeline:next.timeline ~initial:next.initial.bodies ~track:run.track
+        stop_work := Driver.start ~collision:next.collision ~timeline:next.timeline ~initial:next.initial.bodies ~track:run.track
           ~receive:(fun start data impacts -> dispatch (Session.Receive (start, data, impacts)))
           ~failed:(fun () -> dispatch Session.Calculation_failed)
       | Session.Replay run when Replay.complete run.track ->

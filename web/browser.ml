@@ -386,22 +386,19 @@ let last_selected = ref None
 let last_impacts = ref (None, 0)
 
 let render_impacts model =
-  let track, events =
-    match model.mode with
-    | Setup -> None, []
-    | Replay value -> Some value.track, Replay.events value.track
-  in
+  let track = match model.mode with Setup -> None | Replay value -> Some value.track in
   let old, count = !last_impacts in
   let same_track =
     match track, old with None, None -> true | Some a, Some b -> a == b | _ -> false
   in
-  let next_count = List.length events in
+  let next_count = Option.fold ~none:0 ~some:Replay.event_count track in
   if not same_track || count <> next_count then (
     last_impacts := track, next_count;
     let list = get "impact-list" and markers = get "impact-markers" in
-    hide "impact-section" (events = []);
-    text list "";
-    text markers "";
+    hide "impact-section" (next_count = 0);
+    if not same_track then (text list ""; text markers "");
+    let added = if same_track then next_count - count else next_count in
+    let events = Option.fold ~none:[] ~some:(fun track -> Replay.recent_events track added) track in
     let button kind label description action =
       let node = Dom_html.createButton document in
       attribute node "type" "button";
@@ -414,11 +411,20 @@ let render_impacts model =
     List.iter
       (fun (event : Replay.event) ->
         let before = Jump (event.frame - 1, event.first.id) in
-        let after = Jump (event.frame, event.remnant.id) in
+        let after_id = Option.fold ~none:event.first.id ~some:(fun body -> body.id) (Replay.remnant event) in
+        let after = Jump (event.frame, after_id) in
         let timestamp = time model event.impact.time in
         let names = event.first.name ^ " + " ^ event.second.name in
-        let marker = button "impact-mark" "" ("Jump after " ^ names ^ " impact at " ^ timestamp) after in
-        attribute marker "title" (names ^ " · " ^ timestamp);
+        let outcome, marker_class, message =
+          match event.impact.outcome with
+          | Merger _ ->
+            "Merger", "impact-mark", "Kinetic energy lost " ^ numeric event.impact.kinetic_loss ^ " M☉·AU²/yr²"
+          | Elastic_rebound { normal_speed } ->
+            "Elastic rebound", "impact-mark rebound",
+            "Normal speed " ^ numeric normal_speed ^ " AU/yr before and after"
+        in
+        let marker = button marker_class "" ("Jump after " ^ names ^ " impact at " ^ timestamp ^ " · " ^ outcome) after in
+        attribute marker "title" (names ^ " · " ^ outcome ^ " · " ^ timestamp);
         attribute marker "style"
           (Printf.sprintf "left:%.3f%%" (100. *. event.impact.time /. model.timeline.duration));
         add markers marker;
@@ -431,7 +437,7 @@ let render_impacts model =
         attribute detail "class" "impact-meta";
         attribute actions "class" "impact-actions";
         text title names;
-        text detail (timestamp ^ " · Kinetic energy lost " ^ numeric event.impact.kinetic_loss ^ " M☉·AU²/yr²");
+        text detail (timestamp ^ " · " ^ outcome ^ " · " ^ message);
         add description title;
         add description detail;
         add actions (button "button small impact-before" "Before" ("Frame before " ^ names ^ " impact") before);
@@ -479,6 +485,9 @@ let render_comparison model =
 let render model =
   let sample = current model in
   let setup = model.mode = Setup in
+  let collision = if model.collision = Elastic then "elastic" else "merge" in
+  if get_select "collision-rule" <> collision then set_select "collision-rule" collision;
+  disable "collision-rule" (not setup);
   let bodies = sample.bodies in
   let count = Array.length bodies in
   let rebuilt = model.initial.bodies != !last_bodies || count <> !last_body_count in
@@ -559,6 +568,8 @@ let bind ~model dispatch =
     (fun _ ->
       let key = get_select "scenario" in
       Option.iter (fun preset -> dispatch (Load preset)) (Scenario.of_key key));
+  on (select "collision-rule") Dom_html.Event.change
+    (fun _ -> dispatch (Set_collision (if get_select "collision-rule" = "elastic" then Elastic else Merge)));
   on (select "speed") Dom_html.Event.change
     (fun _ -> Option.iter (fun speed -> dispatch (Speed speed)) (int_of_string_opt (get_select "speed")));
   on (select "planet-sizing") Dom_html.Event.change

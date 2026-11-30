@@ -5,9 +5,9 @@ type event =
   ; impact : Physics.impact
   ; first : Physics.body
   ; second : Physics.body
-  ; remnant : Physics.body
   }
 
+val remnant : event -> Physics.body option
 val buffer : int -> buffer
 val width : int -> int
 val create : duration:float -> intervals:int -> recipes:(int * Materials.recipe) list -> Physics.sample -> t
@@ -20,6 +20,8 @@ val position : t -> frame:int -> body:int -> Physics.vector option
 val velocity : t -> frame:int -> body:int -> Physics.vector option
 val sample : t -> int -> Physics.sample
 val events : t -> event list
+val event_count : t -> int
+val recent_events : t -> int -> event list
 val energy_change : t -> int -> float
 (** Percent change relative to the initial energy magnitude, accounting for impact events. *)
 val energy_drift : t -> frame:int -> float option

@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Elastic rebounds
+
+In `v1.2.0`, **Impact outcome** selects a merger or a frictionless elastic rebound. The rebound impulse reverses the relative velocity along the contact normal. Both bodies retain their spin, radius, composition, and replay identity. The timeline marks the result with a blue dot and displays the normal speed.
+
+The first Edge run showed about 36% energy drift at the close rebound. We subdivided the integration step locally when a drift predicted contact, bringing the drift at the first saved rebound frame to about 0.99%. Halving the base timestep kept that frame and agreed on normal speed within 1%. The finer run's drift was below 0.6%. [MIT on frictionless impulses](https://underactuated.csail.mit.edu/multibody.html)
+
+Native checks covered unequal-mass head-on collisions, glancing conservation, simultaneous contacts, separating pairs, and replay identity. Edge ran both rules with the same **Glancing impact** setup. The rebound preserved both bodies and restored the same paused position in both browser solver modes. Its setup snapshot records the rule as version 2. The 532-body benchmark measured a 16.8 ms 95th-percentile frame interval.
+
 ## 2026-11-30 Elliptical and clockwise orbits
 
 In `v1.1.0`, **Orbit shape** lets the user set eccentricity and orbital direction independently of spin. An elliptical placement starts at periapsis, so the existing initial-separation timestep estimate already accounts for the shortest distance to its primary. The preview draws the direction of travel and gives the closest distance, farthest distance, and ideal two-body period.

@@ -97,7 +97,7 @@ let start (setup : Comparison.setup) =
       render ()
     in
     let run bodies track =
-      Driver.start ~timeline:Comparison.timeline ~initial:bodies ~track
+      Driver.start ~collision:Physics.Merge ~timeline:Comparison.timeline ~initial:bodies ~track
         ~receive:(fun start buffer impacts -> if Replay.append track ~start ~impacts buffer then received ())
         ~failed:on_error
     in

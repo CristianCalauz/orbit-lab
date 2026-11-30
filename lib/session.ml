@@ -36,6 +36,7 @@ type mode = Setup | Replay of replay
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
+  ; collision : collision_rule
   ; timeline : Scenario.timeline
   ; initial : sample
   ; selected : int
@@ -59,6 +60,7 @@ type action =
   | Change of field * string
   | Add
   | Remove of int
+  | Set_collision of collision_rule
   | Start
   | Receive of int * Replay.buffer * (int * Physics.impact) list
   | Calculation_failed
@@ -113,6 +115,7 @@ let make_system preset (system : Scenario.system) =
   let selected = bodies.(if lunar then 0 else min 1 (Array.length bodies - 1)).id in
   { preset
   ; system
+  ; collision = Merge
   ; timeline = Scenario.timeline preset system
   ; initial = initial_sample bodies
   ; selected
@@ -133,7 +136,7 @@ let current model =
 
 let shared_setup model : Shared_setup.t =
   let frame = match model.mode with Setup -> None | Replay replay -> Some replay.index in
-  { preset = model.preset; system = model.system; selected = model.selected; frame }
+  { preset = model.preset; system = model.system; collision = model.collision; selected = model.selected; frame }
 
 let edit_draft draft field value =
   match field with
@@ -333,7 +336,7 @@ let load_shared model (setup : Shared_setup.t) =
   let fresh = make_system setup.preset setup.system in
   let selected = if Array.exists (fun body -> body.id = setup.selected) setup.system.bodies then setup.selected else fresh.selected in
   let followed = Option.map (fun _ -> selected) fresh.followed in
-  let fresh = { fresh with selected; followed; speed = model.speed; trails = model.trails } in
+  let fresh = { fresh with collision = setup.collision; selected; followed; speed = model.speed; trails = model.trails } in
   match setup.frame with None -> fresh | Some index -> start_run ~requested:(index, setup.selected) fresh
 
 let update model action =
@@ -346,6 +349,7 @@ let update model action =
   | Set_kind kind, Setup -> change_kind model kind
   | Change (field, value), Setup -> { model with draft = edit_draft model.draft field value; error = None }
   | Add, Setup -> submit model
+  | Set_collision collision, Setup -> { model with collision; error = None }
   | Remove id, Setup when Scenario.can_remove model.system ~id ->
     let system = Scenario.remove model.system ~id in
     let primary = Option.get (Array.find_opt (fun body -> not (is_tracer body)) system.bodies) in
@@ -395,7 +399,7 @@ let radial_extent model =
   let bodies = model.initial.bodies in
   let focus_bodies =
     match model.mode with
-    | Replay value when List.exists (fun event -> event.Replay.remnant.id = Option.value model.followed ~default:(-1)) (Replay.events value.track) ->
+    | Replay value when Option.is_some (Option.bind model.followed (Replay.remnant_inventory value.track)) ->
       value.sample.bodies
     | _ -> bodies
   in

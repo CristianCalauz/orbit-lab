@@ -7,8 +7,9 @@ type event =
   ; impact : impact
   ; first : body
   ; second : body
-  ; remnant : body
   }
+
+let remnant event = match event.impact.outcome with Merger body -> Some body | Elastic_rebound _ -> None
 
 type layout = { frame : int; slots : body option array; energy_change : float }
 
@@ -29,6 +30,7 @@ type t =
   ; occupants : (int, occupant) Hashtbl.t
   ; mutable layouts : layout list
   ; mutable events : event list
+  ; mutable event_count : int
   ; mutable available : int
   }
 
@@ -51,45 +53,56 @@ let create ~duration ~intervals ~recipes (initial : sample) =
       Hashtbl.add occupants body.id { slot = i; first_frame = 0; parent = None; inventory; successor = None })
     initial.bodies;
   let layout = { frame = 0; slots = Array.map Option.some initial.bodies; energy_change = 0. } in
-  { initial; data; duration; intervals; width; occupants; layouts = [ layout ]; events = []; available = 0 }
+  { initial; data; duration; intervals; width; occupants; layouts = [ layout ]; events = []
+  ; event_count = 0; available = 0
+  }
 
 let apply_impacts track ~start ~finish impacts =
-  let rec build (layouts, events, ids) = function
+  let rec build layouts events ids previous_frame number = function
     | [] -> Some (layouts, events)
     | (frame, (impact : impact)) :: rest ->
       let last = List.hd layouts in
       let i = impact.first_slot and j = impact.second_slot in
-      let remnant = impact.remnant in
       let slots = last.slots in
-      if frame < start || frame > finish || frame < last.frame
-         || i < 0 || j <= i || j >= Array.length slots
-         || Hashtbl.mem track.occupants remnant.id || List.mem remnant.id ids
+      if frame < previous_frame || frame > finish || i < 0 || j <= i || j >= Array.length slots
       then None
       else
         match slots.(i), slots.(j) with
         | Some first, Some second ->
-          let slots = Array.copy slots in
-          let remnant = { remnant with name = Printf.sprintf "Remnant %d" (List.length track.events + List.length events + 1) } in
-          slots.(i) <- Some remnant;
-          slots.(j) <- None;
-          let layout = { frame; slots; energy_change = last.energy_change +. impact.energy_change } in
-          let event = { frame; impact; first; second; remnant } in
-          build (layout :: layouts, event :: events, remnant.id :: ids) rest
+          let next layouts ids impact =
+            let event = { frame; impact; first; second } in
+            build layouts (event :: events) ids frame (number + 1) rest
+          in
+          (match impact.outcome with
+           | Elastic_rebound { normal_speed } ->
+             if not (Float.is_finite normal_speed) || normal_speed <= 0.
+                || impact.energy_change <> 0. || impact.kinetic_loss <> 0.
+             then None else next layouts ids impact
+           | Merger remnant ->
+             if Hashtbl.mem track.occupants remnant.id || List.mem remnant.id ids then None
+             else
+               let slots = Array.copy slots in
+               let remnant = { remnant with name = Printf.sprintf "Remnant %d" number } in
+               slots.(i) <- Some remnant;
+               slots.(j) <- None;
+               let layout = { frame; slots; energy_change = last.energy_change +. impact.energy_change } in
+               next (layout :: layouts) (remnant.id :: ids) { impact with outcome = Merger remnant })
         | _ -> None
   in
-  build (track.layouts, [], []) impacts
+  build track.layouts [] [] start (track.event_count + 1) impacts
 
 let register track event =
-  let first = Hashtbl.find track.occupants event.first.id in
-  let second = Hashtbl.find track.occupants event.second.id in
-  let successor = Some (event.frame, event.remnant.id) in
-  first.successor <- successor;
-  second.successor <- successor;
-  let inventory = Materials.combine first.inventory second.inventory in
-  Hashtbl.add track.occupants event.remnant.id
-    { slot = event.impact.first_slot; first_frame = event.frame; parent = Some event.first.id
-    ; inventory; successor = None
-    }
+  Option.iter (fun remnant ->
+    let first = Hashtbl.find track.occupants event.first.id in
+    let second = Hashtbl.find track.occupants event.second.id in
+    let successor = Some (event.frame, remnant.id) in
+    first.successor <- successor;
+    second.successor <- successor;
+    let inventory = Materials.combine first.inventory second.inventory in
+    Hashtbl.add track.occupants remnant.id
+      { slot = event.impact.first_slot; first_frame = event.frame; parent = Some event.first.id
+      ; inventory; successor = None
+      }) (remnant event)
 
 let append track ~start ~impacts incoming =
   let length = Bigarray.Array1.dim incoming in
@@ -104,6 +117,7 @@ let append track ~start ~impacts incoming =
       Bigarray.Array1.blit incoming (Bigarray.Array1.sub track.data (start * track.width) length);
       List.iter (register track) (List.rev events);
       track.events <- events @ track.events;
+      track.event_count <- track.event_count + List.length events;
       track.layouts <- layouts;
       track.available <- track.available + count;
       true
@@ -132,6 +146,13 @@ let velocity = body_vector 2
 let layout track frame = List.find (fun (layout : layout) -> layout.frame <= frame) track.layouts
 
 let events track = List.rev track.events
+let event_count track = track.event_count
+let recent_events track count =
+  let rec collect remaining chronological = function
+    | event :: older when remaining > 0 -> collect (remaining - 1) (event :: chronological) older
+    | _ -> chronological
+  in
+  collect count [] track.events
 let energy_change track frame = (layout track frame).energy_change
 
 let energy_drift track ~frame =

@@ -11,22 +11,22 @@ let value_label unit value =
 let bind ~model dispatch =
   let measurement = ref Speed in
   let target = ref None in
+  let events_cache = ref None in
   let target_menu = ref None in
   let active = ref None in
   let extrema : Telemetry.bounds option ref = ref None in
-  let targets (model : Session.t) events =
+  let targets (model : Session.t) remnants =
     let initial = model.initial.bodies in
-    let menu_key = initial, model.selected, List.length events in
+    let menu_key = initial, model.selected, List.length remnants in
     let same =
       match !target_menu with
       | Some (old, selected, impacts) ->
-        old == initial && selected = model.selected && impacts = List.length events
+        old == initial && selected = model.selected && impacts = List.length remnants
       | None -> false
     in
     if not same then (
       target_menu := Some menu_key;
       let menu = select "telemetry-target" in
-      let remnants = List.map (fun (event : Replay.event) -> event.remnant) events in
       let candidates =
         Array.to_list initial @ remnants |> List.filter (fun body -> body.Physics.id <> model.selected)
       in
@@ -72,13 +72,23 @@ let bind ~model dispatch =
     match model.mode with
     | Setup ->
       hide "telemetry-panel" true;
+      events_cache := None;
       active := None;
       extrema := None;
       target_menu := None;
       Telemetry_plot.reset ()
     | Replay replay ->
       hide "telemetry-panel" false;
-      let events = Replay.events replay.track in
+      let count = Replay.event_count replay.track in
+      let events, remnants =
+        match !events_cache with
+        | Some (track, previous, events, remnants) when track == replay.track && previous = count -> events, remnants
+        | _ ->
+          let events = Replay.events replay.track in
+          let remnants = List.filter_map Replay.remnant events in
+          events_cache := Some (replay.track, count, events, remnants);
+          events, remnants
+      in
       let body_name =
         match Array.find_opt (fun body -> body.Physics.id = model.selected) replay.sample.bodies with
         | Some body -> body.name
@@ -90,7 +100,7 @@ let bind ~model dispatch =
         | Speed -> Some (Telemetry.Speed model.selected), body_name ^ " · Orbital speed", "AU/yr"
         | Energy -> Some Telemetry.Energy_drift, "System · Energy drift after accounting for impacts", "%"
         | Separation ->
-          targets model events;
+          targets model remnants;
           let menu = select "telemetry-target" in
           let option = Js.Opt.to_option (menu##.options##item menu##.selectedIndex) in
           let label = Option.fold ~none:"Reference body" ~some:(fun option -> Js.to_string option##.text) option in

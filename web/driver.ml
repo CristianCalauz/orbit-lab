@@ -17,7 +17,7 @@ let record_metrics ~path ~solver_ms (timeline : Scenario.timeline) track =
   ignore (Js.Unsafe.meth_call Solver_wire.performance "mark"
     [| Js.Unsafe.inject (Js.string "orbit:solver-complete"); Js.Unsafe.inject options |])
 
-let start ~timeline ~initial ~track ~receive ~failed =
+let start ~collision ~timeline ~initial ~track ~receive ~failed =
   let cancelled = ref false in
   let stop_work = ref (fun () -> ()) in
   let stop () =
@@ -34,7 +34,7 @@ let start ~timeline ~initial ~track ~receive ~failed =
         stop ()))
   in
   let fallback () =
-    let job = lazy (Solver_wire.create timeline initial) in
+    let job = lazy (Solver_wire.create ~collision timeline initial) in
     let pending = ref None in
     let rec tick () =
       pending := None;
@@ -71,6 +71,6 @@ let start ~timeline ~initial ~track ~receive ~failed =
           if Replay.available track = 0 then fallback ()
           else (stop (); failed ()));
         Js._false);
-      worker##postMessage (Solver_wire.encode timeline initial)
+      worker##postMessage (Solver_wire.encode ~collision timeline initial)
     with _ -> !stop_work (); fallback ());
   stop
