@@ -1099,6 +1099,13 @@
                 <option value="480">480</option>
               </select>
             </label>
+            <label class="field">Reference orbits
+              <select id="accuracy-horizon">
+                <option value="1">1</option>
+                <option value="4">4</option>
+                <option value="8">8</option>
+              </select>
+            </label>
           </div>
         </section>
         <div class="accuracy-grid" id="accuracy-charts">
@@ -1118,22 +1125,22 @@
               <h2 id="accuracy-error-heading">Position error over one orbit</h2>
               <span class="field-note">Distance from reference in km</span>
             </div>
-            <canvas id="accuracy-error" role="img" aria-label="Distance from the Kepler reference over one orbit for the selected step and half step."></canvas>
+            <canvas id="accuracy-error" role="img" aria-label="Distance from the Kepler reference over the selected run for both step sizes."></canvas>
           </section>
         </div>
         <div class="accuracy-grid">
           <section class="panel timeline" aria-labelledby="accuracy-time-heading">
             <div class="timeline-heading">
-              <h2 id="accuracy-time-heading">Time from periapsis</h2>
+              <h2 id="accuracy-time-heading">Elapsed time</h2>
               <output id="accuracy-time" class="clock" for="accuracy-playhead"></output>
             </div>
-            <input id="accuracy-playhead" type="range" min="0" max="120" value="0" aria-label="Time from periapsis">
+            <input id="accuracy-playhead" type="range" min="0" max="120" value="0" aria-label="Elapsed time">
             <div class="transport">
               <div class="transport-buttons">
                 <button id="accuracy-play" class="button primary" type="button">Play</button>
                 <button id="accuracy-start" class="button" type="button">Start</button>
                 <button id="accuracy-peak" class="button" type="button">Peak error</button>
-                <button id="accuracy-end" class="button" type="button">Orbit end</button>
+                <button id="accuracy-end" class="button" type="button">Run end</button>
               </div>
               <button id="accuracy-share" class="button" type="button" aria-expanded="false" aria-controls="accuracy-share-box">Share this frame</button>
             </div>
@@ -1189,7 +1196,7 @@
         </div>
         <section class="panel inspector-panel compare-assumptions">
           <h2>Experiment setup</h2>
-          <p>All runs start at periapsis with a 1 AU semimajor axis. The Kepler reference uses point masses. The sandbox solver uses its usual gravitational softening of 0.000001 AU. Peak values are measured across 121 saved frames.</p>
+          <p>All runs start at periapsis with a 1 AU semimajor axis. The Kepler reference uses point masses. The sandbox solver uses its usual gravitational softening of 0.000001 AU. Each reference orbit adds 120 saved intervals. Peak values cover the full run.</p>
         </section>
       </main>
       <footer class="footer">Newtonian gravity · Sandbox markers are enlarged · Built in OCaml</footer>

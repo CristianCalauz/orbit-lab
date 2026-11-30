@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=480&amp;budgetKm=25000000&amp;frame=60">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="368" loading="lazy"
-              alt="At eccentricity 0.8, the 960-step run alone fits the 25 million kilometer error budget. Its measured peak is about 24 million kilometers.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=480&amp;orbits=8&amp;budgetKm=25000000&amp;frame=960">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="723" loading="lazy"
+              alt="Position error grows over eight reference orbits, peaking at 27.8 million kilometers for 480 steps per orbit and 7.0 million for 960.">
             <div>
-              <h3>Choose a step size within budget</h3>
-              <p>Set an acceptable peak error. Find the fewest tested steps that meet it and replay the orbit at that resolution.</p>
+              <h3>Follow orbit error over time</h3>
+              <p>Extend the replay from one orbit to eight. Compare how the errors grow and which step sizes stay within the same budget.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

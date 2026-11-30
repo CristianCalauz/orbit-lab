@@ -27,6 +27,7 @@ let kilometer_tick value =
 
 let orbit (result : Accuracy.result) ~frame =
   Plot.draw_on "accuracy-orbit" (fun ctx width height ->
+    let last = Array.length result.reference - 1 in
     let bound (min_x, max_x, min_y, max_y) (point : Physics.vector) =
       min min_x point.x, max max_x point.x, min min_y point.y, max max_y point.y in
     let limits = Array.fold_left bound (0., 0., 0., 0.) result.reference in
@@ -47,9 +48,9 @@ let orbit (result : Accuracy.result) ~frame =
     let coarse index = screen result.coarse.readings.(index).position in
     let fine index = screen result.fine.readings.(index).position in
     let exact index = screen result.reference.(index) in
-    path ctx ~last:Accuracy.intervals coarse_color [||] coarse;
-    path ctx ~last:Accuracy.intervals fine_color [||] fine;
-    path ctx ~last:Accuracy.intervals reference_color [| 3.; 6. |] exact;
+    path ctx ~last coarse_color [||] coarse;
+    path ctx ~last fine_color [||] fine;
+    path ctx ~last:Accuracy.intervals_per_orbit reference_color [| 3.; 6. |] exact;
     marker ctx "#fff1b8" 5. (star_x, star_y);
     marker ctx reference_color 6. (exact frame);
     marker ctx coarse_color 4.5 (coarse frame);
@@ -57,9 +58,11 @@ let orbit (result : Accuracy.result) ~frame =
 
 let error_chart (result : Accuracy.result) ~frame =
   Plot.draw_on "accuracy-error" (fun ctx width height ->
+    let last = Array.length result.reference - 1 in
     let ceiling = 1.05 *. max (Accuracy.peak_error result.coarse) (Accuracy.peak_error result.fine) in
-    let left = 62. and right = width -. 22. and top = 16. and bottom = height -. 33. in
-    let x index = left +. (right -. left) *. float_of_int index /. float_of_int Accuracy.intervals in
+    let right_margin = if last = Accuracy.intervals_per_orbit then 22. else 31. in
+    let left = 62. and right = width -. right_margin and top = 16. and bottom = height -. 33. in
+    let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
     let y error = bottom -. (bottom -. top) *. error /. ceiling in
     let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
     ctx##.lineWidth := n 1.;
@@ -72,14 +75,15 @@ let error_chart (result : Accuracy.result) ~frame =
       Plot.line ctx left py right py;
       label (kilometer_tick (Materials.kilometers error)) (left -. 8.) (py +. 4.)) [ 0.; ceiling *. 0.5; ceiling ];
     ctx##.textAlign := Js.string "center";
+    let sections = if last = Accuracy.intervals_per_orbit then 2 else 4 in
     List.iter (fun index ->
       let px = x index in
       Plot.line ctx px top px bottom;
       label (Printf.sprintf "%.0f d" (365.25 *. Accuracy.time index)) px (height -. 10.))
-      [ 0; Accuracy.intervals / 2; Accuracy.intervals ];
+      (List.init (sections + 1) (fun section -> section * last / sections));
     let series (run : Accuracy.run) index = x index, y run.readings.(index).error in
-    path ctx ~last:Accuracy.intervals coarse_color [||] (series result.coarse);
-    path ctx ~last:Accuracy.intervals fine_color [||] (series result.fine);
+    path ctx ~last coarse_color [||] (series result.coarse);
+    path ctx ~last fine_color [||] (series result.fine);
     ctx##.lineWidth := n 1.;
     ctx##.strokeStyle := Js.string reference_color;
     Plot.set_dash ctx [| 3.; 3. |];

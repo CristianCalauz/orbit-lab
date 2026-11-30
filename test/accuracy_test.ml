@@ -7,6 +7,7 @@ let peak = Accuracy.peak_error
 let () =
   let shapes = [ Accuracy.Circle; Mild_ellipse; Eccentric; High_eccentricity ] in
   let resolutions = [ Accuracy.Steps_120; Steps_240; Steps_480 ] in
+  let one_orbit = Accuracy.intervals Accuracy.One_orbit in
   List.iter (fun shape ->
     let e = Accuracy.eccentricity shape in
     let sweep = Accuracy.sweep shape in
@@ -15,14 +16,14 @@ let () =
              && rows.(0).observed_order = None)
       "the sweep should use the four doubling resolutions in order";
     List.iteri (fun index resolution ->
-      let setup : Accuracy.setup = { shape; resolution; budget_km = None; frame = Some Accuracy.intervals } in
+      let setup = { Accuracy.default with shape; resolution; frame = Some one_orbit } in
       require (Accuracy.from_query (Accuracy.query setup) = Some setup)
         "accuracy links should round-trip all presets and their saved frame";
       let result = Accuracy.compare setup in
       require (Accuracy.comparison sweep resolution = result && rows.(index).peak_error = peak result.coarse
                && rows.(index + 1).peak_error = peak result.fine)
         "the sweep should use the same trajectories and peaks as the existing pair";
-      let last = Accuracy.intervals in
+      let last = one_orbit in
       let start = result.reference.(0) and far = result.reference.(last / 2) in
       require (near 1e-12 start.x (1. -. e) && near 1e-12 far.x (-1. -. e)
                && near 1e-12 far.y 0. && result.reference.(last) = start)
@@ -57,6 +58,32 @@ let () =
   require (recommend low_e exact = Some 240 && recommend low_e (exact -. 1.) = Some 480
            && recommend low_e infinity = None)
     "the planner should accept an equal peak and reject invalid budgets";
+  let short = Accuracy.sweep Eccentric in
+  List.iter (fun horizon ->
+    let count = Accuracy.orbits horizon in
+    let last = Accuracy.intervals horizon in
+    let long = Accuracy.sweep ~horizon Eccentric in
+    let setup = { Accuracy.default with horizon; frame = Some last; budget_km = Some 25_000_000. } in
+    require (last = count * one_orbit && near 1e-12 (Accuracy.time last) (float_of_int count *. Accuracy.period)
+             && Accuracy.from_query (Accuracy.query setup) = Some setup)
+      "a longer bookmark should keep its elapsed time, step budget, and last valid frame";
+    List.iter (fun resolution ->
+      let first = Accuracy.comparison short resolution and extended = Accuracy.comparison long resolution in
+      require (extended = Accuracy.compare { setup with resolution }
+               && Array.length extended.reference = last + 1
+               && Array.for_all Fun.id (Array.mapi (fun frame position ->
+                 position = first.reference.(frame mod one_orbit)) extended.reference))
+        "the exact reference should repeat at the same pace over the extended run";
+      List.iter (fun ((prefix : Accuracy.run), (run : Accuracy.run)) ->
+        require (Array.length run.readings = last + 1
+                 && Array.sub run.readings 0 (one_orbit + 1) = prefix.readings
+                 && peak run >= peak prefix && run.peak_energy_drift >= prefix.peak_energy_drift)
+          "extending the horizon should preserve the original readings and include later peaks")
+        [ first.coarse, extended.coarse; first.fine, extended.fine ]) resolutions)
+    [ Four_orbits; Eight_orbits ];
+  let long_e = Accuracy.convergence (Accuracy.sweep ~horizon:Eight_orbits Eccentric) in
+  require (recommend long_e 25_000_000. = Some 960)
+    "the same error budget should account for the longer measurement horizon";
   List.iter (fun budget ->
     let setup = { Accuracy.default with budget_km = Some budget; frame = Some 60 } in
     require (Accuracy.from_query (Accuracy.query setup) = Some setup
@@ -69,5 +96,8 @@ let () =
       "empty, nonpositive, and nonfinite budgets should leave the planner blank")
     [ ""; "-0.1"; "0"; "NaN"; "1e999"; "oops" ];
   require (Accuracy.from_query "?accuracy=orbit-v1&eccentricity=1&steps=0&frame=121" = Some Accuracy.default
-           && Accuracy.from_query "?accuracy=unknown" = None)
+           && Accuracy.from_query "?accuracy=unknown" = None
+           && Accuracy.from_query "?accuracy=orbit-v1&orbits=9&frame=960" = Some Accuracy.default
+           && Accuracy.from_query "?accuracy=orbit-v1&orbits=4&frame=481"
+              = Some { Accuracy.default with horizon = Four_orbits })
     "invalid settings should fall back to the experiment defaults"

@@ -11,12 +11,19 @@ let distance_label au =
 
 let start (setup : Accuracy.setup) =
   let selection = ref setup in
-  let study = ref (Accuracy.sweep setup.shape) in
+  let study = ref (Accuracy.sweep ~horizon:setup.horizon setup.shape) in
   let result = ref (Accuracy.comparison !study setup.resolution) in
   let frame = ref (Option.value setup.frame ~default:(!result).coarse.peak_frame) in
   let playing = ref false and sharing = ref false in
   let budget_id = "accuracy-budget" and replay_id = "accuracy-budget-replay" in
   let replay_choice = ref None in
+  let last_frame () = Accuracy.intervals (!selection).horizon in
+  let update_horizon () =
+    attribute (get "accuracy-playhead") "max" (string_of_int (last_frame ()));
+    let orbits = Accuracy.orbits (!selection).horizon in
+    set "accuracy-error-heading"
+      (if orbits = 1 then "Position error over one orbit" else Printf.sprintf "Position error over %d reference orbits" orbits)
+  in
   let budget_text () = Js.to_string (input budget_id)##.value |> String.trim in
   let render_sweep () =
     let samples = Accuracy.convergence !study in
@@ -97,24 +104,28 @@ let start (setup : Accuracy.setup) =
     set "accuracy-time" label;
     attribute (get "accuracy-playhead") "aria-valuetext" label;
     attribute (get "accuracy-playhead") "style"
-      (Printf.sprintf "--progress: %.4f%%" (100. *. float_of_int !frame /. float_of_int Accuracy.intervals));
+      (Printf.sprintf "--progress: %.4f%%" (100. *. float_of_int !frame /. float_of_int (last_frame ())));
     set_input "accuracy-playhead" (string_of_int !frame);
-    set "accuracy-play" (if !playing then "Pause" else if !frame = Accuracy.intervals then "Play from start" else "Play");
+    set "accuracy-play" (if !playing then "Pause" else if !frame = last_frame () then "Play from start" else "Play");
     render_share ();
     Accuracy_plot.orbit !result ~frame:!frame;
     Accuracy_plot.error_chart !result ~frame:!frame
   in
   let seek index =
     playing := false;
-    frame := index;
+    frame := max 0 (min index (last_frame ()));
     render ()
   in
   let recalculate () =
-    match Accuracy.shape_of_key (get_select "accuracy-shape"), Accuracy.resolution_of_key (get_select "accuracy-steps") with
-    | Some shape, Some resolution ->
-      if shape <> (!selection).shape then study := Accuracy.sweep shape;
-      selection := { !selection with shape; resolution };
+    match Accuracy.shape_of_key (get_select "accuracy-shape"),
+          Accuracy.resolution_of_key (get_select "accuracy-steps"),
+          Accuracy.horizon_of_key (get_select "accuracy-horizon") with
+    | Some shape, Some resolution, Some horizon ->
+      if shape <> (!selection).shape || horizon <> (!selection).horizon then
+        study := Accuracy.sweep ~horizon shape;
+      selection := { !selection with shape; resolution; horizon };
       result := Accuracy.comparison !study resolution;
+      update_horizon ();
       render_sweep ();
       seek !frame
     | _ -> ()
@@ -125,6 +136,8 @@ let start (setup : Accuracy.setup) =
   attribute (get "accuracy-nav") "aria-current" "page";
   set_select "accuracy-shape" (Accuracy.shape_key setup.shape);
   set_select "accuracy-steps" (string_of_int (Accuracy.steps setup.resolution));
+  set_select "accuracy-horizon" (string_of_int (Accuracy.orbits setup.horizon));
+  update_horizon ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
   on (input budget_id) Dom_html.Event.input (fun _ ->
     selection := { !selection with budget_km = Accuracy.budget_of_key (budget_text ()) };
@@ -135,14 +148,15 @@ let start (setup : Accuracy.setup) =
       set_select "accuracy-steps" (string_of_int (Accuracy.steps resolution));
       recalculate ();
       (get "accuracy-steps")##focus) !replay_choice);
-  List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> recalculate ())) [ "accuracy-shape"; "accuracy-steps" ];
+  List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> recalculate ()))
+    [ "accuracy-shape"; "accuracy-steps"; "accuracy-horizon" ];
   on (input "accuracy-playhead") Dom_html.Event.input (fun _ ->
     Option.iter seek (int_of_string_opt (Js.to_string (input "accuracy-playhead")##.value)));
   click "accuracy-start" (fun () -> seek 0);
   click "accuracy-peak" (fun () -> seek (!result).coarse.peak_frame);
-  click "accuracy-end" (fun () -> seek Accuracy.intervals);
+  click "accuracy-end" (fun () -> seek (last_frame ()));
   click "accuracy-play" (fun () ->
-    if !frame = Accuracy.intervals then frame := 0;
+    if !frame = last_frame () then frame := 0;
     playing := not !playing;
     render ());
   click "accuracy-share" (fun () ->
@@ -154,8 +168,8 @@ let start (setup : Accuracy.setup) =
   on Dom_html.window Dom_html.Event.resize (fun _ -> render (); render_sweep ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
-      incr frame;
-      if !frame = Accuracy.intervals then playing := false;
+      frame := min (last_frame ()) (!frame + Accuracy.orbits (!selection).horizon);
+      if !frame = last_frame () then playing := false;
       render ()))) (Js.number_of_float 33.));
   render ();
   render_sweep ()

@@ -2,15 +2,19 @@ open Physics
 
 type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
-type setup = { shape : shape; resolution : resolution; budget_km : float option; frame : int option }
+type horizon = One_orbit | Four_orbits | Eight_orbits
+type setup = { shape : shape; resolution : resolution; horizon : horizon; budget_km : float option; frame : int option }
 
-let intervals = 120
+let intervals_per_orbit = 120
+let orbits = function One_orbit -> 1 | Four_orbits -> 4 | Eight_orbits -> 8
+let horizon_of_key = function "1" -> Some One_orbit | "4" -> Some Four_orbits | "8" -> Some Eight_orbits | _ -> None
+let intervals horizon = intervals_per_orbit * orbits horizon
 let star_mass = 1.
 let planet_mass = 3e-6
 let mu = gravity *. (star_mass +. planet_mass)
 let period = 2. *. Float.pi /. sqrt mu
-let time frame = period *. float_of_int frame /. float_of_int intervals
-let default = { shape = Eccentric; resolution = Steps_120; budget_km = None; frame = None }
+let time frame = period *. float_of_int frame /. float_of_int intervals_per_orbit
+let default = { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; budget_km = None; frame = None }
 
 let eccentricity = function Circle -> 0. | Mild_ellipse -> 0.3 | Eccentric -> 0.6 | High_eccentricity -> 0.8
 let shape_key = function Circle -> "0" | Mild_ellipse -> "0.3" | Eccentric -> "0.6" | High_eccentricity -> "0.8"
@@ -36,6 +40,9 @@ let budget_key value =
 let query setup =
   let base = Printf.sprintf "?accuracy=orbit-v1&eccentricity=%s&steps=%d"
     (shape_key setup.shape) (steps setup.resolution) in
+  let base = match setup.horizon with
+    | One_orbit -> base
+    | horizon -> Printf.sprintf "%s&orbits=%d" base (orbits horizon) in
   let base = match setup.budget_km with
     | Some budget when valid_budget budget -> base ^ "&budgetKm=" ^ budget_key budget
     | _ -> base in
@@ -48,12 +55,14 @@ let from_query search =
   if List.assoc_opt "accuracy" fields <> Some "orbit-v1" then None
   else
     let read key parse = Option.bind (List.assoc_opt key fields) parse in
+    let horizon = Option.value (read "orbits" horizon_of_key) ~default:default.horizon in
     let frame = read "frame" (fun value ->
       match int_of_string_opt value with
-      | Some index when index >= 0 && index <= intervals && string_of_int index = value -> Some index
+      | Some index when index >= 0 && index <= intervals horizon && string_of_int index = value -> Some index
       | _ -> None) in
     Some { shape = Option.value (read "eccentricity" shape_of_key) ~default:default.shape
          ; resolution = Option.value (read "steps" resolution_of_key) ~default:default.resolution
+         ; horizon
          ; budget_km = read "budgetKm" budget_of_key
          ; frame }
 
@@ -66,10 +75,10 @@ type sweep = { reference_orbit : vector array; runs : run array }
 let peak_error run = run.readings.(run.peak_frame).error
 
 let reference_position e frame =
-  if frame = 0 || frame = intervals then { x = 1. -. e; y = 0. }
+  if frame = 0 then { x = 1. -. e; y = 0. }
   else
     let turn = 2. *. Float.pi in
-    let mean = turn *. float_of_int frame /. float_of_int intervals in
+    let mean = turn *. float_of_int frame /. float_of_int intervals_per_orbit in
     (* E - e sin E is monotone on a bound orbit, so bisection can bracket it. *)
     let rec solve remaining lower upper =
       let middle = (lower +. upper) *. 0.5 in
@@ -90,15 +99,18 @@ let initial_bodies e =
                ; spin = 0.; phase = 0. } in
   recenter [| star; planet |]
 
-let prepare shape =
+let prepare shape horizon =
   let e = eccentricity shape in
-  let reference = Array.init (intervals + 1) (reference_position e) in
+  let intervals = intervals horizon in
+  let cycle = Array.init intervals_per_orbit (reference_position e) in
+  let reference = Array.init (intervals + 1) (fun frame -> cycle.(frame mod intervals_per_orbit)) in
+  let duration = period *. float_of_int (orbits horizon) in
   let initial = initial_bodies e in
   let initial_energy = energy initial in
   let run steps =
-    let subdivisions = steps / intervals in
-    let max_step = (period /. float_of_int intervals) /. float_of_int subdivisions in
-    let frames = trajectory ~duration:period ~intervals ~max_step initial in
+    let subdivisions = steps / intervals_per_orbit in
+    let max_step = (period /. float_of_int intervals_per_orbit) /. float_of_int subdivisions in
+    let frames = trajectory ~duration ~intervals ~max_step initial in
     let peak_frame = ref 0 and peak_error = ref 0. and peak_energy_drift = ref 0. in
     let readings = Array.mapi (fun frame sample ->
       let position = subtract sample.bodies.(1).position sample.bodies.(0).position in
@@ -112,12 +124,12 @@ let prepare shape =
   reference, run
 
 let compare setup =
-  let reference, run = prepare setup.shape in
+  let reference, run = prepare setup.shape setup.horizon in
   let count = steps setup.resolution in
   { reference; coarse = run count; fine = run (2 * count) }
 
-let sweep shape =
-  let reference_orbit, run = prepare shape in
+let sweep ?(horizon = One_orbit) shape =
+  let reference_orbit, run = prepare shape horizon in
   { reference_orbit; runs = Array.map run step_counts }
 
 let comparison sweep resolution =

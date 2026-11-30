@@ -98,9 +98,9 @@ The inspector lists missing dynamo inputs using the body’s spin and the user's
 
 ## Orbit accuracy lab
 
-Open **Accuracy lab** to compare the sandbox solver at a selected step size and at half that step size. Choose a circular orbit or one of three eccentricities. The same playhead updates both orbit paths and their position errors. **Peak error** jumps to the largest sampled error of the selected step. Links save the eccentricity, step count, and frame.
+Open **Accuracy lab** to compare the sandbox solver at a selected step size and at half that step size. Choose a circular orbit or one of three eccentricities, and run for 1, 4, or 8 reference orbits. The same playhead updates both orbit paths and their position errors. **Peak error** jumps to the largest sampled error of the selected step over the full run. Links save the eccentricity, step count, run length, and frame.
 
-The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation, solved by bisection at each of the 121 saved times. Both numerical runs use the production leapfrog integrator with its usual 0.000001 AU softening. The measured position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
+The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. The numerical runs use the production leapfrog integrator with its usual 0.000001 AU softening. Extending the run keeps the same step size and the same positions at earlier frames. The measured position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
 
 The **Resolution sweep** measures peak position error at 120, 240, 480, and 960 steps per orbit. Each row’s observed order is `log₂(previous error / current error)`. At order 2, halving the step cuts the measured error to one quarter. The log-log chart shows a second-order guide through the finest measured point. Changing eccentricity computes the sweep. Picking a step count reuses the saved trajectories. [NASA on estimating convergence order from the log-log slope](https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html?force_isolation=true)
 
@@ -436,6 +436,10 @@ Replay the sandbox solver at two step sizes beside a Kepler reference. Compare p
 
 Measure peak position error at four resolutions and compare the observed order with a second-order guide. Verify that the sweep agrees with all three replay pairs and that shared setups reproduce the same data.
 
-### v1.38 · Step-size planner (current)
+### v1.38 · Step-size planner
 
 Use measured peak errors to choose a tested resolution within a user-supplied budget. Show the cutoff on the convergence chart, expose the qualifying replay pair, and verify equality at the budget boundary and reproduction from shared links.
+
+### v1.39 · Error across multiple orbits (current)
+
+Measure position error and energy drift over one, four, or eight reference orbits. Apply the selected horizon to the resolution sweep and error budget, and verify that earlier readings reproduce and shared frames restore the full run.

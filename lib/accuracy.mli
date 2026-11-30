@@ -1,6 +1,7 @@
 type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
-type setup = { shape : shape; resolution : resolution; budget_km : float option; frame : int option }
+type horizon = One_orbit | Four_orbits | Eight_orbits
+type setup = { shape : shape; resolution : resolution; horizon : horizon; budget_km : float option; frame : int option }
 
 val default : setup
 val eccentricity : shape -> float
@@ -8,9 +9,12 @@ val shape_key : shape -> string
 val shape_of_key : string -> shape option
 val steps : resolution -> int
 val resolution_of_key : string -> resolution option
+val orbits : horizon -> int
+val horizon_of_key : string -> horizon option
 val budget_of_key : string -> float option
 val budget_key : float -> string
-val intervals : int
+val intervals_per_orbit : int
+val intervals : horizon -> int
 val period : float
 val time : int -> float
 val query : setup -> string
@@ -30,8 +34,8 @@ val peak_error : run -> float
 type sweep
 type convergence_sample = { steps : int; peak_error : float; observed_order : float option }
 
-(** Evaluate the same orbit at 120, 240, 480 and 960 steps. *)
-val sweep : shape -> sweep
+(** Evaluate the same start at 120, 240, 480 and 960 steps per reference orbit. *)
+val sweep : ?horizon:horizon -> shape -> sweep
 
 (** Reuse the two trajectories from the sweep that match this resolution. *)
 val comparison : sweep -> resolution -> result

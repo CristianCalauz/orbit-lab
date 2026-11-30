@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Error across multiple orbits
+
+In `v1.39.0`, Accuracy lab can replay one, four, or eight reference orbits. Each orbit adds 120 saved intervals. Each resolution sets a time step per reference orbit and integrates from periapsis. The Kepler reference repeats its sampled cycle. The charts, peaks, and budget planner use the entire selected run. Shrinking the run clamps the elapsed frame to the new endpoint.
+
+At eccentricity 0.6, the 480-step peak was 3.510 million km over one reference orbit, 14.001 million km over four, and 27.768 million km over eight. Under the same 25 million km budget, the lowest tested resolutions were 240, 480, and 960 steps per orbit, respectively. The 960-step run peaked at 7.002 million km after eight orbits.
+
+Native tests compared the original readings with the shared prefix of each extended run, checked period boundaries and the full-run peaks, and verified links. Edge checked play, pause, peak and end jumps, clamping on shorter runs, mobile layout, and offline reproduction.
+
 ## 2026-11-30 Step-size planner
 
 In `v1.38.0`, the **Peak error budget** finds the lowest tested step count with a peak position error at or below the entered value in kilometers. The chart marks the budget and the table marks each result. The planner uses the existing four measured runs. If every peak exceeds the budget, it reports the lowest measured error.
