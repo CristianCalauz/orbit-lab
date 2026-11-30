@@ -115,7 +115,7 @@ let test_radius_fit () =
   let fit radius tilt brightness =
     let setup = { Transit.default with radius; tilt; brightness } in
     let observation = Transit.observe orbit setup in
-    let fitted = Option.get (Transit.fit_radius ~fit_method:Deepest observation) in
+    let fitted = Option.get (Transit.fit_radius ~fit_method:Deepest orbit observation) in
     let expected = Transit.planet_radius radius /. Transit.planet_radius Jupiter in
     let match_model, other =
       match brightness with
@@ -143,8 +143,9 @@ let test_radius_fit () =
     [ Transit.Small; Jupiter; Large ];
   List.iter (fun brightness ->
     let miss = Transit.observe orbit { Transit.default with tilt = Eight; brightness } in
-    require (Transit.fit_radius ~fit_method:Deepest miss = None
-             && Transit.fit_radius ~fit_method:Whole_curve miss = None)
+    require (Transit.fit_radius ~fit_method:Deepest orbit miss = None
+             && Transit.fit_radius ~fit_method:Whole_curve orbit miss = None
+             && Transit.fit_radius ~fit_method:Radius_and_angle orbit miss = None)
       "a flat curve should not produce a radius")
     [ Transit.Uniform; Limb_darkening ]
 
@@ -152,8 +153,8 @@ let test_whole_curve_fit () =
   let orbit = Transit.trajectory () in
   let for_profiles radius tilt brightness =
     let observation = Transit.observe orbit { Transit.default with radius; tilt; brightness } in
-    let depth = Option.get (Transit.fit_radius ~fit_method:Deepest observation)
-    and whole = Option.get (Transit.fit_radius ~fit_method:Whole_curve observation) in
+    let depth = Option.get (Transit.fit_radius ~fit_method:Deepest orbit observation)
+    and whole = Option.get (Transit.fit_radius ~fit_method:Whole_curve orbit observation) in
     let matching = match brightness with Transit.Uniform -> whole.uniform | Limb_darkening -> whole.limb_darkened in
     let expected = Transit.planet_radius radius /. Transit.planet_radius Jupiter in
     require (near 1e-7 matching.jupiter_radii expected && matching.rms_ppm < 0.001
@@ -195,6 +196,38 @@ let test_whole_curve_fit () =
       "the refined estimate should improve on the independent radius sweep"
   done
 
+let test_geometry_fit () =
+  let orbit = Transit.trajectory () in
+  List.iter (fun radius ->
+    List.iter (fun (tilt, expected_angle) ->
+      List.iter (fun brightness ->
+        let observation = Transit.observe orbit { Transit.default with radius; tilt; brightness } in
+        let fits = Option.get (Transit.fit_radius ~fit_method:Radius_and_angle orbit observation) in
+        let matching, alternate =
+          match brightness with
+          | Transit.Uniform -> fits.uniform, fits.limb_darkened
+          | Transit.Limb_darkening -> fits.limb_darkened, fits.uniform
+        in
+        let expected_radius = Transit.planet_radius radius /. Transit.planet_radius Jupiter in
+        require (near 1e-5 matching.jupiter_radii expected_radius
+                 && near 1e-5 (Option.get matching.angle_degrees) expected_angle
+                 && matching.rms_ppm < 0.01)
+          (Printf.sprintf "joint fit missed the simulated geometry at %.1f° with a %s disc"
+             expected_angle (Transit.brightness_key brightness));
+        let deepest = (Option.get observation.moments).deepest in
+        require (near 1e-10 alternate.flux.(deepest) observation.samples.(deepest).flux
+                 && Option.get alternate.angle_degrees >= 0. && Option.get alternate.angle_degrees <= 8.)
+          "alternate profiles must match peak depth and respect the viewing angle range")
+        [ Transit.Uniform; Limb_darkening ]) [ Transit.Edge_on, 0.; Two, 2.; Five_half, 5.5 ])
+    [ Transit.Small; Jupiter; Large ];
+  let observation = Transit.observe orbit
+      { Transit.default with brightness = Limb_darkening; tilt = Five_half } in
+  let fixed = Option.get (Transit.fit_radius ~fit_method:Deepest orbit observation)
+  and joint = Option.get (Transit.fit_radius ~fit_method:Radius_and_angle orbit observation) in
+  require (joint.uniform.rms_ppm < fixed.uniform.rms_ppm
+           && not (near 0.01 (Option.get joint.uniform.angle_degrees) 5.5))
+    "the mismatched brightness model should find a different angle for a closer grazing shape"
+
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
     List.iter (fun fit_method ->
@@ -205,7 +238,7 @@ let test_query () =
             "shared observations must restore geometry, brightness, fit method, overlay, and frame")
           [ None; Some 0; Some Transit.midpoint; Some Transit.intervals ])
         [ false; true ])
-      [ Transit.Deepest; Whole_curve ])
+      [ Transit.Deepest; Whole_curve; Radius_and_angle ])
     [ Transit.Uniform; Limb_darkening ]) [ Transit.Edge_on; Two; Five_half; Eight ])
     [ Transit.Small; Jupiter; Large ];
   require (Transit.from_query "?transit=light-curve-v1&radius=unknown&tilt=NaN&frame=-1" = Some Transit.default
@@ -225,4 +258,5 @@ let () =
   test_limb_darkening ();
   test_radius_fit ();
   test_whole_curve_fit ();
+  test_geometry_fit ();
   test_query ()

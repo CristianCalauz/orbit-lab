@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Transit radius and viewing angle
+
+In `v1.19.0`, **Transit fit** estimates the planet radius and viewing angle under each stellar brightness profile. The orbit and stellar size are supplied. The Project page opens a saved comparison, and earlier bookmarks restore their original fit method.
+
+We match the deepest sample at each candidate angle with the existing radius solver. That reduces the fit to a bounded search over the angle. Squared projected separation varies linearly with the square of the sine of that angle, so we precompute the orbit terms and search in that variable from 0° to 8°. Each candidate is ranked by the residual across all 481 samples. [Espinoza on planetary radius and transit impact parameter](https://arxiv.org/abs/1811.04859)
+
+For the grazing limb-darkened observation, the matching fit recovers 1.000 Jupiter radius and 5.500°. The uniform-disc fit returns 0.598 Jupiter radii and 5.297° with 9.0 ppm RMS, down from 42.2 ppm when the viewing angle is supplied and only the depth is matched. Native checks covered 18 transiting setups and flat curves. Edge verified the comparison, shared and legacy links, and layouts down to 320 pixels over HTTP and from a local file.
+
 ## 2026-11-30 Whole light-curve fitting
 
 In `v1.18.0`, **Radius estimate** offers a whole-curve fit alongside the deepest-sample method. Both report RMS brightness error over the same 481 samples. The fit reuses the projected orbit and varies the planet radius. The Project page opens a saved whole-curve comparison. Earlier links select the deepest-sample method.

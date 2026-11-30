@@ -1,7 +1,7 @@
 type radius = Small | Jupiter | Large
 type tilt = Edge_on | Two | Five_half | Eight
 type brightness = Uniform | Limb_darkening
-type fit_method = Deepest | Whole_curve
+type fit_method = Deepest | Whole_curve | Radius_and_angle
 type setup =
   { radius : radius; tilt : tilt; brightness : brightness
   ; fit_method : fit_method; fit_overlay : bool; frame : int option }
@@ -44,10 +44,11 @@ type result =
 
 val observe : trajectory -> setup -> result
 
-type fit = private { jupiter_radii : float; rms_ppm : float; flux : float array }
+type fit = private { jupiter_radii : float; angle_degrees : float option; rms_ppm : float; flux : float array }
 type fits = { uniform : fit; limb_darkened : fit }
 
-(** Fit both brightness profiles using known geometry and stellar radius.
-    RMS uses all saved samples over the observing window for either method.
+(** Fit both brightness profiles with a known orbit and stellar radius.
+    The joint fit matches the measured depth and chooses an angle by whole-curve RMS.
+    RMS uses all saved samples over the observing window.
     A flat curve gives no fit. *)
-val fit_radius : fit_method:fit_method -> result -> fits option
+val fit_radius : fit_method:fit_method -> trajectory -> result -> fits option

@@ -25,7 +25,7 @@ let start (setup : Transit.setup) =
   let selection = ref setup in
   let observe (setup : Transit.setup) =
     let result = Transit.observe trajectory setup in
-    result, Transit.fit_radius ~fit_method:setup.fit_method result
+    result, Transit.fit_radius ~fit_method:setup.fit_method trajectory result
   in
   let measurement = ref (observe setup) in
   let reference = ref None in
@@ -57,12 +57,20 @@ let start (setup : Transit.setup) =
       set "transit-observed-key" primary;
       set "transit-reference-key" model) !reference;
     set "transit-uniform-depth" (Printf.sprintf "%.3f%%" (100. *. observation.uniform_depth));
+    set "transit-fit-description"
+      (if (!selection).fit_method = Transit.Radius_and_angle then
+         "The fit matches the measured depth at each angle from 0° to 8°, then compares all 481 samples. Radii are in Jupiter radii."
+       else
+         "The fit uses the supplied stellar size and viewing angle. Radii are in Jupiter radii. RMS error uses all 481 samples.");
     let render_fit id select =
       let fitted = Option.map select fits in
       let show measure format =
         Option.fold ~none:"—" ~some:(fun (fit : Transit.fit) -> format (measure fit)) fitted
       in
       set id (show (fun fit -> fit.jupiter_radii) (Printf.sprintf "%.3f"));
+      let angle = Option.bind fitted (fun fit -> fit.angle_degrees) in
+      hide (id ^ "-angle") (Option.is_none angle);
+      set (id ^ "-angle") (Option.fold ~none:"" ~some:(Printf.sprintf "%.3f° above plane") angle);
       hide (id ^ "-rms") (Option.is_none fitted);
       set (id ^ "-rms") (show (fun fit -> fit.rms_ppm) (Printf.sprintf "%.1f ppm RMS"))
     in
@@ -128,7 +136,7 @@ let start (setup : Transit.setup) =
     Option.iter (fun fit_method ->
       let observation, _ = !measurement in
       selection := { !selection with fit_method };
-      measurement := observation, Transit.fit_radius ~fit_method observation;
+      measurement := observation, Transit.fit_radius ~fit_method trajectory observation;
       compare ();
       seek !frame) (Transit.fit_method_of_key (get_select "transit-fit-method")));
   let overlay = input "transit-fit-overlay" in
