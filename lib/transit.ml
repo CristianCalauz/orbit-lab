@@ -6,7 +6,8 @@ type brightness = Uniform | Limb_darkening
 type fit_method = Deepest | Whole_curve | Radius_and_angle
 type setup =
   { radius : radius; tilt : tilt; brightness : brightness
-  ; fit_method : fit_method; fit_overlay : bool; trial : int option; frame : int option }
+  ; fit_method : fit_method; fit_overlay : bool; trial : int option
+  ; photometry : Photometry.setup option; frame : int option }
 
 let star_radius = 0.00465
 let radius_key = function Small -> "0.6" | Jupiter -> "1" | Large -> "1.4"
@@ -38,11 +39,16 @@ let window_hours = 12.
 let hours frame = window_hours *. float_of_int (frame - midpoint) /. float_of_int intervals
 let default =
   { radius = Jupiter; tilt = Edge_on; brightness = Uniform
-  ; fit_method = Deepest; fit_overlay = false; trial = None; frame = None }
+  ; fit_method = Deepest; fit_overlay = false; trial = None; photometry = None; frame = None }
+
+let canonical_int value =
+  match int_of_string_opt value with
+  | Some index when string_of_int index = value -> Some index
+  | _ -> None
 
 let index_of_string ~last value =
-  match int_of_string_opt value with
-  | Some index when string_of_int index = value && index >= 0 && index <= last -> Some index
+  match canonical_int value with
+  | Some index when index >= 0 && index <= last -> Some index
   | _ -> None
 
 let query setup =
@@ -56,6 +62,10 @@ let query setup =
     | Radius_and_angle, Some index -> base ^ "&trial=" ^ string_of_int index
     | _ -> base
   in
+  let base = match setup.photometry with
+    | Some photo -> Printf.sprintf "%s&noise=%d&visits=%d&seed=%d" base photo.noise_ppm photo.visits photo.seed
+    | None -> base
+  in
   match setup.frame with None -> base | Some frame -> base ^ "&frame=" ^ string_of_int frame
 
 let from_query search =
@@ -64,12 +74,17 @@ let from_query search =
   else
     let read key parse = Option.bind (List.assoc_opt key fields) parse in
     let fit_method = Option.value (read "method" fit_method_of_key) ~default:default.fit_method in
+    let photometry = match read "noise" canonical_int, read "visits" canonical_int, read "seed" canonical_int with
+      | Some noise_ppm, Some visits, Some seed -> Photometry.make ~noise_ppm ~visits ~seed
+      | _ -> None
+    in
     Some { radius = Option.value (read "radius" radius_of_key) ~default:default.radius
          ; tilt = Option.value (read "tilt" tilt_of_key) ~default:default.tilt
          ; brightness = Option.value (read "brightness" brightness_of_key) ~default:default.brightness
          ; fit_method
          ; fit_overlay = List.assoc_opt "fit" fields = Some "on"
          ; trial = (if fit_method = Radius_and_angle then read "trial" (index_of_string ~last:trial_steps) else None)
+         ; photometry
          ; frame = read "frame" (index_of_string ~last:intervals)
          }
 

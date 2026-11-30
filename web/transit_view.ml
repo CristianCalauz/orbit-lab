@@ -145,11 +145,18 @@ let start (setup : Transit.setup) =
     frame := index;
     render ()
   in
+  hide "sandbox" true;
+  hide "transit" false;
+  let update_photometry = Transit_photometry.start ~initial:setup.photometry (fst !measurement)
+    ~on_change:(fun photometry ->
+      selection := { !selection with photometry };
+      render ()) in
   let change setup =
     selection := setup;
     measurement := observe setup;
     profile := sensitivity !measurement;
     refresh_trial ();
+    update_photometry (fst !measurement);
     seek !frame
   in
   let set_trial index =
@@ -158,8 +165,6 @@ let start (setup : Transit.setup) =
       refresh_trial ();
       render ())
   in
-  hide "sandbox" true;
-  hide "transit" false;
   (get "sandbox-nav")##removeAttribute (string "aria-current");
   attribute (get "transit-nav") "aria-current" "page";
   attribute (get "transit-playhead") "max" (string_of_int Transit.intervals);

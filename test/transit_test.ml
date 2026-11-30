@@ -255,12 +255,49 @@ let test_fit_sensitivity () =
            && Transit.fit_trial ~index:81 orbit observation = None)
     "flat curves and out-of-range trial indices should leave the trial unavailable"
 
+let test_photometry () =
+  let orbit = Transit.trajectory () in
+  let observation = Transit.observe orbit { Transit.default with tilt = Five_half; brightness = Limb_darkening } in
+  let flux = Array.map (fun (sample : Transit.reading) -> sample.flux) observation.samples in
+  let measure ~noise_ppm ~visits ~seed =
+    let config = Option.get (Photometry.make ~noise_ppm ~visits ~seed) in
+    Photometry.observe config ~flux
+  in
+  let single = measure ~noise_ppm:3000 ~visits:1 ~seed:1 in
+  let four = measure ~noise_ppm:3000 ~visits:4 ~seed:1 in
+  let average = Photometry.observe Photometry.default ~flux in
+  require (single.first = single.average && single.first = four.first && single.first = average.first)
+    "averaging more visits should preserve the first set of measurements";
+  require (Photometry.observe Photometry.default ~flux = average
+           && (Photometry.observe (Photometry.next_sample Photometry.default) ~flux).first <> average.first)
+    "a saved seed should reproduce all visits and the next seed should change the noise";
+  let standard_normal = sqrt (-2. *. log (48271. /. 2147483647.))
+      *. cos (2. *. Float.pi *. (182605794. /. 2147483647.)) in
+  require (near 1e-12 single.first.(0) (flux.(0) +. 0.003 *. standard_normal)
+           && Array.exists (fun value -> value > 1.) single.first)
+    "the fixed random sequence should support measurements above the baseline";
+  require (single.expected_rms_ppm = 3000. && four.expected_rms_ppm = 1500.
+           && average.expected_rms_ppm = 750.
+           && average.average_rms_ppm < four.average_rms_ppm
+           && abs_float (average.average_rms_ppm -. 750.) < 100.)
+    "independent repeat observations should reduce RMS near the square-root prediction";
+  let exact = measure ~noise_ppm:0 ~visits:16 ~seed:5 in
+  require (exact.first = flux && exact.average = flux && exact.average_rms_ppm = 0.
+           && exact.first_rms_ppm = 0. && exact.expected_rms_ppm = 0.)
+    "zero noise should recover the exact simulated flux";
+  let miss = Transit.observe orbit { Transit.default with tilt = Eight } in
+  let baseline = Array.map (fun (sample : Transit.reading) -> sample.flux) miss.samples in
+  let noisy_baseline = Photometry.observe Photometry.default ~flux:baseline in
+  require (Array.for_all ((=) 1.) baseline && noisy_baseline.first_rms_ppm > 0.)
+    "the photometry experiment should also work with a flat light curve"
+
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
     List.iter (fun fit_method ->
       List.iter (fun fit_overlay ->
         List.iter (fun frame ->
-          let setup : Transit.setup = { radius; tilt; brightness; fit_method; fit_overlay; trial = None; frame } in
+          let setup : Transit.setup =
+            { radius; tilt; brightness; fit_method; fit_overlay; trial = None; photometry = None; frame } in
           require (Transit.from_query (Transit.query setup) = Some setup)
             "shared observations must restore geometry, brightness, fit method, overlay, and frame")
           [ None; Some 0; Some Transit.midpoint; Some Transit.intervals ])
@@ -274,6 +311,14 @@ let test_query () =
       "shared observations should restore the selected trial angle")
     [ 0; 53; Transit.trial_steps ];
   let geometry = { Transit.default with fit_method = Radius_and_angle } in
+  let photo = { geometry with trial = Some 55; photometry = Some Photometry.default; frame = Some 225 } in
+  require (Transit.from_query (Transit.query photo) = Some photo)
+    "a bookmark should retain photometry, trial and frame settings together";
+  List.iter (fun fields ->
+    require (Transit.from_query ("?transit=light-curve-v1&" ^ fields) = Some Transit.default)
+      "partial and invalid photometry settings should leave the panel closed")
+    [ "noise=3000&visits=16"; "noise=999&visits=16&seed=1"; "noise=0&visits=0&seed=1"
+    ; "noise=3000&visits=16&seed=0"; "noise=3000&visits=16&seed=1000000" ];
   List.iter (fun value ->
     require (Transit.from_query ("?transit=light-curve-v1&method=geometry&trial=" ^ value) = Some geometry)
       "invalid trial indices should leave the panel closed")
@@ -298,4 +343,5 @@ let () =
   test_whole_curve_fit ();
   test_geometry_fit ();
   test_fit_sensitivity ();
+  test_photometry ();
   test_query ()

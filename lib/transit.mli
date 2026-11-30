@@ -4,7 +4,8 @@ type brightness = Uniform | Limb_darkening
 type fit_method = Deepest | Whole_curve | Radius_and_angle
 type setup =
   { radius : radius; tilt : tilt; brightness : brightness
-  ; fit_method : fit_method; fit_overlay : bool; trial : int option; frame : int option }
+  ; fit_method : fit_method; fit_overlay : bool; trial : int option
+  ; photometry : Photometry.setup option; frame : int option }
 
 val default : setup
 val star_radius : float

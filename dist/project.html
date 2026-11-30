@@ -51,12 +51,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?transit=light-curve-v1&amp;radius=1&amp;tilt=5.5&amp;brightness=limb&amp;fit=on&amp;method=geometry&amp;trial=53&amp;frame=225">
-            <img src="assets/transit-lab.webp" width="892" height="460" loading="lazy"
-              alt="Two curves plot transit fit error by viewing angle, with a trial selected at 5.3 degrees.">
+          <a class="panel project-experiment project-feature" href="index.html?transit=light-curve-v1&amp;radius=1&amp;tilt=5.5&amp;brightness=limb&amp;noise=3000&amp;visits=16&amp;seed=1&amp;frame=225">
+            <img src="assets/transit-lab.webp" width="892" height="463" loading="lazy"
+              alt="Brightness measurements from one noisy transit compared with the narrower scatter after averaging 16 visits.">
             <div>
-              <h3>Test which angles fit a transit</h3>
-              <p>Choose a viewing angle and see which planet radii match the measured depth. Compare how well two stellar brightness models reproduce the full transit.</p>
+              <h3>Recover a transit from noisy measurements</h3>
+              <p>Compare one simulated visit with an average of repeated visits. Change the noise and visit count to see how well a shallow transit emerges.</p>
               <span class="experiment-action">Open Transit lab</span>
             </div>
           </a>

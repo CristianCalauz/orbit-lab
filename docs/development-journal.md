@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Transit photometry and repeat visits
+
+In `v1.21.0`, **Photometry and noise** plots one noisy visit alongside the mean of up to 16 visits at the same times from conjunction. Both plots use the same brightness scale and ideal reference. The original transit replay and geometry fitter use the ideal light curve.
+
+We generate samples with a fixed integer sequence and a Box–Muller transform. This makes the observations reproducible by seed and lets the first visit stay the same when the stack grows. Every visit shares the same conjunction time. The expected stack scatter is the input standard deviation divided by the square root of the number of visits, under the simulation’s independent-noise assumption. [Pont, Zucker and Queloz on noise in transit photometry](https://arxiv.org/abs/astro-ph/0608597)
+
+In the saved grazing example with 3,000 ppm input noise, the RMS scatter was 2,946.5 ppm for one visit, 1,496.7 ppm for four, and 755.5 ppm for 16. Native checks covered repeatability, zero noise, flat curves, and query validation. Edge verified the shared scale, seeded links, and layouts down to 320 pixels over HTTP and from a local file.
+
 ## 2026-11-30 Transit fit sensitivity
 
 In `v1.20.0`, **Fit sensitivity** opens under the light curve when **Radius and angle** is selected for a transiting observation. The plot compares the residuals of both stellar brightness profiles at 81 angles from 0° to 8°. Select an angle using the plot or the slider to read the fitted radii and errors and overlay the alternate trial. The light-curve axis adapts to shallow dips while the panel is open.

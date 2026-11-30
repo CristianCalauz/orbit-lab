@@ -765,7 +765,7 @@
               </div>
               <canvas id="transit-curve" role="img" title="Click the curve to seek" aria-label="Visible starlight as a percentage of unobscured brightness versus time from conjunction. Use the timeline for keyboard navigation."></canvas>
             </section>
-            <details id="transit-trials" class="panel space transit-trials" hidden>
+            <details id="transit-trials" class="panel space transit-details" hidden>
               <summary>Fit sensitivity</summary>
               <div class="transit-trial-info">
                 <p>Each trial matches the observed depth. RMS error measures how closely it matches the full light curve. Radii are in Jupiter radii.</p>
@@ -788,6 +788,54 @@
                   <div><dt>Limb-darkened trial</dt><dd><span id="transit-trial-limb"></span> <small id="transit-trial-limb-rms"></small></dd></div>
                 </dl>
               </div>
+            </details>
+            <details id="transit-photometry" class="panel space transit-details">
+              <summary>Photometry and noise</summary>
+              <div class="transit-photometry-body">
+                <p>Compare one noisy observation with an average of repeat visits. Each visit is aligned to the same time from conjunction.</p>
+                <div class="transit-photometry-controls">
+                  <label class="field">Noise per sample
+                    <select id="transit-photometry-noise">
+                      <option value="0">0 ppm</option>
+                      <option value="300">300 ppm</option>
+                      <option value="1000">1,000 ppm</option>
+                      <option value="3000" selected>3,000 ppm</option>
+                    </select>
+                  </label>
+                  <label class="field">Visits to average
+                    <select id="transit-photometry-visits">
+                      <option value="1">1</option>
+                      <option value="4">4</option>
+                      <option value="16" selected>16</option>
+                    </select>
+                  </label>
+                  <button id="transit-photometry-new" class="button" type="button">New noise sample</button>
+                </div>
+                <div class="transit-error-key">
+                  <span>Brightness change (ppm)</span>
+                  <div class="compare-legend">
+                    <span><i aria-hidden="true"></i>Ideal light curve</span>
+                    <span><i class="transit-photometry-point" aria-hidden="true"></i>Simulated measurements</span>
+                  </div>
+                </div>
+              </div>
+              <div class="transit-photometry-panels">
+                <figure>
+                  <figcaption>
+                    <strong>First observation</strong>
+                    <output id="transit-photometry-first-rms"></output>
+                  </figcaption>
+                  <canvas id="transit-photometry-first" role="img" aria-label="Brightness relative to the unobscured star for the first simulated visit, plotted against time from conjunction."></canvas>
+                </figure>
+                <figure>
+                  <figcaption>
+                    <strong>Averaged observations</strong>
+                    <output id="transit-photometry-average-rms"></output>
+                  </figcaption>
+                  <canvas id="transit-photometry-average" role="img" aria-label="Mean brightness relative to the unobscured star at each time from conjunction, averaged across the selected visits."></canvas>
+                </figure>
+              </div>
+              <div class="transit-photometry-expectation">Expected RMS after averaging <strong id="transit-photometry-expected"></strong></div>
             </details>
             <section class="panel timeline" aria-labelledby="transit-timeline-heading">
               <div class="timeline-heading">

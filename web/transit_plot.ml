@@ -166,3 +166,52 @@ let sensitivity (errors : Transit.trial_error array) ~trial =
     in
     series "#79f2c1" [||] (fun error -> error.limb_ppm);
     series "#b9a7ff" [| 5.; 4. |] (fun error -> error.uniform_ppm))
+
+let photometry ~ideal (result : Photometry.result) =
+  let ppm flux = 1e6 *. (flux -. 1.) in
+  let low = ref 0. and high = ref 0. in
+  List.iter (Array.iter (fun flux ->
+    let value = ppm flux in
+    low := min !low value;
+    high := max !high value)) [ ideal; result.first; result.average ];
+  let target = max 400. (!high -. !low) /. 4. in
+  let magnitude = 10. ** floor (log10 target) in
+  let step = magnitude *. List.find (fun factor -> magnitude *. factor >= target) [ 1.; 2.; 2.5; 5.; 10. ] in
+  let first_tick = min (-1) (int_of_float (floor (!low /. step))) in
+  let last_tick = max 1 (int_of_float (ceil (!high /. step))) in
+  let plot id samples = draw_on id (fun ctx width height ->
+    let right = right width and top = 14. and bottom = height -. 25. in
+    let x index = left +. (right -. left) *. float_of_int index /. float_of_int Transit.intervals in
+    let y value =
+      top +. (float_of_int last_tick -. (value /. step)) *. (bottom -. top)
+        /. float_of_int (last_tick - first_tick)
+    in
+    ctx##.font := color Plot.label_font;
+    ctx##.lineWidth := n 1.;
+    ctx##.fillStyle := color "#a6b8c8";
+    ctx##.textAlign := color "right";
+    for tick = first_tick to last_tick do
+      let value = float_of_int tick *. step in
+      let row = y value in
+      ctx##.strokeStyle := color (if tick = 0 then "#566b80" else "#2c3a47");
+      Plot.line ctx left row right row;
+      ctx##fillText (color (Printf.sprintf "%.0f" value)) (n (left -. 8.)) (n (row +. 4.))
+    done;
+    ctx##.strokeStyle := color "#2c3a47";
+    ctx##.textAlign := color "center";
+    List.iter (fun index ->
+      let column = x index in
+      Plot.line ctx column top column bottom;
+      ctx##fillText (color (Printf.sprintf "%.0f h" (Transit.hours index))) (n column) (n (bottom +. 17.)))
+      [ 0; Transit.midpoint; Transit.intervals ];
+    ctx##.fillStyle := color "#c8bbff";
+    ctx##.globalAlpha := n 0.62;
+    Array.iteri (fun index flux ->
+      ctx##fillRect (n (x index -. 1.)) (n (y (ppm flux) -. 1.)) (n 2.) (n 2.)) samples;
+    ctx##.globalAlpha := n 1.;
+    ctx##.strokeStyle := color "#79f2c1";
+    ctx##.lineWidth := n 1.7;
+    Plot.stroke_path ctx ~first:0 ~last:Transit.intervals (fun index -> Some (x index, y (ppm ideal.(index)))))
+  in
+  plot "transit-photometry-first" result.first;
+  plot "transit-photometry-average" result.average

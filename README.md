@@ -16,6 +16,8 @@ Choose **Gravity assist** and start the simulation to compare two probes passing
 
 Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Under **Transit fit**, choose **Radius and angle**, then open **Fit sensitivity** below the light curve. Click the error plot or move the trial-angle slider to compare the two stellar brightness models at the same angle. Turn on **Overlay the alternate trial** to see its shape on the light curve. **Share this frame** preserves the selected trial along with the observation and replay frame.
 
+Open **Photometry and noise** to compare one simulated visit with the average of 1, 4, or 16 visits. Change the noise level, draw a new sample, or save a link that reproduces the exact measurements.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -133,6 +135,8 @@ The radius estimate fits the deepest saved sample with the stellar radius and pr
 **Radius and angle** uses the supplied orbit and stellar radius and searches from 0° to 8° above the orbital plane. For each candidate angle, it solves for the radius that matches the measured depth. It reports the angle and radius with the smallest RMS residual across all 481 samples. A grazing transit can give similar brightness curves at different radii and angles when the stellar brightness profiles differ. [Espinoza on planetary radius and transit impact parameter](https://arxiv.org/abs/1811.04859)
 
 **Fit sensitivity** samples the same depth-constrained error every 0.1° for both stellar models. Its log-spaced axis includes zero and makes small residuals visible beside large ones. The trial shows the radii and RMS errors at the selected angle while the Transit fit panel keeps the refined best fits. The light-curve plot scales to the depth of the observation while the trial panel is open. The residuals describe this simulated, noise-free observation. [Carter et al. on transit light-curve parameter sensitivity](https://arxiv.org/abs/0805.0238)
+
+**Photometry and noise** layers independent Gaussian measurement noise over the ideal 481-point light curve. The 12-hour visits share the same conjunction time, and the stack averages the measurements at each corresponding frame. Both charts use the same scale in parts per million relative to the unobscured star. The panel compares the measured RMS scatter around the ideal curve with the expected scatter `σ / √N` for `N` visits. The setup assumes known alignment and independent noise. Transit fit continues to use the ideal curve. [Pont, Zucker and Queloz on white and correlated noise in transit photometry](https://arxiv.org/abs/astro-ph/0608597)
 
 ## Sandbox setup files
 
@@ -316,6 +320,10 @@ Fit the radius against every saved observation and report its RMS error. Compare
 
 Use the measured depth to constrain the radius at each candidate angle, then compare the full light curve. Verify that the matching model recovers both parameters for central and grazing examples. Compare the alternate profile’s fitted geometry and share the resulting experiment.
 
-### v1.20 · Transit fit sensitivity (current)
+### v1.20 · Transit fit sensitivity
 
 Plot the whole-curve error for both stellar models across the viewing angle range. Select a trial with the chart or keyboard, inspect its inferred radii and overlay, and share it with the exact transit frame. Verify that the trial and the chart agree and that older links open at their original best fit.
+
+### v1.21 · Transit photometry and repeat visits (current)
+
+Simulate noisy measurements and average aligned visits. Compare their RMS scatter with the prediction for independent noise. Verify that changing the number of visits preserves the first observation and that a shared seed reproduces both plots.
