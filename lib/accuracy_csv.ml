@@ -51,3 +51,20 @@ let render_retrace (setup : Accuracy.setup) (forward : Accuracy.result) (retrace
     write frame elapsed (2 * steps) forward.fine retrace.fine_return
   done;
   Buffer.contents output
+
+let render_turnaround_sweep (setup : Accuracy.setup) samples =
+  let output = Buffer.create 4096 in
+  Buffer.add_string output
+    "turnaround_frame,turnaround_elapsed_days,steps_per_orbit,force_evaluations_per_pass,final_position_error_km,final_velocity_error_m_per_s,setup_query\r\n";
+  let steps = Accuracy.steps setup.resolution in
+  let write frame elapsed query steps (sample : Accuracy.return_sample) =
+    Printf.bprintf output "%d,%.17g,%d,%d,%.17g,%.17g,\"%s\"\r\n"
+      frame elapsed steps (Accuracy.force_evaluations_through_frame setup.solver frame steps)
+      (Materials.kilometers sample.position_error) (Accuracy.meters_per_second sample.velocity_error) query in
+  Array.iter (fun (sample : Accuracy.turnaround_sample) ->
+    let frame = sample.turn_frame in
+    let elapsed = Accuracy.elapsed_days frame in
+    let query = Accuracy.query { setup with round_trip = true; turnaround = Some frame; frame = Some frame } in
+    write frame elapsed query steps sample.coarse_end;
+    write frame elapsed query (2 * steps) sample.fine_end) samples;
+  Buffer.contents output

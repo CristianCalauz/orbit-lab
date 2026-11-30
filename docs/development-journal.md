@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Return error by turnaround
+
+In `v1.51.0`, the round-trip view compares eight evenly spaced turnaround times from one eighth of the chosen horizon to its endpoint. The sweep computes one forward trajectory per step size and reuses its saved states for the eight returns. Moving the turnaround marker reuses the completed sweep. Its table links each sample to the end of its return. The summary CSV records both final errors, the force evaluations per pass, and a replay query for each row.
+
+On the circular RK4 replay at 120 steps per orbit, the final position error was 17.69 km after reversing at half an orbit, 389.8 km at two orbits, and 1,553 km at four. Halving the step size gave 553 m, 12.17 km, and 48.5 km at the same turnarounds. The native tests matched every sampled final state to its standalone replay for both solvers. Edge matched the exact exported errors at each turnaround, reproduced the summary offline, and checked keyboard and mobile use. A follow-up could compare where in an eccentric orbit the return error accumulates fastest.
+
 ## 2026-11-30 Adjustable round-trip turnaround
 
 In `v1.50.0`, the **Turnaround time** slider selects the saved frame where the two velocities reverse. The app reconstructs the chosen forward state on the original time grid when the slider is released. The full forward replay still supplies the sweep and budgets. For a turnaround at forward frame `T`, return frame `r` pairs with forward frame `T - r`. The share link and return CSV save the turnaround and return playhead.

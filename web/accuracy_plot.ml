@@ -128,6 +128,49 @@ let error_chart (result : Accuracy.result) ~metric ~retrace ~frame =
     Option.iter (marker ctx coarse_color 4.) (series coarse frame);
     Option.iter (marker ctx fine_color 3.5) (series fine frame))
 
+let turnaround_chart samples ~turnaround =
+  Plot.draw_on "accuracy-turnaround-chart" (fun ctx width height ->
+    let final_position (sample : Accuracy.return_sample) = 1000. *. Materials.kilometers sample.position_error in
+    let peak = Array.fold_left (fun peak (sample : Accuracy.turnaround_sample) ->
+      max peak (max (final_position sample.coarse_end) (final_position sample.fine_end))) 0. samples in
+    let last = Array.length samples - 1 in
+    let end_frame = samples.(last).turn_frame in
+    let ceiling = if peak = 0. then 1e-12 else 1.08 *. peak in
+    let left = 67. and right = width -. 18. and top = 15. and bottom = height -. 32. in
+    let x frame = left +. (right -. left) *. float_of_int frame /. float_of_int end_frame in
+    let y error = bottom -. (bottom -. top) *. error /. ceiling in
+    let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.textAlign := Js.string "right";
+    List.iter (fun error ->
+      let py = y error in
+      Plot.line ctx left py right py;
+      let tick = if error > 0. && error < 1. then Printf.sprintf "%.2g" error else distance_tick error in
+      label tick (left -. 8.) (py +. 4.)) [ 0.; ceiling *. 0.5; ceiling ];
+    ctx##.textAlign := Js.string "center";
+    for quarter = 0 to 4 do
+      let frame = quarter * end_frame / 4 in
+      let px = x frame in
+      Plot.line ctx px top px bottom;
+      let orbits = float_of_int frame /. float_of_int Accuracy.intervals_per_orbit in
+      label (Printf.sprintf "%.2g" orbits) px (height -. 10.)
+    done;
+    ctx##.strokeStyle := Js.string reference_color;
+    Plot.set_dash ctx [| 3.; 3. |];
+    Plot.line ctx (x turnaround) top (x turnaround) bottom;
+    Plot.set_dash ctx [||];
+    let series color select =
+      let point (sample : Accuracy.turnaround_sample) =
+        x sample.turn_frame, y (final_position (select sample)) in
+      path ctx ~last color [||] (fun index -> Some (point samples.(index)));
+      Array.iter (fun (sample : Accuracy.turnaround_sample) ->
+        marker ctx color (if sample.turn_frame = turnaround then 5.5 else 3.) (point sample)) samples in
+    series coarse_color (fun sample -> sample.coarse_end);
+    series fine_color (fun sample -> sample.fine_end))
+
 let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in

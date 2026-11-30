@@ -1203,6 +1203,31 @@
             </div>
           </section>
         </div>
+        <div id="accuracy-turnaround-sweep" class="accuracy-grid" hidden>
+          <section class="panel space" aria-labelledby="accuracy-turnaround-chart-heading">
+            <div class="space-toolbar">
+              <h2 id="accuracy-turnaround-chart-heading">Final position error by turnaround</h2>
+              <div class="compare-legend">
+                <span><i class="accuracy-coarse-line"></i>Selected step</span>
+                <span><i></i>Half step</span>
+              </div>
+            </div>
+            <canvas id="accuracy-turnaround-chart" role="img" aria-label="Final return position error in meters by turnaround. The dashed marker is the current turnaround."></canvas>
+            <p class="field-note accuracy-sweep-axis">Turnaround in reference orbits · Final position error in meters</p>
+          </section>
+          <section class="panel inspector-panel" aria-labelledby="accuracy-turnaround-samples-heading">
+            <h2 id="accuracy-turnaround-samples-heading">Sampled turnarounds</h2>
+            <p class="field-note" id="accuracy-turnaround-hint">Choose a time to open the replay at its return end.</p>
+            <table class="accuracy-table accuracy-turnaround-table" aria-describedby="accuracy-turnaround-hint">
+              <thead><tr><th scope="col">Turnaround</th><th id="accuracy-turnaround-coarse" scope="col">Selected step</th><th id="accuracy-turnaround-fine" scope="col">Half step</th></tr></thead>
+              <tbody id="accuracy-turnaround-rows"></tbody>
+            </table>
+            <div class="accuracy-export">
+              <button id="accuracy-turnaround-export" class="button small" type="button">Download turnaround CSV</button>
+              <a id="accuracy-turnaround-download" hidden download></a>
+            </div>
+          </section>
+        </div>
         <div id="accuracy-sweep" class="accuracy-grid">
           <section class="panel space" aria-labelledby="accuracy-convergence-heading">
             <div class="space-toolbar accuracy-convergence-toolbar">

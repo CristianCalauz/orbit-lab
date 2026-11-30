@@ -172,6 +172,7 @@ type sweep = { reference_orbit : vector array; runs : run array; solver : solver
 type return_sample = { returned_position : vector; restored_velocity : vector; position_error : float; velocity_error : float }
 type return_run = { samples : return_sample array; return_peak_frame : int }
 type retrace = { coarse_return : return_run; fine_return : return_run }
+type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }
 
 let error_value metric reading =
   match metric with
@@ -334,6 +335,17 @@ let comparison sweep resolution =
   let index = resolution_index resolution in
   { reference = sweep.reference_orbit; coarse = sweep.runs.(index); fine = sweep.runs.(index + 1) }
 
+let return_trajectory sweep steps turnaround endpoint =
+  let reversed = Array.map (fun (body : body) -> { body with velocity = scale (-1.) body.velocity }) endpoint in
+  integrate ~last_frame:turnaround sweep.solver sweep.horizon steps reversed
+
+let return_sample (matched : reading) bodies =
+  let returned_position, return_velocity = relative_state bodies.(0) bodies.(1) in
+  let restored_velocity = scale (-1.) return_velocity in
+  { returned_position; restored_velocity
+  ; position_error = distance returned_position matched.position
+  ; velocity_error = distance restored_velocity matched.velocity }
+
 let retrace ?turnaround sweep resolution =
   let forward = comparison sweep resolution in
   let last = Array.length forward.reference - 1 in
@@ -344,21 +356,32 @@ let retrace ?turnaround sweep resolution =
     let endpoint = if turnaround = last then forward.final_bodies else
       let prefix = integrate ~last_frame:turnaround sweep.solver sweep.horizon steps initial in
       prefix.(turnaround).bodies in
-    let reversed = Array.map (fun (body : body) -> { body with velocity = scale (-1.) body.velocity }) endpoint in
-    let frames = integrate ~last_frame:turnaround sweep.solver sweep.horizon steps reversed in
+    let frames = return_trajectory sweep steps turnaround endpoint in
     let samples = Array.mapi (fun frame sample ->
-      let returned_position, return_velocity = relative_state sample.bodies.(0) sample.bodies.(1) in
-      let restored_velocity = scale (-1.) return_velocity in
-      let matched = forward.readings.(turnaround - frame) in
-      { returned_position; restored_velocity
-      ; position_error = distance returned_position matched.position
-      ; velocity_error = distance restored_velocity matched.velocity }) frames in
+      return_sample forward.readings.(turnaround - frame) sample.bodies) frames in
     let peak = ref 0 in
     Array.iteri (fun frame sample ->
       if sample.position_error > samples.(!peak).position_error then peak := frame) samples;
     { samples; return_peak_frame = !peak } in
   let count = steps resolution in
   { coarse_return = run count forward.coarse; fine_return = run (2 * count) forward.fine }
+
+let turnaround_sweep sweep resolution =
+  let forward = comparison sweep resolution in
+  let last = Array.length forward.reference - 1 in
+  let initial = initial_bodies (eccentricity sweep.shape) in
+  let count = steps resolution in
+  let coarse = integrate sweep.solver sweep.horizon count initial in
+  let fine = integrate sweep.solver sweep.horizon (2 * count) initial in
+  let final steps turnaround (frames : sample array) reading =
+    let returned = return_trajectory sweep steps turnaround frames.(turnaround).bodies in
+    return_sample reading returned.(turnaround).bodies in
+  let sample_count = 8 in
+  Array.init sample_count (fun index ->
+    let turn_frame = (index + 1) * last / sample_count in
+    { turn_frame
+    ; coarse_end = final count turn_frame coarse forward.coarse.readings.(0)
+    ; fine_end = final (2 * count) turn_frame fine forward.fine.readings.(0) })
 
 let meters_per_second speed = 1000. *. Materials.kilometers speed /. (365.25 *. 86400.)
 

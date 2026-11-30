@@ -56,6 +56,7 @@ let start (setup : Accuracy.setup) =
     match (!selection).solver with Accuracy.Leapfrog -> leapfrog, rk4 | Accuracy.Rk4 -> rk4, leapfrog in
   let result = ref (Accuracy.comparison (fst (study_pair ())) setup.resolution) in
   let retrace_cache = ref None in
+  let turnaround_cache = ref None in
   let forward_last () = Accuracy.intervals (!selection).horizon in
   let turnaround_frame () = Accuracy.turnaround_frame !selection in
   let last_frame () = if (!selection).round_trip then turnaround_frame () else forward_last () in
@@ -312,6 +313,56 @@ let start (setup : Accuracy.setup) =
     frame := max 0 (min index (last_frame ()));
     render ()
   in
+  let render_turnaround_selection () =
+    if (!selection).round_trip then
+      Option.iter (fun (samples, buttons) ->
+        let turnaround = turnaround_frame () in
+        Array.iteri (fun index button ->
+          attribute button "aria-current" (string_of_bool (samples.(index).Accuracy.turn_frame = turnaround))) buttons;
+        Accuracy_plot.turnaround_chart samples ~turnaround) !turnaround_cache
+  in
+  let choose_turnaround index return_frame =
+    if index <> turnaround_frame () then (
+      let turnaround = if index = forward_last () then None else Some index in
+      selection := { !selection with turnaround };
+      retrace_cache := None;
+      update_timeline ());
+    seek return_frame;
+    render_turnaround_selection ()
+  in
+  let render_turnaround_sweep () =
+    hide "accuracy-turnaround-sweep" (not (!selection).round_trip);
+    if (!selection).round_trip then (
+      if Option.is_none !turnaround_cache then (
+        let resolution = (!selection).resolution in
+        let count = Accuracy.steps resolution in
+        let samples = Accuracy.turnaround_sweep (fst (study_pair ())) resolution in
+        let rows = get "accuracy-turnaround-rows" in
+        text rows "";
+        set "accuracy-turnaround-coarse" (Printf.sprintf "%d steps" count);
+        set "accuracy-turnaround-fine" (Printf.sprintf "%d steps" (2 * count));
+        let buttons = Array.map (fun (sample : Accuracy.turnaround_sample) ->
+          let row = Dom_html.createTr document in
+          let heading = Dom_html.createTh document in
+          let button = Dom_html.createButton document in
+          button##.className := string "button small";
+          attribute button "type" "button";
+          text button (Printf.sprintf "%.1f days" (Accuracy.elapsed_days sample.turn_frame));
+          on button Dom_html.Event.click (fun _ ->
+            choose_turnaround sample.turn_frame sample.turn_frame;
+            (get "accuracy-playhead")##focus);
+          attribute heading "scope" "row";
+          add heading button;
+          add row heading;
+          List.iter (fun (reading : Accuracy.return_sample) ->
+            let cell = Dom_html.createTd document in
+            text cell (retrace_distance_label reading.position_error);
+            add row cell) [ sample.coarse_end; sample.fine_end ];
+          add rows row;
+          button) samples in
+        turnaround_cache := Some (samples, buttons));
+      render_turnaround_selection ())
+  in
   let recalculate () =
     match Accuracy.shape_of_key (get_select "accuracy-shape"),
           Accuracy.resolution_of_key (get_select "accuracy-steps"),
@@ -326,9 +377,11 @@ let start (setup : Accuracy.setup) =
       selection := { !selection with shape; resolution; horizon; solver; turnaround };
       result := Accuracy.comparison (fst (study_pair ())) resolution;
       retrace_cache := None;
+      turnaround_cache := None;
       update_timeline ();
       render_sweep ();
-      seek !frame
+      seek !frame;
+      render_turnaround_sweep ()
     | _ -> ()
   in
   hide "sandbox" true;
@@ -370,17 +423,13 @@ let start (setup : Accuracy.setup) =
     let same_direction = round_trip = (!selection).round_trip in
     selection := { !selection with metric = Accuracy.metric_of_key key; round_trip };
     update_timeline ();
-    seek (if same_direction then !frame else turnaround_frame () - !frame));
+    seek (if same_direction then !frame else turnaround_frame () - !frame);
+    render_turnaround_sweep ());
   let read_turnaround () = int_of_string_opt (Js.to_string (input turnaround_id)##.value) in
   on (input turnaround_id) Dom_html.Event.input (fun _ -> Option.iter show_turnaround (read_turnaround ()));
   on (input turnaround_id) Dom_html.Event.change (fun _ ->
     Option.iter (fun index ->
-      if (!selection).round_trip && index <> turnaround_frame () then (
-        let turnaround = if index = forward_last () then None else Some index in
-        selection := { !selection with turnaround };
-        retrace_cache := None;
-        update_timeline ();
-        seek !frame)) (read_turnaround ()));
+      if (!selection).round_trip && index <> turnaround_frame () then choose_turnaround index !frame) (read_turnaround ()));
   on (get "accuracy-axis") Dom_html.Event.change (fun _ ->
     selection := { !selection with axis = Accuracy.axis_of_key (get_select "accuracy-axis") };
     render_sweep ();
@@ -419,7 +468,15 @@ let start (setup : Accuracy.setup) =
     let contents = if setup.round_trip then Accuracy_csv.render_retrace setup !result (return_pass ())
       else Accuracy_csv.render setup !result in
     download_csv ~link_id:"accuracy-download" ~filename contents);
-  on Dom_html.window Dom_html.Event.resize (fun _ -> render (); render_sweep ());
+  click "accuracy-turnaround-export" (fun () ->
+    Option.iter (fun (samples, _) ->
+      let setup = !selection in
+      let filename = Printf.sprintf "orbit-lab-turnaround-e%s-%d-orbits-%d-%s.csv"
+        (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon)
+        (Accuracy.steps setup.resolution) (Accuracy.solver_key setup.solver) in
+      download_csv ~link_id:"accuracy-turnaround-download" ~filename (Accuracy_csv.render_turnaround_sweep setup samples))
+      !turnaround_cache);
+  on Dom_html.window Dom_html.Event.resize (fun _ -> render (); render_sweep (); render_turnaround_selection ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       let last = last_frame () and stride = Accuracy.intervals_per_orbit in
@@ -428,4 +485,5 @@ let start (setup : Accuracy.setup) =
       if !frame = last then playing := false;
       render ()))) (Js.number_of_float 33.));
   render ();
-  render_sweep ()
+  render_sweep ();
+  render_turnaround_sweep ()

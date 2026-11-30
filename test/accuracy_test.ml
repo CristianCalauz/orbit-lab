@@ -423,3 +423,39 @@ let () =
     require (Array.length lines = 350 && String.starts_with ~prefix:"0,0,173,120," lines.(1)
              && String.starts_with ~prefix:"173," lines.(347))
       "the return export should stop at the chosen turnaround depth") [ Leapfrog; Rk4 ]
+
+let () =
+  let horizon = Accuracy.Four_orbits and resolution = Accuracy.Steps_120 in
+  List.iter (fun solver ->
+    let setup = { Accuracy.default with shape = Circle; solver; horizon; resolution; frame = Some 11 } in
+    let sweep = Accuracy.sweep ~solver ~horizon setup.shape in
+    let samples = Accuracy.turnaround_sweep sweep resolution in
+    require (Array.length samples = 8) "the turnaround chart should sample eight times";
+    Array.iteri (fun index (sample : Accuracy.turnaround_sample) ->
+      let frame = sample.turn_frame in
+      let replay = Accuracy.retrace ~turnaround:frame sweep resolution in
+      require (frame = (index + 1) * 60
+               && sample.coarse_end = replay.coarse_return.samples.(frame)
+               && sample.fine_end = replay.fine_return.samples.(frame))
+        "every turnaround measurement should match the individual replay exactly") samples;
+    let csv = Accuracy_csv.render_turnaround_sweep setup samples in
+    let lines = String.split_on_char '\n' csv |> Array.of_list in
+    require (Array.length lines = 18 && String.starts_with ~prefix:"turnaround_frame,turnaround_elapsed_days," lines.(0))
+      "the sweep should export two rows per turnaround";
+    Array.iteri (fun index (sample : Accuracy.turnaround_sample) ->
+      let check row steps (ending : Accuracy.return_sample) =
+        match String.split_on_char ',' (String.trim lines.(row)) with
+        | [ turn; days; count; force; position; velocity; query ] ->
+          let restored = Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) in
+          require (int_of_string turn = sample.turn_frame && float_of_string days = Accuracy.elapsed_days sample.turn_frame
+                   && int_of_string count = steps
+                   && int_of_string force = Accuracy.force_evaluations_through_frame solver sample.turn_frame steps
+                   && float_of_string position = Materials.kilometers ending.position_error
+                   && float_of_string velocity = Accuracy.meters_per_second ending.velocity_error
+                   && Option.fold ~none:false ~some:(fun (saved : Accuracy.setup) ->
+                     saved.round_trip && saved.solver = solver && saved.horizon = horizon && saved.resolution = resolution
+                     && Accuracy.turnaround_frame saved = sample.turn_frame && saved.frame = Some sample.turn_frame) restored)
+            "the sweep CSV should preserve the exact errors, work count and replay endpoint"
+        | _ -> failwith "invalid turnaround sweep row" in
+      check (2 * index + 1) 120 sample.coarse_end;
+      check (2 * index + 2) 240 sample.fine_end) samples) [ Leapfrog; Rk4 ]

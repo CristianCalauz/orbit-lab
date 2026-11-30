@@ -100,6 +100,12 @@ type retrace = { coarse_return : return_run; fine_return : return_run }
 val retrace : ?turnaround:int -> sweep -> resolution -> retrace
 val meters_per_second : float -> float
 
+type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }
+
+(** Final return states and errors at eight evenly spaced turnarounds through
+    the forward horizon. Each return uses the original integration grid. *)
+val turnaround_sweep : sweep -> resolution -> turnaround_sample array
+
 (** Position error is in AU, and energy drift is a percentage. The observed
     order compares the selected peak with the preceding resolution's peak. *)
 val convergence : ?objective:objective -> sweep -> convergence_sample array

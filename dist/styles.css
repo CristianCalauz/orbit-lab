@@ -327,7 +327,14 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-table tbody tr { border-top: 1px solid var(--border); }
 .accuracy-table td { font-family: var(--mono); white-space: nowrap; }
 .accuracy-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
-#accuracy-convergence { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
+#accuracy-convergence, #accuracy-turnaround-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
+#accuracy-turnaround-sweep .space { display: flex; flex-direction: column; }
+#accuracy-turnaround-chart { flex: 1; min-height: clamp(13rem, 24vw, 18rem); }
+.accuracy-turnaround-table button { min-width: 6.5rem; text-align: left; }
+.accuracy-turnaround-table button[aria-current="true"] { border-color: var(--accent); color: var(--accent); }
+#accuracy-turnaround-samples-heading + .field-note { margin-top: 0.35rem; }
+#accuracy-turnaround-coarse { color: #ffd27f; }
+#accuracy-turnaround-fine { color: var(--accent); }
 .accuracy-convergence-toolbar { flex-direction: column; align-items: stretch; }
 .accuracy-convergence-controls, .accuracy-sweep-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.65rem; }
 .accuracy-convergence-controls { justify-content: space-between; }

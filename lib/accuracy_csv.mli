@@ -6,3 +6,7 @@ val render : Accuracy.setup -> Accuracy.result -> string
 (** Export paired forward and return states from the same replay at each
     return frame. Restored velocities are expressed in the forward direction. *)
 val render_retrace : Accuracy.setup -> Accuracy.result -> Accuracy.retrace -> string
+
+(** Export final round-trip errors at each sampled turnaround and step size.
+    Each setup query opens the corresponding return endpoint. *)
+val render_turnaround_sweep : Accuracy.setup -> Accuracy.turnaround_sample array -> string
