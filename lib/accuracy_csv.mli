@@ -26,3 +26,7 @@ val render_component_tolerance :
 (** Export the exact least-work thresholds for both solvers and linked peaks. *)
 val render_tolerance_curve :
   Accuracy.setup -> (Accuracy.tolerance_breakpoint array * Accuracy.tolerance_breakpoint array) -> string
+
+(** Export the least-work fit or the applicable fallback for each horizon and solver. *)
+val render_horizon_tolerance :
+  Accuracy.setup -> limit:float -> force_limit:int64 -> Accuracy.horizon_tolerance_sample array -> string

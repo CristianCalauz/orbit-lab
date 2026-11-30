@@ -818,3 +818,58 @@ let () =
                ; frame = Some peak.frame; component_tolerance_km = Some point.tolerance_km })
       "the exported threshold should load the exact tolerance and replay column"
   | _ -> failwith "invalid tolerance curve row"
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; solver = Rk4; metric = Kepler_phase
+    ; kepler_component = Radial_component; component_tolerance_km = Some 2e6; force_budget = Some 1920L } in
+  let study = Accuracy.kepler_horizon_study ~shape:setup.shape in
+  let plan force_limit = Accuracy.horizon_tolerance_plan study ~component:setup.kepler_component ~limit:2e6 ~force_limit in
+  let results = plan 1920L in
+  require (Array.map (fun (row : Accuracy.horizon_tolerance_sample) -> row.horizon) results
+           = [| One_orbit; Four_orbits; Eight_orbits |])
+    "the joint planner should cover all supported horizons";
+  let four = results.(1) and eight = results.(2) in
+  require (four.rk4_horizon.outcome = Within_limits && four.rk4_horizon.run.evaluations = 1920
+           && four.leapfrog_horizon.outcome = Outside_tolerance && four.leapfrog_horizon.run.evaluations <= 1920
+           && eight.rk4_horizon.outcome = Above_work_cap && eight.rk4_horizon.run.evaluations = 3840)
+    "the inclusive cap should admit four RK4 orbits and identify both types of failure";
+  require ((plan 1919L).(1).rk4_horizon.outcome = Above_work_cap
+           && Array.for_all (fun (row : Accuracy.horizon_tolerance_sample) ->
+             row.leapfrog_horizon.outcome = Above_work_cap && row.rk4_horizon.outcome = Above_work_cap) (plan 119L))
+    "lowering the cap should identify exactly when the cheapest run falls outside it";
+  let verify cap (sample : Accuracy.horizon_tolerance_sample) =
+    let check solver (fit : Accuracy.horizon_fit) =
+      let sweep = Accuracy.sweep ~solver ~horizon:sample.horizon setup.shape in
+      let candidates = List.map (fun steps ->
+        let resolution = Accuracy.resolution_to_show steps in
+        let forward = Accuracy.comparison sweep resolution in
+        let run = if steps = Accuracy.steps resolution then forward.coarse else forward.fine in
+        let frame = Accuracy.error_peak_frame Radial run in
+        let value = Materials.kilometers (Option.get (Accuracy.error_value Radial run.readings.(frame))) in
+        steps, Accuracy.force_evaluations solver sample.horizon steps, frame, value) [ 120; 240; 480; 960 ] in
+      let affordable = List.filter (fun (_, work, _, _) -> Int64.of_int work <= cap) candidates in
+      let accepted = List.filter (fun (_, _, _, value) -> abs_float value <= 2e6) affordable in
+      let (steps, work, frame, value), status =
+        match accepted, affordable with
+        | first :: _, _ -> first, Accuracy.Within_limits
+        | [], [] -> List.hd candidates, Above_work_cap
+        | [], _ ->
+          let compare (_, _, _, a) (_, _, _, b) = Float.compare (abs_float a) (abs_float b) in
+          List.hd (List.stable_sort compare affordable), Outside_tolerance in
+      let peak = Accuracy.component_peak setup.kepler_component fit.run.peaks in
+      require (fit.outcome = status && fit.run.steps = steps && fit.run.evaluations = work && peak.frame = frame && peak.value = value)
+        "the joint limits should agree with exhaustive peak selection from standalone forward runs" in
+    check Leapfrog sample.leapfrog_horizon;
+    check Rk4 sample.rk4_horizon in
+  List.iter (fun cap -> Array.iter (verify cap) (plan cap)) [ 1920L; 30720L ];
+  let csv = Accuracy_csv.render_horizon_tolerance setup ~limit:2e6 ~force_limit:1920L results in
+  let lines = String.split_on_char '\n' csv |> Array.of_list in
+  require (Array.length lines = 8 && String.starts_with ~prefix:"eccentricity,reference_orbits,solver,steps_per_orbit," lines.(0))
+    "the run-length CSV should include every horizon and solver";
+  let peak = Accuracy.component_peak Radial_component four.rk4_horizon.run.peaks in
+  match String.split_on_char ',' (String.trim lines.(4)) with
+  | [ "0.6"; "4"; "rk4"; "120"; "1920"; "within_limits"; "2000000"; "1920"; frame; angle; error; "selected_step"; query ] ->
+    require (int_of_string frame = peak.frame && float_of_string angle = peak.angle && float_of_string error = peak.value
+             && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some peak.frame })
+      "the selected replay should restore the exact signed peak, horizon, and both limits"
+  | _ -> failwith "invalid joint planner CSV row"

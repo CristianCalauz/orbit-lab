@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;frame=471#accuracy-tolerance-curve">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="564" loading="lazy"
-              alt="Leapfrog and RK4 work curves step down as looser radial tolerances admit cheaper runs.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;budgetForce=1920&amp;frame=471#accuracy-horizon-planner">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="493" loading="lazy"
+              alt="The run-length planner shows one orbit for Leapfrog and four for RK4 within both limits.">
             <div>
-              <h3>See how tolerance changes solver work</h3>
-              <p>Compare the exact limits where each solver can use fewer steps. Select a threshold to open its measured peak.</p>
+              <h3>Find how many orbits fit both limits</h3>
+              <p>Set an error tolerance and a force cap. Compare the longest fitting run for each solver and open its measured peak.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

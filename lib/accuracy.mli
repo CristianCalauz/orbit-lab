@@ -172,6 +172,19 @@ type tolerance_breakpoint = { tolerance_km : float; run : component_work_sample 
     tested work changes, in increasing order of tolerance. *)
 val component_tolerance_curve :
   component_work_study -> shape:shape -> component:position_component -> tolerance_breakpoint array * tolerance_breakpoint array
+
+type horizon_work_study
+type horizon_outcome = Within_limits | Outside_tolerance | Above_work_cap
+type horizon_fit = { run : component_work_sample; outcome : horizon_outcome }
+type horizon_tolerance_sample = { horizon : horizon; leapfrog_horizon : horizon_fit; rk4_horizon : horizon_fit }
+
+val kepler_horizon_study : shape:shape -> horizon_work_study
+
+(** For 1, 4 and 8 orbits, choose each solver's least tested work within both
+    limits. If the tolerance cannot be met within the cap, return the closest
+    affordable run. If even the cheapest run exceeds the cap, return it. *)
+val horizon_tolerance_plan :
+  horizon_work_study -> component:position_component -> limit:float -> force_limit:int64 -> horizon_tolerance_sample array
 val meters_per_second : float -> float
 
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }

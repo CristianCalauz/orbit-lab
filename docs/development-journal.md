@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Plan run length under error and work limits
+
+In `v1.60.0`, the matched Kepler view compares 1, 4, and 8 reference orbits at a shared component tolerance and force evaluation cap. For each solver and run length, the planner chooses the cheapest tested fit. When a solver misses the tolerance at every affordable step count, it reports the closest affordable run. When the cheapest tested run exceeds the cap, it reports that run and identifies the work limit. The CSV records the status, both limits, and the exact replay frame.
+
+At eccentricity 0.6 with a 2 million km radial tolerance and a cap of 1,920 force evaluations, leapfrog fits one orbit and RK4 fits four. The four-orbit RK4 run uses exactly 1,920 evaluations. Reducing the cap to 1,919 leaves one orbit as RK4’s longest tested fit. Leapfrog’s closest four-orbit result under the original cap is 20.711 million km inward. Native tests checked both fallback cases and the inclusive cap against standalone runs. Edge verified the synchronized inputs, all six peak links, and offline CSV reproduction. A follow-up could compare the longest fit across eccentricities under the same limits.
+
 ## 2026-11-30 Chart work across error tolerances
 
 In `v1.59.0`, the work curve reuses the tolerance planner’s measured peaks. It adds a step only when a more expensive run lowers the smallest error magnitude seen so far. Reading the curve from tighter to looser tolerances shows when cheaper runs become eligible. The table exposes every exact threshold and opens the corresponding peak. The curve CSV preserves the signed measurement, work, and replay column.

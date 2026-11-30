@@ -520,27 +520,33 @@ type tolerance_result = { run : component_work_sample; meets : bool }
 type eccentricity_tolerance_sample = { shape : shape; leapfrog_fit : tolerance_result; rk4_fit : tolerance_result }
 type tolerance_breakpoint = { tolerance_km : float; run : component_work_sample }
 
+let kepler_work_for_shape ~horizon shape =
+  let reference, run = prepare shape horizon in
+  let measure solver =
+    Array.map (fun steps ->
+      { steps; evaluations = force_evaluations solver horizon steps
+      ; peaks = kepler_peaks reference (run solver steps) }) step_counts in
+  measure Leapfrog, measure Rk4
+
 let kepler_work_study ~horizon =
   Array.map (fun shape ->
-    let reference, run = prepare shape horizon in
-    let measure solver =
-      Array.map (fun steps ->
-        { steps; evaluations = force_evaluations solver horizon steps
-        ; peaks = kepler_peaks reference (run solver steps) }) step_counts in
-    shape, measure Leapfrog, measure Rk4) supported_shapes
+    let leapfrog, rk4 = kepler_work_for_shape ~horizon shape in
+    shape, leapfrog, rk4) supported_shapes
 
 let component_magnitude component run = abs_float (component_peak component run.peaks).value
 
+let tolerance_fit ~component ~limit samples =
+  let magnitude = component_magnitude component in
+  match Array.find_opt (fun sample -> magnitude sample <= limit) samples with
+  | Some run -> { run; meets = true }
+  | None ->
+    let run = Array.fold_left (fun best sample -> if magnitude sample < magnitude best then sample else best)
+      samples.(0) samples in
+    { run; meets = false }
+
 let component_tolerance_plan study ~component ~limit =
   if not (valid_budget limit) then invalid_arg "The component tolerance must be positive and finite";
-  let magnitude = component_magnitude component in
-  let fit samples =
-    match Array.find_opt (fun sample -> magnitude sample <= limit) samples with
-    | Some run -> { run; meets = true }
-    | None ->
-      let run = Array.fold_left (fun best sample -> if magnitude sample < magnitude best then sample else best)
-        samples.(0) samples in
-      { run; meets = false } in
+  let fit = tolerance_fit ~component ~limit in
   Array.map (fun (shape, leapfrog, rk4) -> { shape; leapfrog_fit = fit leapfrog; rk4_fit = fit rk4 }) study
 
 let component_tolerance_curve study ~shape ~component =
@@ -553,6 +559,29 @@ let component_tolerance_curve study ~shape ~component =
     let _, points = Array.fold_left add (infinity, []) runs in
     Array.of_list points in
   breakpoints leapfrog, breakpoints rk4
+
+type horizon_work_study = (horizon * component_work_sample array * component_work_sample array) array
+type horizon_outcome = Within_limits | Outside_tolerance | Above_work_cap
+type horizon_fit = { run : component_work_sample; outcome : horizon_outcome }
+type horizon_tolerance_sample = { horizon : horizon; leapfrog_horizon : horizon_fit; rk4_horizon : horizon_fit }
+
+let kepler_horizon_study ~shape =
+  Array.map (fun horizon ->
+    let leapfrog, rk4 = kepler_work_for_shape ~horizon shape in
+    horizon, leapfrog, rk4) [| One_orbit; Four_orbits; Eight_orbits |]
+
+let horizon_tolerance_plan study ~component ~limit ~force_limit =
+  if not (valid_budget limit) || force_limit <= 0L then invalid_arg "Tolerance and force cap must be positive";
+  let fit samples =
+    let affordable = Array.to_list samples
+      |> List.filter (fun (run : component_work_sample) -> Int64.of_int run.evaluations <= force_limit) in
+    match affordable with
+    | [] -> { run = samples.(0); outcome = Above_work_cap }
+    | _ ->
+      let chosen = tolerance_fit ~component ~limit (Array.of_list affordable) in
+      { run = chosen.run; outcome = if chosen.meets then Within_limits else Outside_tolerance } in
+  Array.map (fun (horizon, leapfrog, rk4) ->
+    { horizon; leapfrog_horizon = fit leapfrog; rk4_horizon = fit rk4 }) study
 
 let turnaround_sweep sweep resolution =
   let forward = comparison sweep resolution in

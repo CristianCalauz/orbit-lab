@@ -1350,6 +1350,35 @@
             </div>
           </section>
         </div>
+        <section id="accuracy-horizon-planner" class="panel inspector-panel" aria-labelledby="accuracy-horizon-plan-title" hidden>
+          <div>
+            <h2 id="accuracy-horizon-plan-title">Run length under both limits</h2>
+            <p id="accuracy-horizon-plan-context" class="field-note"></p>
+            <div class="accuracy-budget-controls">
+              <label class="field">Maximum peak magnitude (km)
+                <input id="accuracy-horizon-tolerance" type="text" inputmode="decimal" placeholder="2000000"
+                  aria-describedby="accuracy-horizon-plan-note accuracy-horizon-plan-status">
+              </label>
+              <label class="field">Maximum force evaluations
+                <input id="accuracy-horizon-force" type="text" inputmode="numeric" placeholder="1920"
+                  aria-describedby="accuracy-horizon-plan-note accuracy-horizon-plan-status">
+              </label>
+            </div>
+            <p id="accuracy-horizon-plan-note" class="field-note">Tests 1, 4, and 8 reference orbits at 120, 240, 480, and 960 steps per orbit. A 960-step peak opens in the half-step column.</p>
+            <p id="accuracy-horizon-plan-status" class="field-note" role="status"></p>
+          </div>
+          <div id="accuracy-horizon-plan-results" hidden>
+            <p id="accuracy-horizon-summary" class="field-note" role="status"></p>
+            <table class="accuracy-table accuracy-component-plan-table">
+              <thead><tr><th scope="col">Orbits</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>
+              <tbody id="accuracy-horizon-plan-rows"></tbody>
+            </table>
+            <div class="accuracy-export">
+              <button id="accuracy-horizon-plan-export" class="button small" type="button">Download run-length CSV</button>
+              <a id="accuracy-horizon-plan-download" hidden download></a>
+            </div>
+          </div>
+        </section>
         <div id="accuracy-turnaround-sweep" class="accuracy-grid" hidden>
           <section class="panel space" aria-labelledby="accuracy-turnaround-chart-heading">
             <div class="space-toolbar">
