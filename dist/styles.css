@@ -322,6 +322,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-table th:first-child { text-align: left; padding-left: 0; }
 .accuracy-table tbody tr { border-top: 1px solid var(--border); }
 .accuracy-table td { font-family: var(--mono); white-space: nowrap; }
+.accuracy-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
 #accuracy-convergence { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
 .accuracy-sweep-axis { padding: 0 0.65rem 0.55rem; text-align: center; }
 .accuracy-sweep-table [data-pair="selected step"] th { color: #ffd27f; }

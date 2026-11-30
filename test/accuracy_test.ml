@@ -139,3 +139,49 @@ let () =
            && Accuracy.from_query "?accuracy=orbit-v1&orbits=4&frame=481"
               = Some { Accuracy.default with horizon = Four_orbits })
     "invalid settings should fall back to the experiment defaults"
+
+let () =
+  let setup =
+    { Accuracy.default with shape = High_eccentricity; horizon = Four_orbits; metric = Semimajor_axis
+    ; budget_km = Some 25_000_000.; frame = Some 272 } in
+  let result = Accuracy.compare setup in
+  let csv = Accuracy_csv.render setup result in
+  let lines = String.split_on_char '\n' csv |> Array.of_list in
+  let rows = 2 * (Accuracy.intervals setup.horizon + 1) in
+  require (Array.length lines = rows + 2 && lines.(rows + 1) = ""
+           && String.starts_with ~prefix:"frame,elapsed_days,steps_per_orbit," lines.(0)
+           && String.ends_with ~suffix:",energy_drift_percent,setup_query\r" lines.(0))
+    "the CSV should contain its header and exactly two data rows per saved frame";
+  let fields row =
+    let line = lines.(row + 1) in
+    require (String.ends_with ~suffix:"\r" line) "every CSV row should end in CRLF";
+    String.split_on_char ',' (String.sub line 0 (String.length line - 1)) in
+  let km = Materials.kilometers in
+  let query = ref "" in
+  for row = 0 to rows - 1 do
+    match fields row with
+    | [ frame; elapsed; steps; rx; ry; x; y; vx; vy; distance; radial; transverse; axis; eccentricity; drift; quoted ] ->
+      let index = row / 2 in
+      let run, count = if row mod 2 = 0 then result.coarse, 120 else result.fine, 240 in
+      let reading = run.readings.(index) and reference = result.reference.(index) in
+      require (int_of_string frame = index && int_of_string steps = count
+               && float_of_string elapsed = Accuracy.elapsed_days index
+               && List.map float_of_string [ rx; ry; x; y; vx; vy; distance; radial; transverse; axis; eccentricity; drift ]
+                  = [ reference.x; reference.y; reading.position.x; reading.position.y; reading.velocity.x; reading.velocity.y
+                    ; km reading.error; km reading.radial_error; km reading.transverse_error
+                    ; km (Option.get reading.semimajor_error); Option.get reading.eccentricity_error; reading.energy_drift_percent ])
+        "exported samples should round-trip without rounding or misaligning either resolution";
+      require (quoted = "\"" ^ Accuracy.query setup ^ "\"") "the query should capture the selected view and frame";
+      query := String.sub quoted 1 (String.length quoted - 2)
+    | _ -> failwith "each CSV sample should contain all sixteen fields"
+  done;
+  let restored = Option.get (Accuracy.from_query !query) in
+  require (Accuracy_csv.render restored (Accuracy.compare restored) = csv)
+    "the exported query should reproduce the file exactly";
+  let readings = Array.copy result.coarse.readings in
+  readings.(0) <- { readings.(0) with semimajor_error = None; eccentricity_error = None };
+  let missing = { result with coarse = { result.coarse with readings } } in
+  let first_row = List.nth (String.split_on_char '\n' (Accuracy_csv.render setup missing)) 1 in
+  let fields = String.split_on_char ',' first_row in
+  require (List.nth fields 12 = "" && List.nth fields 13 = "" && List.length fields = 16)
+    "unavailable element fits should leave two empty cells without moving later fields"

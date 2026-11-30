@@ -91,7 +91,7 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
     List.iter (fun index ->
       let px = x index in
       Plot.line ctx px top px bottom;
-      label (Printf.sprintf "%.0f d" (365.25 *. Accuracy.time index)) px (height -. 10.))
+      label (Printf.sprintf "%.0f d" (Accuracy.elapsed_days index)) px (height -. 10.))
       (List.init (sections + 1) (fun section -> section * last / sections));
     let series (run : Accuracy.run) index =
       Option.map (fun value -> x index, y value) (Accuracy.error_value metric run.readings.(index)) in

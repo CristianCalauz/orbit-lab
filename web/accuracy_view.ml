@@ -31,6 +31,7 @@ let start (setup : Accuracy.setup) =
   let budget_id = "accuracy-budget" and replay_id = "accuracy-budget-replay" in
   let replay_choice = ref None in
   let last_frame () = Accuracy.intervals (!selection).horizon in
+  let snapshot () = { !selection with frame = Some !frame } in
   let update_error_labels () =
     let title, description, current, peak =
       match (!selection).metric with
@@ -57,6 +58,7 @@ let start (setup : Accuracy.setup) =
   in
   let update_horizon () =
     attribute (get "accuracy-playhead") "max" (string_of_int (last_frame ()));
+    set "accuracy-export-count" (Printf.sprintf "%d data rows" (2 * (last_frame () + 1)));
     update_error_labels ()
   in
   let budget_text () = Js.to_string (input budget_id)##.value |> String.trim in
@@ -117,7 +119,7 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-share-box" (not !sharing);
     attribute (get "accuracy-share") "aria-expanded" (string_of_bool !sharing);
     if !sharing then (
-      let url = Share_link.absolute (Accuracy.query { !selection with frame = Some !frame }) in
+      let url = Share_link.absolute (Accuracy.query (snapshot ())) in
       if Js.to_string (input "accuracy-url")##.value <> url then set "accuracy-share-status" "";
       set_input "accuracy-url" url)
   in
@@ -139,7 +141,7 @@ let start (setup : Accuracy.setup) =
     let count = Accuracy.steps (!selection).resolution in
     set "accuracy-coarse-label" (Printf.sprintf "%d steps" count);
     set "accuracy-fine-label" (Printf.sprintf "%d steps" (2 * count));
-    let label = Printf.sprintf "%.1f days" (365.25 *. Accuracy.time !frame) in
+    let label = Printf.sprintf "%.1f days" (Accuracy.elapsed_days !frame) in
     set "accuracy-time" label;
     attribute (get "accuracy-playhead") "aria-valuetext" label;
     attribute (get "accuracy-playhead") "style"
@@ -209,6 +211,12 @@ let start (setup : Accuracy.setup) =
     set "accuracy-share-status" "";
     render ());
   click "accuracy-copy" (Share_link.copy ~input_id:"accuracy-url" ~panel_id:"accuracy-share-box" ~status_id:"accuracy-share-status");
+  click "accuracy-export" (fun () ->
+    let setup = snapshot () in
+    let steps = Accuracy.steps setup.resolution in
+    let filename = Printf.sprintf "orbit-lab-accuracy-e%s-%d-orbits-%d-%d.csv"
+      (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) steps (2 * steps) in
+    download_csv ~link_id:"accuracy-download" ~filename (Accuracy_csv.render setup !result));
   on Dom_html.window Dom_html.Event.resize (fun _ -> render (); render_sweep ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (

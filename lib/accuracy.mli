@@ -23,12 +23,13 @@ val intervals : horizon -> int
 val reference_semimajor_axis : float
 val period : float
 val time : int -> float
+val elapsed_days : int -> float
 val query : setup -> string
 val from_query : string -> setup option
 
 type reading =
-  { position : Physics.vector; error : float; radial_error : float; transverse_error : float
-  ; semimajor_error : float option; eccentricity_error : float option }
+  { position : Physics.vector; velocity : Physics.vector; error : float; radial_error : float; transverse_error : float
+  ; semimajor_error : float option; eccentricity_error : float option; energy_drift_percent : float }
 type run =
   { readings : reading array; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
   ; semimajor_peak_frame : int; eccentricity_peak_frame : int
@@ -36,8 +37,8 @@ type run =
 type result = { reference : Physics.vector array; coarse : run; fine : run }
 
 (** Compare the sandbox integrator at two step sizes to an unsoftened Kepler
-    orbit. All positions are star-relative. Position errors use AU and peak
-    energy drift is an absolute percentage measured at the saved frames. *)
+    orbit. Position and velocity are star-relative in AU and AU/year. Position
+    errors use AU. Energy drift is signed per sample and absolute at its peak. *)
 val compare : setup -> result
 
 val peak_error : run -> float

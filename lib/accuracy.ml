@@ -18,6 +18,7 @@ let reference_semimajor_axis = 1.
 let mu = gravity *. (star_mass +. planet_mass)
 let period = 2. *. Float.pi /. sqrt mu
 let time frame = period *. float_of_int frame /. float_of_int intervals_per_orbit
+let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; metric = Distance
   ; budget_km = None; frame = None }
@@ -93,8 +94,8 @@ let from_query search =
          ; frame }
 
 type reading =
-  { position : vector; error : float; radial_error : float; transverse_error : float
-  ; semimajor_error : float option; eccentricity_error : float option }
+  { position : vector; velocity : vector; error : float; radial_error : float; transverse_error : float
+  ; semimajor_error : float option; eccentricity_error : float option; energy_drift_percent : float }
 type run =
   { readings : reading array; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
   ; semimajor_peak_frame : int; eccentricity_peak_frame : int
@@ -180,14 +181,16 @@ let prepare shape horizon =
     let readings = Array.mapi (fun frame sample ->
       let star = sample.bodies.(0) and planet = sample.bodies.(1) in
       let position = subtract planet.position star.position in
+      let velocity = subtract planet.velocity star.velocity in
       let offset = subtract position reference.(frame) in
       let radial = radials.(frame mod intervals_per_orbit) in
       let radial_error = offset.x *. radial.x +. offset.y *. radial.y in
       let transverse_error = radial.x *. offset.y -. radial.y *. offset.x in
       let semimajor_error, eccentricity_error = element_errors e ~star planet in
-      let drift = 100. *. abs_float (sample.energy -. initial_energy) /. abs_float initial_energy in
-      peak_energy_drift := max !peak_energy_drift drift;
-      { position; error = norm offset; radial_error; transverse_error; semimajor_error; eccentricity_error }) frames in
+      let energy_drift_percent = 100. *. (sample.energy -. initial_energy) /. abs_float initial_energy in
+      peak_energy_drift := max !peak_energy_drift (abs_float energy_drift_percent);
+      { position; velocity; error = norm offset; radial_error; transverse_error
+      ; semimajor_error; eccentricity_error; energy_drift_percent }) frames in
     { readings; peak_frame = peak_index Distance readings
     ; radial_peak_frame = peak_index Radial readings; transverse_peak_frame = peak_index Transverse readings
     ; semimajor_peak_frame = peak_index Semimajor_axis readings; eccentricity_peak_frame = peak_index Eccentricity readings

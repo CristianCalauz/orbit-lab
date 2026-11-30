@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Accuracy replay CSV
+
+In `v1.42.0`, Accuracy lab can export a full replay with one row per step size at each saved frame. Each pair shares the Kepler position and elapsed time. The rows include star-relative position and velocity, the five error measurements, and signed energy drift from the initial energy. The embedded setup query captures the orbit, step sizes, view, budget, and playhead. The export uses the trajectories already in memory.
+
+The featured four-orbit replay produces 962 rows. Native tests verify the column layout, full numeric precision, and blank cells for unavailable elements. Edge downloaded the file by keyboard, reproduced it byte for byte offline, and independently recovered the errors and energy drift from the exported state. The browser also verified 242 and 1,922 rows for the one- and eight-orbit settings. A future solver comparison can use these exported measurements as a baseline.
+
 ## 2026-11-30 Orbital element drift
 
 In `v1.41.0`, Accuracy lab uses the sandbox's orbit estimator at each saved state to measure how the fitted semimajor axis and eccentricity differ from the Kepler reference. The fits apply the inverse-square Kepler model to the star-relative state. The two trajectories use the sandbox's softened solver. The semimajor axis view reports differences from 1 AU in kilometers when the fit is a bound ellipse. The eccentricity view reports unitless differences from the selected eccentricity. Both views reuse the replay and save the selected measurement in shared links. [JPL on osculating orbital elements](https://ssd.jpl.nasa.gov/orbits_doc.html#orbital-elements)

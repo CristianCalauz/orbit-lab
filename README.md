@@ -110,6 +110,8 @@ The **Resolution sweep** measures peak position error at 120, 240, 480, and 960 
 
 Enter a **Peak position error budget** in kilometers to find the fewest tested steps per orbit whose measured peak is within budget. The table and budget always use total position error. The table marks each qualifying run and can open a replay pair that includes the recommended resolution. If the budget is below all four results, the planner shows the lowest measured error. Shared frames also preserve the budget.
 
+**Download replay CSV** writes two rows per saved frame, one for each step size displayed in the replay. Each row includes elapsed days, the Kepler position, the simulated position and velocity relative to the star, all five error measurements, and signed energy drift. The headers specify units, and unavailable orbital elements leave their cells empty. Use the `setup_query` column with the app’s `index.html` to reopen the same view and frame, including from a local copy.
+
 ## Guided comparison
 
 The reference run starts with the Sun, Earth, and an outer planet of 0.001 solar masses at 1.24 AU. The changed run multiplies only that mass. Both runs use the reference starting positions and velocities, so the changed planet’s velocity is held fixed even when its mass changes. The chart subtracts each run’s star position before overlaying Earth’s paths. Separation is the distance between Earth’s two positions at the same simulated time.
@@ -452,6 +454,10 @@ Measure position error and energy drift over one, four, or eight reference orbit
 
 Show signed radial and transverse error at the same replay time. Verify that the components reconstruct total position error, that each peak jump uses the largest magnitude, and that a shared frame restores its error view online and offline.
 
-### v1.41 · Orbital element drift (current)
+### v1.41 · Orbital element drift
 
 Compare the fitted orbit's instantaneous semimajor axis and eccentricity with the Kepler reference. Verify the starting elements, angular momentum, peak jumps, and shared replays for both measurements.
+
+### v1.42 · Accuracy replay CSV (current)
+
+Export both step sizes at every saved frame. Verify that the exported state reproduces the measured errors and that the embedded setup regenerates the same file offline.
