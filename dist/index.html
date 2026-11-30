@@ -1126,6 +1126,7 @@
                 <optgroup label="Solver diagnostics">
                   <option value="energy">Energy drift</option>
                   <option value="angular-momentum">Angular momentum drift</option>
+                  <option value="kepler-phase">Matched Kepler error</option>
                   <option value="round-trip">Round-trip error</option>
                   <option value="round-trip-growth">Round-trip error growth</option>
                 </optgroup>
@@ -1213,7 +1214,7 @@
           <section class="panel space" aria-labelledby="accuracy-phase-chart-heading">
             <div class="space-toolbar">
               <h2 id="accuracy-phase-chart-heading">Error growth by reference angle</h2>
-              <label class="field accuracy-sweep-control">Phase comparison
+              <label id="accuracy-phase-controls" class="field accuracy-sweep-control">Phase comparison
                 <select id="accuracy-phase-step">
                   <option id="accuracy-phase-selected" value="selected">Selected step</option>
                   <option id="accuracy-phase-half" value="half">Half step</option>

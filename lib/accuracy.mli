@@ -5,7 +5,7 @@ type solver = Leapfrog | Rk4
 type convergence_axis = Steps_per_orbit | Force_evaluations
 type objective = Position_error | Energy_drift
 type error_metric =
-  | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
+  | Distance | Kepler_phase | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type return_view = Position_mismatch | Error_growth
 type phase_view = Selected_step | Half_step | Matched_work
 type setup =
@@ -114,7 +114,7 @@ val retrace : ?turnaround:int -> sweep -> resolution -> retrace
     in kilometers per day. At the turnaround there is no preceding interval. *)
 val return_growth : return_run -> int -> float option
 
-type phase_sample = { return_frame : int; angle : float; rate : float }
+type phase_sample = { frame : int; angle : float; value : float }
 type phase_cycle = { points : phase_sample array; peak_index : int }
 
 (** Group rate samples by the matched forward interval. Cycles and their points
@@ -129,6 +129,11 @@ type phase_work_run =
     counts one pass to or from the turnaround. The studies come from
     [solver_sweeps] for the shared shape and forward horizon. *)
 val matched_phase_work : turnaround:int -> sweep * sweep -> phase_work_run * phase_work_run
+
+(** Compare one-way Kepler position error in kilometers over the full forward
+    horizon. Both runs use the same pair as [matched_phase_work]. A shared
+    periapsis closes one curve at 360 degrees and starts the next at zero. *)
+val matched_kepler_phase : sweep * sweep -> phase_work_run * phase_work_run
 val meters_per_second : float -> float
 
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }

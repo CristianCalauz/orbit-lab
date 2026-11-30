@@ -116,6 +116,8 @@ In **Round-trip error**, use **Turnaround time** to reverse both bodies' velocit
 
 In **Phase comparison**, select **Matched solver work** to compare leapfrog at 480 steps per orbit with RK4 at 120. The elapsed interval and reference angles are shared. Leapfrog uses one extra force evaluation per pass for initialization, and each chart uses its own vertical scale. The table shows both peak rates and their angles. Selecting an angle opens that solver and step size at its peak.
 
+Set **Replay view** to **Matched Kepler error** to compare the same step counts over the full forward horizon. Both charts use the same vertical scale in kilometers. Each curve follows one orbit, with the shared periapsis displayed at 360° for the preceding orbit and 0° for the following orbit. Select a table angle to open that solver’s forward replay at its peak position error.
+
 **Final position error by turnaround** compares eight evenly spaced turnarounds across the full forward run at the two displayed step sizes. The dashed line marks the current turnaround. Choose a time in the table to jump to the end of its return and inspect the velocity error alongside the position error.
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. Both solvers use the same 0.000001 AU gravitational softening. Extending the run preserves the step size and the positions at earlier frames. Position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
@@ -138,7 +140,7 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 
 **Download turnaround CSV** writes the final position and velocity errors and the force evaluations per pass for both step sizes at each of the eight turnarounds. Each row's `setup_query` opens that turnaround at its return end.
 
-**Download matched peaks CSV** writes both solvers’ peak growth rates for each observed forward orbit, including the step count, work per pass, and matched reference angle. Each row links to the exact solver and return frame.
+**Download matched peaks CSV** writes a peak for each solver and reference orbit, with its step count, force evaluations, and angle. In the round-trip comparison it records the growth rate and return frame. In **Matched Kepler error** it records the one-way position error and forward frame. Each row links to the corresponding replay.
 
 ## Guided comparison
 
@@ -534,6 +536,10 @@ Measure the signed change in position mismatch over each saved return interval. 
 
 Overlay the signed rate at matched reference angles for successive orbits. Verify each orbit’s peak against the return CSV, including partial orbits, and preserve the chart’s step selection in shared replays.
 
-### v1.54 · Match solver work in the phase comparison (current)
+### v1.54 · Match solver work in the phase comparison
 
 Compare peak growth rates and angles for leapfrog and RK4 at nearly equal force evaluation counts. Verify both charts against their standalone return replays and reproduce the matched setup from the peak CSV.
+
+### v1.55 · Match one-way Kepler error by phase (current)
+
+Compare leapfrog and RK4 at nearby force evaluation counts on a shared kilometer scale. Link each orbit’s peak to its exact forward frame and verify the exported measurements against both standalone trajectories.

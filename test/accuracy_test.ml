@@ -524,18 +524,18 @@ let () =
       let peak = cycle.points.(cycle.peak_index) in
       Array.iteri (fun index (point : Accuracy.phase_sample) ->
         let frame = orbit * 120 + index in
-        require (point.return_frame = turnaround - frame
+        require (point.frame = turnaround - frame
                  && point.angle = Accuracy.reference_angle forward frame
                  && (index = 0 || point.angle > cycle.points.(index - 1).angle)
                  && point.angle >= 0. && point.angle < 360.
-                 && Some point.rate = Accuracy.return_growth run point.return_frame
-                 && (point.rate < peak.rate || point.rate = peak.rate && point.return_frame >= peak.return_frame))
+                 && Some point.value = Accuracy.return_growth run point.frame
+                 && (point.value < peak.value || point.value = peak.value && point.frame >= peak.frame))
           "every point should use the correct forward angle, signed rate, and return frame") cycle.points) cycles in
   check retrace.coarse_return;
   check retrace.fine_return;
   let constant = { retrace.coarse_return with samples = Array.make 121 retrace.coarse_return.samples.(0) } in
   let tied = (Accuracy.phase_cycles forward constant).(0) in
-  require (tied.points.(tied.peak_index).return_frame = 1)
+  require (tied.points.(tied.peak_index).frame = 1)
     "tied phase peaks should jump to the first occurrence in return time"
 
 let () =
@@ -571,10 +571,48 @@ let () =
         let restored = Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) in
         require (int_of_string number = orbit + 1 && solver = Accuracy.solver_key run.solver
                  && int_of_string steps = Accuracy.steps run.resolution && int_of_string evaluations = run.evaluations
-                 && int_of_string frame = point.return_frame && float_of_string angle = point.angle && float_of_string rate = point.rate
-                 && restored = Some { setup with solver = run.solver; resolution = run.resolution; frame = Some point.return_frame })
+                 && int_of_string frame = point.frame && float_of_string angle = point.angle && float_of_string rate = point.value
+                 && restored = Some { setup with solver = run.solver; resolution = run.resolution; frame = Some point.frame })
           "the exported match should retain the exact peak and open its solver and frame"
       | _ -> failwith "invalid matched phase CSV row" in
     check (2 * orbit + 1) leapfrog;
     check (2 * orbit + 2) rk4
   done
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; solver = Rk4; metric = Kepler_phase; frame = Some 480 } in
+  let query = "?accuracy=orbit-v1&eccentricity=0.6&steps=120&orbits=4&solver=rk4&diagnostic=kepler-phase&frame=480" in
+  require (Accuracy.query setup = query && Accuracy.from_query query = Some setup)
+    "the matched Kepler link should load the forward replay and chosen frame";
+  let studies = Accuracy.solver_sweeps ~horizon:setup.horizon setup.shape in
+  let leapfrog, rk4 = Accuracy.matched_kepler_phase studies in
+  require (leapfrog.evaluations = 1921 && rk4.evaluations = 1920 && leapfrog.magnitude > rk4.magnitude)
+    "the eccentric forward comparison should report exact matched work and distinct one-way errors";
+  let check sweep (matched : Accuracy.phase_work_run) =
+    let forward = Accuracy.comparison sweep matched.resolution in
+    require (Array.length matched.cycles = 4 && matched.magnitude = Materials.kilometers (Accuracy.peak_error forward.coarse))
+      "the four curves should cover the whole forward replay";
+    Array.iteri (fun orbit (cycle : Accuracy.phase_cycle) ->
+      let peak = cycle.points.(cycle.peak_index) in
+      require (Array.length cycle.points = 121 && cycle.points.(0).angle = 0. && cycle.points.(120).angle = 360.)
+        "one-way curves should include both periapses";
+      Array.iteri (fun index (point : Accuracy.phase_sample) ->
+        let frame = orbit * 120 + index in
+        require (point.frame = frame && point.value = Materials.kilometers forward.coarse.readings.(frame).error
+                 && (index = 0 || point.angle > cycle.points.(index - 1).angle)
+                 && (point.value < peak.value || point.value = peak.value && point.frame >= peak.frame))
+          "each plotted and peak sample should come from the corresponding saved forward state") cycle.points) matched.cycles in
+  check (fst studies) leapfrog;
+  check (snd studies) rk4;
+  let csv = Accuracy_csv.render_matched_phase ~forward:true setup (leapfrog, rk4) in
+  let lines = String.split_on_char '\n' csv |> Array.of_list in
+  require (Array.length lines = 10 && String.ends_with ~suffix:"forward_frame,reference_angle_deg,position_error_km,setup_query\r" lines.(0))
+    "the one-way CSV should export position in kilometers for both solvers";
+  Array.iteri (fun orbit (cycle : Accuracy.phase_cycle) ->
+    let point = cycle.points.(cycle.peak_index) in
+    match String.split_on_char ',' (String.trim lines.(2 * orbit + 2)) with
+    | [ _; "rk4"; "120"; "1920"; frame; angle; error; query ] ->
+      require (int_of_string frame = point.frame && float_of_string angle = point.angle && float_of_string error = point.value
+               && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some point.frame })
+        "each exported angle, error, and query should restore the exact one-way peak"
+    | _ -> failwith "invalid matched Kepler CSV row") rk4.cycles

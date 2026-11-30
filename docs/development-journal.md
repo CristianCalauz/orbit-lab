@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Match one-way Kepler error by phase
+
+In `v1.55.0`, **Matched Kepler error** compares the full forward trajectories of leapfrog at 480 steps per orbit and RK4 at 120. The plots share one kilometer scale and use the same angles from periapsis. A shared periapsis closes one curve at 360° and starts the next at 0°. Selecting a peak loads its solver, step count, and forward frame. For a comparison with the round-trip diagnostic, set its turnaround to the end of the same horizon.
+
+For eccentricity 0.6 over four orbits, the largest sampled one-way errors are 14.001 million km for leapfrog at 1,921 force evaluations and 2.477 million km for RK4 at 1,920. In this example, both solvers peak at the closing periapsis of each orbit. Native tests checked every plotted point against the saved forward state. Edge verified the actual chart scales, reconstructed each peak independently from its solver’s CSV, and reproduced the comparison offline. A follow-up could project the one-way errors into radial and transverse components at the same angles.
+
 ## 2026-11-30 Match solver work in the phase comparison
 
 In `v1.54.0`, the phase comparison pairs leapfrog at 480 steps per orbit with RK4 at 120. They use the same turnaround, elapsed intervals, and Kepler angles, with one additional force evaluation per pass for leapfrog’s initialization. The charts have independent vertical scales so both curves are visible. Each peak link opens that solver and resolution at the measured return frame. The matched peaks CSV records both rates, angles, and force counts.

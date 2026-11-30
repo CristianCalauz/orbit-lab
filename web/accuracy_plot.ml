@@ -94,7 +94,7 @@ let error_chart (result : Accuracy.result) ~metric ~return_view ~retrace ~frame 
           | Accuracy.Energy_change | Accuracy.Angular_momentum_change -> 76., Printf.sprintf "%.2g%%"
           | _ -> 62., (fun value -> distance_tick (Materials.kilometers value)) in
         sample result.coarse, sample result.fine, max (magnitude result.coarse) (magnitude result.fine),
-        metric <> Accuracy.Distance, left, tick in
+        (metric <> Accuracy.Distance && metric <> Accuracy.Kepler_phase), left, tick in
     let ceiling = if peak = 0. then 1e-12 else 1.05 *. peak in
     let floor = if signed then -.ceiling else 0. in
     let right_margin = if last = Accuracy.intervals_per_orbit then 22. else 31. in
@@ -135,12 +135,13 @@ let error_chart (result : Accuracy.result) ~metric ~return_view ~retrace ~frame 
 let phase_colors = [| "#82c2ff"; "#ffd27f"; "#79f2c1"; "#fa97be"; "#c4a6ff"; "#ff9d82"; "#75dfdf"; "#ccdf8a" |]
 let phase_color orbit = phase_colors.(orbit)
 
-let phase_chart id cycles ~magnitude ~current =
+let phase_chart id cycles ~signed ~magnitude ~current =
   Plot.draw_on id (fun ctx width height ->
     let peak = if magnitude = 0. then 1e-12 else 1.05 *. magnitude in
     let left = 72. and right = width -. 22. and top = 15. and bottom = height -. 32. in
     let x angle = left +. (right -. left) *. angle /. 360. in
-    let y rate = bottom -. (bottom -. top) *. (rate +. peak) /. (2. *. peak) in
+    let min_value = if signed then -.peak else 0. in
+    let y value = bottom -. (bottom -. top) *. (value -. min_value) /. (peak -. min_value) in
     let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
     ctx##.lineWidth := n 1.;
     ctx##.fillStyle := Js.string reference_color;
@@ -150,10 +151,10 @@ let phase_chart id cycles ~magnitude ~current =
       let py = y rate in
       ctx##.strokeStyle := Js.string (if rate = 0. then "#65798e" else "#2b3a49");
       Plot.line ctx left py right py;
-      let sign = if rate < 0. then "−" else if rate > 0. then "+" else "" in
+      let sign = if rate < 0. then "−" else if signed && rate > 0. then "+" else "" in
       let value = abs_float rate in
       label (sign ^ (if value < 1. then Printf.sprintf "%.2g" value else distance_tick value)) (left -. 8.) (py +. 4.))
-      [ -.peak; 0.; peak ];
+      (if signed then [ -.peak; 0.; peak ] else [ 0.; peak *. 0.5; peak ]);
     ctx##.textAlign := Js.string "center";
     ctx##.strokeStyle := Js.string "#2b3a49";
     for quadrant = 0 to 4 do
@@ -162,8 +163,8 @@ let phase_chart id cycles ~magnitude ~current =
       Plot.line ctx px top px bottom;
       label (Printf.sprintf "%d°" angle) px (height -. 10.)
     done;
-    let point (sample : Accuracy.phase_sample) = x sample.angle, y sample.rate in
-    Option.iter (fun (_, sample) ->
+    let point (sample : Accuracy.phase_sample) = x sample.angle, y sample.value in
+    List.iter (fun (_, sample) ->
       let px, _ = point sample in
       ctx##.strokeStyle := Js.string reference_color;
       Plot.set_dash ctx [| 3.; 3. |];
@@ -174,7 +175,7 @@ let phase_chart id cycles ~magnitude ~current =
       let color = phase_color orbit in
       if last = 0 then marker ctx color 3.5 (point cycle.points.(0))
       else path ctx ~last color [||] (fun index -> Some (point cycle.points.(index)))) cycles;
-    Option.iter (fun (orbit, sample) ->
+    List.iter (fun (orbit, sample) ->
       marker ctx reference_color 5.5 (point sample);
       marker ctx (phase_color orbit) 4. (point sample)) current)
 
