@@ -106,15 +106,18 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
     Option.iter (marker ctx coarse_color 4.) (series result.coarse frame);
     Option.iter (marker ctx fine_color 3.5) (series result.fine frame))
 
-let convergence samples ~other_samples ~solver ~horizon ~axis ~selected_steps ~budget_km ~force_budget =
+let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in
-    let log_error (sample : Accuracy.convergence_sample) = log10 (Materials.kilometers sample.peak_error) in
-    let measured = Array.map log_error samples and other = Array.map log_error other_samples in
+    let position = objective = Accuracy.Position_error in
+    let log_peak (sample : Accuracy.convergence_sample) =
+      log10 (if position then Materials.kilometers sample.objective_peak else sample.objective_peak) in
+    let measured = Array.map log_peak samples and other = Array.map log_peak other_samples in
     let order = float_of_int (Accuracy.solver_order solver) in
     let guide index = measured.(last) +. (float_of_int (last - index) *. order *. log10 2.) in
     let low = floor (Array.fold_left min (Array.fold_left min (guide last) measured) other) in
-    let high = ceil (Array.fold_left max (Array.fold_left max (guide 0) measured) other) in
+    let upper = if position then guide 0 else measured.(0) in
+    let high = ceil (Array.fold_left max (Array.fold_left max upper measured) other) in
     let color, other_color, other_solver = match solver with
       | Accuracy.Leapfrog -> sweep_color, rk4_color, Accuracy.Rk4
       | Accuracy.Rk4 -> rk4_color, sweep_color, Accuracy.Leapfrog in
@@ -145,8 +148,10 @@ let convergence samples ~other_samples ~solver ~horizon ~axis ~selected_steps ~b
       let power = float_of_int tick in
       let py = y power in
       Plot.line ctx left py right py;
-      let km = 10. ** power in
-      label (if km < 1. then Printf.sprintf "%.3g" km else kilometer_tick km) (left -. 8.) (py +. 4.)
+      let value = 10. ** power in
+      let tick = if not position then Printf.sprintf "%.2g%%" value
+        else if value < 1. then Printf.sprintf "%.3g" value else kilometer_tick value in
+      label tick (left -. 8.) (py +. 4.)
     done;
     ctx##.textAlign := Js.string "center";
     List.iter (fun tick ->
@@ -177,7 +182,8 @@ let convergence samples ~other_samples ~solver ~horizon ~axis ~selected_steps ~b
         Plot.set_dash ctx [||])) force_budget;
     let point index = sample_x solver index, y measured.(index) in
     let other_point index = sample_x other_solver index, y other.(index) in
-    path ctx ~last reference_color [| 5.; 5. |] (fun index -> Some (sample_x solver index, y (guide index)));
+    if position then
+      path ctx ~last reference_color [| 5.; 5. |] (fun index -> Some (sample_x solver index, y (guide index)));
     path ctx ~last other_color [||] (fun index -> Some (other_point index));
     path ctx ~last color [||] (fun index -> Some (point index));
     Array.iteri (fun index (sample : Accuracy.convergence_sample) ->

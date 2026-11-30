@@ -5,10 +5,12 @@ type resolution = Steps_120 | Steps_240 | Steps_480
 type horizon = One_orbit | Four_orbits | Eight_orbits
 type solver = Leapfrog | Rk4
 type convergence_axis = Steps_per_orbit | Force_evaluations
+type objective = Position_error | Energy_drift
 type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; axis : convergence_axis; budget_km : float option; force_budget : int64 option; frame : int option }
+  ; axis : convergence_axis; objective : objective
+  ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
 let orbits = function One_orbit -> 1 | Four_orbits -> 4 | Eight_orbits -> 8
@@ -23,10 +25,13 @@ let time frame = period *. float_of_int frame /. float_of_int intervals_per_orbi
 let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
-  ; axis = Steps_per_orbit; budget_km = None; force_budget = None; frame = None }
+  ; axis = Steps_per_orbit; objective = Position_error; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
 let axis_of_key = function "force" -> Force_evaluations | _ -> Steps_per_orbit
+
+let objective_key = function Position_error -> "position" | Energy_drift -> "energy"
+let objective_of_key = function "energy" -> Energy_drift | _ -> Position_error
 
 let metric_key = function
   | Distance -> "distance" | Radial -> "radial" | Transverse -> "transverse"
@@ -81,6 +86,7 @@ let query setup =
     | horizon -> Printf.sprintf "%s&orbits=%d" base (orbits horizon) in
   let base = match setup.solver with Leapfrog -> base | Rk4 -> base ^ "&solver=rk4" in
   let base = match setup.axis with Steps_per_orbit -> base | Force_evaluations -> base ^ "&axis=force" in
+  let base = match setup.objective with Position_error -> base | Energy_drift -> base ^ "&objective=energy" in
   let base = match setup.metric with
     | Distance -> base
     | (Radial | Transverse) as metric -> base ^ "&component=" ^ metric_key metric
@@ -117,6 +123,7 @@ let from_query search =
          ; horizon
          ; solver = Option.fold ~none:default.solver ~some:solver_of_key (List.assoc_opt "solver" fields)
          ; axis = Option.fold ~none:default.axis ~some:axis_of_key (List.assoc_opt "axis" fields)
+         ; objective = Option.fold ~none:default.objective ~some:objective_of_key (List.assoc_opt "objective" fields)
          ; metric
          ; budget_km = read "budgetKm" budget_of_key
          ; force_budget = read "budgetForce" force_budget_of_key
@@ -130,7 +137,7 @@ type run =
   ; semimajor_peak_frame : int; eccentricity_peak_frame : int
   ; peak_energy_drift : float }
 type result = { reference : vector array; coarse : run; fine : run }
-type convergence_sample = { steps : int; peak_error : float; observed_order : float option }
+type convergence_sample = { steps : int; peak_error : float; objective_peak : float; observed_order : float option }
 type sweep = { reference_orbit : vector array; runs : run array; solver : solver; horizon : horizon }
 
 let error_value metric reading =
@@ -151,6 +158,9 @@ let error_peak_frame metric run =
 
 let peak_magnitude metric run = Option.map abs_float (error_value metric run.readings.(error_peak_frame metric run))
 let peak_error run = run.readings.(run.peak_frame).error
+
+let objective_peak objective run =
+  match objective with Position_error -> peak_error run | Energy_drift -> run.peak_energy_drift
 
 let peak_index metric readings =
   let magnitude reading = Option.value ~default:neg_infinity (Option.map abs_float (error_value metric reading)) in
@@ -276,16 +286,16 @@ let comparison sweep resolution =
   let index = resolution_index resolution in
   { reference = sweep.reference_orbit; coarse = sweep.runs.(index); fine = sweep.runs.(index + 1) }
 
-let convergence sweep =
+let convergence ?(objective = Position_error) sweep =
   Array.mapi (fun index run ->
-    let error = peak_error run in
+    let value = objective_peak objective run in
     let observed_order =
       if index = 0 then None
       else
-        let previous = peak_error sweep.runs.(index - 1) in
-        if previous > 0. && error > 0. then Some (log (previous /. error) /. log 2.)
+        let previous = objective_peak objective sweep.runs.(index - 1) in
+        if previous > 0. && value > 0. then Some (log (previous /. value) /. log 2.)
         else None in
-    { steps = step_counts.(index); peak_error = error; observed_order }) sweep.runs
+    { steps = step_counts.(index); peak_error = peak_error run; objective_peak = value; observed_order }) sweep.runs
 
 let meets_budget ~budget_km sample =
   valid_budget budget_km && Materials.kilometers sample.peak_error <= budget_km
@@ -293,22 +303,22 @@ let meets_budget ~budget_km sample =
 let resolution_within_budget ~budget_km samples =
   Array.find_opt (meets_budget ~budget_km) samples
 
-type work_sample = { solver : solver; steps : int; evaluations : int; peak_error : float }
+type work_sample = { solver : solver; steps : int; evaluations : int; peak_error : float; objective_peak : float }
 type force_plan = { leapfrog : work_sample option; rk4 : work_sample option; best : work_sample option }
 
 let better_run first second =
   match first, second with
   | None, candidate | candidate, None -> candidate
   | Some a, Some b ->
-    if (b.peak_error, b.evaluations) < (a.peak_error, a.evaluations) then second else first
+    if (b.objective_peak, b.evaluations) < (a.objective_peak, a.evaluations) then second else first
 
-let force_plan ~limit (leapfrog, rk4) =
+let force_plan ?(objective = Position_error) ~limit (leapfrog, rk4) =
   let best_within_budget (sweep : sweep) =
     Array.mapi (fun index run ->
       let steps = step_counts.(index) in
       let evaluations = force_evaluations sweep.solver sweep.horizon steps in
       if Int64.of_int evaluations <= limit then
-        Some { solver = sweep.solver; steps; evaluations; peak_error = peak_error run }
+        Some { solver = sweep.solver; steps; evaluations; peak_error = peak_error run; objective_peak = objective_peak objective run }
       else None) sweep.runs
     |> Array.fold_left better_run None in
   let leapfrog = best_within_budget leapfrog and rk4 = best_within_budget rk4 in

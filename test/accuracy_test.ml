@@ -266,3 +266,34 @@ let () =
   require (Option.map (fun (sample : Accuracy.work_sample) -> sample.peak_error) equal.best = Some (peak replay.coarse)
            && Accuracy.compare { setup with solver = Rk4; force_budget = None } = replay)
     "the selected result should use the same trajectories and measured peak as the replay"
+
+let () =
+  let setup =
+    { Accuracy.default with shape = Circle; horizon = Four_orbits; solver = Rk4; axis = Force_evaluations
+    ; objective = Energy_drift; force_budget = Some 1921L; budget_km = Some 1_000_000.; frame = Some 480 } in
+  let query = "?accuracy=orbit-v1&eccentricity=0&steps=120&orbits=4&solver=rk4&axis=force&objective=energy&budgetKm=1000000&budgetForce=1921&frame=480" in
+  require (Accuracy.query setup = query && Accuracy.from_query query = Some setup
+           && Accuracy.from_query "?accuracy=orbit-v1&objective=unknown" = Some Accuracy.default)
+    "the objective should round-trip alongside both budgets and fall back for unknown values";
+  let ((leapfrog, rk4) as sweeps) = Accuracy.solver_sweeps ~horizon:setup.horizon setup.shape in
+  let replay = Accuracy.compare setup in
+  require (replay = Accuracy.compare { setup with objective = Position_error })
+    "choosing energy should reuse the same numerical experiment";
+  let energy = Accuracy.convergence ~objective:Energy_drift rk4 in
+  let position = Accuracy.convergence rk4 in
+  let peak_energy (run : Accuracy.run) =
+    Array.fold_left (fun maximum (sample : Accuracy.reading) -> max maximum (abs_float sample.energy_drift_percent)) 0. run.readings in
+  require (energy.(0).objective_peak = peak_energy replay.coarse
+           && energy.(1).objective_peak = peak_energy replay.fine
+           && near 1e-12 (2. ** Option.get energy.(1).observed_order) (energy.(0).objective_peak /. energy.(1).objective_peak))
+    "the energy sweep should use the absolute sampled drift and its measured refinement ratio";
+  let resolution rows = Accuracy.resolution_within_budget ~budget_km:1_000_000. rows
+    |> Option.map (fun (sample : Accuracy.convergence_sample) -> sample.steps) in
+  require (resolution position = resolution energy) "the kilometer budget should use position error under either objective";
+  let position_best = Option.get (Accuracy.force_plan ~limit:1921L sweeps).best in
+  let energy_best = Option.get (Accuracy.force_plan ~objective:Energy_drift ~limit:1921L sweeps).best in
+  let leapfrog_match = Accuracy.comparison leapfrog Steps_480 in
+  require (position_best.solver = Rk4 && position_best.steps = 120 && position_best.evaluations = 1920
+           && energy_best.solver = Leapfrog && energy_best.steps = 480 && energy_best.evaluations = 1921
+           && energy_best.objective_peak = peak_energy leapfrog_match.coarse)
+    "at the same cap, the circular example should select different runs for position and energy"

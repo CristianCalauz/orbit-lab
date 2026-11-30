@@ -3,10 +3,12 @@ type resolution = Steps_120 | Steps_240 | Steps_480
 type horizon = One_orbit | Four_orbits | Eight_orbits
 type solver = Leapfrog | Rk4
 type convergence_axis = Steps_per_orbit | Force_evaluations
+type objective = Position_error | Energy_drift
 type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; axis : convergence_axis; budget_km : float option; force_budget : int64 option; frame : int option }
+  ; axis : convergence_axis; objective : objective
+  ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
 val eccentricity : shape -> float
@@ -21,6 +23,8 @@ val solver_of_key : string -> solver
 val solver_order : solver -> int
 val axis_key : convergence_axis -> string
 val axis_of_key : string -> convergence_axis
+val objective_key : objective -> string
+val objective_of_key : string -> objective
 (** Force evaluations for the collision-free replay, including leapfrog's initial evaluation. *)
 val force_evaluations : solver -> horizon -> int -> int
 val metric_key : error_metric -> string
@@ -63,7 +67,7 @@ val error_peak_frame : error_metric -> run -> int
 val peak_magnitude : error_metric -> run -> float option
 
 type sweep
-type convergence_sample = { steps : int; peak_error : float; observed_order : float option }
+type convergence_sample = { steps : int; peak_error : float; objective_peak : float; observed_order : float option }
 
 (** Evaluate the same start at 120, 240, 480 and 960 steps per reference orbit. *)
 val sweep : ?solver:solver -> ?horizon:horizon -> shape -> sweep
@@ -74,9 +78,9 @@ val solver_sweeps : horizon:horizon -> shape -> sweep * sweep
 (** Reuse the two trajectories from the sweep that match this resolution. *)
 val comparison : sweep -> resolution -> result
 
-(** Report peak errors in AU. The observed order compares each error with
-    the preceding resolution's error under a factor-of-two step refinement. *)
-val convergence : sweep -> convergence_sample array
+(** Position error is in AU, and energy drift is a percentage. The observed
+    order compares the selected peak with the preceding resolution's peak. *)
+val convergence : ?objective:objective -> sweep -> convergence_sample array
 
 val meets_budget : budget_km:float -> convergence_sample -> bool
 
@@ -84,10 +88,10 @@ val meets_budget : budget_km:float -> convergence_sample -> bool
     error is at most the positive budget in kilometers. *)
 val resolution_within_budget : budget_km:float -> convergence_sample array -> convergence_sample option
 
-type work_sample = { solver : solver; steps : int; evaluations : int; peak_error : float }
+type work_sample = { solver : solver; steps : int; evaluations : int; peak_error : float; objective_peak : float }
 type force_plan = { leapfrog : work_sample option; rk4 : work_sample option; best : work_sample option }
 
 (** Choose among runs whose total force evaluations are at most the limit.
-    The sweeps come from [solver_sweeps]. Rank by peak position error, then
-    by evaluation count if the errors are equal. *)
-val force_plan : limit:int64 -> sweep * sweep -> force_plan
+    The sweeps come from [solver_sweeps]. Rank by the objective's measured
+    peak, then by evaluation count if the peaks are equal. *)
+val force_plan : ?objective:objective -> limit:int64 -> sweep * sweep -> force_plan

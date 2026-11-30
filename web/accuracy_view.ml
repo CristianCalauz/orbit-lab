@@ -9,6 +9,16 @@ let distance_label au =
   else if km >= 1. then Printf.sprintf "%.1f km" km
   else Printf.sprintf "%.0f m" (1000. *. km)
 
+let energy_label value = Printf.sprintf "%.3g%%" value
+
+let objective_label = function
+  | Accuracy.Position_error -> "Peak position error"
+  | Accuracy.Energy_drift -> "Peak energy drift"
+
+let objective_value = function
+  | Accuracy.Position_error -> distance_label
+  | Accuracy.Energy_drift -> energy_label
+
 let magnitude_label metric value =
   match metric with
   | Accuracy.Eccentricity when value < 1e-12 -> "0"
@@ -69,18 +79,20 @@ let start (setup : Accuracy.setup) =
   let budget_text id = Js.to_string (input id)##.value |> String.trim in
   let resolution_to_show steps =
     Option.value (Accuracy.resolution_of_key (string_of_int steps)) ~default:Accuracy.Steps_480 in
-  let render_force_plan () =
-    let plan = Option.map (fun limit -> Accuracy.force_plan ~limit !studies) (!selection).force_budget in
+  let render_force_plan objective =
+    let plan = Option.map (fun limit -> Accuracy.force_plan ~objective ~limit !studies) (!selection).force_budget in
     let best = Option.bind plan (fun (value : Accuracy.force_plan) -> value.best) in
     let invalid = Option.is_none plan && budget_text force_id <> "" in
     force_choice := best;
     attribute (get force_id) "aria-invalid" (string_of_bool invalid);
     hide force_replay_id (Option.is_none best);
     hide "accuracy-force-table" (Option.is_none best);
+    set "accuracy-force-peak" (objective_label objective);
     set "accuracy-force-result" (match plan, best with
       | _, Some sample ->
         let solver = match sample.solver with Accuracy.Leapfrog -> "Leapfrog" | Accuracy.Rk4 -> "RK4" in
-        solver ^ " has the lowest measured error within this budget."
+        let metric = match objective with Accuracy.Position_error -> "error" | Accuracy.Energy_drift -> "energy drift" in
+        Printf.sprintf "%s has the lowest measured %s within this budget." solver metric
       | Some _, None -> "No tested run fits this budget."
       | None, None -> if invalid then "Enter a positive whole number of force evaluations." else "");
     let update_row solver (sample : Accuracy.work_sample option) =
@@ -89,25 +101,33 @@ let start (setup : Accuracy.setup) =
       let cell suffix format = set (id ^ "-" ^ suffix) (Option.fold ~none:"—" ~some:format sample) in
       cell "steps" (fun run -> string_of_int run.steps);
       cell "count" (fun run -> string_of_int run.evaluations);
-      cell "error" (fun run -> distance_label run.peak_error)
+      cell "error" (fun run -> objective_value objective run.objective_peak)
     in
     update_row Accuracy.Leapfrog (Option.bind plan (fun value -> value.leapfrog));
     update_row Accuracy.Rk4 (Option.bind plan (fun value -> value.rk4))
   in
   let render_sweep () =
     let study, other = study_pair () in
-    let samples = Accuracy.convergence study in
-    let { Accuracy.solver; horizon; axis; _ } = !selection in
-    let heading, horizontal_label, column = match axis with
-      | Accuracy.Steps_per_orbit -> "Peak position error by resolution", "Steps per orbit", "Order from previous"
-      | Accuracy.Force_evaluations -> "Peak position error by work", "Force evaluations over the full run", "Force evaluations" in
-    set "accuracy-convergence-heading" heading;
-    set "accuracy-sweep-axis-label" (horizontal_label ^ " and peak error in km, both on log scales");
+    let { Accuracy.solver; horizon; axis; objective; _ } = !selection in
+    let samples = Accuracy.convergence ~objective study in
+    let position = objective = Accuracy.Position_error in
+    let heading_suffix, horizontal_label, column = match axis with
+      | Accuracy.Steps_per_orbit -> " by resolution", "Steps per orbit", "Order from previous"
+      | Accuracy.Force_evaluations -> " by work", "Force evaluations over the full run", "Force evaluations" in
+    let unit_label = if position then "peak error in km" else "peak energy drift in %" in
+    set "accuracy-convergence-heading" (objective_label objective ^ heading_suffix);
+    set "accuracy-sweep-axis-label" (horizontal_label ^ " and " ^ unit_label ^ ", both on log scales");
     set "accuracy-sweep-detail" column;
+    set "accuracy-sweep-peak" (if position then "Peak error" else objective_label objective);
+    set "accuracy-sweep-note" (if position then
+      "The sweep table and error budget follow the selected solver. The convergence guide passes through its finest measured error."
+      else "The sweep table shows peak energy drift. The kilometer budget uses peak position error.");
     attribute (get "accuracy-convergence") "aria-label"
-      ("Logarithmic chart of leapfrog and RK4 peak position error in kilometers by " ^ String.lowercase_ascii horizontal_label ^ ".");
+      ("Logarithmic chart of leapfrog and RK4 " ^ unit_label ^ " by " ^ String.lowercase_ascii horizontal_label ^ ".");
+    hide "accuracy-guide-key" (not position);
     set "accuracy-order-guide" (match solver with Accuracy.Leapfrog -> "Second-order guide" | Accuracy.Rk4 -> "Fourth-order guide");
     let budget_km = (!selection).budget_km in
+    let plotted_budget = if position then budget_km else None in
     let recommendation =
       Option.bind budget_km (fun limit -> Accuracy.resolution_within_budget ~budget_km:limit samples) in
     let invalid = Option.is_none budget_km && budget_text budget_id <> "" in
@@ -125,8 +145,8 @@ let start (setup : Accuracy.setup) =
     Option.iter (fun resolution ->
       let count = Accuracy.steps resolution in
       set replay_id (Printf.sprintf "Show %d and %d steps" count (count * 2))) !replay_choice;
-    hide "accuracy-budget-column" (Option.is_none budget_km);
-    hide "accuracy-budget-key" (Option.is_none budget_km);
+    hide "accuracy-budget-column" (Option.is_none plotted_budget);
+    hide "accuracy-budget-key" (Option.is_none plotted_budget);
     let force_budget = (!selection).force_budget in
     hide "accuracy-force-key" (axis <> Accuracy.Force_evaluations || Option.is_none force_budget);
     let selected_steps = Accuracy.steps (!selection).resolution in
@@ -150,18 +170,18 @@ let start (setup : Accuracy.setup) =
         text node value;
         add row node
       in
-      cell (distance_label sample.peak_error);
+      cell (objective_value objective sample.objective_peak);
       cell (match axis with
         | Accuracy.Steps_per_orbit -> Option.fold ~none:"—" ~some:(Printf.sprintf "%.2f") sample.observed_order
         | Accuracy.Force_evaluations -> string_of_int (Accuracy.force_evaluations solver horizon sample.steps));
       Option.iter (fun limit ->
         let meets = Accuracy.meets_budget ~budget_km:limit sample in
         attribute row "data-budget" (if meets then "within" else "over");
-        cell (if meets then "Within" else "Over")) budget_km;
+        cell (if meets then "Within" else "Over")) plotted_budget;
       add rows row) samples;
-    render_force_plan ();
-    Accuracy_plot.convergence samples ~other_samples:(Accuracy.convergence other) ~solver ~horizon ~axis
-      ~selected_steps ~budget_km ~force_budget
+    render_force_plan objective;
+    Accuracy_plot.convergence samples ~other_samples:(Accuracy.convergence ~objective other) ~solver ~horizon ~axis ~objective
+      ~selected_steps ~budget_km:plotted_budget ~force_budget
   in
   let render_share () =
     hide "accuracy-share-box" (not !sharing);
@@ -177,7 +197,7 @@ let start (setup : Accuracy.setup) =
       set ("accuracy-current-" ^ suffix) (error_label metric (Accuracy.error_value metric run.readings.(!frame)));
       let peak = Option.fold ~none:"—" ~some:(magnitude_label metric) (Accuracy.peak_magnitude metric run) in
       set ("accuracy-peak-" ^ suffix) peak;
-      set ("accuracy-energy-" ^ suffix) (Printf.sprintf "%.3g%%" run.peak_energy_drift)
+      set ("accuracy-energy-" ^ suffix) (energy_label run.peak_energy_drift)
     in
     let coarse = (!result).coarse and fine = (!result).fine in
     render_run "coarse" coarse;
@@ -233,6 +253,7 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-solver" (Accuracy.solver_key setup.solver);
   set_select "accuracy-metric" (Accuracy.metric_key setup.metric);
   set_select "accuracy-axis" (Accuracy.axis_key setup.axis);
+  set_select "accuracy-objective" (Accuracy.objective_key setup.objective);
   update_horizon ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
   set_input force_id (Option.fold ~none:"" ~some:Int64.to_string setup.force_budget);
@@ -261,6 +282,10 @@ let start (setup : Accuracy.setup) =
     seek !frame);
   on (get "accuracy-axis") Dom_html.Event.change (fun _ ->
     selection := { !selection with axis = Accuracy.axis_of_key (get_select "accuracy-axis") };
+    render_sweep ();
+    render_share ());
+  on (get "accuracy-objective") Dom_html.Event.change (fun _ ->
+    selection := { !selection with objective = Accuracy.objective_of_key (get_select "accuracy-objective") };
     render_sweep ();
     render_share ());
   on (input "accuracy-playhead") Dom_html.Event.input (fun _ ->

@@ -1193,9 +1193,15 @@
         <div id="accuracy-sweep" class="accuracy-grid">
           <section class="panel space" aria-labelledby="accuracy-convergence-heading">
             <div class="space-toolbar accuracy-convergence-toolbar">
+              <h2 id="accuracy-convergence-heading">Peak position error by resolution</h2>
               <div class="accuracy-convergence-controls">
-                <h2 id="accuracy-convergence-heading">Peak position error by resolution</h2>
-                <label class="field accuracy-axis-control">Horizontal axis
+                <label class="field accuracy-sweep-control">Compare by
+                  <select id="accuracy-objective">
+                    <option value="position">Position error</option>
+                    <option value="energy">Energy drift</option>
+                  </select>
+                </label>
+                <label class="field accuracy-sweep-control">Horizontal axis
                   <select id="accuracy-axis">
                     <option value="steps">Steps per orbit</option>
                     <option value="force">Force evaluations</option>
@@ -1205,7 +1211,7 @@
               <div class="compare-legend">
                 <span><i class="accuracy-measured-line"></i>Leapfrog</span>
                 <span><i class="accuracy-rk4-line"></i>RK4</span>
-                <span><i class="accuracy-reference-line"></i><span id="accuracy-order-guide">Second-order guide</span></span>
+                <span id="accuracy-guide-key"><i class="accuracy-reference-line"></i><span id="accuracy-order-guide">Second-order guide</span></span>
                 <span id="accuracy-budget-key" hidden><i class="accuracy-budget-line"></i>Error budget</span>
                 <span id="accuracy-force-key" hidden><i class="accuracy-force-line"></i>Force budget</span>
               </div>
@@ -1223,16 +1229,16 @@
             </div>
             <p id="accuracy-budget-result" role="status"></p>
             <table class="accuracy-table accuracy-sweep-table">
-              <thead><tr><th scope="col">Steps per orbit</th><th scope="col">Peak error</th><th id="accuracy-sweep-detail" scope="col">Order from previous</th><th id="accuracy-budget-column" scope="col" hidden>Budget</th></tr></thead>
+              <thead><tr><th scope="col">Steps per orbit</th><th id="accuracy-sweep-peak" scope="col">Peak error</th><th id="accuracy-sweep-detail" scope="col">Order from previous</th><th id="accuracy-budget-column" scope="col" hidden>Budget</th></tr></thead>
               <tbody id="accuracy-sweep-rows"></tbody>
             </table>
-            <p>The sweep table and error budget follow the selected solver. The convergence guide passes through its finest measured error.</p>
+            <p id="accuracy-sweep-note">The sweep table and error budget follow the selected solver. The convergence guide passes through its finest measured error.</p>
           </section>
         </div>
         <section id="accuracy-force-planner" class="panel inspector-panel compare-assumptions" aria-labelledby="accuracy-force-heading">
           <div>
             <h2 id="accuracy-force-heading">Force budget</h2>
-            <p>Find the lowest measured position error for each solver within a limit on force evaluations.</p>
+            <p>Compare the best tested run from each solver within a force-evaluation limit.</p>
             <div class="accuracy-budget-controls">
               <label class="field">Maximum force evaluations
                 <input id="accuracy-force-budget" type="text" inputmode="numeric" placeholder="1921" aria-describedby="accuracy-force-result">
@@ -1242,7 +1248,7 @@
             <p id="accuracy-force-result" role="status"></p>
           </div>
           <table id="accuracy-force-table" class="accuracy-table" hidden>
-            <thead><tr><th scope="col">Solver</th><th scope="col">Steps per orbit</th><th scope="col">Force evaluations</th><th scope="col">Peak error</th></tr></thead>
+            <thead><tr><th scope="col">Solver</th><th scope="col">Steps per orbit</th><th scope="col">Force evaluations</th><th id="accuracy-force-peak" scope="col">Peak position error</th></tr></thead>
             <tbody>
               <tr id="accuracy-force-leapfrog"><th scope="row">Leapfrog</th><td id="accuracy-force-leapfrog-steps"></td><td id="accuracy-force-leapfrog-count"></td><td id="accuracy-force-leapfrog-error"></td></tr>
               <tr id="accuracy-force-rk4"><th scope="row">RK4</th><td id="accuracy-force-rk4-steps"></td><td id="accuracy-force-rk4-count"></td><td id="accuracy-force-rk4-error"></td></tr>

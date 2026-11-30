@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Energy drift under a force budget
+
+In `v1.46.0`, Accuracy lab can compare peak position error or peak energy drift. Both views reuse the same saved trajectories. The energy view shows the largest absolute sampled change as a percentage of the initial energy magnitude. The sweep and force-budget recommendation use the selected metric. The kilometer budget uses position error, and its horizontal marker and the theoretical convergence guide appear in position mode.
+
+In the circular four-orbit example at a cap of 1,921 force evaluations, RK4 at 120 steps per orbit gives the lowest position error at about 1,400 km. Leapfrog at 480 steps per orbit gives the lowest peak energy drift at 0.000000734%. At these step sizes, leapfrog's peak position error is about 217,100 km and RK4's peak energy drift is 0.0000275%. Native tests and Edge verified the change in recommendation, matched the reported energy peak to the replay CSV, and reproduced the view offline. A future timeline view could show how the signed energy drift develops over the replay.
+
 ## 2026-11-30 Force-budget planner
 
 In `v1.45.0`, Accuracy lab can rank the runs already measured in the sweep against a maximum number of force evaluations. The planner reports the lowest peak position error for each solver and can open the replay containing the overall winner. It includes runs at the exact cap and breaks equal-error ties by the number of evaluations. The cap appears as a vertical line in the work chart when it falls within the plotted range.

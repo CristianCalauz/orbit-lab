@@ -327,9 +327,9 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
 #accuracy-convergence { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
 .accuracy-convergence-toolbar { flex-direction: column; align-items: stretch; }
-.accuracy-convergence-controls, .accuracy-axis-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.65rem; }
+.accuracy-convergence-controls, .accuracy-sweep-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.65rem; }
 .accuracy-convergence-controls { justify-content: space-between; }
-#accuracy-axis { width: auto; max-width: 100%; }
+#accuracy-axis, #accuracy-objective { width: auto; max-width: 100%; }
 .accuracy-sweep-axis { padding: 0 0.65rem 0.55rem; text-align: center; }
 .accuracy-sweep-table [data-pair="selected step"] th { color: #ffd27f; }
 .accuracy-sweep-table [data-pair="half step"] th { color: var(--accent); }
