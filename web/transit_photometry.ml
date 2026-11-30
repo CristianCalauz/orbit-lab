@@ -44,10 +44,11 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
     Option.iter (Transit_plot.photometry ~focus_timing:(Option.is_some (!options).timing_offset)) !measurement
   in
   let refresh () =
+    let trials = (!options).coverage_trials in
     measurement := if !active then (
       let ideal = Array.map (fun (sample : Transit.reading) -> sample.flux) (!observation).samples in
       let result = Photometry.observe !options ~flux:ideal in
-      update_coverage (if (!options).noise_ppm > 0 && Option.is_some result.depths then Some (!options, ideal) else None);
+      update_coverage ~trials (if (!options).noise_ppm > 0 && Option.is_some result.depths then Some (!options, ideal) else None);
       let rms = Printf.sprintf "%.1f ppm RMS" in
       set "transit-photometry-first-rms" (rms result.first_rms_ppm);
       set "transit-photometry-average-rms" (rms result.average_rms_ppm);
@@ -97,7 +98,7 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
         set "transit-photometry-ideal-depth" (Printf.sprintf "%.0f ppm" (1e6 *. (!observation).depth))) result.depths;
       disable "transit-photometry-new" ((!options).noise_ppm = 0);
       Some result
-    ) else (update_coverage None; None);
+    ) else (update_coverage ~trials None; None);
     disable "transit-photometry-export" (Option.is_none !measurement);
     redraw ()
   in
@@ -114,10 +115,12 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
         else None in
       let fit_noise_model = Photometry.noise_model_of_key (get_select fit_model) in
       let coverage_target = Photometry.coverage_target_of_key (get_select Transit_coverage.target_id) in
+      let coverage_trials =
+        Option.value (int_of_string_opt (get_select Transit_coverage.trials_id)) ~default:Photometry.default.coverage_trials in
       Option.iter (fun config ->
         options := config |> Photometry.with_noise_model noise_model
           |> Photometry.with_fit_noise_model fit_noise_model |> Photometry.with_coverage_target coverage_target
-          |> Photometry.with_coverage_level (!options).coverage_level;
+          |> Photometry.with_coverage_level (!options).coverage_level |> Photometry.with_coverage_trials coverage_trials;
         publish ()) (Photometry.make ~noise_ppm ~visits ~seed:(!options).seed ~timing_offset)
     | _ -> ()
   in
@@ -126,6 +129,7 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
   set_select fit_model (Option.fold ~none:"match" ~some:Photometry.noise_model_key (!options).fit_noise_model);
   set_select Transit_coverage.target_id (Photometry.coverage_target_key (!options).coverage_target);
   set_select Transit_coverage.level_id (Photometry.coverage_level_key (!options).coverage_level);
+  set_select Transit_coverage.trials_id (string_of_int (!options).coverage_trials);
   set_select visits (string_of_int (!options).visits);
   set_checked timing (Option.is_some (!options).timing_offset);
   Option.iter (fun frames -> set_select offset (string_of_int frames)) (!options).timing_offset;
@@ -136,7 +140,7 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
       active := opened;
       publish ()));
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> select_options ()))
-    [ noise; model; visits; fit_model; timing; offset; Transit_coverage.target_id ];
+    [ noise; model; visits; fit_model; timing; offset; Transit_coverage.target_id; Transit_coverage.trials_id ];
   click "transit-photometry-new" (fun () ->
     options := Photometry.next_sample !options;
     publish ());

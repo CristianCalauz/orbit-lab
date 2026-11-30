@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Precision of measured coverage
+
+In `v1.31.0`, a whisker beneath each coverage bar gives the two-sided 95% Wilson confidence interval for that fit’s measured rate. The confidence level stays fixed as the nominal level of the fitted depth or timing intervals changes. Wilson bounds remain within 0–100% and show uncertainty even when every trial covers or every trial misses. [NIST on Wilson confidence intervals](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm)
+
+The 512-trial option extends the same seeded stream. Older links retain 128 trials, and the extended setup records its trial count in the URL. Changing the count cancels an in-progress run, while changing the nominal level keeps using the same trials. At nominal 95%, the matching midpoint fit went from 116 of 128 covered (95% CI 84.3–94.6%) to 475 of 512 (95% CI 90.2–94.7%). The independent fit covered 226 of 512 (95% CI 39.9–48.5%).
+
+Native tests checked interior bounds, all-hit and all-miss behavior, and share links. Edge checked that whisker endpoints match their numeric bounds, 512-trial reports reproduce from local files, and the controls and cards fit a 320-pixel viewport.
+
 ## 2026-11-30 Coverage at multiple levels
 
 In `v1.30.0`, **Nominal level** switches between 68.3%, 90%, and 95% for depth and midpoint coverage. The experiment records all three levels from a single set of paired trials. The fitter supplies the same depth estimates and timing profiles to all three counts. This also lets the repeated experiment skip residual arrays and rounded timing ranges used by the live display. The share link records the selected level and retains the previous default for older links.

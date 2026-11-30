@@ -81,6 +81,10 @@ let query setup =
         | Photometry.One_sigma -> base
         | level -> base ^ "&coverageLevel=" ^ Photometry.coverage_level_key level
       in
+      let base =
+        if photo.coverage_trials = Photometry.default.coverage_trials then base
+        else Printf.sprintf "%s&coverageTrials=%d" base photo.coverage_trials
+      in
       (match photo.timing_offset with Some offset -> base ^ "&offset=" ^ string_of_int offset | None -> base)
     | None -> base
   in
@@ -101,9 +105,12 @@ let from_query search =
           (Option.value (List.assoc_opt "coverage" fields) ~default:"depth") in
         let coverage_level = Photometry.coverage_level_of_key
           (Option.value (List.assoc_opt "coverageLevel" fields) ~default:"68.3") in
+        let coverage_trials =
+          Option.value (read "coverageTrials" canonical_int) ~default:Photometry.default.coverage_trials in
         Option.map (fun config ->
           config |> Photometry.with_noise_model noise_model |> Photometry.with_fit_noise_model fit_noise_model
-            |> Photometry.with_coverage_target coverage_target |> Photometry.with_coverage_level coverage_level)
+            |> Photometry.with_coverage_target coverage_target |> Photometry.with_coverage_level coverage_level
+            |> Photometry.with_coverage_trials coverage_trials)
           (Photometry.make ~noise_ppm ~visits ~seed ~timing_offset)
       | _ -> None
     in

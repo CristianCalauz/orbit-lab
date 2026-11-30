@@ -918,6 +918,12 @@
                       <option value="95">95%</option>
                     </select>
                   </label>
+                  <label class="field">Trials
+                    <select id="transit-coverage-trials">
+                      <option value="128">128</option>
+                      <option value="512">512</option>
+                    </select>
+                  </label>
                   <button id="transit-coverage-run" class="button small" type="button" disabled>Run 128 trials</button>
                   <output id="transit-coverage-status"></output>
                 </div>
@@ -926,17 +932,20 @@
                     <div class="transit-coverage-card">
                       <h4 id="transit-coverage-matching-label"></h4>
                       <strong id="transit-coverage-matching-rate"></strong>
-                      <div id="transit-coverage-matching-bar" class="transit-coverage-bar" aria-hidden="true"></div>
+                      <div id="transit-coverage-matching-bar" class="transit-coverage-bar" aria-hidden="true"><span class="transit-coverage-whisker"></span></div>
+                      <p id="transit-coverage-matching-confidence"></p>
                       <p id="transit-coverage-matching-error"></p>
                     </div>
                     <div class="transit-coverage-card">
                       <h4 id="transit-coverage-selected-label"></h4>
                       <strong id="transit-coverage-selected-rate"></strong>
-                      <div id="transit-coverage-selected-bar" class="transit-coverage-bar transit-coverage-assumed" aria-hidden="true"></div>
+                      <div id="transit-coverage-selected-bar" class="transit-coverage-bar transit-coverage-assumed" aria-hidden="true"><span class="transit-coverage-whisker"></span></div>
+                      <p id="transit-coverage-selected-confidence"></p>
                       <p id="transit-coverage-selected-error"></p>
                     </div>
                   </div>
                   <p id="transit-coverage-note" class="transit-coverage-note"></p>
+                  <p id="transit-coverage-timing-note" hidden>A trial is at the limit when any band reaches a search endpoint. Trials without an estimate count as uncovered.</p>
                 </div>
               </section>
             </details>

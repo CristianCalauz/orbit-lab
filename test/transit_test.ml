@@ -572,6 +572,22 @@ let test_photometry_csv () =
            && Transit_csv.render { setup with photometry = None } result = None)
     "CSV should leave unavailable fits empty and require an active photometry setup"
 
+let test_coverage_confidence () =
+  let interval covered trials = Photometry.coverage_confidence_interval ~covered ~trials in
+  let lower, upper = Option.get (interval 116 128) in
+  require (near 1e-10 0.8432700274 lower && near 1e-10 0.9455561956 upper)
+    "coverage bounds should match the two-sided 95% Wilson score interval";
+  let none_low, none_high = Option.get (interval 0 128) in
+  let all_low, all_high = Option.get (interval 128 128) in
+  require (none_low = 0. && all_high = 1. && near 1e-10 0.0291369563 none_high
+           && near 1e-10 (1. -. none_high) all_low)
+    "all-hit and all-miss intervals should have one exact boundary and a positive width";
+  require (interval 0 0 = None && interval (-1) 128 = None && interval 129 128 = None)
+    "undefined or inconsistent coverage counts should have no interval";
+  let extended_lower, extended_upper = Option.get (interval 464 512) in
+  require (extended_lower > lower && extended_upper < upper)
+    "a larger sample with the same rate should have a narrower interval"
+
 let test_depth_coverage () =
   let orbit = Transit.trajectory () in
   let flux tilt =
@@ -592,6 +608,9 @@ let test_depth_coverage () =
   require (partial.trials = 17 && final.trials = 128
            && final = Photometry.advance_coverage (start experiment) ~count:128)
     "split batches must reproduce the same seeded coverage run";
+  let extended = start (Photometry.with_coverage_trials 512 experiment) in
+  require (final = Photometry.advance_coverage extended ~count:128)
+    "the longer experiment should begin with the same 128 trials";
   let errors (summary : Photometry.coverage_summary) =
     match Photometry.coverage_errors summary with
     | Depth_errors { rmse_ppm; reported_error_ppm } -> rmse_ppm, reported_error_ppm
@@ -731,6 +750,11 @@ let test_query () =
     [ Photometry.Ninety; Ninety_five ];
   require (Transit.from_query (Transit.query timing ^ "&coverageLevel=unknown") = Some timing)
     "an unknown level should fall back to one sigma";
+  let extended =
+    { timing with photometry = Option.map (Photometry.with_coverage_trials 512) timing.photometry } in
+  require (Transit.from_query (Transit.query extended) = Some extended
+           && Transit.from_query (Transit.query timing ^ "&coverageTrials=10000") = Some timing)
+    "the extended repeat count should round trip, with unsupported counts falling back";
   List.iter (fun fields ->
     require (Transit.from_query ("?transit=light-curve-v1&" ^ fields) = Some Transit.default)
       "partial and invalid photometry settings should leave the panel closed")
@@ -767,6 +791,7 @@ let () =
   test_correlated_photometry ();
   test_fit_noise_assumption ();
   test_photometry_csv ();
+  test_coverage_confidence ();
   test_depth_coverage ();
   test_timing_coverage ();
   test_query ()

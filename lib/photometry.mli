@@ -5,7 +5,7 @@ type coverage_level = One_sigma | Ninety | Ninety_five
 type setup = private
   { noise_ppm : int; visits : int; seed : int; timing_offset : int option
   ; noise_model : noise_model; fit_noise_model : noise_model option
-  ; coverage_target : coverage_target; coverage_level : coverage_level }
+  ; coverage_target : coverage_target; coverage_level : coverage_level; coverage_trials : int }
 
 val default : setup
 val make : noise_ppm:int -> visits:int -> seed:int -> timing_offset:int option -> setup option
@@ -23,6 +23,11 @@ val coverage_level_key : coverage_level -> string
 val coverage_level_of_key : string -> coverage_level
 val with_coverage_level : coverage_level -> setup -> setup
 val coverage_multiplier : coverage_level -> float
+
+(** Select a repeat count. The extended run uses 512 trials and other inputs
+    fall back to the default of 128 trials. *)
+val with_coverage_trials : int -> setup -> setup
+
 val next_sample : setup -> setup
 
 type timing_range = { first_offset : int; last_offset : int }
@@ -76,6 +81,11 @@ type coverage_counts = { covered : int; edge_intervals : int }
 type coverage_summary
 val counts_at : coverage_level -> coverage_summary -> coverage_counts
 val coverage_errors : coverage_summary -> coverage_errors
+
+(** The two-sided 95% Wilson score interval for a measured coverage rate.
+    Returns bounds as fractions of 1, or [None] for invalid counts. *)
+val coverage_confidence_interval : covered:int -> trials:int -> (float * float) option
+
 type coverage_result = { trials : int; matching : coverage_summary; selected : coverage_summary }
 type coverage_run
 

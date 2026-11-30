@@ -20,7 +20,7 @@ Open **Photometry and noise** to compare one simulated visit with the average of
 
 Use **Download CSV** at the bottom of the photometry panel to export the full 481-sample window with measurements, fitted values, and residuals.
 
-Under **Interval coverage**, choose **Transit depth** or **Transit midpoint**, then run 128 trials. Switch between the 68.3%, 90%, and 95% nominal levels to compare results on those same trials. Shared setups preserve the quantity and level. Rerunning with the same setup reproduces the trials.
+Under **Interval coverage**, choose **Transit depth** or **Transit midpoint** and run 128 or 512 trials. Switch between the 68.3%, 90%, and 95% nominal levels to compare results on those same trials. Shared setups preserve the quantity, nominal level, and trial count. Rerunning with the same setup reproduces the trials, and the 512-trial run starts with the same first 128 stacks.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
@@ -159,6 +159,8 @@ Each row also records the noise models, input noise level, visit count, seed, an
 **Depth interval coverage** holds the transit shape and time fixed. Each seeded trial draws a fresh Gaussian stack with marginal noise `σ / √N` and the simulated model’s temporal correlation. This is the distribution of the mean of `N` independent visits. Both models fit the same stack. The depth interval counts when the true depth is within `z` reported standard errors of the estimate. The multipliers for 68.3%, 90%, and 95% are 1, 1.645, and 1.960, respectively. The panel reports the interval half-width and the root-mean-square error of the depth estimates. [NIST standard normal critical values](https://www.itl.nist.gov/div898/handbook/eda/section3/eda3671.htm)
 
 **Transit midpoint** coverage reuses the same seeded stacks and fixes the shape. Each fit searches the existing 90-second grid from −60 to +60 minutes. A trial covers the simulated midpoint when any band with `Δχ² ≤ z²` includes that time. All trials count toward coverage, and midpoint RMSE uses trials with an estimate. The search-limit count at each level records trials with at least one band touching an endpoint. The dashed line marks the selected nominal reference for a regular one-parameter profile. The sampled, bounded likelihood can give different coverage. [Algeri et al. on profile likelihoods and their regularity conditions](https://arxiv.org/abs/1911.10237)
+
+The whisker under each bar shows a 95% Wilson confidence interval for that fit’s measured coverage rate. It quantifies how much the observed proportion can vary with a finite number of simulated stacks. This confidence level stays at 95% when you change the nominal level of the fitted intervals. [NIST on Wilson confidence intervals](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm)
 
 ## Sandbox setup files
 
@@ -382,6 +384,10 @@ Run paired simulations to measure how often each fit’s interval covers the tru
 
 Fit the midpoint on the existing time grid in every paired trial. Compare band coverage, error among fitted midpoints, and the frequency of bands reaching the search limit. Verify that sharing restores the chosen coverage quantity.
 
-### v1.30 · Coverage at multiple levels (current)
+### v1.30 · Coverage at multiple levels
 
 Compare nominal 68.3%, 90%, and 95% intervals on the same seeded trials for both depth and midpoint. Verify that the counts and reference marker follow the level, that fitted errors stay fixed, and that share links restore the selection.
+
+### v1.31 · Precision of measured coverage (current)
+
+Show 95% Wilson confidence intervals for the empirical rates. Offer 128- and 512-trial runs to compare sampling precision on the same seeded stream. Verify the bounds at both extremes, layout of the whiskers, cancellation on trial count changes, and reproduction from a shared setup.

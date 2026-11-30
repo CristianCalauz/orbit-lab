@@ -378,10 +378,12 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .transit-coverage-card { min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.6rem; background: #0d1620; }
 .transit-coverage-card h4 { margin: 0 0 0.35rem; font-size: 0.875rem; }
 .transit-coverage-card strong { font: 1rem var(--mono); }
-.transit-coverage-bar { position: relative; height: 0.6rem; margin: 0.6rem 0; border-radius: 0.3rem; background: #293748; }
+.transit-coverage-bar { position: relative; height: 0.6rem; margin: 0.6rem 0 0.95rem; border-radius: 0.3rem; background: #293748; }
 .transit-coverage-bar::before { content: ""; display: block; width: var(--coverage, 0%); height: 100%; border-radius: inherit; background: var(--accent); }
 .transit-coverage-assumed::before { background: #ffd27f; }
 .transit-coverage-bar::after { content: ""; position: absolute; top: -0.17rem; bottom: -0.17rem; left: var(--nominal, 68.3%); border-left: 1px dashed #e9eef4; }
+.transit-coverage-whisker { position: absolute; top: calc(100% + 0.3rem); left: var(--ci-low); right: calc(100% - var(--ci-high)); height: 0.4rem; color: #c9d8e7; border-inline: 1px solid currentColor; }
+.transit-coverage-whisker::after { content: ""; position: absolute; inset: 50% 0 auto; border-top: 1px solid currentColor; }
 .transit-coverage-note { margin-top: 0.65rem; }
 
 .project-identity { color: inherit; text-decoration: none; }

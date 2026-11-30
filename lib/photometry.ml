@@ -5,13 +5,13 @@ type coverage_level = One_sigma | Ninety | Ninety_five
 type setup =
   { noise_ppm : int; visits : int; seed : int; timing_offset : int option
   ; noise_model : noise_model; fit_noise_model : noise_model option
-  ; coverage_target : coverage_target; coverage_level : coverage_level }
+  ; coverage_target : coverage_target; coverage_level : coverage_level; coverage_trials : int }
 
 let max_seed = 999_999
 let default =
   { noise_ppm = 3000; visits = 16; seed = 1; timing_offset = None
   ; noise_model = Independent; fit_noise_model = None
-  ; coverage_target = Depth; coverage_level = One_sigma }
+  ; coverage_target = Depth; coverage_level = One_sigma; coverage_trials = 128 }
 let timing_limit = 40
 
 let noise_model_key = function Independent -> "independent" | Correlated -> "correlated"
@@ -28,6 +28,8 @@ let with_coverage_target coverage_target setup = { setup with coverage_target }
 let coverage_level_key = function One_sigma -> "68.3" | Ninety -> "90" | Ninety_five -> "95"
 let coverage_level_of_key = function "90" -> Ninety | "95" -> Ninety_five | _ -> One_sigma
 let with_coverage_level coverage_level setup = { setup with coverage_level }
+let with_coverage_trials trials setup =
+  { setup with coverage_trials = if trials = 512 then trials else default.coverage_trials }
 
 (* Two-sided standard normal quantiles. The first level is exactly one sigma. *)
 let coverage_multiplier = function
@@ -273,6 +275,20 @@ let level_index = function One_sigma -> 0 | Ninety -> 1 | Ninety_five -> 2
 let multipliers = Array.map coverage_multiplier [| One_sigma; Ninety; Ninety_five |]
 let counts_at level summary = summary.counts.(level_index level)
 let coverage_errors summary = summary.errors
+
+let coverage_confidence_interval ~covered ~trials =
+  if trials <= 0 || covered < 0 || covered > trials then None
+  else
+    let n = float_of_int trials in
+    let p = float_of_int covered /. n in
+    let z = coverage_multiplier Ninety_five in
+    let adjustment = z *. z /. n in
+    let center = p +. adjustment /. 2. in
+    let spread = z *. sqrt ((p *. (1. -. p) +. adjustment /. 4.) /. n) in
+    let denominator = 1. +. adjustment in
+    let lower = if covered = 0 then 0. else (center -. spread) /. denominator in
+    let upper = if covered = trials then 1. else (center +. spread) /. denominator in
+    Some (lower, upper)
 
 type coverage_tally =
   { counts : coverage_counts array; mutable squared_error : float; standard_error_ppm : float

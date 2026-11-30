@@ -2,9 +2,9 @@ open Js_of_ocaml
 open Orbit
 open Browser
 
-let trial_count = 128
 let target_id = "transit-coverage-target"
 let level_id = "transit-coverage-level"
+let trials_id = "transit-coverage-trials"
 
 let model_label = function
   | Photometry.Independent -> "Independent"
@@ -35,8 +35,18 @@ let bind ~on_level_change () =
         Printf.sprintf "%sEstimates %d · At limit %d" estimate estimates edge_intervals
     in
     set (id ^ "-error") details;
-    attribute (get (id ^ "-bar")) "style"
-      (Printf.sprintf "--coverage: %.4f%%; --nominal: %s%%" percent (Photometry.coverage_level_key level))
+    let bar_style =
+      Printf.sprintf "--coverage: %.4f%%; --nominal: %s%%" percent (Photometry.coverage_level_key level) in
+    let confidence, whisker_style =
+      match Photometry.coverage_confidence_interval ~covered ~trials:count with
+      | Some (lower, upper) ->
+        let low = 100. *. lower and high = 100. *. upper in
+        Printf.sprintf "95%% CI %.1f–%.1f%%" low high,
+        Printf.sprintf "; --ci-low: %.4f%%; --ci-high: %.4f%%" low high
+      | None -> "", ""
+    in
+    set (id ^ "-confidence") confidence;
+    attribute (get (id ^ "-bar")) "style" (bar_style ^ whisker_style)
   in
   let render_completed () =
     let selected_level = level () in
@@ -44,10 +54,9 @@ let bind ~on_level_change () =
       render "transit-coverage-matching" selected_level report.trials report.matching;
       render "transit-coverage-selected" selected_level report.trials report.selected;
       let nominal = Photometry.coverage_level_key selected_level in
-      let note = if timing () then
-          "A trial is at the limit when any band reaches a search endpoint. Trials without an estimate count as uncovered."
-        else "Rates vary with the seed." in
-      set "transit-coverage-note" (Printf.sprintf "The dashed line marks the nominal %s%% reference. %s" nominal note))
+      set "transit-coverage-note" (Printf.sprintf
+        "Whiskers show 95%% confidence intervals for the measured coverage rates. The dashed line marks the nominal %s%% reference." nominal);
+      hide "transit-coverage-timing-note" (not (timing ())))
       !completed
   in
   on (get level_id) Dom_html.Event.change (fun _ ->
@@ -57,6 +66,7 @@ let bind ~on_level_change () =
     Option.iter (fun (setup, ideal) ->
       Option.iter (fun run ->
         let started = !version in
+        let trial_count = setup.Photometry.coverage_trials in
         completed := None;
         let batch_size = if setup.Photometry.coverage_target = Photometry.Midpoint then 4 else 8 in
         disable run_button true;
@@ -79,7 +89,7 @@ let bind ~on_level_change () =
               disable run_button false))
         in
         schedule (advance trial_count)) (Photometry.start_coverage setup ~flux:ideal)) !input);
-  fun data ->
+  fun ~trials data ->
     incr version;
     input := data;
     completed := None;
@@ -88,5 +98,6 @@ let bind ~on_level_change () =
       "Count how often the fitted timing bands contain the simulated midpoint. Both fits use the same seeded stack and search the same time grid."
     else
       "Count how often the fitted depth interval includes the true depth. Both fits use the same seeded stack, with shape and timing supplied.");
+    set run_button (Printf.sprintf "Run %d trials" trials);
     disable run_button (Option.is_none data);
     set status (if Option.is_some data then "" else "Choose a transit with a positive noise level.")

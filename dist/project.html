@@ -51,12 +51,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?transit=light-curve-v1&amp;radius=1&amp;tilt=5.5&amp;brightness=limb&amp;noise=3000&amp;visits=16&amp;seed=1&amp;noiseModel=correlated&amp;fitNoise=independent&amp;coverage=timing&amp;coverageLevel=95&amp;offset=20&amp;frame=225">
-            <img src="assets/transit-lab.webp" width="890" height="355" loading="lazy"
-              alt="At the nominal 95% level, the correlated fit covers the simulated midpoint in 116 of 128 trials and the independent fit covers it in 56.">
+          <a class="panel project-experiment project-feature" href="index.html?transit=light-curve-v1&amp;radius=1&amp;tilt=5.5&amp;brightness=limb&amp;noise=3000&amp;visits=16&amp;seed=1&amp;noiseModel=correlated&amp;fitNoise=independent&amp;coverage=timing&amp;coverageLevel=95&amp;coverageTrials=512&amp;offset=20&amp;frame=225">
+            <img src="assets/transit-lab.webp" width="890" height="380" loading="lazy"
+              alt="Across 512 trials, the correlated fit covers the midpoint in 92.8% of trials (95% CI 90.2–94.7%) and the independent fit covers it in 44.1% (95% CI 39.9–48.5%).">
             <div>
               <h3>Check transit timing uncertainty</h3>
-              <p>Run 128 paired trials, then switch between three levels to see how often each timing band contains the simulated midpoint.</p>
+              <p>Compare how often two fits cover the simulated midpoint and how precisely 128 or 512 paired trials measure those rates.</p>
               <span class="experiment-action">Open Transit lab</span>
             </div>
           </a>
