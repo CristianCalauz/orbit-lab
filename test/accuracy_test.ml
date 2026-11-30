@@ -616,3 +616,44 @@ let () =
                && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some point.frame })
         "each exported angle, error, and query should restore the exact one-way peak"
     | _ -> failwith "invalid matched Kepler CSV row") rk4.cycles
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; solver = Rk4; metric = Kepler_phase; frame = Some 192 } in
+  let studies = Accuracy.solver_sweeps ~horizon:setup.horizon setup.shape in
+  List.iter (fun (component, name, metric) ->
+    let setup = { setup with kepler_component = component } in
+    let query = Accuracy.query setup in
+    require (String.ends_with ~suffix:("&diagnostic=kepler-phase&component=" ^ name ^ "&frame=192") query
+             && Accuracy.from_query query = Some setup
+             && Accuracy.from_query ("?accuracy=orbit-v1&component=" ^ name)
+                = Some { Accuracy.default with metric })
+      "component links should restore the signed Kepler view and preserve standalone component links";
+    let leapfrog, rk4 = Accuracy.matched_kepler_phase ~component studies in
+    let check sweep (matched : Accuracy.phase_work_run) =
+      let run = (Accuracy.comparison sweep matched.resolution).coarse in
+      let expected frame = Materials.kilometers (Option.get (Accuracy.error_value metric run.readings.(frame))) in
+      require (matched.magnitude = abs_float (expected (Accuracy.error_peak_frame metric run)))
+        "the shared scale should use each component's largest absolute value";
+      Array.iter (fun (cycle : Accuracy.phase_cycle) ->
+        let peak = cycle.points.(cycle.peak_index) in
+        Array.iter (fun (point : Accuracy.phase_sample) ->
+          let value = abs_float point.value and highest = abs_float peak.value in
+          require (point.value = expected point.frame
+                   && (value < highest || value = highest && point.frame >= peak.frame))
+            "the cycle should preserve each signed projection and retain its earliest largest magnitude") cycle.points)
+        matched.cycles in
+    check (fst studies) leapfrog;
+    check (snd studies) rk4;
+    let csv = Accuracy_csv.render_matched_phase ~forward:true setup (leapfrog, rk4) in
+    let lines = String.split_on_char '\n' csv |> Array.of_list in
+    require (String.ends_with ~suffix:(name ^ "_error_km,setup_query\r") lines.(0) && Array.length lines = 10)
+      "the matched CSV should name its signed component";
+    Array.iteri (fun orbit (cycle : Accuracy.phase_cycle) ->
+      let peak = cycle.points.(cycle.peak_index) in
+      match String.split_on_char ',' (String.trim lines.(2 * orbit + 2)) with
+      | [ _; "rk4"; "120"; "1920"; frame; angle; value; query ] ->
+        require (int_of_string frame = peak.frame && float_of_string angle = peak.angle && float_of_string value = peak.value
+                 && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some peak.frame })
+          "the CSV should keep the original sign and open the same component and frame"
+      | _ -> failwith "invalid matched component CSV row") rk4.cycles)
+    [ Radial_component, "radial", Radial; Transverse_component, "transverse", Transverse ]

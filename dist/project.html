@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;frame=480#accuracy-phase">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="819" loading="lazy"
-              alt="Paired charts use the same kilometer scale to compare leapfrog and RK4 against the Kepler reference.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;frame=471#accuracy-phase">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="838" loading="lazy"
+              alt="Signed radial error charts compare leapfrog’s outward peaks with RK4’s inward peaks on the same scale.">
             <div>
-              <h3>Compare Kepler error at matched work</h3>
-              <p>See how far leapfrog and RK4 drift from the reference across four eccentric orbits at nearly equal force counts. Open either solver at an orbit’s peak.</p>
+              <h3>See which way each solver drifts</h3>
+              <p>Compare radial and transverse errors over four eccentric orbits at nearly equal force counts. Open either solver at the largest error by magnitude.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

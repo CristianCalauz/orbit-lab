@@ -78,8 +78,15 @@ let render_turnaround_sweep (setup : Accuracy.setup) samples =
 let render_matched_phase ?(forward = false) (setup : Accuracy.setup) ((leapfrog, rk4) : Accuracy.phase_work_run * Accuracy.phase_work_run) =
   let output = Buffer.create 4096 in
   Buffer.add_string output "forward_orbit,solver,steps_per_orbit,force_evaluations_per_pass,";
-  Buffer.add_string output (if forward then "forward_frame,reference_angle_deg,position_error_km,setup_query\r\n"
-    else "return_frame,reference_angle_deg,position_error_growth_km_per_day,setup_query\r\n");
+  let sample_columns =
+    if forward then
+      let label = match setup.kepler_component with
+        | Accuracy.Total -> "position_error_km"
+        | Accuracy.Radial_component -> "radial_error_km"
+        | Accuracy.Transverse_component -> "transverse_error_km" in
+      "forward_frame,reference_angle_deg," ^ label
+    else "return_frame,reference_angle_deg,position_error_growth_km_per_day" in
+  Buffer.add_string output (sample_columns ^ ",setup_query\r\n");
   let write orbit (run : Accuracy.phase_work_run) =
     let cycle = run.cycles.(orbit) in
     let peak = cycle.points.(cycle.peak_index) in

@@ -8,10 +8,11 @@ type error_metric =
   | Distance | Kepler_phase | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type return_view = Position_mismatch | Error_growth
 type phase_view = Selected_step | Half_step | Matched_work
+type position_component = Total | Radial_component | Transverse_component
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
-  ; phase_view : phase_view
+  ; phase_view : phase_view; kepler_component : position_component
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
@@ -38,6 +39,9 @@ val return_view_key : return_view -> string
 val return_view_of_key : string -> return_view option
 val phase_view_key : phase_view -> string
 val phase_view_of_key : string -> phase_view
+val position_component_key : position_component -> string
+val position_component_of_key : string -> position_component
+val component_metric : position_component -> error_metric
 val budget_of_key : string -> float option
 val budget_key : float -> string
 val force_budget_of_key : string -> int64 option
@@ -132,8 +136,9 @@ val matched_phase_work : turnaround:int -> sweep * sweep -> phase_work_run * pha
 
 (** Compare one-way Kepler position error in kilometers over the full forward
     horizon. Both runs use the same pair as [matched_phase_work]. A shared
-    periapsis closes one curve at 360 degrees and starts the next at zero. *)
-val matched_kepler_phase : sweep * sweep -> phase_work_run * phase_work_run
+    periapsis closes one curve at 360 degrees and starts the next at zero.
+    Component peaks use their largest absolute magnitude and keep the sign. *)
+val matched_kepler_phase : ?component:position_component -> sweep * sweep -> phase_work_run * phase_work_run
 val meters_per_second : float -> float
 
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }

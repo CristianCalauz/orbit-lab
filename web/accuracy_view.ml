@@ -10,6 +10,10 @@ let distance_in_km_label km =
 
 let distance_label au = distance_in_km_label (Materials.kilometers au)
 
+let signed_label value magnitude =
+  if value = 0. || magnitude = "0 m" || magnitude = "0" then magnitude
+  else (if value < 0. then "−" else "+") ^ magnitude
+
 let retrace_distance_label au =
   let meters = 1000. *. Materials.kilometers au in
   if meters = 0. then "0 m"
@@ -48,8 +52,11 @@ let error_label metric = function
   | None -> "—"
   | Some value ->
     let magnitude = magnitude_label metric (abs_float value) in
-    if metric = Accuracy.Distance || metric = Accuracy.Kepler_phase || value = 0. || magnitude = "0 m" || magnitude = "0" then magnitude
-    else (if value < 0. then "−" else "+") ^ magnitude
+    if metric = Accuracy.Distance || metric = Accuracy.Kepler_phase then magnitude
+    else signed_label value magnitude
+
+let replay_metric (setup : Accuracy.setup) =
+  if setup.metric = Accuracy.Kepler_phase then Accuracy.component_metric setup.kepler_component else setup.metric
 
 let conservation_name = function
   | Accuracy.Energy_change -> Some "Energy"
@@ -80,7 +87,7 @@ let start (setup : Accuracy.setup) =
       let returned = Accuracy.retrace ~turnaround:(turnaround_frame ()) (fst (study_pair ())) (!selection).resolution in
       retrace_cache := Some returned;
       returned in
-  let default_frame = if setup.round_trip then 0 else Accuracy.error_peak_frame setup.metric (!result).coarse in
+  let default_frame = if setup.round_trip then 0 else Accuracy.error_peak_frame (replay_metric setup) (!result).coarse in
   let frame = ref (Option.value setup.frame ~default:default_frame) in
   let playing = ref false and sharing = ref false in
   let budget_id = "accuracy-budget" and replay_id = "accuracy-budget-replay" in
@@ -89,19 +96,22 @@ let start (setup : Accuracy.setup) =
   let force_choice = ref None in
   let turnaround_id = "accuracy-turnaround" in
   let phase_step_id = "accuracy-phase-step" in
+  let component_id = "accuracy-kepler-component" in
   let snapshot () = { !selection with frame = Some !frame } in
   let growth_view () = (!selection).round_trip && (!selection).return_view = Accuracy.Error_growth in
   let kepler_phase () = not (!selection).round_trip && (!selection).metric = Accuracy.Kepler_phase in
+  let signed_kepler () = kepler_phase () && (!selection).kepler_component <> Accuracy.Total in
   let phase_visible () = growth_view () || kepler_phase () in
   let phase_key () =
     let setup = !selection in
     let forward = kepler_phase () in
     let view = if forward then Accuracy.Matched_work else setup.phase_view in
     let integration = if view = Accuracy.Matched_work then None else Some (setup.solver, setup.resolution) in
-    setup.shape, setup.horizon, last_frame (), forward, view, integration
+    let component = if forward then Some setup.kepler_component else None in
+    setup.shape, setup.horizon, last_frame (), component, view, integration
   in
   let update_error_labels () =
-    let metric = (!selection).metric in
+    let metric = replay_metric !selection in
     let returning = (!selection).round_trip in
     let conservation = conservation_name metric in
     let title, description, current, peak =
@@ -137,7 +147,8 @@ let start (setup : Accuracy.setup) =
       ~some:(fun name -> "Run-end " ^ String.lowercase_ascii name ^ " drift") conservation);
     set "accuracy-results-heading" (if returning then "Round-trip measurements" else Option.fold ~none:"Measured error"
       ~some:(fun name -> name ^ " measurements") conservation);
-    set "accuracy-peak" (if growth_view () then "Fastest growth" else if Option.is_some conservation then "Peak drift" else "Peak error");
+    set "accuracy-peak" (if growth_view () then "Fastest growth" else if signed_kepler () then "Peak magnitude"
+      else if Option.is_some conservation then "Peak drift" else "Peak error");
     set "accuracy-orbit-heading" (if returning then "Return paths" else "Orbital paths");
     attribute (get "accuracy-orbit") "aria-label" (if returning then
       "Returning paths and the Kepler orbit. The markers follow elapsed return time."
@@ -298,7 +309,7 @@ let start (setup : Accuracy.setup) =
         else if !frame > 0 then [ orbit, sample ] else [] in
       let draw id (cycles : Accuracy.phase_cycle array) magnitude =
         let current = List.map (fun (index, sample) -> index, cycles.(index).points.(sample)) active_points in
-        Accuracy_plot.phase_chart id cycles ~signed:(not forward) ~magnitude ~current in
+        Accuracy_plot.phase_chart id cycles ~signed:(not forward || signed_kepler ()) ~magnitude ~current in
       Array.iteri (fun index row ->
         let active = List.exists (fun (orbit, _) -> index = orbit) active_points in
         if active <> Js.to_bool (row##hasAttribute (string "data-current")) then
@@ -312,7 +323,7 @@ let start (setup : Accuracy.setup) =
     | _ -> ()
   in
   let render () =
-    let metric = (!selection).metric in
+    let metric = replay_metric !selection in
     let retrace = if (!selection).round_trip then Some (return_pass ()) else None in
     let render_run suffix (run : Accuracy.run) =
       set ("accuracy-current-" ^ suffix) (error_label metric (Accuracy.error_value metric run.readings.(!frame)));
@@ -403,7 +414,9 @@ let start (setup : Accuracy.setup) =
       let key = phase_key () in
       if not (Option.fold ~none:false ~some:(fun (cached, _, _) -> cached = key) !phase_cache) then (
         let forward = kepler_phase () in
-        let data = if forward then Matched_phase (Accuracy.matched_kepler_phase !studies)
+        let component = (!selection).kepler_component in
+        let signed = signed_kepler () in
+        let data = if forward then Matched_phase (Accuracy.matched_kepler_phase ~component !studies)
           else match (!selection).phase_view with
           | Accuracy.Matched_work -> Matched_phase (Accuracy.matched_phase_work ~turnaround:(turnaround_frame ()) !studies)
           | view ->
@@ -413,23 +426,29 @@ let start (setup : Accuracy.setup) =
         let matched = forward || (!selection).phase_view = Accuracy.Matched_work in
         flag "accuracy-phase" "data-matched" matched;
         hide "accuracy-phase-controls" forward;
+        hide "accuracy-kepler-component-controls" (not forward);
         hide "accuracy-phase-leapfrog-heading" (not matched);
         hide "accuracy-phase-rk4-plot" (not matched);
         hide "accuracy-phase-export-controls" (not matched);
-        set "accuracy-phase-chart-heading" (if forward then "Kepler error by reference angle" else "Error growth by reference angle");
+        let quantity, axis = match component with
+          | Accuracy.Total -> "error", "Position error in km"
+          | Accuracy.Radial_component -> "radial error", "Signed radial km · Positive outward"
+          | Accuracy.Transverse_component -> "transverse error", "Signed transverse km · Positive toward increasing angle" in
+        set "accuracy-phase-chart-heading" (if forward then "Kepler " ^ quantity ^ " by reference angle" else "Error growth by reference angle");
         set "accuracy-phase-peak-first" (if forward then "Leapfrog peak error" else if matched then "Leapfrog peak (km/day)" else "Peak rate (km/day)");
         set "accuracy-phase-peak-second" (if forward then "RK4 peak error" else if matched then "RK4 peak (km/day)" else "Reference angle");
-        set "accuracy-phase-hint" (if forward then "Choose an angle to open that solver’s forward replay."
+        set "accuracy-phase-hint" (if signed then "Choose an angle to open the largest error by magnitude in that orbit."
+          else if forward then "Choose an angle to open that solver’s forward replay."
           else "Choose an angle to jump to its peak. The return visits higher-numbered orbits first.");
         let axis_note = "Angle from periapsis · Signed growth in km/day" in
-        set "accuracy-phase-axis-note" (if forward then "Angle from periapsis · Position error in km · Shared vertical scale"
+        set "accuracy-phase-axis-note" (if forward then "Angle from periapsis · " ^ axis ^ " · Shared vertical scale"
           else if matched then axis_note ^ " · Each chart has its own vertical scale" else axis_note);
         attribute (get "accuracy-phase-chart") "aria-label"
-          (if forward then "Leapfrog distance from the Kepler reference in kilometers, one curve per orbit."
+          (if forward then "Leapfrog " ^ quantity ^ " in kilometers from the Kepler reference, one curve per orbit."
           else if matched then "Leapfrog signed growth rate by matched forward reference angle, one curve per orbit."
           else "Signed growth rate by matched forward reference angle, one curve per orbit. The dashed marker follows the replay.");
         attribute (get "accuracy-phase-rk4-chart") "aria-label"
-          (if forward then "RK4 distance from the Kepler reference in kilometers, one curve per orbit."
+          (if forward then "RK4 " ^ quantity ^ " in kilometers from the Kepler reference, one curve per orbit."
           else "RK4 signed growth rate by matched forward reference angle, one curve per orbit.");
         let cycles = match data with
           | Single_phase (cycles, _) -> cycles
@@ -490,7 +509,11 @@ let start (setup : Accuracy.setup) =
               let content = Dom_html.createDiv document in
               let value = Dom_html.createSpan document in
               attribute content "class" "accuracy-phase-peak";
-              text value (if forward then distance_in_km_label sample.value else growth_label (Some sample.value));
+              let label = if forward then
+                  let magnitude = distance_in_km_label (abs_float sample.value) in
+                  if signed then signed_label sample.value magnitude else magnitude
+                else growth_label (Some sample.value) in
+              text value label;
               add content value;
               add content (jump sample (Some run));
               add cell content;
@@ -572,6 +595,7 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-axis" (Accuracy.axis_key setup.axis);
   set_select "accuracy-objective" (Accuracy.objective_key setup.objective);
   set_select phase_step_id (Accuracy.phase_view_key setup.phase_view);
+  set_select component_id (Accuracy.position_component_key setup.kepler_component);
   update_phase_step_labels ();
   update_timeline ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
@@ -610,6 +634,12 @@ let start (setup : Accuracy.setup) =
     selection := { !selection with phase_view = Accuracy.phase_view_of_key (get_select phase_step_id) };
     render_phase_panel ();
     render_share ());
+  on (get component_id) Dom_html.Event.change (fun _ ->
+    let kepler_component = Accuracy.position_component_of_key (get_select component_id) in
+    selection := { !selection with kepler_component };
+    update_error_labels ();
+    render ();
+    render_phase_panel ());
   let read_turnaround () = int_of_string_opt (Js.to_string (input turnaround_id)##.value) in
   on (input turnaround_id) Dom_html.Event.input (fun _ -> Option.iter show_turnaround (read_turnaround ()));
   on (input turnaround_id) Dom_html.Event.change (fun _ ->
@@ -630,7 +660,7 @@ let start (setup : Accuracy.setup) =
     let peak = if (!selection).round_trip then (
         let run = (return_pass ()).coarse_return in
         if growth_view () then run.growth_peak_frame else run.return_peak_frame)
-      else Accuracy.error_peak_frame (!selection).metric (!result).coarse in
+      else Accuracy.error_peak_frame (replay_metric !selection) (!result).coarse in
     seek peak);
   let jump_to_growth choose =
     if growth_view () then (
@@ -670,7 +700,10 @@ let start (setup : Accuracy.setup) =
       let setup = !selection in
       let forward = kepler_phase () in
       let shape = Accuracy.shape_key setup.shape and orbits = Accuracy.orbits setup.horizon in
-      let filename = if forward then Printf.sprintf "orbit-lab-kepler-phase-e%s-%d-orbits.csv" shape orbits
+      let filename = if forward then
+          let suffix = if setup.kepler_component = Accuracy.Total then ""
+            else "-" ^ Accuracy.position_component_key setup.kepler_component in
+          Printf.sprintf "orbit-lab-kepler-phase-e%s-%d-orbits%s.csv" shape orbits suffix
         else Printf.sprintf "orbit-lab-phase-e%s-%d-orbits-turn%d.csv" shape orbits (turnaround_frame ()) in
       download_csv ~link_id:"accuracy-phase-download" ~filename (Accuracy_csv.render_matched_phase ~forward setup matched)
     | _ -> ());

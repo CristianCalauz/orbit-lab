@@ -10,10 +10,11 @@ type error_metric =
   | Distance | Kepler_phase | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type return_view = Position_mismatch | Error_growth
 type phase_view = Selected_step | Half_step | Matched_work
+type position_component = Total | Radial_component | Transverse_component
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
-  ; phase_view : phase_view
+  ; phase_view : phase_view; kepler_component : position_component
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
@@ -33,7 +34,7 @@ let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
   ; axis = Steps_per_orbit; objective = Position_error; round_trip = false; return_view = Position_mismatch; turnaround = None
-  ; phase_view = Selected_step
+  ; phase_view = Selected_step; kepler_component = Total
   ; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
@@ -61,6 +62,15 @@ let return_view_of_key = function
 
 let phase_view_key = function Selected_step -> "selected" | Half_step -> "half" | Matched_work -> "matched"
 let phase_view_of_key = function "half" -> Half_step | "matched" -> Matched_work | _ -> Selected_step
+
+let position_component_key = function
+  | Total -> "distance" | Radial_component -> "radial" | Transverse_component -> "transverse"
+
+let position_component_of_key = function
+  | "radial" -> Radial_component | "transverse" -> Transverse_component | _ -> Total
+
+let component_metric = function
+  | Total -> Distance | Radial_component -> Radial | Transverse_component -> Transverse
 
 let solver_key = function Leapfrog -> "leapfrog" | Rk4 -> "rk4"
 let solver_of_key = function "rk4" -> Rk4 | _ -> Leapfrog
@@ -118,6 +128,10 @@ let query setup =
     | (Semimajor_axis | Eccentricity) as metric -> base ^ "&element=" ^ metric_key metric
     | (Kepler_phase | Energy_change | Angular_momentum_change) as metric -> base ^ "&diagnostic=" ^ metric_key metric in
   let base =
+    if not setup.round_trip && setup.metric = Kepler_phase && setup.kepler_component <> Total then
+      base ^ "&component=" ^ position_component_key setup.kepler_component
+    else base in
+  let base =
     let turnaround = turnaround_frame setup in
     if setup.round_trip && turnaround < intervals setup.horizon then Printf.sprintf "%s&turnaround=%d" base turnaround
     else base in
@@ -174,6 +188,9 @@ let from_query search =
          ; phase_view = if return_view = Some Error_growth then
              Option.fold ~none:Selected_step ~some:phase_view_of_key (List.assoc_opt "phaseStep" fields)
            else Selected_step
+         ; kepler_component = if metric = Kepler_phase then
+             Option.fold ~none:Total ~some:position_component_of_key (List.assoc_opt "component" fields)
+           else Total
          ; budget_km = read "budgetKm" budget_of_key
          ; force_budget = read "budgetForce" force_budget_of_key
          ; frame }
@@ -211,11 +228,12 @@ let return_growth run frame =
 type phase_sample = { frame : int; angle : float; value : float }
 type phase_cycle = { points : phase_sample array; peak_index : int }
 
-let phase_cycle points =
+let phase_cycle ?(measure = Fun.id) points =
   let peak_index = ref 0 in
   Array.iteri (fun index point ->
     let peak = points.(!peak_index) in
-    if point.value > peak.value || (point.value = peak.value && point.frame < peak.frame) then peak_index := index) points;
+    let value = measure point.value and best = measure peak.value in
+    if value > best || (value = best && point.frame < peak.frame) then peak_index := index) points;
   { points; peak_index = !peak_index }
 
 let phase_cycles forward returned =
@@ -230,14 +248,14 @@ let phase_cycles forward returned =
       ; value = growth_per_day returned.samples frame }) in
     phase_cycle points)
 
-let kepler_phase_cycles forward (run : run) =
+let kepler_phase_cycles ~position_error forward (run : run) =
   let stride = intervals_per_orbit in
   Array.init ((Array.length run.readings - 1) / stride) (fun orbit ->
     let points = Array.init (stride + 1) (fun index ->
       let frame = orbit * stride + index in
       let angle = if index = stride then 360. else reference_angle forward frame in
-      { frame; angle; value = Materials.kilometers run.readings.(frame).error }) in
-    phase_cycle points)
+      { frame; angle; value = Materials.kilometers (position_error run.readings.(frame)) }) in
+    phase_cycle ~measure:abs_float points)
 
 let error_value metric reading =
   match metric with
@@ -457,10 +475,13 @@ let matched_phase_work ~turnaround studies =
     let returned = retrace_run sweep ~turnaround count forward.coarse in
     turnaround, phase_cycles forward returned, returned.growth_peak_magnitude)
 
-let matched_kepler_phase studies =
+let matched_kepler_phase ?(component = Total) studies =
+  let metric = component_metric component in
+  let position_error reading = Option.get (error_value metric reading) in
   phase_work_pair studies (fun _ _ forward ->
     let run = forward.coarse in
-    Array.length forward.reference - 1, kepler_phase_cycles forward run, Materials.kilometers (peak_error run))
+    let peak = abs_float (position_error run.readings.(error_peak_frame metric run)) in
+    Array.length forward.reference - 1, kepler_phase_cycles ~position_error forward run, Materials.kilometers peak)
 
 let turnaround_sweep sweep resolution =
   let forward = comparison sweep resolution in

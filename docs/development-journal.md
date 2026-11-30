@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Match radial and transverse error by phase
+
+In `v1.56.0`, the matched Kepler comparison reuses the forward replay’s two signed position projections. Both solvers share a symmetric vertical scale for the selected component. The table selects the largest absolute error in each orbit and retains its sign. The replay chart, peak links, and CSV use the same selected component.
+
+In the fourth orbit at eccentricity 0.6, leapfrog’s largest radial error is 4.814 million km outward at 262.2°. RK4’s is 938,353 km inward at 267.4°. At the closing periapsis, the transverse peaks are 13.962 million km behind for leapfrog and 2.477 million km ahead for RK4. The pair uses 1,921 and 1,920 force evaluations. Native tests verified every signed point against the forward samples. Edge independently reconstructed the projections from the exported reference and simulated vectors, then verified both shared scales, peak jumps, and offline exports. A follow-up could compare the signed peaks across eccentricities at fixed work.
+
 ## 2026-11-30 Match one-way Kepler error by phase
 
 In `v1.55.0`, **Matched Kepler error** compares the full forward trajectories of leapfrog at 480 steps per orbit and RK4 at 120. The plots share one kilometer scale and use the same angles from periapsis. A shared periapsis closes one curve at 360° and starts the next at 0°. Selecting a peak loads its solver, step count, and forward frame. For a comparison with the round-trip diagnostic, set its turnaround to the end of the same horizon.
