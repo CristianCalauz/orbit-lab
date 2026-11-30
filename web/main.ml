@@ -58,8 +58,11 @@ let sandbox preset =
 
 let () =
   let query = Js.to_string Dom_html.window##.location##.search in
-  match Comparison.from_query query with
-  | Some setup -> Compare_view.start setup
+  match Transfer.from_query query with
+  | Some setup -> Transfer_view.start setup
   | None ->
-    let preset = Option.bind (List.assoc_opt "preset" (Query.parse query)) Scenario.of_key in
-    sandbox (Option.value preset ~default:Scenario.Solar)
+    match Comparison.from_query query with
+    | Some setup -> Compare_view.start setup
+    | None ->
+      let preset = Option.bind (List.assoc_opt "preset" (Query.parse query)) Scenario.of_key in
+      sandbox (Option.value preset ~default:Scenario.Solar)

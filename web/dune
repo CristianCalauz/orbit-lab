@@ -14,7 +14,7 @@
 
 (executable
  (name main)
- (modules main driver compare_view compare_plot maneuver_comparison_view maneuver_comparison_plot share_link share_setup telemetry_plot telemetry_view encounter_view orbit_inspector orbit_inspector_plot)
+ (modules main driver compare_view compare_plot transfer_view transfer_plot maneuver_comparison_view maneuver_comparison_plot share_link share_setup telemetry_plot telemetry_view encounter_view orbit_inspector orbit_inspector_plot)
  (modes js)
  (libraries orbit browser_ui solver_browser js_of_ocaml)
  (preprocess (pps js_of_ocaml-ppx)))

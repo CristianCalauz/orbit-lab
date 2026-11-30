@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Transfer lab
+
+In `v1.10.0`, **Transfer lab** adds a guided Hohmann transfer from 1 AU. The visitor chooses an inner or outer orbit, reads the two calculated changes in speed and their coast time, and steps through the resulting trajectory. Switching off the arrival burn preserves the transfer ellipse, and the **Later** jump shows the return to 1 AU. The Project page uses a capture from the experiment’s flight plot. [JPL orbital mechanics](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf)
+
+The analytical plan sets the interval between saved frames so the two burns are exactly one half-period apart. The numerical run uses the existing solver and its softened gravity. The transfer link records the target, arrival setting, and playhead frame in a versioned query.
+
+Native checks covered inward and outward burns, both arrival settings, and all three target radii. In Edge, the 1.52 AU plan used 2.929 km/s at departure and 2.636 km/s at arrival, separated by 258.3 days. The measured arrival radius was 37.5 km above the target and the arrival eccentricity was approximately 0.0000001533. The Worker and local-file modes agreed and reopened the one-burn version at the exact shared frame.
+
 ## 2026-11-30 Maneuver sequences
 
 In `v1.9.0`, a run can schedule velocity changes at successive saved frames. Every row has a result and a jump to the frame before and after the change. The reference in **Compare maneuvers** keeps the commands before the chosen frame. The modified path includes the whole sequence.

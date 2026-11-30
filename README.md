@@ -6,6 +6,8 @@ The [project overview](dist/project.html) introduces the experiments, shows capt
 
 Open **Compare runs** to change the outer planet’s mass and overlay Earth’s path in both runs. The timeline opens at the closest saved pass in the changed run. Try **Same starting positions** and **Largest separation at the same time** to see how the paths diverge. **Share this frame** gives you a link that restores the chosen mass and exact timeline position.
 
+Open **Transfer lab** to move a probe from 1 AU to a circular orbit at 0.72, 1.52, or 2 AU. Compare the burn plan with the measured radius and eccentricity. Switch off **Apply arrival burn** and jump to **Later** to see the probe return to 1 AU. **Share this frame** saves the target orbit, arrival setting, and playhead position in a link.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -79,6 +81,12 @@ The reference run starts with the Sun, Earth, and an outer planet of 0.001 solar
 [`lib/comparison.ml`](lib/comparison.ml) defines the experiment, calculates the key moments, and encodes links. Both runs use the production solver and replay buffers with 480 saved intervals over three years. The solver advances by about ten minutes per step. The closest pass and largest separation refer to saved frames. Native checks halve the integration step and verify that those frames stay the same and that the sampled paths shift by less than 0.005 AU for each changed mass.
 
 The share link records the experiment version, mass multiplier, and saved frame in its query string. A static host can open the link directly and recompute the runs in the browser. Links on a private deployment follow that deployment’s access settings.
+
+## Transfer lab
+
+The probe starts on a 1 AU circular orbit around a one-solar-mass Sun. For radii `r₁` and `r₂`, the Hohmann ellipse has semimajor axis `a = (r₁ + r₂) / 2`. The planner uses `v = √(μ(2/r − 1/a))` along the ellipse and `v_c = √(μ/r)` on each circular orbit. Differences between those speeds give the signed burns. The time between them is `π√(a³/μ)`. [JPL orbital mechanics](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf)
+
+[`lib/transfer.ml`](lib/transfer.ml) places both burns on saved frames with the calculated coast time between them. The experiment uses the sandbox solver and replay buffer. For the 1.52 AU target, the plan gives burns of 2.929 and 2.636 km/s and a 258.3-day coast. The browser replay reached within 37.5 km of the target radius and measured an arrival eccentricity of about 1.53 × 10⁻⁷.
 
 ## Sandbox setup files
 
@@ -218,6 +226,10 @@ Schedule a velocity change from a paused replay, navigate to the frames around i
 
 Overlay the original and modified trajectories for the maneuver target. Compare their positions at the playhead or jump to the saved frame with the largest separation.
 
-### v1.9 · Maneuver sequences (current)
+### v1.9 · Maneuver sequences
 
 Add velocity changes at successive saved frames and navigate their individual results. Compare the full sequence to a replay with only earlier maneuvers, or share the complete sequence as a link or setup file.
+
+### v1.10 · Transfer lab (current)
+
+Calculate and simulate a Hohmann transfer between circular orbits. Compare the analytical burn plan with the replay, switch off the arrival burn, and share the chosen experiment and frame.

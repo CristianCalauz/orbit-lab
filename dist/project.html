@@ -21,6 +21,7 @@
         <nav class="mode-nav" aria-label="Orbit Lab views">
           <a href="index.html">Sandbox</a>
           <a href="index.html?compare=mass-v1&amp;mass=5">Compare runs</a>
+          <a href="index.html?transfer=hohmann-v1">Transfer lab</a>
           <a href="project.html" aria-current="page">Project</a>
         </nav>
       </header>
@@ -49,6 +50,15 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
+          <a class="panel project-experiment project-transfer" href="index.html?transfer=hohmann-v1">
+            <img src="assets/transfer-lab.webp" width="890" height="398" loading="lazy"
+              alt="The probe’s mint trail crosses from the inner circular orbit to the dashed outer orbit. Pink dots mark the two burns.">
+            <div>
+              <h3>Plan a two-burn transfer</h3>
+              <p>Choose a target orbit, inspect the calculated burns, and replay what happens when the arrival burn is switched off.</p>
+              <span class="experiment-action">Open Transfer lab <span aria-hidden="true">→</span></span>
+            </div>
+          </a>
           <div class="project-experiments">
             <a class="panel project-experiment" href="index.html?preset=moon">
               <img src="assets/earth-moon.webp" width="888" height="465" loading="lazy"
