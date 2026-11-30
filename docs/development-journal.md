@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Transit depth from noisy measurements
+
+In `v1.22.0`, the photometry charts fit a depth and baseline to the first visit and the averaged observations. A dashed line shows each fit against the simulated measurements. The fit uses a unit-depth template from the supplied transit shape and timing. The readouts compare the inferred depths, one standard error on either side, and the ideal depth.
+
+Centering the template lets the slope be solved independently of the constant baseline. Depth remains signed so a noise realization can produce a fitted brightening. The per-sample noise level is known in this experiment, so the formal depth error depends on the template and shrinks by the square root of the visit count. Flat light curves leave depth undetermined. [Carter et al. on transit depth and parameter uncertainty](https://arxiv.org/abs/0805.0238)
+
+The saved grazing transit has an ideal depth of 2,149 ppm. At 3,000 ppm per-sample noise, the first visit gives 949 ± 687 ppm, four visits give 1,846 ± 344 ppm, and 16 give 1,961 ± 172 ppm. The native test checks the analytic result for a box-shaped transit, a signed estimate, a flat template, and exact recovery with zero noise. Edge verified both overlays, controls, saved seeds, and layout down to 320 pixels over HTTP and from a local file.
+
 ## 2026-11-30 Transit photometry and repeat visits
 
 In `v1.21.0`, **Photometry and noise** plots one noisy visit alongside the mean of up to 16 visits at the same times from conjunction. Both plots use the same brightness scale and ideal reference. The original transit replay and geometry fitter use the ideal light curve.

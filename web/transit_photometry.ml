@@ -20,6 +20,17 @@ let start ~initial (observation : Transit.result) ~on_change =
       set "transit-photometry-first-rms" (rms result.first_rms_ppm);
       set "transit-photometry-average-rms" (rms result.average_rms_ppm);
       set "transit-photometry-expected" (Printf.sprintf "%.1f ppm" result.expected_rms_ppm);
+      let has_depths = Option.is_some result.depths in
+      List.iter (fun id -> hide id (not has_depths))
+        [ "transit-photometry-depth-key"; "transit-photometry-first-depth-row"
+        ; "transit-photometry-average-depth-row"; "transit-photometry-ideal-row"
+        ; "transit-photometry-depth-help" ];
+      Option.iter (fun (depths : Photometry.depth_comparison) ->
+        let depth (fit : Photometry.depth_fit) =
+          Printf.sprintf "%.0f ± %.0f ppm" fit.depth_ppm fit.standard_error_ppm in
+        set "transit-photometry-first-depth" (depth depths.first_depth);
+        set "transit-photometry-average-depth" (depth depths.average_depth);
+        set "transit-photometry-ideal-depth" (Printf.sprintf "%.0f ppm" (1e6 *. (!observation).depth))) result.depths;
       disable "transit-photometry-new" ((!options).noise_ppm = 0);
       Some (ideal, result)
     ) else None;

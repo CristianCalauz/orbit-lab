@@ -291,6 +291,38 @@ let test_photometry () =
   require (Array.for_all ((=) 1.) baseline && noisy_baseline.first_rms_ppm > 0.)
     "the photometry experiment should also work with a flat light curve"
 
+let test_photometry_depth () =
+  let box = [| 1.; 1.; 0.9999; 0.9999; 1.; 1. |] in
+  let measure noise_ppm visits =
+    let config = Option.get (Photometry.make ~noise_ppm ~visits ~seed:3) in
+    Photometry.observe config ~flux:box
+  in
+  let single = measure 3000 1 and stack = measure 3000 16 in
+  let single_depths = Option.get single.depths and stacked_depths = Option.get stack.depths in
+  let first = single_depths.first_depth in
+  let sampled = single.first in
+  let outside = (sampled.(0) +. sampled.(1) +. sampled.(4) +. sampled.(5)) /. 4. in
+  let inside = (sampled.(2) +. sampled.(3)) /. 2. in
+  let expected_error = 3000. *. sqrt (0.25 +. 0.5) in
+  require (near 1e-7 first.depth_ppm (1e6 *. (outside -. inside))
+           && first.depth_ppm < 0.
+           && near 1e-12 first.fitted_flux.(0) outside
+           && near 1e-12 first.fitted_flux.(2) inside
+           && near 1e-9 first.standard_error_ppm expected_error)
+    "a fitted box should recover the two means and retain a signed depth";
+  require (first = single_depths.average_depth && first = stacked_depths.first_depth
+           && near 1e-9 stacked_depths.average_depth.standard_error_ppm (expected_error /. 4.))
+    "aligned stacking should preserve the first fit and shrink depth uncertainty by the square root of visits";
+  let exact = Option.get (measure 0 16).depths in
+  require (near 1e-7 exact.average_depth.depth_ppm 100.
+           && exact.average_depth.standard_error_ppm = 0.
+           && Array.for_all2 (near 1e-12) exact.average_depth.fitted_flux box)
+    "zero noise should recover the input depth and curve";
+  List.iter (fun flux ->
+    require ((Photometry.observe Photometry.default ~flux).depths = None)
+      "a constant or empty template has no identifiable depth")
+    [ [||]; Array.make 6 1.; Array.make 6 0.99 ]
+
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
     List.iter (fun fit_method ->
@@ -344,4 +376,5 @@ let () =
   test_geometry_fit ();
   test_fit_sensitivity ();
   test_photometry ();
+  test_photometry_depth ();
   test_query ()

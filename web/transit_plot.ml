@@ -170,16 +170,23 @@ let sensitivity (errors : Transit.trial_error array) ~trial =
 let photometry ~ideal (result : Photometry.result) =
   let ppm flux = 1e6 *. (flux -. 1.) in
   let low = ref 0. and high = ref 0. in
-  List.iter (Array.iter (fun flux ->
+  let include_series = Array.iter (fun flux ->
     let value = ppm flux in
     low := min !low value;
-    high := max !high value)) [ ideal; result.first; result.average ];
+    high := max !high value) in
+  let fitted pick = Option.map (fun depths -> (pick depths : Photometry.depth_fit).fitted_flux) result.depths in
+  let charts =
+    [ "transit-photometry-first", result.first, fitted (fun depths -> depths.first_depth)
+    ; "transit-photometry-average", result.average, fitted (fun depths -> depths.average_depth) ]
+  in
+  include_series ideal;
+  List.iter (fun (_, measured, fit) -> include_series measured; Option.iter include_series fit) charts;
   let target = max 400. (!high -. !low) /. 4. in
   let magnitude = 10. ** floor (log10 target) in
   let step = magnitude *. List.find (fun factor -> magnitude *. factor >= target) [ 1.; 2.; 2.5; 5.; 10. ] in
   let first_tick = min (-1) (int_of_float (floor (!low /. step))) in
   let last_tick = max 1 (int_of_float (ceil (!high /. step))) in
-  let plot id samples = draw_on id (fun ctx width height ->
+  let plot (id, samples, fit) = draw_on id (fun ctx width height ->
     let right = right width and top = 14. and bottom = height -. 25. in
     let x index = left +. (right -. left) *. float_of_int index /. float_of_int Transit.intervals in
     let y value =
@@ -211,7 +218,14 @@ let photometry ~ideal (result : Photometry.result) =
     ctx##.globalAlpha := n 1.;
     ctx##.strokeStyle := color "#79f2c1";
     ctx##.lineWidth := n 1.7;
-    Plot.stroke_path ctx ~first:0 ~last:Transit.intervals (fun index -> Some (x index, y (ppm ideal.(index)))))
+    let trace flux =
+      Plot.stroke_path ctx ~first:0 ~last:Transit.intervals (fun index -> Some (x index, y (ppm flux.(index))))
+    in
+    trace ideal;
+    Option.iter (fun flux ->
+      ctx##.strokeStyle := color "#ffd27f";
+      Plot.set_dash ctx [| 5.; 4. |];
+      trace flux;
+      Plot.set_dash ctx [||]) fit)
   in
-  plot "transit-photometry-first" result.first;
-  plot "transit-photometry-average" result.average
+  List.iter plot charts

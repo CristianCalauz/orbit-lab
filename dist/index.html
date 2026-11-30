@@ -815,6 +815,7 @@
                   <span>Brightness change (ppm)</span>
                   <div class="compare-legend">
                     <span><i aria-hidden="true"></i>Ideal light curve</span>
+                    <span id="transit-photometry-depth-key" hidden><i class="transit-photometry-fit" aria-hidden="true"></i>Depth fit</span>
                     <span><i class="transit-photometry-point" aria-hidden="true"></i>Simulated measurements</span>
                   </div>
                 </div>
@@ -826,6 +827,9 @@
                     <output id="transit-photometry-first-rms"></output>
                   </figcaption>
                   <canvas id="transit-photometry-first" role="img" aria-label="Brightness relative to the unobscured star for the first simulated visit, plotted against time from conjunction."></canvas>
+                  <div id="transit-photometry-first-depth-row" class="transit-photometry-depth" hidden>
+                    <span>Estimated depth</span><output id="transit-photometry-first-depth"></output>
+                  </div>
                 </figure>
                 <figure>
                   <figcaption>
@@ -833,9 +837,18 @@
                     <output id="transit-photometry-average-rms"></output>
                   </figcaption>
                   <canvas id="transit-photometry-average" role="img" aria-label="Mean brightness relative to the unobscured star at each time from conjunction, averaged across the selected visits."></canvas>
+                  <div id="transit-photometry-average-depth-row" class="transit-photometry-depth" hidden>
+                    <span>Estimated depth</span><output id="transit-photometry-average-depth"></output>
+                  </div>
                 </figure>
               </div>
-              <div class="transit-photometry-expectation">Expected RMS after averaging <strong id="transit-photometry-expected"></strong></div>
+              <div class="transit-photometry-expectation">
+                <div class="transit-photometry-baselines">
+                  <span id="transit-photometry-ideal-row" hidden>Ideal depth <strong id="transit-photometry-ideal-depth"></strong></span>
+                  <span>Expected RMS after averaging <strong id="transit-photometry-expected"></strong></span>
+                </div>
+                <p id="transit-photometry-depth-help" hidden>The fit uses the supplied transit shape and timing. The ± value gives one standard error under independent noise.</p>
+              </div>
             </details>
             <section class="panel timeline" aria-labelledby="transit-timeline-heading">
               <div class="timeline-heading">
