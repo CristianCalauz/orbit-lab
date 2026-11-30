@@ -27,6 +27,13 @@ let x view frame =
 let y view value =
   top +. ((bottom view -. top) *. (view.high -. value) /. (view.high -. view.low))
 
+let dashed_column ctx view column =
+  let dash = ref top in
+  while !dash < bottom view do
+    Plot.line ctx column !dash column (min (bottom view) (!dash +. 4.));
+    dash := !dash +. 8.
+  done
+
 let prepare canvas view =
   let width = int_of_float (view.width *. view.ratio) and height = int_of_float (view.height *. view.ratio) in
   if canvas##.width <> width then canvas##.width := width;
@@ -70,12 +77,7 @@ let background ctx view labels series impacts =
   List.iter (fun (event : Replay.event) ->
     if event.frame <> !last_frame then (
       last_frame := event.frame;
-      let column = x view event.frame in
-      let dash = ref top in
-      while !dash < bottom view do
-        Plot.line ctx column !dash column (min (bottom view) (!dash +. 4.));
-        dash := !dash +. 8.
-      done)) impacts;
+      dashed_column ctx view (x view event.frame))) impacts;
   ctx##.strokeStyle := Js.string "#79f2c1";
   ctx##.lineWidth := n 1.75;
   ctx##beginPath;
@@ -99,7 +101,7 @@ let bounds ~include_zero (points : Telemetry.bounds) =
   let half = if low = 0. && high = 0. then 0.001 else half in
   (if include_zero then midpoint -. half else max 0. (midpoint -. half)), midpoint +. half
 
-let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~include_zero ~impacts ~points ~series ~frame =
+let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~include_zero ~impacts ~points ~series ~frame ~pinned =
   let trace = canvas "telemetry-trace" and cursor = canvas "telemetry-cursor" in
   let width = float_of_int cursor##.clientWidth and height = float_of_int cursor##.clientHeight in
   let low, high = bounds ~include_zero points in
@@ -123,6 +125,13 @@ let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~incl
     ctx##.lineWidth := n 1.;
     ctx##.strokeStyle := Js.string "#aebed0";
     Plot.line ctx column top column (bottom view);
+    Option.iter (fun frame ->
+      let column = x view frame in
+      ctx##.strokeStyle := Js.string "#b9a7ff";
+      dashed_column ctx view column;
+      Option.iter (fun value ->
+        Plot.circle ctx column (y view value) 6.5;
+        ctx##stroke) (Telemetry.value series ~frame)) pinned;
     Option.iter (fun value ->
       ctx##.fillStyle := Js.string "#79f2c1";
       Plot.circle ctx column (y view value) 4.;

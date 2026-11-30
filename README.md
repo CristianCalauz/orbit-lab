@@ -10,7 +10,7 @@ Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binar
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
 
-After starting a simulation, use **Replay telemetry** below the timeline. Plot the selected body’s speed, its separation from a reference body, or the system’s energy drift. Click the chart or either extreme value to jump to its saved frame.
+After starting a simulation, use **Replay telemetry** below the timeline. Plot the selected body’s speed, its separation from a reference body, or the system’s energy drift. Click the chart or either extreme value to jump to its saved frame. Use **Pin current frame** to compare another point on the timeline, or **Download CSV** to export the selected series.
 
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
@@ -83,6 +83,10 @@ Merger setups use the original version 1 snapshot. Elastic replays and setups us
 The telemetry reads directly from the replay buffer as frames become available. **Orbital speed** is the magnitude of the selected body’s velocity in the simulation frame. **Body separation** is the distance between the selected body and its chosen reference. Each trace uses saved values for the named bodies, with gaps when either body is absent. Dashed lines mark the first saved frame after an impact. A merger remnant has its own trace.
 
 **Energy drift** is the signed percent change from the initial system energy after subtracting the recorded energy changes at impacts. It uses the same calculation as the inspector and is undefined when the initial energy is zero. Extrema and chart jumps refer to saved frames. The chart fits its vertical scale to the data.
+
+A pin marks a saved frame in violet and displays the playhead value minus the pinned value. Changing the measurement keeps the reference time. Energy drift changes are shown in percentage points. When either reading is missing, the comparison shows a gap.
+
+The CSV contains every frame available at the time of export. Each row includes the frame index, elapsed simulation time in years, the measurement, and the body IDs for body-based readings. The header names the measurement and its units. An empty value represents an unavailable reading, such as a merger remnant before it forms.
 
 ## Orbit placement
 
@@ -158,6 +162,10 @@ The project overview links to the guided mass comparison, lunar replay, impact, 
 
 The placement editor previews eccentricity, orbital direction, and two-body turning points. **Eccentric orbits** shows a clockwise ellipse whose separation from the Sun ranges from about 0.7 to 2.8 AU. The original circular placements and share links remain compatible.
 
-### v1.2 · Elastic rebounds (current)
+### v1.2 · Elastic rebounds
 
 Run an identical starting system with a merger or an elastic rebound. The timeline reports each outcome and its contact measurement. Rebound history preserves both bodies’ tracks, and sharing a setup carries its collision rule.
+
+### v1.3 · Pinned telemetry and CSV export (current)
+
+Compare any two saved frames using a pinned reference in the telemetry chart. Export speed, separation, or corrected energy drift as tabular data with explicit time and measurement units.

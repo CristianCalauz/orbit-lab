@@ -29,6 +29,10 @@ let test_stream () =
     "initial speed and separation should match the initial state";
   require (value speeds ~frame:1 = None && Replay.velocity track ~frame:1 ~body:1 = None)
     "unsaved frames must stay unavailable";
+  let partial = csv speeds in
+  require (partial.filename = "orbit-lab-speed.csv"
+           && partial.contents = "frame,time_years,body_id,speed_au_per_year\r\n0,0,1,5\r\n")
+    "an export should only include frames that have arrived";
   append track 1 [ -98.; 0.; 0.; 0.; 2.; 3.; 0.; 0.; 0. ];
   refresh_all ();
   let speed_range = Option.get (bounds speeds) and distance_range = Option.get (bounds distance) in
@@ -49,7 +53,14 @@ let test_stream () =
     "the remnant should have its own trace after the impact";
   require (value drift ~frame:2 = Some 2. && Replay.energy_drift track ~frame:2 = Some 2.)
     "the impact energy change should be accounted for before computing drift";
-  require ((Option.get (bounds drift)).highest.frame = 1) "ties should point to the first saved frame"
+  require ((Option.get (bounds drift)).highest.frame = 1) "ties should point to the first saved frame";
+  require ((csv distance).contents =
+           "frame,time_years,body_id,reference_body_id,separation_au\r\n0,0,1,2,1\r\n1,1,1,2,3\r\n2,2,1,2,\r\n")
+    "an export should preserve reference IDs and gaps after a merger";
+  require ((csv new_body).contents = "frame,time_years,body_id,speed_au_per_year\r\n0,0,3,\r\n1,1,3,\r\n2,2,3,4\r\n")
+    "the remnant CSV should leave pre-merger samples empty";
+  require ((csv drift).contents = "frame,time_years,energy_drift_percent\r\n0,0,0\r\n1,1,2\r\n2,2,2\r\n")
+    "drift export should include the same impact correction as the chart"
 
 let test_zero_energy () =
   let drift = create (track 0.) Energy_drift in

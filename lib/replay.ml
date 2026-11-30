@@ -124,6 +124,8 @@ let append track ~start ~impacts incoming =
 
 let available track = track.available
 let intervals track = track.intervals
+let time_at track frame =
+  if frame = 0 then track.initial.time else track.duration *. float_of_int frame /. float_of_int track.intervals
 let complete track = track.available = track.intervals
 let bytes track = 8 * Bigarray.Array1.dim track.data
 
@@ -190,7 +192,7 @@ let sample track index =
         active := { body with position = vector track cursor; velocity = vector track (cursor + 2) } :: !active
     done;
     let bodies = Array.of_list !active in
-    { time = track.duration *. float_of_int index /. float_of_int track.intervals
+    { time = time_at track index
     ; energy = track.data.{offset}
     ; bodies
     }

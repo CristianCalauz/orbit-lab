@@ -112,6 +112,23 @@
                 <dd><button id="telemetry-high" class="telemetry-jump" type="button" disabled><span id="telemetry-high-value">—</span><span id="telemetry-high-time"></span></button></dd>
               </div>
             </dl>
+            <div class="telemetry-actions">
+              <button id="telemetry-pin" class="button small" type="button" disabled>Pin current frame</button>
+              <button id="telemetry-export" class="button small" type="button" disabled>Download CSV</button>
+              <a id="telemetry-download" hidden download></a>
+            </div>
+            <section id="telemetry-pin-panel" class="telemetry-pin-panel" aria-labelledby="telemetry-pin-heading" hidden>
+              <div class="telemetry-pin-heading">
+                <h3 id="telemetry-pin-heading">Pinned frame</h3>
+                <button id="telemetry-jump-pin" class="button small" type="button">Jump to pin</button>
+                <button id="telemetry-clear-pin" class="button small" type="button">Clear pin</button>
+              </div>
+              <dl class="stats-grid">
+                <div class="stat"><dt id="telemetry-pin-time"></dt><dd id="telemetry-pin-value">—</dd></div>
+                <div class="stat"><dt>Change since pin</dt><dd id="telemetry-pin-delta">—</dd></div>
+              </dl>
+              <p id="telemetry-pin-gap" class="field-note" hidden>A reading is unavailable at one of the two frames.</p>
+            </section>
             <p id="telemetry-help" class="field-note">Click the chart or use the timeline slider to seek.</p>
           </section>
         </div>

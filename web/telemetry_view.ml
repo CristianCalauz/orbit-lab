@@ -8,12 +8,28 @@ let value_label unit value =
   let separator = if unit = "%" then "" else " " in
   Printf.sprintf "%.6g%s%s" value separator unit
 
+let change_label unit value =
+  let unit = if unit = "%" then "percentage points" else unit in
+  if value = 0. then "0 " ^ unit else Printf.sprintf "%+.6g %s" value unit
+
+let download (csv : Telemetry.csv) =
+  let link = Dom_html.getElementById_coerce "telemetry-download" Dom_html.CoerceTo.a |> Option.get in
+  let window = Dom_html.window in
+  let urls = window##._URL in
+  let blob = File.blob_from_string ~contentType:"text/csv;charset=utf-8" csv.contents in
+  let href = urls##createObjectURL blob in
+  link##.href := href;
+  attribute link "download" csv.filename;
+  link##click;
+  ignore (window##setTimeout (Js.wrap_callback (fun () -> urls##revokeObjectURL href)) (Js.number_of_float 10_000.))
+
 let bind ~model dispatch =
   let measurement = ref Speed in
   let target = ref None in
   let events_cache = ref None in
   let target_menu = ref None in
   let active = ref None in
+  let pinned = ref None in
   let extrema : Telemetry.bounds option ref = ref None in
   let targets (model : Session.t) remnants =
     let initial = model.initial.bodies in
@@ -53,10 +69,12 @@ let bind ~model dispatch =
       active := Some (track, metric, series);
       series
   in
-  let at_frame (model : Session.t) frame =
-    time model (model.timeline.duration *. float_of_int frame /. float_of_int model.timeline.intervals)
+  let pin_at track =
+    match !pinned with
+    | Some (owner, frame) when owner == track -> Some frame
+    | _ -> pinned := None; None
   in
-  let render_bound model unit id bound =
+  let render_bound model track unit id bound =
     disable id (Option.is_none bound);
     match bound with
     | None ->
@@ -64,9 +82,21 @@ let bind ~model dispatch =
       set (id ^ "-time") ""
     | Some (point : Telemetry.point) ->
       set (id ^ "-value") (value_label unit point.value);
-      let label = at_frame model point.frame in
+      let label = time model (Replay.time_at track point.frame) in
       set (id ^ "-time") label;
       attribute (get id) "title" ("Jump to " ^ label)
+  in
+  let render_pin model track unit trace value =
+    let frame = pin_at track in
+    hide "telemetry-pin-panel" (Option.is_none frame);
+    Option.iter (fun frame ->
+      let reference = Option.bind trace (fun series -> Telemetry.value series ~frame) in
+      let change = Option.bind value (fun current -> Option.map (fun pinned -> current -. pinned) reference) in
+      set "telemetry-pin-time" (Printf.sprintf "%s · frame %d" (time model (Replay.time_at track frame)) frame);
+      set "telemetry-pin-value" (Option.fold ~none:"—" ~some:(value_label unit) reference);
+      set "telemetry-pin-delta" (Option.fold ~none:"—" ~some:(change_label unit) change);
+      hide "telemetry-pin-gap" (Option.is_some change)) frame;
+    frame
   in
   let render (model : Session.t) =
     match model.mode with
@@ -74,6 +104,7 @@ let bind ~model dispatch =
       hide "telemetry-panel" true;
       events_cache := None;
       active := None;
+      pinned := None;
       extrema := None;
       target_menu := None;
       Telemetry_plot.reset ()
@@ -108,25 +139,29 @@ let bind ~model dispatch =
       in
       set "telemetry-series" (scope ^ " · " ^ unit);
       let trace = Option.map (series replay.track) metric in
+      if Option.is_none trace then active := None;
       Option.iter Telemetry.refresh trace;
       let bounds = Option.bind trace Telemetry.bounds in
       extrema := bounds;
       let value = Option.bind trace (fun series -> Telemetry.value series ~frame:replay.index) in
       set "telemetry-current" (Option.fold ~none:"—" ~some:(value_label unit) value);
-      render_bound model unit "telemetry-low" (Option.map (fun (bound : Telemetry.bounds) -> bound.lowest) bounds);
-      render_bound model unit "telemetry-high" (Option.map (fun (bound : Telemetry.bounds) -> bound.highest) bounds);
+      render_bound model replay.track unit "telemetry-low" (Option.map (fun (bound : Telemetry.bounds) -> bound.lowest) bounds);
+      render_bound model replay.track unit "telemetry-high" (Option.map (fun (bound : Telemetry.bounds) -> bound.highest) bounds);
+      disable "telemetry-pin" (Option.is_none value);
+      disable "telemetry-export" (Option.is_none trace);
+      let pinned = render_pin model replay.track unit trace value in
       hide "telemetry-graph" (Option.is_none bounds);
       hide "telemetry-help" (Option.is_none bounds);
       hide "telemetry-empty" (Option.is_some bounds);
       set "telemetry-help"
         (if events = [] then "Click the chart or use the timeline slider to seek."
-         else "Click the chart to seek. Dashed lines mark the first saved frame after each impact.");
+         else "Click the chart to seek. Dashed lines in amber mark the first saved frame after each impact.");
       match trace, bounds with
       | Some series, Some points ->
         attribute (get "telemetry-cursor") "aria-label"
           (scope ^ " over time. Use the timeline slider to seek.");
         Telemetry_plot.draw ~timeline:model.timeline ~time_unit:(time_unit model)
-          ~include_zero:(!measurement = Energy) ~impacts:events ~points ~series ~frame:replay.index
+          ~include_zero:(!measurement = Energy) ~impacts:events ~points ~series ~frame:replay.index ~pinned
       | _ ->
         Telemetry_plot.reset ();
         set "telemetry-empty"
@@ -149,5 +184,19 @@ let bind ~model dispatch =
   in
   click "telemetry-low" (jump (fun (bounds : Telemetry.bounds) -> bounds.lowest));
   click "telemetry-high" (jump (fun (bounds : Telemetry.bounds) -> bounds.highest));
+  click "telemetry-pin" (fun () ->
+    let state : Session.t = model () in
+    match state.mode with
+    | Setup -> ()
+    | Replay replay ->
+      pinned := Some (replay.track, replay.index);
+      render state);
+  click "telemetry-jump-pin" (fun () ->
+    match (model () : Session.t).mode with
+    | Setup -> ()
+    | Replay replay -> Option.iter (fun frame -> dispatch (Session.Seek frame)) (pin_at replay.track));
+  click "telemetry-clear-pin" (fun () -> pinned := None; render (model ()));
+  click "telemetry-export" (fun () ->
+    Option.iter (fun (_, _, series) -> download (Telemetry.csv series)) !active);
   on Dom_html.window Dom_html.Event.resize (fun _ -> render (model ()));
   render

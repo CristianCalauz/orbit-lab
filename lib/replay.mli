@@ -14,6 +14,8 @@ val create : duration:float -> intervals:int -> recipes:(int * Materials.recipe)
 val append : t -> start:int -> impacts:(int * Physics.impact) list -> buffer -> bool
 val available : t -> int
 val intervals : t -> int
+(** Simulation time in years at a frame index. *)
+val time_at : t -> int -> float
 val complete : t -> bool
 val bytes : t -> int
 val position : t -> frame:int -> body:int -> Physics.vector option
