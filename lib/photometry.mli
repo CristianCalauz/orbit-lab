@@ -86,7 +86,20 @@ val coverage_errors : coverage_summary -> coverage_errors
     Returns bounds as fractions of 1, or [None] for invalid counts. *)
 val coverage_confidence_interval : covered:int -> trials:int -> (float * float) option
 
-type coverage_result = { trials : int; matching : coverage_summary; selected : coverage_summary }
+type coverage_overlap
+type coverage_result = private
+  { trials : int; matching : coverage_summary; selected : coverage_summary; overlap : coverage_overlap }
+
+type paired_counts =
+  { both_covered : int; matching_only : int; selected_only : int; neither_covered : int }
+
+val paired_counts_at : coverage_level -> coverage_result -> paired_counts
+
+(** A two-sided 95% Newcombe hybrid score interval (method 10) for the
+    matching fit's coverage rate minus the selected fit's. Returns bounds
+    as fractions of 1, or [None] for an empty or invalid table. *)
+val paired_confidence_interval : paired_counts -> (float * float) option
+
 type coverage_run
 
 (** Prepare a repeat experiment. Each trial uses a new synthetic stack shared

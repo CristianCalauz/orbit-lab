@@ -385,6 +385,19 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .transit-coverage-whisker { position: absolute; top: calc(100% + 0.3rem); left: var(--ci-low); right: calc(100% - var(--ci-high)); height: 0.4rem; color: #c9d8e7; border-inline: 1px solid currentColor; }
 .transit-coverage-whisker::after { content: ""; position: absolute; inset: 50% 0 auto; border-top: 1px solid currentColor; }
 .transit-coverage-note { margin-top: 0.65rem; }
+.transit-paired { margin-top: 0.85rem; }
+.transit-paired-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+.transit-paired-summary strong { display: inline-block; color: #edf2f7; font-size: 0.875rem; }
+.transit-paired-strip { display: flex; overflow: hidden; height: 0.6rem; margin: 0.65rem 0; border-radius: 0.3rem; }
+.transit-paired-strip span { flex: var(--trials, 0) 1 0; background: var(--pair-color); }
+.transit-paired-both { --pair-color: #92b5db; }
+.transit-paired-matching { --pair-color: var(--accent); }
+.transit-paired-selected { --pair-color: #ffd27f; }
+.transit-paired-neither { --pair-color: #526177; }
+.transit-paired-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: 0.4rem 0.8rem; margin: 0; }
+.transit-paired-counts > div { padding-left: 0.45rem; border-left: 0.2rem solid var(--pair-color); }
+.transit-paired-counts dt { color: var(--muted); font-size: 0.8rem; }
+.transit-paired-counts dd { margin: 0; font: 0.875rem var(--mono); }
 
 .project-identity { color: inherit; text-decoration: none; }
 .project-identity strong { display: block; font-size: clamp(1.85rem, 4vw, 2.5rem); line-height: 1; letter-spacing: -0.06em; font-weight: 650; }

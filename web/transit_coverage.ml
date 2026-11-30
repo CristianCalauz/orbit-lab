@@ -10,6 +10,28 @@ let model_label = function
   | Photometry.Independent -> "Independent"
   | Photometry.Correlated -> "Correlated"
 
+let signed_points fraction =
+  if fraction = 0. then "0.0" else Printf.sprintf "%+.1f" (100. *. fraction)
+
+let render_paired level same_model (report : Photometry.coverage_result) =
+  let counts = Photometry.paired_counts_at level report in
+  List.iter (fun (suffix, count) ->
+    let id = "transit-paired-" ^ suffix in
+    set id (string_of_int count);
+    attribute (get (id ^ "-segment")) "style" (Printf.sprintf "--trials: %d" count))
+    [ "both", counts.both_covered; "matching", counts.matching_only
+    ; "selected", counts.selected_only; "neither", counts.neither_covered ];
+  let difference = float_of_int (counts.matching_only - counts.selected_only) /. float_of_int report.trials in
+  set "transit-paired-difference" (signed_points difference ^ " percentage points");
+  let confidence =
+    if same_model then "Both fits use the same noise model."
+    else
+      Option.fold ~none:"" ~some:(fun (lower, upper) ->
+        Printf.sprintf "Paired 95%% CI %s to %s pp" (signed_points lower) (signed_points upper))
+        (Photometry.paired_confidence_interval counts)
+  in
+  set "transit-paired-confidence" confidence
+
 let bind ~on_level_change () =
   let input = ref None and completed = ref None and version = ref 0 in
   let run_button = "transit-coverage-run" and status = "transit-coverage-status" in
@@ -50,9 +72,10 @@ let bind ~on_level_change () =
   in
   let render_completed () =
     let selected_level = level () in
-    Option.iter (fun (report : Photometry.coverage_result) ->
+    Option.iter (fun (same_model, (report : Photometry.coverage_result)) ->
       render "transit-coverage-matching" selected_level report.trials report.matching;
       render "transit-coverage-selected" selected_level report.trials report.selected;
+      render_paired selected_level same_model report;
       let nominal = Photometry.coverage_level_key selected_level in
       set "transit-coverage-note" (Printf.sprintf
         "Whiskers show 95%% confidence intervals for the measured coverage rates. The dashed line marks the nominal %s%% reference." nominal);
@@ -80,10 +103,11 @@ let bind ~on_level_change () =
               set status (Printf.sprintf "%d of %d trials" report.trials trial_count);
               schedule (advance (remaining - count)))
             else (
-              completed := Some report;
+              let selected_model = Photometry.assumed_noise_model setup in
+              completed := Some (selected_model = setup.Photometry.noise_model, report);
               render_completed ();
               set "transit-coverage-matching-label" ("Matching fit · " ^ model_label setup.Photometry.noise_model);
-              set "transit-coverage-selected-label" ("Selected fit · " ^ model_label (Photometry.assumed_noise_model setup));
+              set "transit-coverage-selected-label" ("Selected fit · " ^ model_label selected_model);
               hide results false;
               set status "";
               disable run_button false))

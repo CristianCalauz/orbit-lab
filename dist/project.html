@@ -52,11 +52,11 @@
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
           <a class="panel project-experiment project-feature" href="index.html?transit=light-curve-v1&amp;radius=1&amp;tilt=5.5&amp;brightness=limb&amp;noise=3000&amp;visits=16&amp;seed=1&amp;noiseModel=correlated&amp;fitNoise=independent&amp;coverage=timing&amp;coverageLevel=95&amp;coverageTrials=512&amp;offset=20&amp;frame=225">
-            <img src="assets/transit-lab.webp" width="890" height="380" loading="lazy"
-              alt="Across 512 trials, the correlated fit covers the midpoint in 92.8% of trials (95% CI 90.2–94.7%) and the independent fit covers it in 44.1% (95% CI 39.9–48.5%).">
+            <img src="assets/transit-lab.webp" width="890" height="365" loading="lazy"
+              alt="In 512 trials, both fits cover the midpoint 226 times, only the matching fit covers 249 times, and neither covers 37 times. The paired gap is 48.6 percentage points.">
             <div>
-              <h3>Check transit timing uncertainty</h3>
-              <p>Compare how often two fits cover the simulated midpoint and how precisely 128 or 512 paired trials measure those rates.</p>
+              <h3>Compare transit timing coverage</h3>
+              <p>Fit the same noisy transit stacks twice and see which intervals cover the true midpoint. The paired results measure the coverage gap between the two noise assumptions.</p>
               <span class="experiment-action">Open Transit lab</span>
             </div>
           </a>

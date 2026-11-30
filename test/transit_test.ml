@@ -588,6 +588,23 @@ let test_coverage_confidence () =
   require (extended_lower > lower && extended_upper < upper)
     "a larger sample with the same rate should have a narrower interval"
 
+let test_paired_coverage_confidence () =
+  let interval both_covered matching_only selected_only neither_covered =
+    Photometry.paired_confidence_interval { both_covered; matching_only; selected_only; neither_covered } in
+  (* Published examples from Newcombe's Table III, method 10. *)
+  let check counts lower upper =
+    let low, high = Option.get counts in
+    require (near 0.00005 low lower && near 0.00005 high upper)
+      "paired bounds should agree with the published hybrid score interval"
+  in
+  check (interval 20 12 2 16) 0.0562 0.3292;
+  check (interval 36 12 2 0) 0.0569 0.3404;
+  check (interval 20 2 12 16) (-0.3292) (-0.0562);
+  check (interval 0 30 0 0) 0.8395 1.;
+  check (interval 54 0 0 0) (-0.0664) 0.0664;
+  require (interval 0 0 0 0 = None && interval (-1) 20 10 2 = None)
+    "an empty or negative table should have no paired interval"
+
 let test_depth_coverage () =
   let orbit = Transit.trajectory () in
   let flux tilt =
@@ -632,6 +649,17 @@ let test_depth_coverage () =
   let matching = Photometry.advance_coverage (start match_simulation) ~count:128 in
   require (matching.matching = matching.selected && matching.matching = final.matching)
     "changing the selected fit must preserve the matched results on the shared stacks";
+  List.iter (fun level ->
+    let paired = Photometry.paired_counts_at level final in
+    require (paired.both_covered + paired.matching_only = covered level final.matching
+             && paired.both_covered + paired.selected_only = covered level final.selected
+             && paired.both_covered + paired.matching_only + paired.selected_only
+                + paired.neither_covered = final.trials)
+      "paired outcomes should partition the trials and reconstruct each coverage rate";
+    let same = Photometry.paired_counts_at level matching in
+    require (same.matching_only = 0 && same.selected_only = 0
+             && same.both_covered = covered level matching.matching)
+      "using the same fit should leave only agreement") [ One_sigma; Ninety; Ninety_five ];
   let one = Photometry.advance_coverage (start (config ~noise_ppm:3000 ~visits:1)) ~count:128 in
   let one_rmse, one_se = errors one.matching in
   require (near 1e-7 one_se (4. *. matched_se) && near 1e-7 one_rmse (4. *. matched_rmse)
@@ -673,10 +701,15 @@ let test_timing_coverage () =
       in
       require (Photometry.counts_at One_sigma summary = { covered = hits; edge_intervals }
                && Photometry.coverage_errors summary = Midpoint_errors { rmse_samples; estimates })
-        "the first one-visit trial should count the actual saved timing bands and their edge flags"
+        "the first one-visit trial should count the actual saved timing bands and their edge flags";
+      hits
     in
-    check report.matching matching;
-    check report.selected selected) [ -20; 20 ];
+    let match_hit = check report.matching matching and selected_hit = check report.selected selected in
+    let both_covered = match_hit * selected_hit in
+    require (Photometry.paired_counts_at One_sigma report =
+      { both_covered; matching_only = match_hit - both_covered
+      ; selected_only = selected_hit - both_covered; neither_covered = (1 - match_hit) * (1 - selected_hit) })
+      "the first timing trial should contribute to exactly one paired outcome") [ -20; 20 ];
   let setup = config 20 in
   let run = start setup in
   ignore (Photometry.advance_coverage run ~count:3);
@@ -792,6 +825,7 @@ let () =
   test_fit_noise_assumption ();
   test_photometry_csv ();
   test_coverage_confidence ();
+  test_paired_coverage_confidence ();
   test_depth_coverage ();
   test_timing_coverage ();
   test_query ()

@@ -946,6 +946,25 @@
                   </div>
                   <p id="transit-coverage-note" class="transit-coverage-note"></p>
                   <p id="transit-coverage-timing-note" hidden>A trial is at the limit when any band reaches a search endpoint. Trials without an estimate count as uncovered.</p>
+                  <section class="transit-coverage-card transit-paired" aria-labelledby="transit-paired-title">
+                    <h4 id="transit-paired-title">Paired outcomes</h4>
+                    <div class="transit-paired-summary">
+                      <p>Matching fit minus selected fit <strong id="transit-paired-difference"></strong></p>
+                      <p id="transit-paired-confidence"></p>
+                    </div>
+                    <div class="transit-paired-strip" aria-hidden="true">
+                      <span id="transit-paired-both-segment" class="transit-paired-both"></span>
+                      <span id="transit-paired-matching-segment" class="transit-paired-matching"></span>
+                      <span id="transit-paired-selected-segment" class="transit-paired-selected"></span>
+                      <span id="transit-paired-neither-segment" class="transit-paired-neither"></span>
+                    </div>
+                    <dl class="transit-paired-counts">
+                      <div class="transit-paired-both"><dt>Both covered</dt><dd id="transit-paired-both"></dd></div>
+                      <div class="transit-paired-matching"><dt>Matching only</dt><dd id="transit-paired-matching"></dd></div>
+                      <div class="transit-paired-selected"><dt>Selected only</dt><dd id="transit-paired-selected"></dd></div>
+                      <div class="transit-paired-neither"><dt>Neither covered</dt><dd id="transit-paired-neither"></dd></div>
+                    </dl>
+                  </section>
                 </div>
               </section>
             </details>

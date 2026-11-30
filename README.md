@@ -22,6 +22,8 @@ Use **Download CSV** at the bottom of the photometry panel to export the full 48
 
 Under **Interval coverage**, choose **Transit depth** or **Transit midpoint** and run 128 or 512 trials. Switch between the 68.3%, 90%, and 95% nominal levels to compare results on those same trials. Shared setups preserve the quantity, nominal level, and trial count. Rerunning with the same setup reproduces the trials, and the 512-trial run starts with the same first 128 stacks.
 
+**Paired outcomes** shows how many stacks were covered by both fits, each fit alone, or neither fit. The coverage gap subtracts the selected fit’s rate from the matching fit’s rate.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -161,6 +163,8 @@ Each row also records the noise models, input noise level, visit count, seed, an
 **Transit midpoint** coverage reuses the same seeded stacks and fixes the shape. Each fit searches the existing 90-second grid from −60 to +60 minutes. A trial covers the simulated midpoint when any band with `Δχ² ≤ z²` includes that time. All trials count toward coverage, and midpoint RMSE uses trials with an estimate. The search-limit count at each level records trials with at least one band touching an endpoint. The dashed line marks the selected nominal reference for a regular one-parameter profile. The sampled, bounded likelihood can give different coverage. [Algeri et al. on profile likelihoods and their regularity conditions](https://arxiv.org/abs/1911.10237)
 
 The whisker under each bar shows a 95% Wilson confidence interval for that fit’s measured coverage rate. It quantifies how much the observed proportion can vary with a finite number of simulated stacks. This confidence level stays at 95% when you change the nominal level of the fitted intervals. [NIST on Wilson confidence intervals](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm)
+
+The coverage gap has its own 95% paired confidence interval. It uses Newcombe’s hybrid score method with a continuity correction for positive correlation. The gap and its interval are expressed in percentage points. Identical noise assumptions give identical outcomes and a fixed gap of zero. [Newcombe on paired binomial proportions, method 10](https://pubmed.ncbi.nlm.nih.gov/9839354/)
 
 ## Sandbox setup files
 
@@ -388,6 +392,10 @@ Fit the midpoint on the existing time grid in every paired trial. Compare band c
 
 Compare nominal 68.3%, 90%, and 95% intervals on the same seeded trials for both depth and midpoint. Verify that the counts and reference marker follow the level, that fitted errors stay fixed, and that share links restore the selection.
 
-### v1.31 · Precision of measured coverage (current)
+### v1.31 · Precision of measured coverage
 
 Show 95% Wilson confidence intervals for the empirical rates. Offer 128- and 512-trial runs to compare sampling precision on the same seeded stream. Verify the bounds at both extremes, layout of the whiskers, cancellation on trial count changes, and reproduction from a shared setup.
+
+### v1.32 · Paired coverage differences (current)
+
+Count agreements and disagreements on the shared stacks. Show the signed coverage gap with a 95% paired confidence interval. Verify the published numerical examples, agreement for identical fits, and instantaneous updates when switching levels.

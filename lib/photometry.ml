@@ -269,26 +269,65 @@ type coverage_errors =
 
 type coverage_counts = { covered : int; edge_intervals : int }
 type coverage_summary = { counts : coverage_counts array; errors : coverage_errors }
-type coverage_result = { trials : int; matching : coverage_summary; selected : coverage_summary }
+type coverage_overlap = int array
+type coverage_result =
+  { trials : int; matching : coverage_summary; selected : coverage_summary; overlap : coverage_overlap }
+
+type paired_counts =
+  { both_covered : int; matching_only : int; selected_only : int; neither_covered : int }
 
 let level_index = function One_sigma -> 0 | Ninety -> 1 | Ninety_five -> 2
 let multipliers = Array.map coverage_multiplier [| One_sigma; Ninety; Ninety_five |]
 let counts_at level summary = summary.counts.(level_index level)
 let coverage_errors summary = summary.errors
 
+let paired_counts_at level result =
+  let both_covered = result.overlap.(level_index level) in
+  let matching_only = (counts_at level result.matching).covered - both_covered in
+  let selected_only = (counts_at level result.selected).covered - both_covered in
+  { both_covered; matching_only; selected_only
+  ; neither_covered = result.trials - both_covered - matching_only - selected_only }
+
+let wilson_bounds p n =
+  let z = coverage_multiplier Ninety_five in
+  let adjustment = z *. z /. n in
+  let center = p +. adjustment /. 2. in
+  let spread = z *. sqrt ((p *. (1. -. p) +. adjustment /. 4.) /. n) in
+  let denominator = 1. +. adjustment in
+  let lower = if p = 0. then 0. else (center -. spread) /. denominator in
+  let upper = if p = 1. then 1. else (center +. spread) /. denominator in
+  lower, upper
+
 let coverage_confidence_interval ~covered ~trials =
   if trials <= 0 || covered < 0 || covered > trials then None
   else
     let n = float_of_int trials in
-    let p = float_of_int covered /. n in
-    let z = coverage_multiplier Ninety_five in
-    let adjustment = z *. z /. n in
-    let center = p +. adjustment /. 2. in
-    let spread = z *. sqrt ((p *. (1. -. p) +. adjustment /. 4.) /. n) in
-    let denominator = 1. +. adjustment in
-    let lower = if covered = 0 then 0. else (center -. spread) /. denominator in
-    let upper = if covered = trials then 1. else (center +. spread) /. denominator in
-    Some (lower, upper)
+    Some (wilson_bounds (float_of_int covered /. n) n)
+
+let paired_confidence_interval { both_covered; matching_only; selected_only; neither_covered } =
+  let both = float_of_int both_covered and neither = float_of_int neither_covered in
+  let matching = float_of_int matching_only and selected = float_of_int selected_only in
+  let n = both +. matching +. selected +. neither in
+  if n = 0. || both < 0. || matching < 0. || selected < 0. || neither < 0. then None
+  else
+    let matching_hits = both +. matching and selected_hits = both +. selected in
+    let matching_rate = matching_hits /. n and selected_rate = selected_hits /. n in
+    let matching_low, matching_high = wilson_bounds matching_rate n in
+    let selected_low, selected_high = wilson_bounds selected_rate n in
+    (* Newcombe's method 10 corrects a positive phi coefficient toward zero. *)
+    let product_difference = both *. neither -. matching *. selected in
+    let corrected =
+      if product_difference > 0. then max 0. (product_difference -. n /. 2.)
+      else product_difference in
+    let denominator = sqrt (matching_hits *. (selected +. neither) *.
+                            selected_hits *. (matching +. neither)) in
+    let phi = if denominator = 0. then 0. else corrected /. denominator in
+    let width first second =
+      sqrt (max 0. (first *. first +. second *. second -. 2. *. phi *. first *. second)) in
+    let difference = (matching -. selected) /. n in
+    let lower = difference -. width (matching_rate -. matching_low) (selected_high -. selected_rate) in
+    let upper = difference +. width (matching_high -. matching_rate) (selected_rate -. selected_low) in
+    Some (max (-1.) lower, min 1. upper)
 
 type coverage_tally =
   { counts : coverage_counts array; mutable squared_error : float; standard_error_ppm : float
@@ -302,6 +341,7 @@ type coverage_run =
   ; noise_variance : float
   ; matching_tally : coverage_tally
   ; selected_tally : coverage_tally
+  ; both_covered_counts : int array
   ; mutable completed : int
   }
 
@@ -336,39 +376,51 @@ let start_coverage setup ~flux =
            ; truth_offset = Option.value setup.timing_offset ~default:0
            ; noise_variance = (sigma_ppm *. 1e-6) ** 2.
            ; matching_tally = tally matching; selected_tally = tally selected
+           ; both_covered_counts = Array.make (Array.length multipliers) 0
            ; completed = 0 }
     | _ -> None
 
 let advance_coverage run ~count =
-  let add (tally : coverage_tally) fit =
+  let score (tally : coverage_tally) fit =
     let record error ~loss ~edge_loss ~threshold =
-      Array.iteri (fun index z ->
-        let limit = threshold z in
-        let previous = tally.counts.(index) in
-        tally.counts.(index) <-
-          { covered = previous.covered + Bool.to_int (loss <= limit)
-          ; edge_intervals = previous.edge_intervals + Bool.to_int (edge_loss <= limit) })
-        multipliers;
       tally.estimates <- tally.estimates + 1;
-      tally.squared_error <- tally.squared_error +. error *. error
+      tally.squared_error <- tally.squared_error +. error *. error;
+      loss, edge_loss, threshold
     in
     match run.target with
     | Depth ->
       let error = 1e6 *. fit.depth -. run.truth_ppm in
-      record error ~loss:(abs_float error) ~edge_loss:infinity
-        ~threshold:(fun z -> z *. tally.standard_error_ppm)
+      Some (record error ~loss:(abs_float error) ~edge_loss:infinity
+        ~threshold:(fun z -> z *. tally.standard_error_ppm))
     | Midpoint ->
-      Option.iter (fun profile ->
+      Option.map (fun profile ->
         let loss_at offset = Option.value (List.assoc_opt offset profile) ~default:infinity in
         let edge_loss = min (loss_at (-timing_limit)) (loss_at timing_limit) in
         record (float_of_int (fit.template.offset - run.truth_offset))
           ~loss:(loss_at run.truth_offset) ~edge_loss
           ~threshold:(fun z -> z *. z *. run.noise_variance)) fit.profile
   in
+  let tally_level (tally : coverage_tally) index z = function
+    | None -> false
+    | Some (loss, edge_loss, threshold) ->
+      let limit = threshold z in
+      let covered = loss <= limit in
+      let previous = tally.counts.(index) in
+      tally.counts.(index) <-
+        { covered = previous.covered + Bool.to_int covered
+        ; edge_intervals = previous.edge_intervals + Bool.to_int (edge_loss <= limit) };
+      covered
+  in
   for _ = 1 to count do
     let matching, selected = run.sample () in
-    add run.matching_tally matching;
-    add run.selected_tally selected;
+    let matching = score run.matching_tally matching in
+    let selected = score run.selected_tally selected in
+    Array.iteri (fun index z ->
+      let matched = tally_level run.matching_tally index z matching in
+      let chosen = tally_level run.selected_tally index z selected in
+      if matched && chosen then
+        run.both_covered_counts.(index) <- run.both_covered_counts.(index) + 1)
+      multipliers;
     run.completed <- run.completed + 1
   done;
   let summarize tally =
@@ -380,4 +432,5 @@ let advance_coverage run ~count =
     in
     { counts = Array.copy tally.counts; errors }
   in
-  { trials = run.completed; matching = summarize run.matching_tally; selected = summarize run.selected_tally }
+  { trials = run.completed; matching = summarize run.matching_tally; selected = summarize run.selected_tally
+  ; overlap = Array.copy run.both_covered_counts }

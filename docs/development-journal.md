@@ -6,6 +6,16 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Paired coverage differences
+
+In `v1.32.0`, the coverage report counts how often both fits, each fit alone, or neither fit covers the true value on the same simulated stack. The run tracks the overlap at all three levels along with the existing totals. The panel derives the four counts and the signed gap from those totals, so switching levels reuses the same run.
+
+Newcombe’s hybrid score interval combines the two Wilson intervals with the correlation from the paired outcomes and a continuity correction for positive correlation. When the fit assumptions are identical, the report gives a gap of zero. [Newcombe on paired binomial proportions, method 10](https://pubmed.ncbi.nlm.nih.gov/9839354/)
+
+In the saved 512-trial midpoint run at nominal 95%, both fits cover 226 times, only the matching fit covers 249 times, and neither covers 37 times. The matching fit covers 48.6 percentage points more often, with a paired 95% interval from +44.2 to +52.9 points. With independent simulated noise and a correlated selected fit, the depth example shows a gap of −3.1 points, with an interval of −7.8 to +0.4.
+
+Native tests checked published examples, positive and negative gaps, and the assignment of individual trials to the paired counts. Edge checked the segment widths, level changes, the identical-fit case, a negative gap, mobile layout, and offline reproducibility.
+
 ## 2026-11-30 Precision of measured coverage
 
 In `v1.31.0`, a whisker beneath each coverage bar gives the two-sided 95% Wilson confidence interval for that fit’s measured rate. The confidence level stays fixed as the nominal level of the fitted depth or timing intervals changes. Wilson bounds remain within 0–100% and show uncertainty even when every trial covers or every trial misses. [NIST on Wilson confidence intervals](https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm)
