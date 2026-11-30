@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Replay telemetry
+
+In `v0.9.0`, the sandbox plots speed, separation from a chosen body, and system energy drift. The graph follows the existing playhead. Its lowest and highest values jump to their original saved frames. A trace reads only the newly available data from the replay buffer, and the cursor moves without redrawing the completed curves. Each body’s graph ends at its merger, and the remnant starts a new trace.
+
+The **Earth & Moon** trace ranged from 0.00256956 to 0.00257015 AU. The narrow range required more significant figures on the vertical axis so each tick showed a distinct value. In **Glancing impact**, the chart and inspector agreed on roughly 0.4974% corrected energy drift at the first saved frame after contact.
+
+Native checks covered streaming values, extrema, missing frames, and the before-and-after impact data. Edge verified chart seeking, 390 px layout, and matching telemetry in the Web Worker and the local-file solver. The 532-body benchmark measured a 16.7 ms 95th-percentile frame interval with telemetry visible.
+
 ## 2026-11-30 Share custom sandbox systems
 
 In `v0.8.0`, **Share setup** captures the starting bodies, inspector selection, and optional replay frame. Keeping the starting conditions makes the same snapshot useful as a link and as a JSON file. A downloaded file includes every body. A built-in preset can use a shorter link that identifies the preset. An edited 531-body belt produced a 178,075-byte setup file and reopened from that file.

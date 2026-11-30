@@ -32,3 +32,8 @@
  (name shared_setup_test)
  (modules shared_setup_test)
  (libraries orbit yojson))
+
+(test
+ (name telemetry_test)
+ (modules telemetry_test)
+ (libraries orbit))

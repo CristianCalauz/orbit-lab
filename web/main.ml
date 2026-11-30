@@ -6,9 +6,11 @@ let sandbox () =
   let stop_work = ref (fun () -> ()) in
   let render_pending = ref false in
   let reconcile_share = ref (fun _ -> ()) in
+  let render_telemetry = ref (fun _ -> ()) in
   let render () =
     Browser.render !model;
-    !reconcile_share !model
+    !reconcile_share !model;
+    !render_telemetry !model
   in
   let schedule_render () =
     if not !render_pending then (
@@ -42,6 +44,7 @@ let sandbox () =
       | _ -> ())
   in
   Browser.bind ~model:(fun () -> !model) dispatch;
+  render_telemetry := Telemetry_view.bind ~model:(fun () -> !model) dispatch;
   render ();
   reconcile_share := Share_setup.bind ~model:(fun () -> !model) dispatch;
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () -> dispatch Session.Tick)) (Js.number_of_float 33.))

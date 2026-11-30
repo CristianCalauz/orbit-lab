@@ -13,11 +13,15 @@ val width : int -> int
 val create : duration:float -> intervals:int -> recipes:(int * Materials.recipe) list -> Physics.sample -> t
 val append : t -> start:int -> impacts:(int * Physics.impact) list -> buffer -> bool
 val available : t -> int
+val intervals : t -> int
 val complete : t -> bool
 val bytes : t -> int
 val position : t -> frame:int -> body:int -> Physics.vector option
+val velocity : t -> frame:int -> body:int -> Physics.vector option
 val sample : t -> int -> Physics.sample
 val events : t -> event list
 val energy_change : t -> int -> float
+(** Percent change relative to the initial energy magnitude, accounting for impact events. *)
+val energy_drift : t -> frame:int -> float option
 val resolve : t -> frame:int -> int -> int option
 val remnant_inventory : t -> int -> Materials.inventory option

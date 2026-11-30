@@ -1,4 +1,4 @@
 (library
  (name orbit)
- (modules physics materials magnetism scenario replay shared_setup session comparison)
+ (modules physics materials magnetism scenario replay shared_setup session comparison telemetry)
  (libraries yojson))

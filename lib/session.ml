@@ -380,10 +380,7 @@ let radial_extent model =
     in
     max (max 1e-4 (3. *. origin.radius)) (if Float.is_finite closest then closest else 0.)
 
-let energy_drift model sample =
-  let original = model.initial.energy in
-  let impact_change =
-    match model.mode with Setup -> 0. | Replay value -> Replay.energy_change value.track value.index
-  in
-  if original = 0. then None
-  else Some (100. *. (sample.energy -. original -. impact_change) /. abs_float original)
+let energy_drift model =
+  match model.mode with
+  | Setup -> if model.initial.energy = 0. then None else Some 0.
+  | Replay value -> Replay.energy_drift value.track ~frame:value.index

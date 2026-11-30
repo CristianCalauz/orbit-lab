@@ -76,6 +76,43 @@
               <ul id="impact-list" class="impact-list"></ul>
             </section>
           </section>
+          <section id="telemetry-panel" class="panel telemetry" aria-labelledby="telemetry-heading" hidden>
+            <div class="telemetry-toolbar">
+              <div>
+                <h2 id="telemetry-heading">Replay telemetry</h2>
+                <p id="telemetry-series" class="field-note"></p>
+              </div>
+              <div class="telemetry-controls">
+                <label class="field">Measurement
+                  <select id="telemetry-metric">
+                    <option value="speed">Orbital speed</option>
+                    <option value="separation">Body separation</option>
+                    <option value="energy">Energy drift</option>
+                  </select>
+                </label>
+                <label id="telemetry-target-field" class="field" hidden>Reference body
+                  <select id="telemetry-target"></select>
+                </label>
+              </div>
+            </div>
+            <div id="telemetry-graph" class="telemetry-graph">
+              <canvas id="telemetry-trace" aria-hidden="true"></canvas>
+              <canvas id="telemetry-cursor" role="img" aria-label="Measurement over the replay timeline"></canvas>
+            </div>
+            <p id="telemetry-empty" class="field-note telemetry-empty" hidden></p>
+            <dl class="telemetry-readout">
+              <div class="stat"><dt>At playhead</dt><dd id="telemetry-current">—</dd></div>
+              <div class="stat">
+                <dt>Lowest saved value</dt>
+                <dd><button id="telemetry-low" class="telemetry-jump" type="button" disabled><span id="telemetry-low-value">—</span><span id="telemetry-low-time"></span></button></dd>
+              </div>
+              <div class="stat">
+                <dt>Highest saved value</dt>
+                <dd><button id="telemetry-high" class="telemetry-jump" type="button" disabled><span id="telemetry-high-value">—</span><span id="telemetry-high-time"></span></button></dd>
+              </div>
+            </dl>
+            <p id="telemetry-help" class="field-note">Click the chart or use the timeline slider to seek.</p>
+          </section>
         </div>
         <aside class="sidebar">
           <section class="panel inspector-panel" aria-labelledby="system-heading">

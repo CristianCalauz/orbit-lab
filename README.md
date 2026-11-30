@@ -8,6 +8,8 @@ Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binar
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
 
+After starting a simulation, use **Replay telemetry** below the timeline. Plot the selected body’s speed, its separation from a reference body, or the system’s energy drift. Click the chart or either extreme value to jump to its saved frame.
+
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
 To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
@@ -69,6 +71,12 @@ The share link records the experiment version, mass multiplier, and saved frame 
 
 The link encodes the same setup in the URL fragment. An unmodified preset can use its preset key in place of a body list. Files allow up to 512 KiB, enough for the sandbox’s 32 massive bodies and 500 tracers. After opening a replay frame, the browser recomputes the trajectory and pauses at that frame. Invalid input is reported before replacing the current run.
 
+## Replay telemetry
+
+The telemetry reads directly from the replay buffer as frames become available. **Orbital speed** is the magnitude of the selected body’s velocity in the simulation frame. **Body separation** is the distance between the selected body and its chosen reference. Each trace uses saved values for the named bodies, with gaps when either body is absent. Dashed lines mark the first saved frame after an impact. A merger remnant has its own trace.
+
+**Energy drift** is the signed percent change from the initial system energy after subtracting the recorded energy changes at impacts. It uses the same calculation as the inspector and is undefined when the initial energy is zero. Extrema and chart jumps refer to saved frames. The chart fits its vertical scale to the data.
+
 ## Development roadmap
 
 ### v0.1 · Gravity sandbox
@@ -115,6 +123,10 @@ The guided comparison changes one input, overlays Earth’s path on a common sca
 
 The engine and experiment are separate OCaml modules shared by the native checks and the js_of_ocaml frontend. A Bonsai frontend on a supported Linux build remains a possible extension. See the [browser benchmark](docs/browser-benchmark.md) for the sandbox’s larger-system measurements.
 
-### v0.8 · Share custom sandbox systems (current)
+### v0.8 · Share custom sandbox systems
 
 Share an initial setup or pause a replay and share the current frame. The snapshot preserves the system and inspector selection, including a remnant selected after a merger. Use a file to move a setup between installations or share one that exceeds the link limit.
+
+### v0.9 · Replay telemetry (current)
+
+Read speed, separation, and corrected energy drift as time series. The chart follows the sandbox playhead, and the extrema point to their saved frames. The series extends as the solver returns more data. Selecting a body after a merger uses the remnant’s saved history.

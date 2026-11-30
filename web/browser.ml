@@ -230,8 +230,8 @@ let render_interior model body recipe =
     Option.iter (fun value -> set "selected-field-two" (numeric value ^ " µT"))
       (Magnetism.equatorial_at ~radius_ratio:2. settings.field))
 
-let render_inspector model sample setup =
-  let energy_change = energy_drift model sample in
+let render_inspector model (sample : sample) setup =
+  let energy_change = energy_drift model in
   let drift =
     match energy_change with
     | None -> "—"

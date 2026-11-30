@@ -109,22 +109,37 @@ let append track ~start ~impacts incoming =
       true
 
 let available track = track.available
+let intervals track = track.intervals
 let complete track = track.available = track.intervals
 let bytes track = 8 * Bigarray.Array1.dim track.data
 
 let vector track offset = { x = track.data.{offset}; y = track.data.{offset + 1} }
-let position track ~frame ~body =
-  match Hashtbl.find_opt track.occupants body with
-  | Some occupant when occupant.first_frame <= frame ->
-    (match occupant.successor with
-     | Some (last, _) when last <= frame -> None
-     | _ -> Some (vector track ((frame * track.width) + 1 + (4 * occupant.slot))))
-  | _ -> None
+let has_frame track frame = frame >= 0 && frame <= track.available
+
+let body_vector offset track ~frame ~body =
+  if not (has_frame track frame) then None
+  else
+    match Hashtbl.find_opt track.occupants body with
+    | Some occupant when occupant.first_frame <= frame ->
+      (match occupant.successor with
+       | Some (last, _) when last <= frame -> None
+       | _ -> Some (vector track ((frame * track.width) + 1 + (4 * occupant.slot) + offset)))
+    | _ -> None
+
+let position = body_vector 0
+let velocity = body_vector 2
 
 let layout track frame = List.find (fun (layout : layout) -> layout.frame <= frame) track.layouts
 
 let events track = List.rev track.events
 let energy_change track frame = (layout track frame).energy_change
+
+let energy_drift track ~frame =
+  let initial = track.initial.energy in
+  if initial = 0. || not (has_frame track frame) then None
+  else
+    let current = track.data.{frame * track.width} in
+    Some (100. *. (current -. initial -. energy_change track frame) /. abs_float initial)
 
 let rec resolve track ~frame id =
   match Hashtbl.find_opt track.occupants id with
