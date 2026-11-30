@@ -1,7 +1,15 @@
 open Physics
 
 type target = Inner | Outer | Wide
-type setup = { target : target; circularize : bool; frame : int option }
+type burn_percent = int
+type setup = { target : target; arrival_burn : burn_percent; frame : int option }
+
+let skip_burn = 0
+let nominal_burn = 100
+let max_burn_percent = 150
+let burn_percent percent =
+  if percent >= skip_burn && percent <= max_burn_percent then Some percent else None
+let percent burn = burn
 
 let parking_radius = 1.
 let probe = 1
@@ -10,14 +18,19 @@ let coast_frames = 240
 let arrival = departure + coast_frames
 let later = arrival + coast_frames
 let intervals = later + coast_frames
-let default = { target = Outer; circularize = true; frame = None }
+let default = { target = Outer; arrival_burn = nominal_burn; frame = None }
 
 let target_key = function Inner -> "0.72" | Outer -> "1.52" | Wide -> "2"
 let target_of_key = function "0.72" -> Some Inner | "1.52" -> Some Outer | "2" -> Some Wide | _ -> None
 let target_radius = function Inner -> 0.72 | Outer -> 1.52 | Wide -> 2.
 
 let query setup =
-  let arrival = if setup.circularize then "on" else "off" in
+  let arrival =
+    match setup.arrival_burn with
+    | 0 -> "off"
+    | 100 -> "on"
+    | percent -> string_of_int percent
+  in
   let base = "?transfer=hohmann-v1&target=" ^ target_key setup.target ^ "&arrival=" ^ arrival in
   match setup.frame with None -> base | Some frame -> base ^ "&frame=" ^ string_of_int frame
 
@@ -31,14 +44,23 @@ let from_query search =
       | Some frame when string_of_int frame = value && frame >= 0 && frame <= intervals -> Some frame
       | _ -> None)
     in
-    Some { target = Option.value target ~default:default.target
-         ; circularize = List.assoc_opt "arrival" fields <> Some "off"; frame }
+    let arrival_burn =
+      match List.assoc_opt "arrival" fields with
+      | Some "off" -> skip_burn
+      | None | Some "on" -> nominal_burn
+      | Some value ->
+        let parsed = Option.bind (int_of_string_opt value) (fun percent ->
+          if string_of_int percent = value then burn_percent percent else None) in
+        Option.value parsed ~default:nominal_burn
+    in
+    Some { target = Option.value target ~default:default.target; arrival_burn; frame }
 
 type plan =
   { radius : float
   ; coast : float
   ; departure_delta : float
   ; arrival_delta : float
+  ; forecast : Orbit_estimate.t option
   ; timeline : Scenario.timeline
   ; initial : sample
   ; maneuvers : maneuver list
@@ -56,7 +78,8 @@ let plan (setup : setup) =
   let circular distance = sqrt (mu /. distance) in
   let transfer_speed distance = sqrt (mu *. ((2. /. distance) -. (1. /. semimajor))) in
   let departure_delta = transfer_speed parking_radius -. circular parking_radius in
-  let arrival_delta = circular radius -. transfer_speed radius in
+  let arrival_speed = transfer_speed radius in
+  let arrival_delta = (circular radius -. arrival_speed) *. (float_of_int setup.arrival_burn /. 100.) in
   let coast = Float.pi *. sqrt (semimajor ** 3. /. mu) in
   let sample_step = coast /. float_of_int coast_frames in
   let timeline : Scenario.timeline =
@@ -72,8 +95,12 @@ let plan (setup : setup) =
   let bodies = [| sun; craft |] in
   let first = { frame = departure; body_id = probe; delta = { x = 0.; y = departure_delta } } in
   let second = { frame = arrival; body_id = probe; delta = { x = 0.; y = -.arrival_delta } } in
-  let maneuvers = if setup.circularize then [ first; second ] else [ first ] in
-  { radius; coast; departure_delta; arrival_delta; timeline
+  let maneuvers = if setup.arrival_burn = skip_burn then [ first ] else [ first; second ] in
+  let ideal_arrival =
+    { craft with position = { x = -.radius; y = 0. }; velocity = { x = 0.; y = -.(arrival_speed +. arrival_delta) } }
+  in
+  let forecast = Orbit_estimate.estimate ~reference:sun ideal_arrival in
+  { radius; coast; departure_delta; arrival_delta; forecast; timeline
   ; initial = { time = 0.; bodies; energy = energy bodies }; maneuvers }
 
 let time plan frame =
@@ -81,7 +108,7 @@ let time plan frame =
 
 let position track ~frame = Replay.position track ~frame ~body:probe
 
-type reading = { radius : float; eccentricity : float option }
+type reading = { radius : float; orbit : Orbit_estimate.t option }
 
 let read track ~frame =
   if frame < 0 || frame > Replay.available track then None
@@ -89,5 +116,4 @@ let read track ~frame =
     let sample = Replay.sample track frame in
     let craft = sample.bodies.(1) in
     let radius = distance sun.position craft.position in
-    let eccentricity = Option.bind (Orbit_estimate.estimate ~reference:sun craft) (fun orbit -> orbit.eccentricity) in
-    Some { radius; eccentricity }
+    Some { radius; orbit = Orbit_estimate.estimate ~reference:sun craft }

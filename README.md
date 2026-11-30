@@ -6,7 +6,7 @@ The [project overview](dist/project.html) introduces the experiments, shows capt
 
 Open **Compare runs** to change the outer planet’s mass and overlay Earth’s path in both runs. The timeline opens at the closest saved pass in the changed run. Try **Same starting positions** and **Largest separation at the same time** to see how the paths diverge. **Share this frame** gives you a link that restores the chosen mass and exact timeline position.
 
-Open **Transfer lab** to move a probe from 1 AU to a circular orbit at 0.72, 1.52, or 2 AU. Compare the burn plan with the measured radius and eccentricity. Switch off **Apply arrival burn** and jump to **Later** to see the probe return to 1 AU. **Share this frame** saves the target orbit, arrival setting, and playhead position in a link.
+Open **Transfer lab** to send a probe from 1 AU toward a circular orbit at 0.72, 1.52, or 2 AU. Adjust **Arrival burn strength** from 0% to 150% and compare the predicted periapsis, apoapsis, and eccentricity with the replay. Try **Skip burn** and jump to **Later** to see the probe return to 1 AU. **Share this frame** saves the target orbit, burn strength, and playhead position in a link.
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
@@ -87,6 +87,8 @@ The share link records the experiment version, mass multiplier, and saved frame 
 The probe starts on a 1 AU circular orbit around a one-solar-mass Sun. For radii `r₁` and `r₂`, the Hohmann ellipse has semimajor axis `a = (r₁ + r₂) / 2`. The planner uses `v = √(μ(2/r − 1/a))` along the ellipse and `v_c = √(μ/r)` on each circular orbit. Differences between those speeds give the signed burns. The time between them is `π√(a³/μ)`. [JPL orbital mechanics](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf)
 
 [`lib/transfer.ml`](lib/transfer.ml) places both burns on saved frames with the calculated coast time between them. The experiment uses the sandbox solver and replay buffer. For the 1.52 AU target, the plan gives burns of 2.929 and 2.636 km/s and a 258.3-day coast. The browser replay reached within 37.5 km of the target radius and measured an arrival eccentricity of about 1.53 × 10⁻⁷.
+
+The slider scales the signed arrival velocity increment and keeps the departure burn and coast time fixed. The prediction estimates the orbit from the ideal tangential velocity and target position. The replay column estimates the orbit from the saved position and velocity at arrival. The same instantaneous change in velocity leaves the arrival radius fixed while changing the shape of the next orbit. The link format still accepts `arrival=on` and `arrival=off`. Intermediate and extra burns use an integer percentage in the same field. [NASA on orbital transfers](https://science.nasa.gov/learn/basics-of-space-flight/chapter5-1/)
 
 ## Sandbox setup files
 
@@ -230,6 +232,10 @@ Overlay the original and modified trajectories for the maneuver target. Compare 
 
 Add velocity changes at successive saved frames and navigate their individual results. Compare the full sequence to a replay with only earlier maneuvers, or share the complete sequence as a link or setup file.
 
-### v1.10 · Transfer lab (current)
+### v1.10 · Transfer lab
 
 Calculate and simulate a Hohmann transfer between circular orbits. Compare the analytical burn plan with the replay, switch off the arrival burn, and share the chosen experiment and frame.
+
+### v1.11 · Arrival burn sensitivity (current)
+
+Adjust the arrival burn from 0% to 150%. Compare the ideal and simulated orbit at the arrival frame, follow the resulting trajectory, and share a custom burn and timeline position. Check that the arrival radius stays fixed as the opposite turning point moves.

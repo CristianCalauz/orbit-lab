@@ -3,7 +3,7 @@ open Orbit
 
 let n = Js.number_of_float
 
-let draw (plan : Transfer.plan) track ~frame =
+let draw (plan : Transfer.plan) track ~draw_forecast ~frame =
   let canvas = Dom_html.getElementById_coerce "transfer-canvas" Dom_html.CoerceTo.canvas |> Option.get in
   let width = float_of_int canvas##.clientWidth and height = float_of_int canvas##.clientHeight in
   if width > 0. && height > 0. then (
@@ -12,7 +12,8 @@ let draw (plan : Transfer.plan) track ~frame =
     if canvas##.width <> pixels width then canvas##.width := pixels width;
     if canvas##.height <> pixels height then canvas##.height := pixels height;
     let origin : Physics.vector = { x = 0.; y = 0. } in
-    let extent = max Transfer.parking_radius plan.radius in
+    let apoapsis = Option.bind plan.forecast (fun orbit -> orbit.apoapsis) in
+    let extent = max (max Transfer.parking_radius plan.radius) (Option.value apoapsis ~default:0.) in
     let view : Plot.viewport =
       { width; height; scale = 0.41 *. min width height /. extent; center = origin; followed = None }
     in
@@ -30,6 +31,13 @@ let draw (plan : Transfer.plan) track ~frame =
     Plot.set_dash ctx [| 5.; 4. |];
     orbit "#8296ac" Transfer.parking_radius;
     orbit "#b9a7ff" plan.radius;
+    if draw_forecast then Option.iter (fun forecast ->
+      let points = Orbit_estimate.curve forecast in
+      ctx##.strokeStyle := Js.string "#ffd27f";
+      ctx##.lineWidth := n 1.5;
+      Plot.set_dash ctx [| 2.; 5. |];
+      Plot.stroke_path ctx ~first:0 ~last:(Array.length points - 1)
+        (fun index -> Some (Plot.screen view points.(index)))) plan.forecast;
     Plot.set_dash ctx [||];
     ctx##.strokeStyle := Js.string "#79f2c1";
     ctx##.lineWidth := n 2.;
@@ -47,5 +55,5 @@ let draw (plan : Transfer.plan) track ~frame =
         dot color 4. x y) (Transfer.position track ~frame)
     in
     if frame >= Transfer.departure then marker Transfer.departure "#f2a9cc";
-    if frame >= Transfer.arrival then marker Transfer.arrival "#f2a9cc";
+    if frame >= Transfer.arrival && plan.arrival_delta <> 0. then marker Transfer.arrival "#f2a9cc";
     marker frame "#79f2c1")

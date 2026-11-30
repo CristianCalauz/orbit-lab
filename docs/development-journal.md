@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Arrival burn sensitivity
+
+In `v1.11.0`, Transfer Lab accepts 0% to 150% of the circularizing burn in one-percent increments. The flight plot overlays the predicted orbit, and the arrival panel shows its eccentricity and turning radii alongside the estimates from the saved arrival state. The Project page opens a replay of the 65% example.
+
+We kept the departure and coast fixed to isolate the effect of the second burn. The prediction uses the ideal arrival state with the adjusted tangential speed. The simulation uses the same velocity increment on the state reached by the integrator. Both use the existing orbit estimator. The replay still accepts the original on and off links, and shared custom burns use an integer percentage.
+
+At 1.52 AU, a 65% burn produces a 1.30809 AU periapsis and a 1.52000 AU apoapsis. A 150% burn moves the opposite turning point to a 1.90383 AU apoapsis. The arrival radius stayed 37.5 km above target in both runs. Native checks covered six burn strengths at all three target distances. Edge verified matching Worker and local-file results, keyboard control, restored share links, and layouts down to 320 pixels.
+
 ## 2026-11-30 Transfer lab
 
 In `v1.10.0`, **Transfer lab** adds a guided Hohmann transfer from 1 AU. The visitor chooses an inner or outer orbit, reads the two calculated changes in speed and their coast time, and steps through the resulting trajectory. Switching off the arrival burn preserves the transfer ellipse, and the **Later** jump shows the return to 1 AU. The Project page uses a capture from the experiment’s flight plot. [JPL orbital mechanics](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf)

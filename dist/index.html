@@ -544,7 +544,7 @@
         <section class="panel compare-intro transfer-intro" aria-labelledby="transfer-title">
           <div>
             <h2 id="transfer-title">Transfer between circular orbits</h2>
-            <p>Send a probe from 1 AU to a new orbit around the Sun. Switch off the arrival burn to see the probe continue along the transfer ellipse.</p>
+            <p>Send a probe from 1 AU to a new orbit. Use 100% of the arrival burn to circularize, or change its strength to see how the final orbit stretches.</p>
           </div>
           <div class="transfer-controls">
             <label class="field">Target orbit
@@ -554,7 +554,15 @@
                 <option value="2">2.00 AU · outward</option>
               </select>
             </label>
-            <label class="transfer-check"><input id="transfer-arrival" type="checkbox" checked> Apply arrival burn</label>
+            <div class="transfer-burn-control">
+              <label for="transfer-arrival-amount">Arrival burn strength</label>
+              <output id="transfer-arrival-percent" for="transfer-arrival-amount">100%</output>
+              <input id="transfer-arrival-amount" type="range" min="0" max="150" step="1" value="100">
+              <div class="transfer-burn-buttons">
+                <button id="transfer-skip-burn" class="button small" type="button" aria-pressed="false">Skip burn</button>
+                <button id="transfer-nominal-burn" class="button small" type="button" aria-pressed="true">Circularize</button>
+              </div>
+            </div>
           </div>
         </section>
         <div class="workspace">
@@ -565,12 +573,13 @@
                 <div class="compare-legend">
                   <span><i class="transfer-parking-line"></i>Starting orbit</span>
                   <span><i class="transfer-target-line"></i>Target orbit</span>
+                  <span id="transfer-forecast-key" hidden><i class="transfer-forecast-line"></i>Predicted orbit after arrival</span>
                   <span><i></i>Probe path</span>
                 </div>
               </div>
               <div class="space-frame compare-space">
-                <canvas id="transfer-canvas" role="img" aria-label="The probe’s simulated path between the starting and target orbits.">
-                  Read the probe’s radius and eccentricity in the simulation panel.
+                <canvas id="transfer-canvas" role="img" aria-label="Starting and target orbits, the simulated probe trail, and the predicted orbit after arrival when the burn is adjusted.">
+                  Compare the predicted orbit with the replay in the orbit comparison table.
                 </canvas>
               </div>
             </section>
@@ -611,6 +620,20 @@
                 <div><dt>Total Δv</dt><dd id="transfer-total-delta">—</dd></div>
               </dl>
             </section>
+            <section class="panel inspector-panel transfer-result" aria-labelledby="transfer-result-title">
+              <h2 id="transfer-result-title">Orbit after arrival</h2>
+              <table aria-labelledby="transfer-result-title">
+                <thead>
+                  <tr><th scope="col">Measure</th><th scope="col">Prediction</th><th scope="col">Replay</th></tr>
+                </thead>
+                <tbody>
+                  <tr><th scope="row">Periapsis</th><td id="transfer-forecast-periapsis">—</td><td id="transfer-replay-periapsis">—</td></tr>
+                  <tr><th scope="row">Apoapsis</th><td id="transfer-forecast-apoapsis">—</td><td id="transfer-replay-apoapsis">—</td></tr>
+                  <tr><th scope="row">Eccentricity</th><td id="transfer-forecast-eccentricity">—</td><td id="transfer-replay-eccentricity">—</td></tr>
+                </tbody>
+              </table>
+              <p class="field-note">Periapsis and apoapsis are the closest and farthest distances from the Sun, in AU.</p>
+            </section>
             <section class="panel inspector-panel" aria-labelledby="transfer-reading">
               <div class="side-heading">
                 <h2 id="transfer-reading">Simulation</h2>
@@ -624,8 +647,8 @@
             </section>
             <section class="panel inspector-panel compare-assumptions" aria-labelledby="transfer-model">
               <h2 id="transfer-model">Hohmann transfer</h2>
-              <p>The burn plan uses the circular and transfer speeds at each end of the ellipse. The coast takes half the ellipse’s period. The replay applies the selected burns with the sandbox solver.</p>
-              <p><a href="https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf">JPL orbital mechanics</a></p>
+              <p>The arrival burn changes velocity while the probe stays at the same position. The predicted orbit starts at the ideal arrival point. The replay estimate uses the actual position and velocity immediately after that frame.</p>
+              <p><a href="https://science.nasa.gov/learn/basics-of-space-flight/chapter5-1/">NASA on orbital transfers</a></p>
             </section>
           </aside>
         </div>
