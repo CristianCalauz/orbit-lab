@@ -3,7 +3,10 @@ open Physics
 type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
 type horizon = One_orbit | Four_orbits | Eight_orbits
-type setup = { shape : shape; resolution : resolution; horizon : horizon; budget_km : float option; frame : int option }
+type error_metric = Distance | Radial | Transverse
+type setup =
+  { shape : shape; resolution : resolution; horizon : horizon; metric : error_metric
+  ; budget_km : float option; frame : int option }
 
 let intervals_per_orbit = 120
 let orbits = function One_orbit -> 1 | Four_orbits -> 4 | Eight_orbits -> 8
@@ -14,7 +17,12 @@ let planet_mass = 3e-6
 let mu = gravity *. (star_mass +. planet_mass)
 let period = 2. *. Float.pi /. sqrt mu
 let time frame = period *. float_of_int frame /. float_of_int intervals_per_orbit
-let default = { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; budget_km = None; frame = None }
+let default =
+  { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; metric = Distance
+  ; budget_km = None; frame = None }
+
+let metric_key = function Distance -> "distance" | Radial -> "radial" | Transverse -> "transverse"
+let metric_of_key = function "radial" -> Radial | "transverse" -> Transverse | _ -> Distance
 
 let eccentricity = function Circle -> 0. | Mild_ellipse -> 0.3 | Eccentric -> 0.6 | High_eccentricity -> 0.8
 let shape_key = function Circle -> "0" | Mild_ellipse -> "0.3" | Eccentric -> "0.6" | High_eccentricity -> "0.8"
@@ -43,6 +51,9 @@ let query setup =
   let base = match setup.horizon with
     | One_orbit -> base
     | horizon -> Printf.sprintf "%s&orbits=%d" base (orbits horizon) in
+  let base = match setup.metric with
+    | Distance -> base
+    | metric -> base ^ "&component=" ^ metric_key metric in
   let base = match setup.budget_km with
     | Some budget when valid_budget budget -> base ^ "&budgetKm=" ^ budget_key budget
     | _ -> base in
@@ -63,16 +74,36 @@ let from_query search =
     Some { shape = Option.value (read "eccentricity" shape_of_key) ~default:default.shape
          ; resolution = Option.value (read "steps" resolution_of_key) ~default:default.resolution
          ; horizon
+         ; metric = metric_of_key (Option.value (List.assoc_opt "component" fields) ~default:"distance")
          ; budget_km = read "budgetKm" budget_of_key
          ; frame }
 
-type reading = { position : vector; error : float }
-type run = { readings : reading array; peak_frame : int; peak_energy_drift : float }
+type reading = { position : vector; error : float; radial_error : float; transverse_error : float }
+type run =
+  { readings : reading array; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
+  ; peak_energy_drift : float }
 type result = { reference : vector array; coarse : run; fine : run }
 type convergence_sample = { steps : int; peak_error : float; observed_order : float option }
 type sweep = { reference_orbit : vector array; runs : run array }
 
-let peak_error run = run.readings.(run.peak_frame).error
+let error_value metric reading =
+  match metric with Distance -> reading.error | Radial -> reading.radial_error | Transverse -> reading.transverse_error
+
+let error_peak_frame metric run =
+  match metric with
+  | Distance -> run.peak_frame
+  | Radial -> run.radial_peak_frame
+  | Transverse -> run.transverse_peak_frame
+
+let peak_magnitude metric run = abs_float (error_value metric run.readings.(error_peak_frame metric run))
+let peak_error = peak_magnitude Distance
+
+let peak_index metric readings =
+  let peak = ref 0 in
+  Array.iteri (fun index reading ->
+    if abs_float (error_value metric reading) > abs_float (error_value metric readings.(!peak)) then
+      peak := index) readings;
+  !peak
 
 let reference_position e frame =
   if frame = 0 then { x = 1. -. e; y = 0. }
@@ -103,6 +134,7 @@ let prepare shape horizon =
   let e = eccentricity shape in
   let intervals = intervals horizon in
   let cycle = Array.init intervals_per_orbit (reference_position e) in
+  let radials = Array.map (fun point -> scale (1. /. norm point) point) cycle in
   let reference = Array.init (intervals + 1) (fun frame -> cycle.(frame mod intervals_per_orbit)) in
   let duration = period *. float_of_int (orbits horizon) in
   let initial = initial_bodies e in
@@ -111,15 +143,19 @@ let prepare shape horizon =
     let subdivisions = steps / intervals_per_orbit in
     let max_step = (period /. float_of_int intervals_per_orbit) /. float_of_int subdivisions in
     let frames = trajectory ~duration ~intervals ~max_step initial in
-    let peak_frame = ref 0 and peak_error = ref 0. and peak_energy_drift = ref 0. in
+    let peak_energy_drift = ref 0. in
     let readings = Array.mapi (fun frame sample ->
       let position = subtract sample.bodies.(1).position sample.bodies.(0).position in
-      let error = distance position reference.(frame) in
-      if error > !peak_error then (peak_error := error; peak_frame := frame);
+      let offset = subtract position reference.(frame) in
+      let radial = radials.(frame mod intervals_per_orbit) in
+      let radial_error = offset.x *. radial.x +. offset.y *. radial.y in
+      let transverse_error = radial.x *. offset.y -. radial.y *. offset.x in
       let drift = 100. *. abs_float (sample.energy -. initial_energy) /. abs_float initial_energy in
       peak_energy_drift := max !peak_energy_drift drift;
-      { position; error }) frames in
-    { readings; peak_frame = !peak_frame; peak_energy_drift = !peak_energy_drift }
+      { position; error = norm offset; radial_error; transverse_error }) frames in
+    { readings; peak_frame = peak_index Distance readings
+    ; radial_peak_frame = peak_index Radial readings; transverse_peak_frame = peak_index Transverse readings
+    ; peak_energy_drift = !peak_energy_drift }
   in
   reference, run
 

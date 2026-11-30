@@ -32,7 +32,8 @@ let () =
         require (Array.length run.readings = last + 1 && run.readings.(0).error < 1e-12
                  && Float.is_finite run.peak_energy_drift && run.peak_energy_drift >= 0.
                  && Array.for_all (fun (reading : Accuracy.reading) ->
-                     Float.is_finite reading.error && reading.error <= peak run) run.readings)
+                     Float.is_finite reading.error && reading.error <= peak run
+                     && near 1e-12 (Float.hypot reading.radial_error reading.transverse_error) reading.error) run.readings)
           "each run should start at the reference and report its largest finite sampled error")
         [ result.coarse; result.fine ];
       require (peak result.fine < peak result.coarse)
@@ -84,6 +85,29 @@ let () =
   let long_e = Accuracy.convergence (Accuracy.sweep ~horizon:Eight_orbits Eccentric) in
   require (recommend long_e 25_000_000. = Some 960)
     "the same error budget should account for the longer measurement horizon";
+  let extended =
+    { Accuracy.default with horizon = Eight_orbits; resolution = Steps_480
+    ; budget_km = Some 25_000_000.; frame = Some 960 } in
+  let comparison = Accuracy.compare extended in
+  let reference = comparison.reference.(960) in
+  let end_reading = comparison.coarse.readings.(960) in
+  let offset = Physics.subtract end_reading.position reference in
+  require (near 1e-12 end_reading.radial_error offset.x
+           && near 1e-12 end_reading.transverse_error offset.y
+           && end_reading.radial_error < 0. && end_reading.transverse_error < 0.)
+    "at the periapsis on the positive x axis, inward and behind should be negative";
+  List.iter (fun metric ->
+    let setup = { extended with metric } in
+    require (Accuracy.from_query (Accuracy.query setup) = Some setup
+             && Accuracy.compare setup = comparison)
+      "the shared component should reproduce the same trajectories";
+    List.iter (fun (run : Accuracy.run) ->
+      let peak_frame = Accuracy.error_peak_frame metric run in
+      let peak = Accuracy.peak_magnitude metric run in
+      require (peak = abs_float (Accuracy.error_value metric run.readings.(peak_frame))
+               && Array.for_all (fun reading -> abs_float (Accuracy.error_value metric reading) <= peak) run.readings)
+        "the peak frame should select the largest absolute component over the run")
+      [ comparison.coarse; comparison.fine ]) [ Radial; Transverse ];
   List.iter (fun budget ->
     let setup = { Accuracy.default with budget_km = Some budget; frame = Some 60 } in
     require (Accuracy.from_query (Accuracy.query setup) = Some setup
@@ -97,6 +121,7 @@ let () =
     [ ""; "-0.1"; "0"; "NaN"; "1e999"; "oops" ];
   require (Accuracy.from_query "?accuracy=orbit-v1&eccentricity=1&steps=0&frame=121" = Some Accuracy.default
            && Accuracy.from_query "?accuracy=unknown" = None
+           && Accuracy.from_query "?accuracy=orbit-v1&component=unknown" = Some Accuracy.default
            && Accuracy.from_query "?accuracy=orbit-v1&orbits=9&frame=960" = Some Accuracy.default
            && Accuracy.from_query "?accuracy=orbit-v1&orbits=4&frame=481"
               = Some { Accuracy.default with horizon = Four_orbits })

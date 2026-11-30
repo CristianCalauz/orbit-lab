@@ -1,7 +1,10 @@
 type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
 type horizon = One_orbit | Four_orbits | Eight_orbits
-type setup = { shape : shape; resolution : resolution; horizon : horizon; budget_km : float option; frame : int option }
+type error_metric = Distance | Radial | Transverse
+type setup =
+  { shape : shape; resolution : resolution; horizon : horizon; metric : error_metric
+  ; budget_km : float option; frame : int option }
 
 val default : setup
 val eccentricity : shape -> float
@@ -11,6 +14,8 @@ val steps : resolution -> int
 val resolution_of_key : string -> resolution option
 val orbits : horizon -> int
 val horizon_of_key : string -> horizon option
+val metric_key : error_metric -> string
+val metric_of_key : string -> error_metric
 val budget_of_key : string -> float option
 val budget_key : float -> string
 val intervals_per_orbit : int
@@ -20,8 +25,10 @@ val time : int -> float
 val query : setup -> string
 val from_query : string -> setup option
 
-type reading = { position : Physics.vector; error : float }
-type run = { readings : reading array; peak_frame : int; peak_energy_drift : float }
+type reading = { position : Physics.vector; error : float; radial_error : float; transverse_error : float }
+type run =
+  { readings : reading array; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
+  ; peak_energy_drift : float }
 type result = { reference : Physics.vector array; coarse : run; fine : run }
 
 (** Compare the sandbox integrator at two step sizes to an unsoftened Kepler
@@ -30,6 +37,13 @@ type result = { reference : Physics.vector array; coarse : run; fine : run }
 val compare : setup -> result
 
 val peak_error : run -> float
+
+(** Error in AU at a saved frame. Radial is positive outward from the star.
+    Transverse is positive perpendicular to the reference radius in the
+    direction of increasing orbital angle. *)
+val error_value : error_metric -> reading -> float
+val error_peak_frame : error_metric -> run -> int
+val peak_magnitude : error_metric -> run -> float
 
 type sweep
 type convergence_sample = { steps : int; peak_error : float; observed_order : float option }

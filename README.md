@@ -98,13 +98,15 @@ The inspector lists missing dynamo inputs using the body’s spin and the user's
 
 ## Orbit accuracy lab
 
-Open **Accuracy lab** to compare the sandbox solver at a selected step size and at half that step size. Choose a circular orbit or one of three eccentricities, and run for 1, 4, or 8 reference orbits. The same playhead updates both orbit paths and their position errors. **Peak error** jumps to the largest sampled error of the selected step over the full run. Links save the eccentricity, step count, run length, and frame.
+Open **Accuracy lab** to compare the sandbox solver at a selected step size and at half that step size. Choose a circular orbit or one of three eccentricities, and run for 1, 4, or 8 reference orbits. The same playhead updates both orbit paths and their position errors. Links save the eccentricity, step count, run length, error view, and frame.
+
+**Error view** switches between total distance and two signed components of the star-relative position error. Radial error is positive outward from the star. Transverse error is positive toward increasing angle, perpendicular to the reference radius. The two components combine by Pythagoras to give the total distance. **Peak error** jumps to the largest sampled magnitude in the chosen view for the selected step size. [CCSDS Orbit Data Messages, Annex A](https://www.nasa.gov/wp-content/uploads/2023/09/ccsds-orbit-data-messages.pdf#page=57)
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. The numerical runs use the production leapfrog integrator with its usual 0.000001 AU softening. Extending the run keeps the same step size and the same positions at earlier frames. The measured position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
 
 The **Resolution sweep** measures peak position error at 120, 240, 480, and 960 steps per orbit. Each row’s observed order is `log₂(previous error / current error)`. At order 2, halving the step cuts the measured error to one quarter. The log-log chart shows a second-order guide through the finest measured point. Changing eccentricity computes the sweep. Picking a step count reuses the saved trajectories. [NASA on estimating convergence order from the log-log slope](https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html?force_isolation=true)
 
-Enter a **Peak error budget** in kilometers to find the fewest tested steps per orbit whose measured peak is within budget. The table marks each qualifying run and can open a replay pair that includes the recommended resolution. If the budget is below all four results, the planner shows the lowest measured error. Shared frames also preserve the budget.
+Enter a **Peak position error budget** in kilometers to find the fewest tested steps per orbit whose measured peak is within budget. The table and budget always use total position error. The table marks each qualifying run and can open a replay pair that includes the recommended resolution. If the budget is below all four results, the planner shows the lowest measured error. Shared frames also preserve the budget.
 
 ## Guided comparison
 
@@ -440,6 +442,10 @@ Measure peak position error at four resolutions and compare the observed order w
 
 Use measured peak errors to choose a tested resolution within a user-supplied budget. Show the cutoff on the convergence chart, expose the qualifying replay pair, and verify equality at the budget boundary and reproduction from shared links.
 
-### v1.39 · Error across multiple orbits (current)
+### v1.39 · Error across multiple orbits
 
 Measure position error and energy drift over one, four, or eight reference orbits. Apply the selected horizon to the resolution sweep and error budget, and verify that earlier readings reproduce and shared frames restore the full run.
+
+### v1.40 · Directional orbit error (current)
+
+Show signed radial and transverse error at the same replay time. Verify that the components reconstruct total position error, that each peak jump uses the largest magnitude, and that a shared frame restores its error view online and offline.

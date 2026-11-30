@@ -9,20 +9,41 @@ let distance_label au =
   else if km >= 1. then Printf.sprintf "%.1f km" km
   else Printf.sprintf "%.0f m" (1000. *. km)
 
+let error_label metric value =
+  let magnitude = distance_label (abs_float value) in
+  if metric = Accuracy.Distance || magnitude = "0 m" then magnitude
+  else (if value < 0. then "−" else "+") ^ magnitude
+
 let start (setup : Accuracy.setup) =
   let selection = ref setup in
   let study = ref (Accuracy.sweep ~horizon:setup.horizon setup.shape) in
   let result = ref (Accuracy.comparison !study setup.resolution) in
-  let frame = ref (Option.value setup.frame ~default:(!result).coarse.peak_frame) in
+  let frame = ref (Option.value setup.frame ~default:(Accuracy.error_peak_frame setup.metric (!result).coarse)) in
   let playing = ref false and sharing = ref false in
   let budget_id = "accuracy-budget" and replay_id = "accuracy-budget-replay" in
   let replay_choice = ref None in
   let last_frame () = Accuracy.intervals (!selection).horizon in
-  let update_horizon () =
-    attribute (get "accuracy-playhead") "max" (string_of_int (last_frame ()));
+  let update_error_labels () =
+    let title, description, current, peak =
+      match (!selection).metric with
+      | Accuracy.Distance ->
+        "Position error", "Distance from reference in km", "Current position error", "Peak position error"
+      | Accuracy.Radial ->
+        "Radial error", "Signed km · Positive outward", "Current radial error", "Peak radial magnitude"
+      | Accuracy.Transverse ->
+        "Transverse error", "Signed km · Positive toward increasing angle", "Current transverse error", "Peak transverse magnitude"
+    in
     let orbits = Accuracy.orbits (!selection).horizon in
     set "accuracy-error-heading"
-      (if orbits = 1 then "Position error over one orbit" else Printf.sprintf "Position error over %d reference orbits" orbits)
+      (if orbits = 1 then title ^ " over one orbit" else Printf.sprintf "%s over %d reference orbits" title orbits);
+    set "accuracy-error-description" description;
+    set "accuracy-current-heading" current;
+    set "accuracy-peak-heading" peak;
+    attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
+  in
+  let update_horizon () =
+    attribute (get "accuracy-playhead") "max" (string_of_int (last_frame ()));
+    update_error_labels ()
   in
   let budget_text () = Js.to_string (input budget_id)##.value |> String.trim in
   let render_sweep () =
@@ -87,16 +108,18 @@ let start (setup : Accuracy.setup) =
       set_input "accuracy-url" url)
   in
   let render () =
+    let metric = (!selection).metric in
     let render_run suffix (run : Accuracy.run) =
-      set ("accuracy-current-" ^ suffix) (distance_label run.readings.(!frame).error);
-      set ("accuracy-peak-" ^ suffix) (distance_label (Accuracy.peak_error run));
+      set ("accuracy-current-" ^ suffix) (error_label metric (Accuracy.error_value metric run.readings.(!frame)));
+      set ("accuracy-peak-" ^ suffix) (distance_label (Accuracy.peak_magnitude metric run));
       set ("accuracy-energy-" ^ suffix) (Printf.sprintf "%.3g%%" run.peak_energy_drift)
     in
     let coarse = (!result).coarse and fine = (!result).fine in
     render_run "coarse" coarse;
     render_run "fine" fine;
-    let reduction = Accuracy.peak_error coarse /. Accuracy.peak_error fine in
-    set "accuracy-reduction" (Printf.sprintf "%.2f×" reduction);
+    let peak = Accuracy.peak_magnitude metric fine in
+    set "accuracy-reduction"
+      (if peak = 0. then "—" else Printf.sprintf "%.2f×" (Accuracy.peak_magnitude metric coarse /. peak));
     let count = Accuracy.steps (!selection).resolution in
     set "accuracy-coarse-label" (Printf.sprintf "%d steps" count);
     set "accuracy-fine-label" (Printf.sprintf "%d steps" (2 * count));
@@ -109,7 +132,7 @@ let start (setup : Accuracy.setup) =
     set "accuracy-play" (if !playing then "Pause" else if !frame = last_frame () then "Play from start" else "Play");
     render_share ();
     Accuracy_plot.orbit !result ~frame:!frame;
-    Accuracy_plot.error_chart !result ~frame:!frame
+    Accuracy_plot.error_chart !result ~metric ~frame:!frame
   in
   let seek index =
     playing := false;
@@ -137,6 +160,7 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-shape" (Accuracy.shape_key setup.shape);
   set_select "accuracy-steps" (string_of_int (Accuracy.steps setup.resolution));
   set_select "accuracy-horizon" (string_of_int (Accuracy.orbits setup.horizon));
+  set_select "accuracy-metric" (Accuracy.metric_key setup.metric);
   update_horizon ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
   on (input budget_id) Dom_html.Event.input (fun _ ->
@@ -150,10 +174,14 @@ let start (setup : Accuracy.setup) =
       (get "accuracy-steps")##focus) !replay_choice);
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> recalculate ()))
     [ "accuracy-shape"; "accuracy-steps"; "accuracy-horizon" ];
+  on (get "accuracy-metric") Dom_html.Event.change (fun _ ->
+    selection := { !selection with metric = Accuracy.metric_of_key (get_select "accuracy-metric") };
+    update_error_labels ();
+    seek !frame);
   on (input "accuracy-playhead") Dom_html.Event.input (fun _ ->
     Option.iter seek (int_of_string_opt (Js.to_string (input "accuracy-playhead")##.value)));
   click "accuracy-start" (fun () -> seek 0);
-  click "accuracy-peak" (fun () -> seek (!result).coarse.peak_frame);
+  click "accuracy-peak" (fun () -> seek (Accuracy.error_peak_frame (!selection).metric (!result).coarse));
   click "accuracy-end" (fun () -> seek (last_frame ()));
   click "accuracy-play" (fun () ->
     if !frame = last_frame () then frame := 0;

@@ -486,6 +486,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
   .space-toolbar { padding-inline: 0.65rem; }
   .space-heading, .view-actions { gap: 0.35rem; }
   .project-hero { gap: 1.25rem; }
+  .accuracy-intro { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 760px) {

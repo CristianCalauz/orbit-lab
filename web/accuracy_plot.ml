@@ -56,14 +56,17 @@ let orbit (result : Accuracy.result) ~frame =
     marker ctx coarse_color 4.5 (coarse frame);
     marker ctx fine_color 3. (fine frame))
 
-let error_chart (result : Accuracy.result) ~frame =
+let error_chart (result : Accuracy.result) ~metric ~frame =
   Plot.draw_on "accuracy-error" (fun ctx width height ->
     let last = Array.length result.reference - 1 in
-    let ceiling = 1.05 *. max (Accuracy.peak_error result.coarse) (Accuracy.peak_error result.fine) in
+    let peak = max (Accuracy.peak_magnitude metric result.coarse) (Accuracy.peak_magnitude metric result.fine) in
+    let ceiling = if peak = 0. then 1e-12 else 1.05 *. peak in
+    let signed = metric <> Accuracy.Distance in
+    let floor = if signed then -.ceiling else 0. in
     let right_margin = if last = Accuracy.intervals_per_orbit then 22. else 31. in
     let left = 62. and right = width -. right_margin and top = 16. and bottom = height -. 33. in
     let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
-    let y error = bottom -. (bottom -. top) *. error /. ceiling in
+    let y error = bottom -. (bottom -. top) *. (error -. floor) /. (ceiling -. floor) in
     let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
     ctx##.lineWidth := n 1.;
     ctx##.strokeStyle := Js.string "#2b3a49";
@@ -72,8 +75,11 @@ let error_chart (result : Accuracy.result) ~frame =
     ctx##.textAlign := Js.string "right";
     List.iter (fun error ->
       let py = y error in
+      ctx##.strokeStyle := Js.string (if signed && error = 0. then "#65798e" else "#2b3a49");
       Plot.line ctx left py right py;
-      label (kilometer_tick (Materials.kilometers error)) (left -. 8.) (py +. 4.)) [ 0.; ceiling *. 0.5; ceiling ];
+      let sign = if error < 0. then "−" else if signed && error > 0. then "+" else "" in
+      label (sign ^ kilometer_tick (Materials.kilometers (abs_float error))) (left -. 8.) (py +. 4.))
+      (if signed then [ floor; 0.; ceiling ] else [ 0.; ceiling *. 0.5; ceiling ]);
     ctx##.textAlign := Js.string "center";
     let sections = if last = Accuracy.intervals_per_orbit then 2 else 4 in
     List.iter (fun index ->
@@ -81,7 +87,7 @@ let error_chart (result : Accuracy.result) ~frame =
       Plot.line ctx px top px bottom;
       label (Printf.sprintf "%.0f d" (365.25 *. Accuracy.time index)) px (height -. 10.))
       (List.init (sections + 1) (fun section -> section * last / sections));
-    let series (run : Accuracy.run) index = x index, y run.readings.(index).error in
+    let series (run : Accuracy.run) index = x index, y (Accuracy.error_value metric run.readings.(index)) in
     path ctx ~last coarse_color [||] (series result.coarse);
     path ctx ~last fine_color [||] (series result.fine);
     ctx##.lineWidth := n 1.;

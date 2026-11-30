@@ -1106,6 +1106,13 @@
                 <option value="8">8</option>
               </select>
             </label>
+            <label class="field">Error view
+              <select id="accuracy-metric">
+                <option value="distance">Total distance</option>
+                <option value="radial">Radial</option>
+                <option value="transverse">Transverse</option>
+              </select>
+            </label>
           </div>
         </section>
         <div class="accuracy-grid" id="accuracy-charts">
@@ -1123,7 +1130,7 @@
           <section class="panel space" aria-labelledby="accuracy-error-heading">
             <div class="space-toolbar">
               <h2 id="accuracy-error-heading">Position error over one orbit</h2>
-              <span class="field-note">Distance from reference in km</span>
+              <span id="accuracy-error-description" class="field-note">Distance from reference in km</span>
             </div>
             <canvas id="accuracy-error" role="img" aria-label="Distance from the Kepler reference over the selected run for both step sizes."></canvas>
           </section>
@@ -1153,13 +1160,13 @@
           <section class="panel inspector-panel" aria-labelledby="accuracy-results-heading">
             <div class="side-heading">
               <h2 id="accuracy-results-heading">Measured error</h2>
-              <p class="field-note"><strong id="accuracy-reduction"></strong> lower peak error</p>
+              <p class="field-note">Selected / half-step peak <strong id="accuracy-reduction"></strong></p>
             </div>
             <table class="accuracy-table">
               <thead><tr><th scope="col">Measurement</th><th id="accuracy-coarse-label" scope="col"></th><th id="accuracy-fine-label" scope="col"></th></tr></thead>
               <tbody>
-                <tr><th scope="row">Current position error</th><td id="accuracy-current-coarse"></td><td id="accuracy-current-fine"></td></tr>
-                <tr><th scope="row">Peak position error</th><td id="accuracy-peak-coarse"></td><td id="accuracy-peak-fine"></td></tr>
+                <tr><th id="accuracy-current-heading" scope="row">Current position error</th><td id="accuracy-current-coarse"></td><td id="accuracy-current-fine"></td></tr>
+                <tr><th id="accuracy-peak-heading" scope="row">Peak position error</th><td id="accuracy-peak-coarse"></td><td id="accuracy-peak-fine"></td></tr>
                 <tr><th scope="row">Peak energy drift</th><td id="accuracy-energy-coarse"></td><td id="accuracy-energy-fine"></td></tr>
               </tbody>
             </table>
@@ -1168,7 +1175,7 @@
         <div id="accuracy-sweep" class="accuracy-grid">
           <section class="panel space" aria-labelledby="accuracy-convergence-heading">
             <div class="space-toolbar">
-              <h2 id="accuracy-convergence-heading">Peak error by resolution</h2>
+              <h2 id="accuracy-convergence-heading">Peak position error by resolution</h2>
               <div class="compare-legend">
                 <span><i class="accuracy-measured-line"></i>Measured</span>
                 <span><i class="accuracy-reference-line"></i>Second-order guide</span>
@@ -1181,7 +1188,7 @@
           <section class="panel inspector-panel compare-assumptions" aria-labelledby="accuracy-sweep-heading">
             <h2 id="accuracy-sweep-heading">Resolution sweep</h2>
             <div class="accuracy-budget-controls">
-              <label class="field">Peak error budget (km)
+              <label class="field">Peak position error budget (km)
                 <input id="accuracy-budget" type="text" inputmode="decimal" placeholder="25000000" aria-describedby="accuracy-budget-result">
               </label>
               <button id="accuracy-budget-replay" class="button small" type="button" hidden></button>
@@ -1197,6 +1204,7 @@
         <section class="panel inspector-panel compare-assumptions">
           <h2>Experiment setup</h2>
           <p>All runs start at periapsis with a 1 AU semimajor axis. The Kepler reference uses point masses. The sandbox solver uses its usual gravitational softening of 0.000001 AU. Each reference orbit adds 120 saved intervals. Peak values cover the full run.</p>
+          <p>Radial and transverse errors are signed projections of the position difference. Radial follows the line from the star to the reference position. Transverse is perpendicular to that line. The budget uses total position error.</p>
         </section>
       </main>
       <footer class="footer">Newtonian gravity · Sandbox markers are enlarged · Built in OCaml</footer>

@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Directional orbit error
+
+In `v1.40.0`, Accuracy lab can show radial or transverse position error in kilometers. At each saved time, the solver error is projected onto the Kepler reference radius and its perpendicular toward increasing angle. Switching views reuses the saved trajectories and keeps the playhead in place. Each directional chart marks zero, and its peak jump uses the largest absolute component. The resolution sweep and budget still measure total position error. [CCSDS Orbit Data Messages, Annex A](https://www.nasa.gov/wp-content/uploads/2023/09/ccsds-orbit-data-messages.pdf#page=57)
+
+In the portfolio example, a run at eccentricity 0.6 and 480 steps per orbit ends after eight reference orbits with −4.089 million km of radial error and −27.465 million km of transverse error. The total is 27.768 million km. The radial magnitude reaches its maximum earlier, at frame 847 of 960. Native tests check the projections, peak magnitudes, and stable links. Edge checks cover shared frames, mobile layouts, and offline replay. A future comparison could track changes in the osculating orbital elements alongside the position error.
+
 ## 2026-11-30 Error across multiple orbits
 
 In `v1.39.0`, Accuracy lab can replay one, four, or eight reference orbits. Each orbit adds 120 saved intervals. Each resolution sets a time step per reference orbit and integrates from periapsis. The Kepler reference repeats its sampled cycle. The charts, peaks, and budget planner use the entire selected run. Shrinking the run clamps the elapsed frame to the new endpoint.
