@@ -100,7 +100,9 @@ The inspector lists missing dynamo inputs using the body’s spin and the user's
 
 Open **Accuracy lab** to compare the sandbox solver at a selected step size and at half that step size. Choose a circular orbit or one of three eccentricities, and run for 1, 4, or 8 reference orbits. The same playhead updates both orbit paths and their position errors. Links save the eccentricity, step count, run length, error view, and frame.
 
-**Error view** switches between total distance and two signed components of the star-relative position error. Radial error is positive outward from the star. Transverse error is positive toward increasing angle, perpendicular to the reference radius. The two components combine by Pythagoras to give the total distance. **Peak error** jumps to the largest sampled magnitude in the chosen view for the selected step size. [CCSDS Orbit Data Messages, Annex A](https://www.nasa.gov/wp-content/uploads/2023/09/ccsds-orbit-data-messages.pdf#page=57)
+**Error view** offers total distance, two signed position components, and two orbital element measurements. Radial error is positive outward from the star. Transverse error is positive toward increasing angle, perpendicular to the reference radius. The two components combine by Pythagoras to give the total distance. **Peak error** jumps to the largest sampled magnitude in the chosen view for the selected step size. [CCSDS Orbit Data Messages, Annex A](https://www.nasa.gov/wp-content/uploads/2023/09/ccsds-orbit-data-messages.pdf#page=57)
+
+The **Semimajor axis** and **Eccentricity** views describe how the size and shape of the fitted two-body orbit change. At each saved frame, the sandbox orbit estimator derives both elements from the simulated star-relative position and velocity. The charts show the signed differences from the reference axis of 1 AU and the chosen reference eccentricity. Axis drift is displayed in kilometers for bound ellipses. Eccentricity drift is unitless. [JPL on osculating orbital elements](https://ssd.jpl.nasa.gov/orbits_doc.html#orbital-elements)
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. The numerical runs use the production leapfrog integrator with its usual 0.000001 AU softening. Extending the run keeps the same step size and the same positions at earlier frames. The measured position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
 
@@ -446,6 +448,10 @@ Use measured peak errors to choose a tested resolution within a user-supplied bu
 
 Measure position error and energy drift over one, four, or eight reference orbits. Apply the selected horizon to the resolution sweep and error budget, and verify that earlier readings reproduce and shared frames restore the full run.
 
-### v1.40 · Directional orbit error (current)
+### v1.40 · Directional orbit error
 
 Show signed radial and transverse error at the same replay time. Verify that the components reconstruct total position error, that each peak jump uses the largest magnitude, and that a shared frame restores its error view online and offline.
+
+### v1.41 · Orbital element drift (current)
+
+Compare the fitted orbit's instantaneous semimajor axis and eccentricity with the Kepler reference. Verify the starting elements, angular momentum, peak jumps, and shared replays for both measurements.

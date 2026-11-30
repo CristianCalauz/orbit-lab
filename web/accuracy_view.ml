@@ -9,10 +9,18 @@ let distance_label au =
   else if km >= 1. then Printf.sprintf "%.1f km" km
   else Printf.sprintf "%.0f m" (1000. *. km)
 
-let error_label metric value =
-  let magnitude = distance_label (abs_float value) in
-  if metric = Accuracy.Distance || magnitude = "0 m" then magnitude
-  else (if value < 0. then "−" else "+") ^ magnitude
+let magnitude_label metric value =
+  match metric with
+  | Accuracy.Eccentricity when value < 1e-12 -> "0"
+  | Accuracy.Eccentricity -> Printf.sprintf "%.4g" value
+  | _ -> distance_label value
+
+let error_label metric = function
+  | None -> "—"
+  | Some value ->
+    let magnitude = magnitude_label metric (abs_float value) in
+    if metric = Accuracy.Distance || magnitude = "0 m" || magnitude = "0" then magnitude
+    else (if value < 0. then "−" else "+") ^ magnitude
 
 let start (setup : Accuracy.setup) =
   let selection = ref setup in
@@ -32,6 +40,12 @@ let start (setup : Accuracy.setup) =
         "Radial error", "Signed km · Positive outward", "Current radial error", "Peak radial magnitude"
       | Accuracy.Transverse ->
         "Transverse error", "Signed km · Positive toward increasing angle", "Current transverse error", "Peak transverse magnitude"
+      | Accuracy.Semimajor_axis ->
+        let description = Printf.sprintf "Signed km · Reference %.3g AU" Accuracy.reference_semimajor_axis in
+        "Semimajor axis drift", description, "Current axis drift", "Peak axis drift magnitude"
+      | Accuracy.Eccentricity ->
+        let description = Printf.sprintf "Unitless · Reference e = %.1f" (Accuracy.eccentricity (!selection).shape) in
+        "Eccentricity drift", description, "Current eccentricity drift", "Peak eccentricity drift magnitude"
     in
     let orbits = Accuracy.orbits (!selection).horizon in
     set "accuracy-error-heading"
@@ -111,15 +125,17 @@ let start (setup : Accuracy.setup) =
     let metric = (!selection).metric in
     let render_run suffix (run : Accuracy.run) =
       set ("accuracy-current-" ^ suffix) (error_label metric (Accuracy.error_value metric run.readings.(!frame)));
-      set ("accuracy-peak-" ^ suffix) (distance_label (Accuracy.peak_magnitude metric run));
+      let peak = Option.fold ~none:"—" ~some:(magnitude_label metric) (Accuracy.peak_magnitude metric run) in
+      set ("accuracy-peak-" ^ suffix) peak;
       set ("accuracy-energy-" ^ suffix) (Printf.sprintf "%.3g%%" run.peak_energy_drift)
     in
     let coarse = (!result).coarse and fine = (!result).fine in
     render_run "coarse" coarse;
     render_run "fine" fine;
-    let peak = Accuracy.peak_magnitude metric fine in
-    set "accuracy-reduction"
-      (if peak = 0. then "—" else Printf.sprintf "%.2f×" (Accuracy.peak_magnitude metric coarse /. peak));
+    let peak_ratio = match Accuracy.peak_magnitude metric coarse, Accuracy.peak_magnitude metric fine with
+      | Some coarse, Some fine when fine > 0. -> Printf.sprintf "%.2f×" (coarse /. fine)
+      | _ -> "—" in
+    set "accuracy-reduction" peak_ratio;
     let count = Accuracy.steps (!selection).resolution in
     set "accuracy-coarse-label" (Printf.sprintf "%d steps" count);
     set "accuracy-fine-label" (Printf.sprintf "%d steps" (2 * count));

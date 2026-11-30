@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Orbital element drift
+
+In `v1.41.0`, Accuracy lab uses the sandbox's orbit estimator at each saved state to measure how the fitted semimajor axis and eccentricity differ from the Kepler reference. The fits apply the inverse-square Kepler model to the star-relative state. The two trajectories use the sandbox's softened solver. The semimajor axis view reports differences from 1 AU in kilometers when the fit is a bound ellipse. The eccentricity view reports unitless differences from the selected eccentricity. Both views reuse the replay and save the selected measurement in shared links. [JPL on osculating orbital elements](https://ssd.jpl.nasa.gov/orbits_doc.html#orbital-elements)
+
+With eccentricity 0.8 over four reference orbits, the peak sampled semimajor axis drift is 124.971 million km at 120 steps per orbit and 16.891 million km at 240. At frame 272, the first run is at its axis peak and its fitted eccentricity is 0.09658 higher than the reference. Native tests recover the initial elements and verify that the fitted ellipses preserve the initial angular momentum. Edge checks cover both measurements, peak jumps, existing links, mobile layouts, and offline replay. A future export could include the sampled state and both element differences so readers can analyze the same run independently.
+
 ## 2026-11-30 Directional orbit error
 
 In `v1.40.0`, Accuracy lab can show radial or transverse position error in kilometers. At each saved time, the solver error is projected onto the Kepler reference radius and its perpendicular toward increasing angle. Switching views reuses the saved trajectories and keeps the playhead in place. Each directional chart marks zero, and its peak jump uses the largest absolute component. The resolution sweep and budget still measure total position error. [CCSDS Orbit Data Messages, Annex A](https://www.nasa.gov/wp-content/uploads/2023/09/ccsds-orbit-data-messages.pdf#page=57)

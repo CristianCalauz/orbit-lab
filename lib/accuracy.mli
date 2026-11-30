@@ -1,7 +1,7 @@
 type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
 type horizon = One_orbit | Four_orbits | Eight_orbits
-type error_metric = Distance | Radial | Transverse
+type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; metric : error_metric
   ; budget_km : float option; frame : int option }
@@ -20,14 +20,18 @@ val budget_of_key : string -> float option
 val budget_key : float -> string
 val intervals_per_orbit : int
 val intervals : horizon -> int
+val reference_semimajor_axis : float
 val period : float
 val time : int -> float
 val query : setup -> string
 val from_query : string -> setup option
 
-type reading = { position : Physics.vector; error : float; radial_error : float; transverse_error : float }
+type reading =
+  { position : Physics.vector; error : float; radial_error : float; transverse_error : float
+  ; semimajor_error : float option; eccentricity_error : float option }
 type run =
   { readings : reading array; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
+  ; semimajor_peak_frame : int; eccentricity_peak_frame : int
   ; peak_energy_drift : float }
 type result = { reference : Physics.vector array; coarse : run; fine : run }
 
@@ -38,12 +42,14 @@ val compare : setup -> result
 
 val peak_error : run -> float
 
-(** Error in AU at a saved frame. Radial is positive outward from the star.
+(** Distance and semimajor axis errors use AU. Eccentricity is dimensionless.
+    Radial is positive outward from the star.
     Transverse is positive perpendicular to the reference radius in the
-    direction of increasing orbital angle. *)
-val error_value : error_metric -> reading -> float
+    direction of increasing orbital angle. Element errors measure the signed
+    difference from the Kepler reference. An unavailable element returns [None]. *)
+val error_value : error_metric -> reading -> float option
 val error_peak_frame : error_metric -> run -> int
-val peak_magnitude : error_metric -> run -> float
+val peak_magnitude : error_metric -> run -> float option
 
 type sweep
 type convergence_sample = { steps : int; peak_error : float; observed_order : float option }

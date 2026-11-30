@@ -11,7 +11,7 @@ let path ctx ~last color pattern point =
   ctx##.strokeStyle := Js.string color;
   ctx##.lineWidth := n 2.;
   Plot.set_dash ctx pattern;
-  Plot.stroke_path ctx ~first:0 ~last (fun frame -> Some (point frame));
+  Plot.stroke_path ctx ~first:0 ~last point;
   Plot.set_dash ctx [||]
 
 let marker ctx color radius (x, y) =
@@ -48,9 +48,9 @@ let orbit (result : Accuracy.result) ~frame =
     let coarse index = screen result.coarse.readings.(index).position in
     let fine index = screen result.fine.readings.(index).position in
     let exact index = screen result.reference.(index) in
-    path ctx ~last coarse_color [||] coarse;
-    path ctx ~last fine_color [||] fine;
-    path ctx ~last:Accuracy.intervals_per_orbit reference_color [| 3.; 6. |] exact;
+    path ctx ~last coarse_color [||] (fun index -> Some (coarse index));
+    path ctx ~last fine_color [||] (fun index -> Some (fine index));
+    path ctx ~last:Accuracy.intervals_per_orbit reference_color [| 3.; 6. |] (fun index -> Some (exact index));
     marker ctx "#fff1b8" 5. (star_x, star_y);
     marker ctx reference_color 6. (exact frame);
     marker ctx coarse_color 4.5 (coarse frame);
@@ -59,12 +59,14 @@ let orbit (result : Accuracy.result) ~frame =
 let error_chart (result : Accuracy.result) ~metric ~frame =
   Plot.draw_on "accuracy-error" (fun ctx width height ->
     let last = Array.length result.reference - 1 in
-    let peak = max (Accuracy.peak_magnitude metric result.coarse) (Accuracy.peak_magnitude metric result.fine) in
+    let magnitude run = Option.value (Accuracy.peak_magnitude metric run) ~default:0. in
+    let peak = max (magnitude result.coarse) (magnitude result.fine) in
     let ceiling = if peak = 0. then 1e-12 else 1.05 *. peak in
     let signed = metric <> Accuracy.Distance in
     let floor = if signed then -.ceiling else 0. in
     let right_margin = if last = Accuracy.intervals_per_orbit then 22. else 31. in
-    let left = 62. and right = width -. right_margin and top = 16. and bottom = height -. 33. in
+    let left = if metric = Accuracy.Eccentricity then 76. else 62. in
+    let right = width -. right_margin and top = 16. and bottom = height -. 33. in
     let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
     let y error = bottom -. (bottom -. top) *. (error -. floor) /. (ceiling -. floor) in
     let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
@@ -78,7 +80,11 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
       ctx##.strokeStyle := Js.string (if signed && error = 0. then "#65798e" else "#2b3a49");
       Plot.line ctx left py right py;
       let sign = if error < 0. then "−" else if signed && error > 0. then "+" else "" in
-      label (sign ^ kilometer_tick (Materials.kilometers (abs_float error))) (left -. 8.) (py +. 4.))
+      let magnitude = abs_float error in
+      let tick = match metric with
+        | Accuracy.Eccentricity -> Printf.sprintf "%.2g" magnitude
+        | _ -> kilometer_tick (Materials.kilometers magnitude) in
+      label (sign ^ tick) (left -. 8.) (py +. 4.))
       (if signed then [ floor; 0.; ceiling ] else [ 0.; ceiling *. 0.5; ceiling ]);
     ctx##.textAlign := Js.string "center";
     let sections = if last = Accuracy.intervals_per_orbit then 2 else 4 in
@@ -87,7 +93,8 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
       Plot.line ctx px top px bottom;
       label (Printf.sprintf "%.0f d" (365.25 *. Accuracy.time index)) px (height -. 10.))
       (List.init (sections + 1) (fun section -> section * last / sections));
-    let series (run : Accuracy.run) index = x index, y (Accuracy.error_value metric run.readings.(index)) in
+    let series (run : Accuracy.run) index =
+      Option.map (fun value -> x index, y value) (Accuracy.error_value metric run.readings.(index)) in
     path ctx ~last coarse_color [||] (series result.coarse);
     path ctx ~last fine_color [||] (series result.fine);
     ctx##.lineWidth := n 1.;
@@ -95,8 +102,8 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
     Plot.set_dash ctx [| 3.; 3. |];
     Plot.line ctx (x frame) top (x frame) bottom;
     Plot.set_dash ctx [||];
-    marker ctx coarse_color 4. (series result.coarse frame);
-    marker ctx fine_color 3.5 (series result.fine frame))
+    Option.iter (marker ctx coarse_color 4.) (series result.coarse frame);
+    Option.iter (marker ctx fine_color 3.5) (series result.fine frame))
 
 let convergence samples ~selected_steps ~budget_km =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
@@ -141,8 +148,8 @@ let convergence samples ~selected_steps ~budget_km =
         if log_budget < low then label "Budget below chart" (left +. 7.) (bottom -. 8.)
         else label "Budget above chart" (left +. 7.) (top +. 15.))) budget_km;
     let point index = x index, y measured.(index) in
-    path ctx ~last sweep_color [||] point;
-    path ctx ~last reference_color [| 5.; 5. |] (fun index -> x index, y (guide index));
+    path ctx ~last sweep_color [||] (fun index -> Some (point index));
+    path ctx ~last reference_color [| 5.; 5. |] (fun index -> Some (x index, y (guide index)));
     Array.iteri (fun index (sample : Accuracy.convergence_sample) ->
       let color, radius =
         if sample.steps = selected_steps then coarse_color, 5.5

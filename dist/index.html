@@ -1108,9 +1108,15 @@
             </label>
             <label class="field">Error view
               <select id="accuracy-metric">
-                <option value="distance">Total distance</option>
-                <option value="radial">Radial</option>
-                <option value="transverse">Transverse</option>
+                <optgroup label="Position error">
+                  <option value="distance">Total distance</option>
+                  <option value="radial">Radial</option>
+                  <option value="transverse">Transverse</option>
+                </optgroup>
+                <optgroup label="Orbital element drift">
+                  <option value="semimajor-axis">Semimajor axis</option>
+                  <option value="eccentricity">Eccentricity</option>
+                </optgroup>
               </select>
             </label>
           </div>
@@ -1205,6 +1211,7 @@
           <h2>Experiment setup</h2>
           <p>All runs start at periapsis with a 1 AU semimajor axis. The Kepler reference uses point masses. The sandbox solver uses its usual gravitational softening of 0.000001 AU. Each reference orbit adds 120 saved intervals. Peak values cover the full run.</p>
           <p>Radial and transverse errors are signed projections of the position difference. Radial follows the line from the star to the reference position. Transverse is perpendicular to that line. The budget uses total position error.</p>
+          <p>Element drift compares the size and shape of the Kepler orbit fitted to the simulated position and velocity at each saved frame with the reference orbit. Semimajor axis is shown for bound ellipses. Eccentricity is unitless.</p>
         </section>
       </main>
       <footer class="footer">Newtonian gravity · Sandbox markers are enlarged · Built in OCaml</footer>
