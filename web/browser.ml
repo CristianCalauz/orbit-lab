@@ -24,10 +24,27 @@ let on node event f =
 
 let click id f = on (get id) Dom_html.Event.click (fun _ -> f ())
 let numeric value = Printf.sprintf "%.4g" value
-let time value = Printf.sprintf "%.2f yr" value
+let time_unit model =
+  let duration = model.timeline.duration in
+  if duration >= 2. then 1., "yr"
+  else if duration *. 365.25 >= 2. then 365.25, "d"
+  else if duration *. 8766. >= 2. then 8766., "hr"
+  else 525_960., "min"
+
+let time model value =
+  let scale, unit = time_unit model in
+  Printf.sprintf "%.2f %s" (value *. scale) unit
 let percent parts = Printf.sprintf "%g%%" (float_of_int parts /. 100.)
 let density value = numeric value ^ " g/cm³"
 let radius_km au = Printf.sprintf "%.0f km" (Materials.kilometers au)
+let length au =
+  let km = Materials.kilometers au in
+  if au >= 0.01 then numeric au ^ " AU"
+  else if km >= 1. then radius_km au
+  else Printf.sprintf "%.0f m" (km *. 1000.)
+
+let body_kinds =
+  [ "planet", Scenario.Planet; "moon", Scenario.Moon; "asteroid", Scenario.Asteroid; "tracer", Scenario.Tracer ]
 
 let set_input id value =
   let node = input id in
@@ -73,18 +90,28 @@ let render_form model setup =
   hide "planet-form" (not open_);
   hide "add-planet" (not setup);
   hide "edit-system" setup;
-  disable "add-planet" (Array.length model.initial.bodies >= Scenario.limit);
-  set "add-planet" (if open_ then "Cancel" else "+ Add planet");
+  let at_capacity = not (Scenario.can_add model.system Scenario.Planet || Scenario.can_add model.system Scenario.Tracer) in
+  disable "add-planet" (not open_ && at_capacity);
+  set "add-planet" (if open_ then "Cancel" else "+ Add body");
   attribute (get "add-planet") "aria-expanded" (string_of_bool open_);
   if open_ then (
     let draft = model.draft in
-    let using_recipe = draft.sizing = Recipe in
+    let tracer = draft.kind = Scenario.Tracer in
+    let using_recipe = not tracer && draft.sizing = Recipe in
+    let body_kind =
+      List.find_map (fun (key, kind) -> if kind = draft.kind then Some key else None) body_kinds
+      |> Option.value ~default:"planet"
+    in
+    set_select "body-kind" body_kind;
+    hide "physical-fields" tracer;
+    hide "tracer-note" (not tracer);
+    disable "planet-mass" tracer;
     set_input "planet-name" draft.name;
     set_input "planet-mass" draft.mass;
     set_input "planet-radius" draft.radius;
     set_select "planet-sizing" (if using_recipe then "recipe" else "manual");
     hide "manual-radius" using_recipe;
-    disable "planet-radius" using_recipe;
+    disable "planet-radius" (tracer || using_recipe);
     hide "recipe-fields" (not using_recipe);
     disable "recipe-fields" (not using_recipe);
     if using_recipe then render_recipe draft;
@@ -94,13 +121,16 @@ let render_form model setup =
     hide "form-error" (Option.is_none model.error);
     set "form-error" (Option.value model.error ~default:""))
 
+let followed_body model (sample : sample) =
+  Option.bind model.followed (fun id -> Array.find_opt (fun body -> body.id = id) sample.bodies)
+
 let render_timeline model (sample : sample) setup =
   let index, last, playing =
     match model.mode with
-    | Setup -> 0, years * 120, false
+    | Setup -> 0, model.timeline.intervals, false
     | Replay replay -> replay.index, Session.last replay, replay.playing
   in
-  set "sim-time" (time sample.time);
+  set "sim-time" (time model sample.time);
   set "plot-status" (if setup then "Setup" else if playing then "Playing" else "Paused");
   attribute (get "plot-status") "class" (if playing then "status playing" else "status");
   set "play" (if setup then "Start simulation" else if playing then "Pause" else "Play");
@@ -109,13 +139,20 @@ let render_timeline model (sample : sample) setup =
   disable "step" (setup || index = last);
   disable "playhead" setup;
   let playhead = get "playhead" in
-  attribute playhead "aria-valuetext" (time sample.time);
+  attribute playhead "max" (string_of_int last);
+  attribute playhead "aria-valuetext" (time model sample.time);
   attribute playhead "style" (Printf.sprintf "--progress:%.3f%%" (100. *. float_of_int index /. float_of_int last));
   set_input "playhead" (string_of_int index);
   set_select "speed" (string_of_int model.speed);
   attribute (get "trails") "aria-pressed" (string_of_bool model.trails);
+  let followed = followed_body model sample in
+  let follow = get "follow" in
+  attribute follow "aria-pressed" (string_of_bool (Option.is_some followed));
+  attribute follow "title"
+    (if Option.is_some followed then "Return to the center of mass view" else "Center the view on the selected body");
+  set "reference-frame" (match followed with None -> "Center of mass frame" | Some body -> "Following " ^ body.name);
   disable "zoom-out" (model.zoom <= 0.15);
-  disable "zoom-in" (model.zoom >= 12.)
+  disable "zoom-in" (model.zoom >= 32.)
 
 let render_inspector model sample setup =
   let energy_change = energy_drift model sample in
@@ -125,7 +162,7 @@ let render_inspector model sample setup =
     | Some 0. -> "0%"
     | Some value -> if abs_float value < 0.00001 then "< 0.00001%" else Printf.sprintf "%+.5g%%" value
   in
-  set "inspector-time" (time sample.time);
+  set "inspector-time" (time model sample.time);
   set "energy-drift" drift;
   attribute (get "energy-drift") "class"
     (if Option.fold ~none:false ~some:(fun change -> abs_float change >= 0.5) energy_change
@@ -133,17 +170,28 @@ let render_inspector model sample setup =
   let body = Array.find_opt (fun body -> body.id = model.selected) sample.bodies in
   Option.iter
     (fun body ->
-      attribute (get "selected-swatch") "style" ("--swatch:" ^ Plot.color body.id);
+      let tracer = is_tracer body in
+      attribute (get "selected-swatch") "style" ("--swatch:" ^ Plot.body_color body);
       set "selected-name" body.name;
+      set "selected-kind" (Scenario.kind_label (Scenario.kind model.system body.id));
       set "selected-speed" (numeric (norm body.velocity) ^ " AU/yr");
-      set "selected-distance" (numeric (norm body.position) ^ " AU");
+      let distance_label, separation =
+        match followed_body model sample with
+        | Some target when body.id <> target.id ->
+          "Distance to " ^ target.name, distance body.position target.position
+        | _ -> "Distance from system center", norm body.position
+      in
+      set "selected-distance-label" distance_label;
+      set "selected-distance" (length separation);
       set "selected-mass" (numeric body.mass ^ " M☉");
-      set "selected-radius" (numeric body.radius ^ " AU");
+      set "selected-radius" (length body.radius);
+      hide "radius-stat" tracer;
+      hide "density-stat" tracer;
       let recipe = List.assoc_opt body.id model.system.recipes in
       hide "selected-recipe" (Option.is_none recipe);
       let label, value =
         match recipe with
-        | None -> "Mean density", Materials.bulk_density ~mass:body.mass ~radius:body.radius
+        | None -> "Mean density", if tracer then 0. else Materials.bulk_density ~mass:body.mass ~radius:body.radius
         | Some recipe ->
           let ingredients =
             Materials.ingredients recipe
@@ -155,10 +203,10 @@ let render_inspector model sample setup =
       in
       set "selected-density-label" label;
       set "selected-density" (density value);
-      set "selected-position" (Printf.sprintf "x % .4f AU    y % .4f AU" body.position.x body.position.y);
+      set "selected-position" (Printf.sprintf "x % .6f AU    y % .6f AU" body.position.x body.position.y);
       set "remove-body" ("Remove " ^ body.name))
     body;
-  hide "remove-body" (not setup || Array.length sample.bodies < 2);
+  hide "remove-body" (not setup || not (Scenario.can_remove model.system ~id:model.selected));
   let overlap_text =
     Option.map (fun ((first : body), (second : body)) -> first.name ^ " and " ^ second.name ^ " overlap in this frame.")
       (overlap sample.bodies)
@@ -168,8 +216,13 @@ let render_inspector model sample setup =
 
 let build_body_list dispatch bodies =
   let list = get "body-list" in
+  let tracer_list = get "tracer-list" in
   let menu = select "orbit-parent" in
+  let tracer_count = Array.fold_left (fun count body -> if is_tracer body then count + 1 else count) 0 bodies in
+  hide "tracer-details" (tracer_count = 0);
+  set "tracer-summary" (Printf.sprintf "Asteroid tracers (%d)" tracer_count);
   text list "";
+  text tracer_list "";
   text menu "";
   Array.to_list
     (Array.map
@@ -183,11 +236,11 @@ let build_body_list dispatch bodies =
          attribute button "class" "body-entry";
          attribute button "type" "button";
          attribute dot "class" "swatch";
-         attribute dot "style" ("--swatch:" ^ Plot.color body.id);
+         attribute dot "style" ("--swatch:" ^ Plot.body_color body);
          attribute name "class" "body-name";
          attribute mass "class" "body-mass";
          text name body.name;
-         text mass (numeric body.mass ^ " M☉");
+         text mass (if is_tracer body then "" else numeric body.mass ^ " M☉");
          option##.value := string (string_of_int body.id);
          text option body.name;
          on button Dom_html.Event.click (fun _ -> dispatch (Select body.id));
@@ -195,8 +248,8 @@ let build_body_list dispatch bodies =
          add button name;
          add button mass;
          add item button;
-         add list item;
-         add menu option;
+         if is_tracer body then add tracer_list item
+         else (add list item; add menu option);
          body.id, button)
        bodies)
 
@@ -249,6 +302,11 @@ let render model =
     set "body-count" (Printf.sprintf "%d %s" (Array.length bodies) (if Array.length bodies = 1 then "body" else "bodies"));
     set_select "scenario" (Scenario.key model.preset);
     set "scenario-description" (Scenario.description model.preset);
+    let scale, unit = time_unit model in
+    for tick = 0 to 4 do
+      let value = model.timeline.duration *. scale *. float_of_int tick /. 4. in
+      set (Printf.sprintf "timeline-tick-%d" tick) (Printf.sprintf "%.4g %s" value unit)
+    done;
     render_comparison model);
   List.iter (fun (id, button) -> attribute button "aria-pressed" (string_of_bool (id = model.selected))) !body_buttons;
   render_form model setup;
@@ -285,6 +343,7 @@ let bind ~model dispatch =
   click "restart" (fun () -> dispatch Restart);
   click "step" (fun () -> dispatch Step);
   click "trails" (fun () -> dispatch Toggle_trails);
+  click "follow" (fun () -> dispatch Toggle_follow);
   click "zoom-out" (fun () -> dispatch (Zoom 0.8));
   click "zoom-in" (fun () -> dispatch (Zoom 1.25));
   click "fit" (fun () -> dispatch Fit);
@@ -302,6 +361,8 @@ let bind ~model dispatch =
     (fun _ -> Option.iter (fun speed -> dispatch (Speed speed)) (int_of_string_opt (get_select "speed")));
   on (select "planet-sizing") Dom_html.Event.change
     (fun _ -> dispatch (Set_sizing (if get_select "planet-sizing" = "recipe" then Recipe else Manual)));
+  on (select "body-kind") Dom_html.Event.change
+    (fun _ -> Option.iter (fun kind -> dispatch (Set_kind kind)) (List.assoc_opt (get_select "body-kind") body_kinds));
   on (input "playhead") Dom_html.Event.input
     (fun _ -> Option.iter (fun index -> dispatch (Seek index)) (int_of_string_opt (Js.to_string (input "playhead")##.value)));
   List.iter

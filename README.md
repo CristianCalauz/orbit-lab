@@ -6,7 +6,9 @@ Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binar
 
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
-To build a planet from elements, open **Add planet**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
+To build a planet from elements, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
+
+Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
 
 ## Build
 
@@ -23,9 +25,9 @@ On Windows, `.\build.cmd` runs the same checks and stages the browser bundle. It
 ## How the model works
 
 - The two coordinates describe a plane inside ordinary inverse-square gravity. In the chosen units, distances are in AU, time is in years, and masses are in solar masses. The model uses \(G = 4\pi^2\) in those units.
-- Each pair contributes equal and opposite forces. A fixed-step leapfrog integrator advances every body, and a small softening length keeps gravitational acceleration finite at very small separations. Physical radius is used for overlap detection. Close encounters can still produce integration error, which the energy inspector helps reveal.
+- Each pair of massive bodies contributes equal and opposite forces. Tracers feel gravity from massive bodies and contribute none. A fixed-step leapfrog integrator advances every body, with a softening length of 0.000001 AU. Physical radius is used for overlap detection between massive bodies. Close encounters can still produce integration error, which the energy inspector helps reveal. [REBOUND on test particles](https://rebound.hanno-rein.de/ipython_examples/Testparticles/)
 - A new planet's starting velocity is calculated from the chosen parent, orbit radius, and angle. It is a two-body circular estimate. The subsequent trajectory accounts for every additional body.
-- The app saves 120 snapshots per simulated year. The playhead reads those snapshots, so a seek gives the same state regardless of playback speed or the direction you scrub.
+- The app saves 960 intervals per run. The initial separations and masses set an estimate of the shortest orbital timescale. The solver takes at least 160 steps per estimated period and the timeline spans at most 32 of those periods, up to the scenario's usual duration. The solver step is independent of the saved interval and playback speed, so seeking always returns the same state.
 
 [`lib/physics.ml`](lib/physics.ml) contains the integrator. [`lib/scenario.ml`](lib/scenario.ml) validates initial conditions, and [`lib/session.ml`](lib/session.ml) defines the model and typed actions. [`web/browser.ml`](web/browser.ml) and [`web/plot.ml`](web/plot.ml) connect that model to the browser. The native OCaml checks cover the two-body orbit, momentum and energy conservation, time reversal, invalid input, and replay.
 
@@ -41,19 +43,19 @@ For each ingredient, the model divides its mass by its reference density to esti
 
 Create planets with a mass, radius, and starting orbit. Run planar mutual gravity, return to the initial conditions, and inspect any frame with the timeline. Keep the two-body orbit, close encounter, and deterministic replay as regression cases for the later releases.
 
-### v0.2 · Planet composition (current)
+### v0.2 · Planet composition
 
 Manual mass and radius remain a creation option. In composition mode, the user chooses a mass and enters percentages **by mass** for iron, nickel, silicon, and carbon. The editor shows the total and requires 100% before placement.
 
 **Verified** that a pure element reproduces its catalog density, invalid mixes are rejected, and the equal-mass preset gives the iron-rich and silicon-rich planets different radii.
 
-### v0.3 · Moons, asteroids, and larger systems
+### v0.3 · Moons, asteroids, and larger systems (current)
 
-Use the same underlying body model for stars, planets, moons, and asteroids. The selected primary defines the initial orbit. During the run, every massive body responds to the gravity of the other massive bodies. Add a tracer option for asteroid belts. Tracers respond to massive bodies and contribute zero gravity, which keeps a large belt tractable. [REBOUND test particles](https://rebound.hanno-rein.de/ipython_examples/Testparticles/)
+Stars, planets, moons, and asteroids share the same body model. A selected primary defines the initial orbit. The system supports up to 16 massive bodies and 96 tracers. The **Follow** button pins the camera to the selected body. You can inspect another body and keep the same camera target.
 
-Add a planet–moon preset and let the camera follow the selected planet. The current minimum orbit radius is 0.2 AU and the gravity softening length is 0.003 AU, so adding a realistic close moon needs changes to the input ranges and gravity settings. Choose a step size and softening length appropriate to the smallest supported orbit and compare the result with a run at a finer resolution. Keep the physics step, saved timeline interval, and display refresh independent.
+The **Earth & Moon** preset uses a circular orbit at 384,400 km. It approximates the real Moon's orbit with an isolated two-body model. In a 180-day run, its distance stays within 0.1% of the starting radius. Its measured period agrees with the circular reference to within 0.01 day and with the observed 27.32-day period to within 0.1 day. [NASA Moon Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html)
 
-**Done when** the moon preset resolves a stable orbit and its measured period agrees with an isolated two-body reference to a documented tolerance. A second preset should show a small asteroid belt being perturbed by a planet.
+**Verified** the lunar period with a smaller timestep and confirmed that the belt's giant planet perturbs its tracers. The tracers leave the massive bodies' trajectories and total energy unchanged at the same timestep.
 
 ### v0.4 · Browser performance
 

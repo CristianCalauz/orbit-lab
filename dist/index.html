@@ -30,6 +30,7 @@
                 <span id="plot-status" class="status">Setup</span>
               </div>
               <div class="view-actions">
+                <button id="follow" type="button" class="button small" aria-pressed="false" title="Center the view on the selected body">Follow</button>
                 <button id="trails" type="button" class="button small" aria-pressed="true">Trails</button>
                 <button id="zoom-out" type="button" class="button small zoom" aria-label="Zoom out">−</button>
                 <button id="fit" type="button" class="button small" title="Fit initial orbits">Fit</button>
@@ -40,7 +41,7 @@
               <canvas id="orbit-canvas" aria-label="Orbital positions. Select a body from the system list to inspect it.">
                 Use the inspector to read a body’s orbital position.
               </canvas>
-              <span class="reference-frame">Center of mass frame</span>
+              <span id="reference-frame" class="reference-frame">Center of mass frame</span>
             </div>
           </section>
           <section class="panel timeline" aria-labelledby="timeline-heading">
@@ -49,7 +50,9 @@
               <span id="sim-time" class="clock">0.00 yr</span>
             </div>
             <input id="playhead" type="range" min="0" max="960" value="0" aria-label="Simulation time" disabled>
-            <div class="ticks" aria-hidden="true"><span>0 yr</span><span>2 yr</span><span>4 yr</span><span>6 yr</span><span>8 yr</span></div>
+            <div class="ticks" aria-hidden="true">
+              <span id="timeline-tick-0">0 yr</span><span id="timeline-tick-1">2 yr</span><span id="timeline-tick-2">4 yr</span><span id="timeline-tick-3">6 yr</span><span id="timeline-tick-4">8 yr</span>
+            </div>
             <div class="transport">
               <div class="transport-buttons">
                 <button id="play" type="button" class="button primary">Start simulation</button>
@@ -73,9 +76,15 @@
               <option value="binary">Binary stars</option>
               <option value="encounter">Close encounter</option>
               <option value="composition">Compare compositions</option>
+              <option value="moon">Earth &amp; Moon</option>
+              <option value="belt">Asteroid belt</option>
             </select>
             <p class="scenario-description" id="scenario-description"></p>
             <ul id="body-list" class="body-list"></ul>
+            <details id="tracer-details" class="tracer-details" hidden>
+              <summary id="tracer-summary">Asteroid tracers</summary>
+              <ul id="tracer-list" class="body-list tracer-list"></ul>
+            </details>
             <section id="radius-comparison" class="radius-comparison" aria-labelledby="comparison-heading" hidden>
               <div class="comparison-heading">
                 <h3 id="comparison-heading">Radius comparison</h3>
@@ -83,30 +92,41 @@
               </div>
               <div id="comparison-bodies" class="comparison-bodies"></div>
             </section>
-            <button id="add-planet" type="button" class="button add-planet" aria-controls="planet-form" aria-expanded="false">+ Add planet</button>
+            <button id="add-planet" type="button" class="button add-planet" aria-controls="planet-form" aria-expanded="false">+ Add body</button>
             <button id="edit-system" type="button" class="button add-planet" hidden>Edit initial conditions</button>
             <form id="planet-form" class="planet-form" hidden>
+              <label class="field">Body type
+                <select id="body-kind">
+                  <option value="planet">Planet</option>
+                  <option value="moon">Moon</option>
+                  <option value="asteroid">Asteroid</option>
+                  <option value="tracer">Asteroid tracer</option>
+                </select>
+              </label>
               <label class="field">Name<input id="planet-name" type="text" maxlength="40" placeholder="Optional"></label>
-              <div class="field-pair">
-                <label class="field">Mass (M☉)<input id="planet-mass" type="number" step="any" inputmode="decimal" required></label>
-                <label class="field">Sizing
-                  <select id="planet-sizing">
-                    <option value="manual">Set radius</option>
-                    <option value="recipe">Composition</option>
-                  </select>
-                </label>
+              <p id="tracer-note" class="field-note" hidden>Tracers are massless points that respond to gravity.</p>
+              <div id="physical-fields" class="physical-fields">
+                <div class="field-pair">
+                  <label class="field">Mass (M☉)<input id="planet-mass" type="number" step="any" inputmode="decimal" required></label>
+                  <label class="field">Sizing
+                    <select id="planet-sizing">
+                      <option value="manual">Set radius</option>
+                      <option value="recipe">Composition</option>
+                    </select>
+                  </label>
+                </div>
+                <label id="manual-radius" class="field">Body radius (AU)<input id="planet-radius" type="number" step="any" inputmode="decimal" required></label>
+                <fieldset id="recipe-fields" class="recipe-fields" hidden disabled>
+                  <legend>Composition by mass (%)</legend>
+                  <div id="recipe-inputs" class="field-pair"></div>
+                  <output id="recipe-total" class="recipe-total" aria-live="polite"></output>
+                  <dl id="recipe-estimate" class="stats-grid" hidden>
+                    <div class="stat"><dt>Estimated density</dt><dd id="recipe-density"></dd></div>
+                    <div class="stat"><dt>Estimated radius</dt><dd id="recipe-radius"></dd></div>
+                  </dl>
+                  <p class="field-note">The estimate adds the volumes of the solid ingredients.</p>
+                </fieldset>
               </div>
-              <label id="manual-radius" class="field">Body radius (AU)<input id="planet-radius" type="number" step="any" inputmode="decimal" required></label>
-              <fieldset id="recipe-fields" class="recipe-fields" hidden disabled>
-                <legend>Composition by mass (%)</legend>
-                <div id="recipe-inputs" class="field-pair"></div>
-                <output id="recipe-total" class="recipe-total" aria-live="polite"></output>
-                <dl id="recipe-estimate" class="stats-grid" hidden>
-                  <div class="stat"><dt>Estimated density</dt><dd id="recipe-density"></dd></div>
-                  <div class="stat"><dt>Estimated radius</dt><dd id="recipe-radius"></dd></div>
-                </dl>
-                <p class="field-note">The estimate adds the volumes of the solid ingredients.</p>
-              </fieldset>
               <label class="field">Orbit around<select id="orbit-parent"></select></label>
               <div class="field-pair">
                 <label class="field">Orbit radius (AU)<input id="orbit-distance" type="number" step="any" inputmode="decimal" required></label>
@@ -114,7 +134,7 @@
               </div>
               <p class="field-note">Starting velocity comes from a circular two-body orbit.</p>
               <p id="form-error" class="error" role="alert" hidden></p>
-              <button type="submit" class="button primary">Place planet</button>
+              <button id="place-body" type="submit" class="button primary">Place body</button>
             </form>
           </section>
           <section class="panel inspector-panel data-panel" aria-labelledby="inspector-heading">
@@ -122,13 +142,13 @@
               <h2 id="inspector-heading">Inspector</h2>
               <span id="inspector-time" class="body-count">0.00 yr</span>
             </div>
-            <div class="selection-name"><span id="selected-swatch" class="swatch" aria-hidden="true"></span><h3 id="selected-name"></h3></div>
+            <div class="selection-name"><span id="selected-swatch" class="swatch" aria-hidden="true"></span><h3 id="selected-name"></h3><span id="selected-kind" class="body-count"></span></div>
             <dl class="stats-grid">
               <div class="stat"><dt>Speed</dt><dd id="selected-speed"></dd></div>
-              <div class="stat"><dt>Distance from center</dt><dd id="selected-distance"></dd></div>
+              <div class="stat"><dt id="selected-distance-label">Distance from system center</dt><dd id="selected-distance"></dd></div>
               <div class="stat"><dt>Mass</dt><dd id="selected-mass"></dd></div>
-              <div class="stat"><dt>Body radius</dt><dd id="selected-radius"></dd></div>
-              <div class="stat"><dt id="selected-density-label">Mean density</dt><dd id="selected-density"></dd></div>
+              <div id="radius-stat" class="stat"><dt>Body radius</dt><dd id="selected-radius"></dd></div>
+              <div id="density-stat" class="stat"><dt id="selected-density-label">Mean density</dt><dd id="selected-density"></dd></div>
             </dl>
             <dl id="selected-recipe" class="body-recipe" hidden>
               <div class="stat"><dt>Composition by mass</dt><dd id="selected-ingredients"></dd></div>
@@ -140,7 +160,7 @@
           </section>
         </aside>
       </main>
-      <footer class="footer">Newtonian gravity · All bodies interact · Small bodies are enlarged on screen</footer>
+      <footer class="footer">Newtonian gravity · Massive bodies attract each other · Small bodies are enlarged on screen</footer>
     </div>
     <noscript>Orbit Lab needs JavaScript to run the simulation in your browser.</noscript>
   </body>

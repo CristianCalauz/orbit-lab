@@ -5,6 +5,7 @@ type field = Name | Mass | Radius | Parent | Distance | Angle | Percentage of Ma
 
 type draft =
   { name : string
+  ; kind : Scenario.kind
   ; mass : string
   ; radius : string
   ; sizing : sizing
@@ -20,6 +21,7 @@ type mode = Setup | Replay of replay
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
+  ; timeline : Scenario.timeline
   ; initial : sample
   ; selected : int
   ; mode : mode
@@ -28,6 +30,7 @@ type t =
   ; error : string option
   ; speed : int
   ; trails : bool
+  ; followed : int option
   ; zoom : float
   }
 
@@ -36,6 +39,7 @@ type action =
   | Select of int
   | Toggle_form
   | Set_sizing of sizing
+  | Set_kind of Scenario.kind
   | Change of field * string
   | Add
   | Remove of int
@@ -48,37 +52,48 @@ type action =
   | Edit
   | Speed of int
   | Toggle_trails
+  | Toggle_follow
   | Zoom of float
   | Fit
 
-let years = 8
 let initial_sample bodies = { time = 0.; bodies; energy = energy bodies }
 
-let default_draft bodies =
+let defaults = function
+  | Scenario.Moon -> "3.694e-8", "0.00001161", "0.00257"
+  | Scenario.Asteroid | Scenario.Tracer -> "4.72e-10", "0.00000314", "2.8"
+  | Scenario.Star | Scenario.Planet -> "0.001", "0.0005", "1.6"
+
+let default_draft ~kind bodies =
+  let mass, radius, distance = defaults kind in
   { name = ""
-  ; mass = "0.001"
-  ; radius = "0.0005"
+  ; kind
+  ; mass
+  ; radius
   ; sizing = Manual
   ; percentages =
       [ Materials.Iron, "70"; Materials.Nickel, "10"; Materials.Silicon, "20"; Materials.Carbon, "0" ]
   ; parent = bodies.(0).id
-  ; distance = "1.6"
+  ; distance
   ; angle = "140"
   }
 
 let make preset =
   let system = Scenario.initial preset in
   let bodies = system.bodies in
+  let lunar = preset = Scenario.Moon_demo in
+  let selected = bodies.(if lunar then 0 else min 1 (Array.length bodies - 1)).id in
   { preset
   ; system
+  ; timeline = Scenario.timeline preset system
   ; initial = initial_sample bodies
-  ; selected = bodies.(min 1 (Array.length bodies - 1)).id
+  ; selected
   ; mode = Setup
-  ; draft = default_draft bodies
+  ; draft = default_draft ~kind:(if lunar then Scenario.Moon else Scenario.Planet) bodies
   ; form_open = false
   ; error = None
   ; speed = 1
   ; trails = true
+  ; followed = (if lunar then Some selected else None)
   ; zoom = 1.
   }
 
@@ -130,19 +145,50 @@ let draft_size draft =
     | Error Materials.Repeated_element -> Error "Each element can appear once in the recipe."
 
 let set_system model (system : Scenario.system) =
-  { model with system; initial = initial_sample system.bodies }
+  { model with system; timeline = Scenario.timeline model.preset system; initial = initial_sample system.bodies }
+
+let change_kind model kind =
+  let draft = model.draft in
+  let old_mass, old_radius, old_distance = defaults draft.kind in
+  let mass, radius, distance = defaults kind in
+  let prefer_default current previous next = if current = previous then next else current in
+  let parent =
+    if kind = Scenario.Moon && Scenario.kind model.system draft.parent = Scenario.Star
+       && Scenario.kind model.system model.selected = Scenario.Planet
+    then model.selected
+    else draft.parent
+  in
+  { model with
+    draft =
+      { draft with
+        kind
+      ; mass = prefer_default draft.mass old_mass mass
+      ; radius = prefer_default draft.radius old_radius radius
+      ; distance = prefer_default draft.distance old_distance distance
+      ; parent
+      }
+  ; error = None
+  }
 
 let submit model =
   let draft = model.draft in
   let bodies = model.initial.bodies in
   let name = String.trim draft.name in
-  let name = if name = "" then Printf.sprintf "Planet %d" (Array.length bodies + 1) else name in
+  let name =
+    if name = "" then Printf.sprintf "%s %d" (Scenario.kind_label draft.kind) (Array.length bodies + 1)
+    else name
+  in
   let result =
-    let* mass = parse_number "mass" draft.mass in
-    let* size = draft_size draft in
+    let* mass, size =
+      if draft.kind = Scenario.Tracer then Ok (0., Scenario.Radius 0.)
+      else
+        let* mass = parse_number "mass" draft.mass in
+        let* size = draft_size draft in
+        Ok (mass, size)
+    in
     let* distance = parse_number "orbit radius" draft.distance in
     let* phase = parse_number "starting angle" draft.angle in
-    let planet : Scenario.planet = { name; mass; size; parent = draft.parent; distance; phase } in
+    let planet : Scenario.planet = { name; kind = draft.kind; mass; size; parent = draft.parent; distance; phase } in
     let* system = Scenario.add model.system planet in
     Ok (system, phase)
   in
@@ -166,18 +212,22 @@ let update model action =
   | Select id, _ -> if id = model.selected then model else { model with selected = id }
   | Toggle_form, Setup -> { model with form_open = not model.form_open; error = None }
   | Set_sizing sizing, Setup -> { model with draft = { model.draft with sizing }; error = None }
+  | Set_kind kind, Setup -> change_kind model kind
   | Change (field, value), Setup -> { model with draft = edit_draft model.draft field value; error = None }
   | Add, Setup -> submit model
-  | Remove id, Setup ->
+  | Remove id, Setup when Scenario.can_remove model.system ~id ->
     let system = Scenario.remove model.system ~id in
-    let fallback value = if value = id then system.bodies.(0).id else value in
+    let primary = Option.get (Array.find_opt (fun body -> not (is_tracer body)) system.bodies) in
+    let fallback value = if value = id then primary.id else value in
     { (set_system model system) with
       selected = fallback model.selected
     ; draft = { model.draft with parent = fallback model.draft.parent }
+    ; followed = (if model.followed = Some id then None else model.followed)
     ; error = None
     }
   | Start, Setup when Array.length model.initial.bodies >= 2 ->
-    let frames = trajectory ~years model.initial.bodies in
+    let { Scenario.duration; intervals; max_step } = model.timeline in
+    let frames = trajectory ~duration ~intervals ~max_step model.initial.bodies in
     replay { model with form_open = false; error = None } { frames; index = 0; playing = true }
   | Toggle_play, Replay value ->
     let index = if value.index = last value then 0 else value.index in
@@ -191,12 +241,24 @@ let update model action =
   | Edit, Replay _ -> { model with mode = Setup }
   | Speed speed, _ when List.mem speed [ 1; 2; 4 ] -> { model with speed }
   | Toggle_trails, _ -> { model with trails = not model.trails }
-  | Zoom amount, _ -> { model with zoom = max 0.15 (min 12. (model.zoom *. amount)) }
+  | Toggle_follow, _ ->
+    { model with followed = (if Option.is_some model.followed then None else Some model.selected); zoom = 1. }
+  | Zoom amount, _ -> { model with zoom = max 0.15 (min 32. (model.zoom *. amount)) }
   | Fit, _ -> { model with zoom = 1. }
   | _ -> model
 
 let radial_extent model =
-  Array.fold_left (fun bound body -> max bound (norm body.position)) 0.65 model.initial.bodies
+  let bodies = model.initial.bodies in
+  match Option.bind model.followed (fun id -> Array.find_opt (fun body -> body.id = id) bodies) with
+  | None -> Array.fold_left (fun bound body -> max bound (norm body.position +. body.radius)) 1e-4 bodies
+  | Some origin ->
+    let closest =
+      Array.fold_left
+        (fun bound body ->
+          if body.id = origin.id then bound else min bound (distance origin.position body.position))
+        infinity bodies
+    in
+    max (max 1e-4 (3. *. origin.radius)) (if Float.is_finite closest then closest else 0.)
 
 let energy_drift model sample =
   let original = model.initial.energy in

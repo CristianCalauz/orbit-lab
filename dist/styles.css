@@ -35,7 +35,7 @@ h1, h2, h3, p, ul, dl, dd { margin: 0; }
 .panel h2 { font-size: 1rem; font-weight: 650; }
 .space { overflow: hidden; }
 .space-toolbar, .timeline-heading, .side-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
-.space-toolbar { padding: 0.75rem 0.95rem; border-bottom: 1px solid var(--border); }
+.space-toolbar { padding: 0.75rem 0.95rem; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .space-heading, .view-actions, .transport-buttons, .selection-name { display: flex; gap: 0.55rem; align-items: center; }
 .space-heading { gap: 0.8rem; }
 .status { border-radius: 0.35rem; background: #213041; color: #b9c9d8; padding: 0.23rem 0.52rem; font: 0.82rem var(--mono); }
@@ -83,6 +83,9 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .inspector-panel > select, .field input, .field select { width: 100%; }
 .scenario-description { color: var(--muted); line-height: 1.5; font-size: 0.875rem; margin: 0.6rem 0 0.85rem; min-height: 2.6rem; }
 .body-list { display: grid; gap: 0.35rem; list-style: none; padding: 0; }
+.tracer-details { margin-top: 0.65rem; border: 1px solid var(--border); border-radius: 0.46rem; background: #0d1620; }
+.tracer-details summary { padding: 0.55rem 0.65rem; color: #b7c7d4; font-size: 0.875rem; cursor: pointer; }
+.tracer-list { max-height: 14rem; overflow-y: auto; padding: 0 0.4rem 0.4rem; }
 .body-entry { width: 100%; text-align: left; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.55rem; color: #e3edf4; border: 1px solid transparent; border-radius: 0.46rem; background: #172332; min-height: 2.45rem; padding: 0.4rem 0.6rem; }
 .body-entry:hover { border-color: #51647a; }
 .body-entry[aria-pressed=true] { background: #18322d; border-color: #3d6c5e; }
@@ -100,6 +103,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .comparison-radius { font: 0.8rem var(--mono); color: var(--muted); }
 .add-planet { width: 100%; margin-top: 0.8rem; }
 .planet-form { margin-top: 0.95rem; display: grid; gap: 0.75rem; }
+.physical-fields { display: grid; gap: 0.75rem; }
 .recipe-fields { display: grid; gap: 0.65rem; min-inline-size: 0; margin: 0; padding: 0.7rem; border: 1px solid var(--border); border-radius: 0.58rem; background: #111d29; }
 .recipe-fields legend { padding-inline: 0.35rem; color: #edf2f7; font-size: 0.875rem; }
 .recipe-total { color: #ffd27f; font: 0.82rem var(--mono); }
@@ -111,6 +115,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .error { color: #ffb7b7; font-size: 0.875rem; line-height: 1.45; }
 .selection-name { margin: 0.2rem 0 0.85rem; }
 .selection-name h3 { font-size: 1.1rem; overflow-wrap: anywhere; }
+.selection-name .body-count { margin-inline-start: auto; text-align: end; }
 .stat { display: grid; gap: 0.28rem; }
 .stat dt, .diagnostic dt { color: var(--muted); font-size: 0.84rem; }
 .stat dd, .diagnostic dd { color: #dde9f3; font: 0.875rem var(--mono); }

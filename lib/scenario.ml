@@ -1,16 +1,21 @@
 open Physics
 
-type preset = Solar | Binary | Encounter | Composition_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo
+type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
   { bodies : body array
   ; recipes : (int * Materials.recipe) list
+  ; kinds : (int * kind) list
   }
+
+type timeline = { duration : float; intervals : int; max_step : float }
 
 type size = Radius of float | Composition of Materials.recipe
 
 type planet =
   { name : string
+  ; kind : kind
   ; mass : float
   ; size : size
   ; parent : int
@@ -18,25 +23,40 @@ type planet =
   ; phase : float
   }
 
-let presets = [ Solar; Binary; Encounter; Composition_demo ]
+let presets = [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo ]
 
 let key = function
   | Solar -> "solar"
   | Binary -> "binary"
   | Encounter -> "encounter"
   | Composition_demo -> "composition"
+  | Moon_demo -> "moon"
+  | Belt_demo -> "belt"
 
 let label = function
   | Solar -> "Sun & Earth"
   | Binary -> "Binary stars"
   | Encounter -> "Close encounter"
   | Composition_demo -> "Compare compositions"
+  | Moon_demo -> "Earth & Moon"
+  | Belt_demo -> "Asteroid belt"
 
 let description = function
   | Solar -> "A nearly circular Earth orbit. Add another planet to see how it changes the system."
   | Binary -> "Two stars of comparable mass orbit their shared center of mass."
   | Encounter -> "Two heavy planets start on nearby orbits and pull each other off course."
   | Composition_demo -> "These two planets have the same mass. Select either to inspect how its recipe affects its density and size."
+  | Moon_demo -> "Follow Earth as the Moon completes a roughly 27-day orbit. The timeline covers 180 days."
+  | Belt_demo -> "A giant planet perturbs 48 asteroid tracers. Select a dot to follow its trail."
+
+let kind_label = function
+  | Star -> "Star"
+  | Planet -> "Planet"
+  | Moon -> "Moon"
+  | Asteroid -> "Asteroid"
+  | Tracer -> "Asteroid tracer"
+
+let kind system id = Option.value (List.assoc_opt id system.kinds) ~default:Planet
 
 let body id name mass radius : body =
   { id; name; mass; radius; position = { x = 0.; y = 0. }; velocity = { x = 0.; y = 0. } }
@@ -45,18 +65,19 @@ let orbit around ~distance ~phase (body : body) =
   let position, velocity = circular_orbit ~around ~mass:body.mass ~distance ~phase in
   { body with position; velocity }
 
-let system ?(recipes = []) bodies = { bodies = recenter bodies; recipes }
+let system ?(recipes = []) ?(kinds = []) bodies = { bodies = recenter bodies; recipes; kinds }
 
 let initial = function
   | Solar ->
     let sun = body 0 "Sun" 1. 0.00465 in
-    system [| sun; orbit sun ~distance:1. ~phase:0.4 (body 1 "Earth" 0.000003003 0.0000426) |]
+    system ~kinds:[ 0, Star ] [| sun; orbit sun ~distance:1. ~phase:0.4 (body 1 "Earth" 0.000003003 0.0000426) |]
   | Binary ->
     let primary = body 0 "Aster" 1. 0.00465 in
-    system [| primary; orbit primary ~distance:1.8 ~phase:0.45 (body 1 "Vela" 0.65 0.0037) |]
+    system ~kinds:[ 0, Star; 1, Star ]
+      [| primary; orbit primary ~distance:1.8 ~phase:0.45 (body 1 "Vela" 0.65 0.0037) |]
   | Encounter ->
     let sun = body 0 "Sun" 1. 0.00465 in
-    system
+    system ~kinds:[ 0, Star ]
       [| sun
        ; orbit sun ~distance:0.95 ~phase:0.65 (body 1 "Kepler" 0.014 0.0007)
        ; orbit sun ~distance:1.34 ~phase:0.24 (body 2 "Tess" 0.021 0.001)
@@ -74,37 +95,84 @@ let initial = function
     let planet id name phase recipe =
       orbit sun ~distance:1. ~phase (body id name mass (Materials.radius_au ~mass recipe))
     in
-    system ~recipes:[ 1, iron_rich; 2, silicon_rich ]
+    system ~recipes:[ 1, iron_rich; 2, silicon_rich ] ~kinds:[ 0, Star ]
       [| sun
        ; planet 1 "Iron-rich" 0.4 iron_rich
        ; planet 2 "Silicon-rich" (0.4 +. Float.pi) silicon_rich
       |]
+  | Moon_demo ->
+    let earth = body 0 "Earth" 0.000003003 0.0000426 in
+    let moon = body 1 "Moon" 0.00000003694 0.00001161 in
+    let distance = 384_400. /. Materials.kilometers 1. in
+    system ~kinds:[ 1, Moon ] [| earth; orbit earth ~distance ~phase:0. moon |]
+  | Belt_demo ->
+    let sun = body 0 "Sun" 1. 0.00465 in
+    let giant = orbit sun ~distance:1.8 ~phase:0.45 (body 1 "Giant" 0.006 0.0006) in
+    let tracers =
+      Array.init 48 (fun index ->
+        let distance = 1.98 +. (1.12 *. float_of_int (index mod 8) /. 7.) in
+        let phase = float_of_int index *. 2.399963229728653 in
+        let asteroid = body (index + 2) (Printf.sprintf "Belt %02d" (index + 1)) 0. 0. in
+        orbit sun ~distance ~phase asteroid)
+    in
+    let kinds = (0, Star) :: Array.to_list (Array.map (fun body -> body.id, Tracer) tracers) in
+    system ~kinds (Array.append [| sun; giant |] tracers)
 
-let limit = 16
+let timeline preset system =
+  let period = shortest_period system.bodies in
+  let normal_duration = if preset = Moon_demo then 180. /. 365.25 else 8. in
+  { duration = min normal_duration (32. *. period)
+  ; intervals = 960
+  ; max_step = min (1. /. 960.) (period /. 160.)
+  }
+
+let massive_count system =
+  Array.fold_left (fun total body -> if is_tracer body then total else total + 1) 0 system.bodies
+
+let massive_limit = 16
+let tracer_limit = 96
+let can_add system kind =
+  let massive = massive_count system in
+  if kind = Tracer then Array.length system.bodies - massive < tracer_limit
+  else massive < massive_limit
+
+let can_remove system ~id =
+  match Array.find_opt (fun body -> body.id = id) system.bodies with
+  | None -> false
+  | Some body -> is_tracer body || massive_count system > 1
+
 let within low high value = Float.is_finite value && value >= low && value <= high
-let valid_mass = within 1e-9 5.
+let valid_mass = within 1e-15 5.
 
 let add current (planet : planet) =
   let bodies = current.bodies in
   let name = String.trim planet.name in
+  let tracer = planet.kind = Tracer in
+  let mass = if tracer then 0. else planet.mass in
   let radius, recipe =
-    match planet.size with
-    | Radius radius -> radius, None
-    | Composition recipe -> Materials.radius_au ~mass:planet.mass recipe, Some recipe
+    if tracer then 0., None
+    else
+      match planet.size with
+      | Radius radius -> radius, None
+      | Composition recipe -> Materials.radius_au ~mass recipe, Some recipe
   in
-  if Array.length bodies >= limit then Error "The system can hold up to 16 bodies."
+  if not (can_add current planet.kind) then
+    Error (if tracer then "The system can hold up to 96 tracers." else "The system can hold up to 16 massive bodies.")
   else if name = "" || String.length name > 40 then Error "Enter a name between 1 and 40 bytes."
-  else if not (valid_mass planet.mass) then Error "Mass must be between 0.000000001 and 5 M☉."
-  else if not (within 1e-6 0.05 radius) then Error "Body radius must be between 0.000001 and 0.05 AU."
-  else if not (within 0.2 6. planet.distance) then Error "Orbit radius must be between 0.2 and 6 AU."
+  else if not tracer && not (valid_mass mass) then Error "Mass must be between 1e-15 and 5 M☉."
+  else if not tracer && not (within 1e-10 0.05 radius) then Error "Body radius must be between 1e-10 and 0.05 AU."
+  else if not (within 0.0001 6. planet.distance) then Error "Orbit radius must be between 0.0001 and 6 AU."
   else if not (within 0. 360. planet.phase) then Error "Starting angle must be between 0° and 360°."
   else
     match Array.find_opt (fun body -> body.id = planet.parent) bodies with
     | None -> Error "Choose an existing body to orbit."
+    | Some parent when is_tracer parent -> Error "Choose a massive body to orbit."
+    | Some parent when planet.distance <= parent.radius +. radius ->
+      Error "Increase the orbit radius so the new body starts clear of its primary."
     | Some parent ->
       let id = 1 + Array.fold_left (fun max_id body -> max max_id body.id) (-1) bodies in
       let phase = planet.phase *. Float.pi /. 180. in
-      let candidate = orbit parent ~distance:planet.distance ~phase (body id name planet.mass radius) in
+      let candidate = orbit parent ~distance:planet.distance ~phase (body id name mass radius) in
       let updated = Array.append bodies [| candidate |] in
       match overlap updated with
       | Some _ -> Error "The new body overlaps an existing body at the start. Change its position or size."
@@ -114,13 +182,12 @@ let add current (planet : planet) =
           | None -> current.recipes
           | Some recipe -> (id, recipe) :: current.recipes
         in
-        Ok (system ~recipes updated)
+        Ok (system ~recipes ~kinds:((id, planet.kind) :: current.kinds) updated)
 
 let remove current ~id =
-  if Array.length current.bodies <= 1 || not (Array.exists (fun body -> body.id = id) current.bodies)
-  then current
+  if not (can_remove current ~id) then current
   else
     let bodies =
       current.bodies |> Array.to_list |> List.filter (fun body -> body.id <> id) |> Array.of_list
     in
-    system ~recipes:(List.remove_assoc id current.recipes) bodies
+    system ~recipes:(List.remove_assoc id current.recipes) ~kinds:(List.remove_assoc id current.kinds) bodies

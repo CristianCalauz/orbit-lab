@@ -6,7 +6,7 @@ let require condition message = if not condition then failwith message
 let () =
   let solar = Scenario.initial Scenario.Solar in
   let initial = solar.bodies in
-  let frames = trajectory ~years:8 initial in
+  let frames = trajectory ~duration:8. ~intervals:960 ~max_step:(1. /. 960.) initial in
   require (Array.length frames = 961 && frames.(960).time = 8.) "wrong timeline length";
   require (frames.(0).bodies = initial) "timeline must start at its initial state";
   let final = frames.(960) in
@@ -32,7 +32,9 @@ let () =
   require (distance previous.(1).position initial.(1).position < 1e-12)
     "leapfrog should be time reversible to numerical precision";
   let invalid : Scenario.planet =
-    { name = "Invalid"; mass = nan; size = Scenario.Radius 0.001; parent = 0; distance = 1.3; phase = 0. }
+    { name = "Invalid"; kind = Scenario.Planet; mass = nan; size = Scenario.Radius 0.001
+    ; parent = 0; distance = 1.3; phase = 0.
+    }
   in
   require (Result.is_error (Scenario.add solar invalid)) "non-finite mass should be rejected";
   let model = Session.make Scenario.Encounter in

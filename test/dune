@@ -7,3 +7,8 @@
  (name materials_test)
  (modules materials_test)
  (libraries orbit))
+
+(test
+ (name orbits_test)
+ (modules orbits_test)
+ (libraries orbit))

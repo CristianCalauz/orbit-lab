@@ -1,10 +1,20 @@
 # Orbit Lab Development Journal
 
-The first release, `v0.1.0`, established a browser sandbox for mutual gravity and a timeline that can replay the same orbit. The composition release adds a way to build planets from elements. The [roadmap](../README.md#development-roadmap) records the scope and completion checks for each version.
+The first release, `v0.1.0`, established a browser sandbox for mutual gravity and a timeline that can replay the same orbit. Composition, close moon orbits, and asteroid tracers are now part of that sandbox. The [roadmap](../README.md#development-roadmap) records the scope and completion checks for each version.
 
 ## Keeping the journal current
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
+
+## 2026-11-30 Moons and asteroid belts
+
+In `v0.3.0`, the Earth and Moon preset exposed a problem with the original planet-scale settings. The old softening length of 0.003 AU was larger than the 0.00257 AU orbit we wanted. We reduced it to 0.000001 AU and let the initial separations and masses determine a suitable fixed integration step and run length. Timeline snapshots keep their own cadence. [JPL lunar distance](https://cneos.jpl.nasa.gov/glossary/LD.html)
+
+The follow camera uses the target's position at each saved frame, so both current positions and trails show motion relative to the same body. Asteroid tracers use one-way gravity. This lets the belt simulate 48 orbiting particles while the two massive bodies continue to pull on each other.
+
+Native checks verified the lunar period and its convergence at a smaller step, along with the tracer force rules. Edge checks covered adding a Moon around Earth, keeping Earth in view while inspecting the Moon, placing both kinds of asteroid, and replaying the belt.
+
+The next milestone is browser performance. The belt gives us a repeatable starting point for profiling the solver, display, and replay memory before raising the tracer cap.
 
 ## 2026-11-30 Planet composition
 
