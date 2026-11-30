@@ -1207,6 +1207,7 @@
                 <span><i class="accuracy-rk4-line"></i>RK4</span>
                 <span><i class="accuracy-reference-line"></i><span id="accuracy-order-guide">Second-order guide</span></span>
                 <span id="accuracy-budget-key" hidden><i class="accuracy-budget-line"></i>Error budget</span>
+                <span id="accuracy-force-key" hidden><i class="accuracy-force-line"></i>Force budget</span>
               </div>
             </div>
             <canvas id="accuracy-convergence" role="img" aria-label="Logarithmic chart comparing leapfrog and RK4 peak position errors in kilometers at 120 through 960 steps per orbit."></canvas>
@@ -1225,14 +1226,34 @@
               <thead><tr><th scope="col">Steps per orbit</th><th scope="col">Peak error</th><th id="accuracy-sweep-detail" scope="col">Order from previous</th><th id="accuracy-budget-column" scope="col" hidden>Budget</th></tr></thead>
               <tbody id="accuracy-sweep-rows"></tbody>
             </table>
-            <p>The table, budget, and dashed guide follow the selected solver. The guide passes through its finest measured error.</p>
+            <p>The sweep table and error budget follow the selected solver. The convergence guide passes through its finest measured error.</p>
           </section>
         </div>
+        <section id="accuracy-force-planner" class="panel inspector-panel compare-assumptions" aria-labelledby="accuracy-force-heading">
+          <div>
+            <h2 id="accuracy-force-heading">Force budget</h2>
+            <p>Find the lowest measured position error for each solver within a limit on force evaluations.</p>
+            <div class="accuracy-budget-controls">
+              <label class="field">Maximum force evaluations
+                <input id="accuracy-force-budget" type="text" inputmode="numeric" placeholder="1921" aria-describedby="accuracy-force-result">
+              </label>
+              <button id="accuracy-force-replay" class="button small" type="button" hidden>Show best replay</button>
+            </div>
+            <p id="accuracy-force-result" role="status"></p>
+          </div>
+          <table id="accuracy-force-table" class="accuracy-table" hidden>
+            <thead><tr><th scope="col">Solver</th><th scope="col">Steps per orbit</th><th scope="col">Force evaluations</th><th scope="col">Peak error</th></tr></thead>
+            <tbody>
+              <tr id="accuracy-force-leapfrog"><th scope="row">Leapfrog</th><td id="accuracy-force-leapfrog-steps"></td><td id="accuracy-force-leapfrog-count"></td><td id="accuracy-force-leapfrog-error"></td></tr>
+              <tr id="accuracy-force-rk4"><th scope="row">RK4</th><td id="accuracy-force-rk4-steps"></td><td id="accuracy-force-rk4-count"></td><td id="accuracy-force-rk4-error"></td></tr>
+            </tbody>
+          </table>
+        </section>
         <section class="panel inspector-panel compare-assumptions">
           <h2>Experiment setup</h2>
           <p>All runs start at periapsis with a 1 AU semimajor axis. The Kepler reference uses point masses. Leapfrog and RK4 both use gravitational softening of 0.000001 AU. Each reference orbit adds 120 saved intervals. Peak values cover the full run.</p>
           <p>Leapfrog reuses the previous acceleration, so it evaluates gravity once per step after initialization. RK4 evaluates it four times per step. Counts cover the full replay and exclude diagnostic calculations.</p>
-          <p>Radial and transverse errors are signed projections of the position difference. Radial follows the line from the star to the reference position. Transverse is perpendicular to that line. The budget uses total position error.</p>
+          <p>Radial and transverse errors are signed projections of the position difference. Radial follows the line from the star to the reference position. Transverse is perpendicular to that line. The error budget uses total position error.</p>
           <p>Element drift compares the size and shape of the Kepler orbit fitted to the simulated position and velocity at each saved frame with the reference orbit. Semimajor axis is shown for bound ellipses. Eccentricity is unitless.</p>
         </section>
       </main>

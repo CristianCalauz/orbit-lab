@@ -230,3 +230,39 @@ let () =
           "the RK4 replay should remain collision-free, finite, and reproducible at every supported resolution")
         [ first.coarse, extended.coarse; first.fine, extended.fine ])
       [ Steps_120; Steps_240; Steps_480 ]) [ Circle; Mild_ellipse; Eccentric; High_eccentricity ]
+
+let () =
+  let setup =
+    { Accuracy.default with axis = Force_evaluations; horizon = Four_orbits; budget_km = Some 1_000_000.
+    ; force_budget = Some 1921L; frame = Some 480 } in
+  let query = "?accuracy=orbit-v1&eccentricity=0.6&steps=120&orbits=4&axis=force&budgetKm=1000000&budgetForce=1921&frame=480" in
+  require (Accuracy.query setup = query && Accuracy.from_query query = Some setup
+           && Accuracy.force_budget_of_key " 001921 " = Some 1921L
+           && Accuracy.force_budget_of_key "9223372036854775807" = Some Int64.max_int)
+    "a bookmark should round-trip the exact force limit beside the position budget";
+  List.iter (fun value ->
+    require (Accuracy.force_budget_of_key value = None
+             && Accuracy.from_query ("?accuracy=orbit-v1&budgetForce=" ^ value) = Some Accuracy.default)
+      "empty, nonpositive, fractional and overflowed budgets should leave the force planner blank")
+    [ ""; "0"; "-1"; "1.5"; "1e3"; "0xEF"; "1,921"; "9223372036854775808" ];
+  let sweeps = Accuracy.solver_sweeps ~horizon:setup.horizon setup.shape in
+  let inputs = Option.map (fun (sample : Accuracy.work_sample) -> sample.steps, sample.evaluations) in
+  let winner (plan : Accuracy.force_plan) = Option.map (fun (sample : Accuracy.work_sample) -> sample.solver) plan.best in
+  let plan limit = Accuracy.force_plan ~limit sweeps in
+  require ((plan 480L).best = None && inputs (plan 481L).leapfrog = Some (120, 481)
+           && (plan 481L).rk4 = None && winner (plan 481L) = Some Leapfrog)
+    "the cheapest work boundary should include leapfrog at exactly 481 evaluations";
+  let below = plan 1920L and equal = plan 1921L in
+  require (inputs below.leapfrog = Some (240, 961)
+           && inputs equal.leapfrog = Some (480, 1921)
+           && inputs equal.rk4 = Some (120, 1920) && winner equal = Some Rk4
+           && inputs (plan Int64.max_int).best = Some (960, 15360))
+    "the planner should compare each solver's most accurate qualifying samples, including exact ties to the cap";
+  let eight_orbits = Accuracy.solver_sweeps ~horizon:Eight_orbits setup.shape in
+  let long = Accuracy.force_plan ~limit:1921L eight_orbits in
+  require (inputs long.leapfrog = Some (240, 1921) && long.rk4 = None && winner long = Some Leapfrog)
+    "the force limit should apply over the entire selected horizon";
+  let replay = Accuracy.compare { setup with solver = Rk4 } in
+  require (Option.map (fun (sample : Accuracy.work_sample) -> sample.peak_error) equal.best = Some (peak replay.coarse)
+           && Accuracy.compare { setup with solver = Rk4; force_budget = None } = replay)
+    "the selected result should use the same trajectories and measured peak as the replay"

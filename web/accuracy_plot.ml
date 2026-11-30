@@ -106,7 +106,7 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
     Option.iter (marker ctx coarse_color 4.) (series result.coarse frame);
     Option.iter (marker ctx fine_color 3.5) (series result.fine frame))
 
-let convergence samples ~other_samples ~solver ~horizon ~axis ~selected_steps ~budget_km =
+let convergence samples ~other_samples ~solver ~horizon ~axis ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in
     let log_error (sample : Accuracy.convergence_sample) = log10 (Materials.kilometers sample.peak_error) in
@@ -166,6 +166,15 @@ let convergence samples ~other_samples ~solver ~horizon ~axis ~selected_steps ~b
         ctx##.textAlign := Js.string "left";
         if log_budget < low then label "Budget below chart" (left +. 7.) (bottom -. 8.)
         else label "Budget above chart" (left +. 7.) (top +. 15.))) budget_km;
+    Option.iter (fun budget ->
+      let work = Int64.to_float budget in
+      let log_work = log10 work in
+      if axis = Accuracy.Force_evaluations && log_work >= first_tick && log_work <= last_tick then (
+        ctx##.strokeStyle := Js.string "#efb477";
+        Plot.set_dash ctx [| 7.; 4. |];
+        let px = x (Int64.to_int budget) in
+        Plot.line ctx px top px bottom;
+        Plot.set_dash ctx [||])) force_budget;
     let point index = sample_x solver index, y measured.(index) in
     let other_point index = sample_x other_solver index, y other.(index) in
     path ctx ~last reference_color [| 5.; 5. |] (fun index -> Some (sample_x solver index, y (guide index)));

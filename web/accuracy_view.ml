@@ -32,7 +32,9 @@ let start (setup : Accuracy.setup) =
   let frame = ref (Option.value setup.frame ~default:(Accuracy.error_peak_frame setup.metric (!result).coarse)) in
   let playing = ref false and sharing = ref false in
   let budget_id = "accuracy-budget" and replay_id = "accuracy-budget-replay" in
+  let force_id = "accuracy-force-budget" and force_replay_id = "accuracy-force-replay" in
   let replay_choice = ref None in
+  let force_choice = ref None in
   let last_frame () = Accuracy.intervals (!selection).horizon in
   let snapshot () = { !selection with frame = Some !frame } in
   let update_error_labels () =
@@ -64,7 +66,34 @@ let start (setup : Accuracy.setup) =
     set "accuracy-export-count" (Printf.sprintf "%d data rows" (2 * (last_frame () + 1)));
     update_error_labels ()
   in
-  let budget_text () = Js.to_string (input budget_id)##.value |> String.trim in
+  let budget_text id = Js.to_string (input id)##.value |> String.trim in
+  let resolution_to_show steps =
+    Option.value (Accuracy.resolution_of_key (string_of_int steps)) ~default:Accuracy.Steps_480 in
+  let render_force_plan () =
+    let plan = Option.map (fun limit -> Accuracy.force_plan ~limit !studies) (!selection).force_budget in
+    let best = Option.bind plan (fun (value : Accuracy.force_plan) -> value.best) in
+    let invalid = Option.is_none plan && budget_text force_id <> "" in
+    force_choice := best;
+    attribute (get force_id) "aria-invalid" (string_of_bool invalid);
+    hide force_replay_id (Option.is_none best);
+    hide "accuracy-force-table" (Option.is_none best);
+    set "accuracy-force-result" (match plan, best with
+      | _, Some sample ->
+        let solver = match sample.solver with Accuracy.Leapfrog -> "Leapfrog" | Accuracy.Rk4 -> "RK4" in
+        solver ^ " has the lowest measured error within this budget."
+      | Some _, None -> "No tested run fits this budget."
+      | None, None -> if invalid then "Enter a positive whole number of force evaluations." else "");
+    let update_row solver (sample : Accuracy.work_sample option) =
+      let id = "accuracy-force-" ^ Accuracy.solver_key solver in
+      flag id "data-best" (Option.is_some sample && sample = best);
+      let cell suffix format = set (id ^ "-" ^ suffix) (Option.fold ~none:"—" ~some:format sample) in
+      cell "steps" (fun run -> string_of_int run.steps);
+      cell "count" (fun run -> string_of_int run.evaluations);
+      cell "error" (fun run -> distance_label run.peak_error)
+    in
+    update_row Accuracy.Leapfrog (Option.bind plan (fun value -> value.leapfrog));
+    update_row Accuracy.Rk4 (Option.bind plan (fun value -> value.rk4))
+  in
   let render_sweep () =
     let study, other = study_pair () in
     let samples = Accuracy.convergence study in
@@ -81,7 +110,7 @@ let start (setup : Accuracy.setup) =
     let budget_km = (!selection).budget_km in
     let recommendation =
       Option.bind budget_km (fun limit -> Accuracy.resolution_within_budget ~budget_km:limit samples) in
-    let invalid = Option.is_none budget_km && budget_text () <> "" in
+    let invalid = Option.is_none budget_km && budget_text budget_id <> "" in
     attribute (get budget_id) "aria-invalid" (string_of_bool invalid);
     set "accuracy-budget-result" (match budget_km, recommendation with
       | _, Some sample -> Printf.sprintf "%d is the fewest tested steps per orbit within budget. Peak error is %s."
@@ -91,14 +120,15 @@ let start (setup : Accuracy.setup) =
           min lowest sample.peak_error) infinity samples in
         "Budget is below every measured peak. Lowest measured error is " ^ distance_label best ^ "."
       | None, None -> if invalid then "Enter a positive number in kilometers." else "");
-    replay_choice := Option.map (fun (sample : Accuracy.convergence_sample) ->
-      Option.value (Accuracy.resolution_of_key (string_of_int sample.steps)) ~default:Steps_480) recommendation;
+    replay_choice := Option.map (fun (sample : Accuracy.convergence_sample) -> resolution_to_show sample.steps) recommendation;
     hide replay_id (Option.is_none !replay_choice);
     Option.iter (fun resolution ->
       let count = Accuracy.steps resolution in
       set replay_id (Printf.sprintf "Show %d and %d steps" count (count * 2))) !replay_choice;
     hide "accuracy-budget-column" (Option.is_none budget_km);
     hide "accuracy-budget-key" (Option.is_none budget_km);
+    let force_budget = (!selection).force_budget in
+    hide "accuracy-force-key" (axis <> Accuracy.Force_evaluations || Option.is_none force_budget);
     let selected_steps = Accuracy.steps (!selection).resolution in
     let rows = get "accuracy-sweep-rows" in
     text rows "";
@@ -129,8 +159,9 @@ let start (setup : Accuracy.setup) =
         attribute row "data-budget" (if meets then "within" else "over");
         cell (if meets then "Within" else "Over")) budget_km;
       add rows row) samples;
+    render_force_plan ();
     Accuracy_plot.convergence samples ~other_samples:(Accuracy.convergence other) ~solver ~horizon ~axis
-      ~selected_steps ~budget_km
+      ~selected_steps ~budget_km ~force_budget
   in
   let render_share () =
     hide "accuracy-share-box" (not !sharing);
@@ -204,15 +235,24 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-axis" (Accuracy.axis_key setup.axis);
   update_horizon ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
+  set_input force_id (Option.fold ~none:"" ~some:Int64.to_string setup.force_budget);
   on (input budget_id) Dom_html.Event.input (fun _ ->
-    selection := { !selection with budget_km = Accuracy.budget_of_key (budget_text ()) };
+    selection := { !selection with budget_km = Accuracy.budget_of_key (budget_text budget_id) };
     render_sweep ();
     render_share ());
-  click replay_id (fun () ->
-    Option.iter (fun resolution ->
-      set_select "accuracy-steps" (string_of_int (Accuracy.steps resolution));
-      recalculate ();
-      (get "accuracy-steps")##focus) !replay_choice);
+  on (input force_id) Dom_html.Event.input (fun _ ->
+    selection := { !selection with force_budget = Accuracy.force_budget_of_key (budget_text force_id) };
+    render_sweep ();
+    render_share ());
+  let show_replay solver resolution =
+    set_select "accuracy-solver" (Accuracy.solver_key solver);
+    set_select "accuracy-steps" (string_of_int (Accuracy.steps resolution));
+    recalculate ();
+    (get "accuracy-steps")##focus in
+  click replay_id (fun () -> Option.iter (show_replay (!selection).solver) !replay_choice);
+  click force_replay_id (fun () ->
+    Option.iter (fun (sample : Accuracy.work_sample) ->
+      show_replay sample.solver (resolution_to_show sample.steps)) !force_choice);
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> recalculate ()))
     [ "accuracy-shape"; "accuracy-steps"; "accuracy-horizon"; "accuracy-solver" ];
   on (get "accuracy-metric") Dom_html.Event.change (fun _ ->

@@ -114,6 +114,8 @@ Set **Horizontal axis** to **Force evaluations** to compare both methods on a sh
 
 Enter a **Peak position error budget** in kilometers to find the fewest tested steps per orbit whose measured peak is within budget for the selected solver. The table and budget use total position error. The table marks each qualifying run and can open a replay pair that includes the recommended resolution. If the budget is below all four results, the planner shows the lowest measured error. Shared frames also preserve the budget.
 
+Set **Maximum force evaluations** in the **Force budget** panel to find the lowest measured peak error for each solver within that cap. Counts include the entire replay and the cap includes runs at exactly that count. If errors are equal, the recommendation favors the run with fewer evaluations. **Show best replay** opens the pair containing the overall winner. The force-axis chart marks the cap when it falls within the plotted range. Shared links and the CSV setup query save both budgets.
+
 **Download replay CSV** writes two rows per saved frame, one for each step size displayed in the replay. Each row includes elapsed days, the Kepler position, the simulated position and velocity relative to the star, all five error measurements, and signed energy drift. The headers specify units, and unavailable orbital elements leave their cells empty. Use the `setup_query` column with the app’s `index.html` to reopen the same view and frame, including from a local copy.
 
 ## Guided comparison
@@ -470,6 +472,10 @@ Export both step sizes at every saved frame. Verify that the exported state repr
 
 Compare both solvers against the same reference, count force evaluations, and apply the error budget to the selected solver. Verify RK4 refinement, compatibility with leapfrog links, and exact offline export reproduction.
 
-### v1.44 · Position error by computational work (current)
+### v1.44 · Position error by computational work
 
 Plot the peak errors of both solvers against exact force counts on a shared axis. Verify that near-equal work aligns on the chart and that a shared setup restores the work view offline.
+
+### v1.45 · Force-budget planner (current)
+
+Find the lowest measured peak error available from each solver under a force evaluation cap. Verify exact budget boundaries, the recommended replay, and offline reproduction of the cap and results.

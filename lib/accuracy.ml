@@ -8,7 +8,7 @@ type convergence_axis = Steps_per_orbit | Force_evaluations
 type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; axis : convergence_axis; budget_km : float option; frame : int option }
+  ; axis : convergence_axis; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
 let orbits = function One_orbit -> 1 | Four_orbits -> 4 | Eight_orbits -> 8
@@ -23,7 +23,7 @@ let time frame = period *. float_of_int frame /. float_of_int intervals_per_orbi
 let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
-  ; axis = Steps_per_orbit; budget_km = None; frame = None }
+  ; axis = Steps_per_orbit; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
 let axis_of_key = function "force" -> Force_evaluations | _ -> Steps_per_orbit
@@ -65,6 +65,14 @@ let budget_of_key value =
 let budget_key value =
   Printf.sprintf "%.17g" value |> String.split_on_char '+' |> String.concat ""
 
+let force_budget_of_key value =
+  let value = String.trim value in
+  if String.for_all (function '0' .. '9' -> true | _ -> false) value then
+    match Int64.of_string_opt value with
+    | Some budget when budget > 0L -> Some budget
+    | _ -> None
+  else None
+
 let query setup =
   let base = Printf.sprintf "?accuracy=orbit-v1&eccentricity=%s&steps=%d"
     (shape_key setup.shape) (steps setup.resolution) in
@@ -79,6 +87,9 @@ let query setup =
     | (Semimajor_axis | Eccentricity) as metric -> base ^ "&element=" ^ metric_key metric in
   let base = match setup.budget_km with
     | Some budget when valid_budget budget -> base ^ "&budgetKm=" ^ budget_key budget
+    | _ -> base in
+  let base = match setup.force_budget with
+    | Some budget when budget > 0L -> base ^ "&budgetForce=" ^ Int64.to_string budget
     | _ -> base in
   match setup.frame with
   | None -> base
@@ -108,6 +119,7 @@ let from_query search =
          ; axis = Option.fold ~none:default.axis ~some:axis_of_key (List.assoc_opt "axis" fields)
          ; metric
          ; budget_km = read "budgetKm" budget_of_key
+         ; force_budget = read "budgetForce" force_budget_of_key
          ; frame }
 
 type reading =
@@ -119,7 +131,7 @@ type run =
   ; peak_energy_drift : float }
 type result = { reference : vector array; coarse : run; fine : run }
 type convergence_sample = { steps : int; peak_error : float; observed_order : float option }
-type sweep = { reference_orbit : vector array; runs : run array }
+type sweep = { reference_orbit : vector array; runs : run array; solver : solver; horizon : horizon }
 
 let error_value metric reading =
   match metric with
@@ -249,16 +261,16 @@ let compare setup =
   let count = steps setup.resolution in
   { reference; coarse = run setup.solver count; fine = run setup.solver (2 * count) }
 
-let build_sweep reference_orbit run solver =
-  { reference_orbit; runs = Array.map (run solver) step_counts }
+let build_sweep reference_orbit run ~horizon solver =
+  { reference_orbit; runs = Array.map (run solver) step_counts; solver; horizon }
 
 let sweep ?(solver = Leapfrog) ?(horizon = One_orbit) shape =
   let reference_orbit, run = prepare shape horizon in
-  build_sweep reference_orbit run solver
+  build_sweep reference_orbit run ~horizon solver
 
 let solver_sweeps ~horizon shape =
   let reference_orbit, run = prepare shape horizon in
-  build_sweep reference_orbit run Leapfrog, build_sweep reference_orbit run Rk4
+  build_sweep reference_orbit run ~horizon Leapfrog, build_sweep reference_orbit run ~horizon Rk4
 
 let comparison sweep resolution =
   let index = resolution_index resolution in
@@ -280,3 +292,24 @@ let meets_budget ~budget_km sample =
 
 let resolution_within_budget ~budget_km samples =
   Array.find_opt (meets_budget ~budget_km) samples
+
+type work_sample = { solver : solver; steps : int; evaluations : int; peak_error : float }
+type force_plan = { leapfrog : work_sample option; rk4 : work_sample option; best : work_sample option }
+
+let better_run first second =
+  match first, second with
+  | None, candidate | candidate, None -> candidate
+  | Some a, Some b ->
+    if (b.peak_error, b.evaluations) < (a.peak_error, a.evaluations) then second else first
+
+let force_plan ~limit (leapfrog, rk4) =
+  let best_within_budget (sweep : sweep) =
+    Array.mapi (fun index run ->
+      let steps = step_counts.(index) in
+      let evaluations = force_evaluations sweep.solver sweep.horizon steps in
+      if Int64.of_int evaluations <= limit then
+        Some { solver = sweep.solver; steps; evaluations; peak_error = peak_error run }
+      else None) sweep.runs
+    |> Array.fold_left better_run None in
+  let leapfrog = best_within_budget leapfrog and rk4 = best_within_budget rk4 in
+  { leapfrog; rk4; best = better_run leapfrog rk4 }

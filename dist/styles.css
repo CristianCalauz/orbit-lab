@@ -315,6 +315,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .compare-legend .accuracy-measured-line { border-top-color: #82c2ff; }
 .compare-legend .accuracy-rk4-line { border-top-color: #fa97be; }
 .compare-legend .accuracy-budget-line { border-top: 2px dashed #c4a6ff; }
+.compare-legend .accuracy-force-line { border-top: 2px dashed #efb477; }
 #accuracy-reduction, #accuracy-fine-label { color: var(--accent); }
 #accuracy-coarse-label { color: #ffd27f; }
 .accuracy-table { width: 100%; margin-top: 0.55rem; border-collapse: collapse; font-size: 0.82rem; }
@@ -334,8 +335,12 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-sweep-table [data-pair="half step"] th { color: var(--accent); }
 .accuracy-budget-controls { display: flex; flex-wrap: wrap; gap: 0.55rem 0.85rem; align-items: end; margin-top: 0.75rem; }
 .accuracy-budget-controls .field { flex: 1 1 11rem; min-width: 0; max-width: 15rem; }
-#accuracy-budget[aria-invalid="true"] { border-color: #ff9d9d; }
-#accuracy-budget-result:empty { display: none; }
+#accuracy-budget[aria-invalid="true"], #accuracy-force-budget[aria-invalid="true"] { border-color: #ff9d9d; }
+#accuracy-budget-result:empty, #accuracy-force-result:empty { display: none; }
+#accuracy-force-planner { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
+#accuracy-force-planner > div { flex: 1 1 21rem; }
+#accuracy-force-table { flex: 1 1 24rem; margin-top: 0; }
+#accuracy-force-table [data-best] th { color: var(--accent); }
 .accuracy-sweep-table [data-budget="within"] td:last-child { color: var(--accent); }
 .accuracy-sweep-table [data-budget="over"] td:last-child { color: var(--muted); }
 .transfer-intro { grid-template-columns: minmax(0, 1fr) auto; }

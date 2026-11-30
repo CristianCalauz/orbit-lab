@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;budgetKm=1000000&amp;frame=480">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="414" loading="lazy"
-              alt="At about 1,920 force evaluations, RK4 peaks at 2.48 million kilometers of position error and leapfrog at 14.0 million.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;budgetKm=1000000&amp;budgetForce=1921&amp;frame=480">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="615" loading="lazy"
+              alt="At a cap of 1,921 force evaluations, the planner marks RK4 as the most accurate tested run.">
             <div>
-              <h3>Compare orbit solvers at similar cost</h3>
-              <p>Plot peak position error against force evaluations to compare leapfrog and RK4 at similar amounts of computational work.</p>
+              <h3>Find the most accurate run within budget</h3>
+              <p>Set a limit on force evaluations and compare the best qualifying run from leapfrog and RK4.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

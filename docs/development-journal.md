@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Force-budget planner
+
+In `v1.45.0`, Accuracy lab can rank the runs already measured in the sweep against a maximum number of force evaluations. The planner reports the lowest peak position error for each solver and can open the replay containing the overall winner. It includes runs at the exact cap and breaks equal-error ties by the number of evaluations. The cap appears as a vertical line in the work chart when it falls within the plotted range.
+
+At 1,921 evaluations over four reference orbits, leapfrog's best qualifying run uses 480 steps per orbit and peaks at 14.001 million km. Lowering the cap to 1,920 drops that run and leaves the 240-step run at 54.286 million km as leapfrog's best. RK4's winning 120-step run qualifies at both caps and peaks at 2.477 million km. Native and Edge checks cover the one-evaluation boundary, an empty result, the replay button, and exact offline CSV reproduction. A future method comparison could use this budget to study energy drift alongside position error.
+
 ## 2026-11-30 Position error by computational work
 
 In `v1.44.0`, the resolution sweep can plot both solvers by steps per orbit or by force evaluations over the full run. The work view uses a shared logarithmic scale and plots each run at its exact evaluation count, including leapfrog's initial evaluation. The table shows those counts for the active solver. Switching axes reuses the measured errors, and both bookmarks and CSV setup queries capture the selection.

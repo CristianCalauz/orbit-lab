@@ -6,7 +6,7 @@ type convergence_axis = Steps_per_orbit | Force_evaluations
 type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
-  ; axis : convergence_axis; budget_km : float option; frame : int option }
+  ; axis : convergence_axis; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
 val eccentricity : shape -> float
@@ -27,6 +27,7 @@ val metric_key : error_metric -> string
 val metric_of_key : string -> error_metric
 val budget_of_key : string -> float option
 val budget_key : float -> string
+val force_budget_of_key : string -> int64 option
 val intervals_per_orbit : int
 val intervals : horizon -> int
 val reference_semimajor_axis : float
@@ -82,3 +83,11 @@ val meets_budget : budget_km:float -> convergence_sample -> bool
 (** The first tested resolution in the convergence sweep whose measured peak
     error is at most the positive budget in kilometers. *)
 val resolution_within_budget : budget_km:float -> convergence_sample array -> convergence_sample option
+
+type work_sample = { solver : solver; steps : int; evaluations : int; peak_error : float }
+type force_plan = { leapfrog : work_sample option; rk4 : work_sample option; best : work_sample option }
+
+(** Choose among runs whose total force evaluations are at most the limit.
+    The sweeps come from [solver_sweeps]. Rank by peak position error, then
+    by evaluation count if the errors are equal. *)
+val force_plan : limit:int64 -> sweep * sweep -> force_plan
