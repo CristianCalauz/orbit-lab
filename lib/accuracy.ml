@@ -6,7 +6,8 @@ type horizon = One_orbit | Four_orbits | Eight_orbits
 type solver = Leapfrog | Rk4
 type convergence_axis = Steps_per_orbit | Force_evaluations
 type objective = Position_error | Energy_drift
-type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change
+type error_metric =
+  | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective
@@ -37,11 +38,12 @@ let metric_key = function
   | Distance -> "distance" | Radial -> "radial" | Transverse -> "transverse"
   | Semimajor_axis -> "semimajor-axis" | Eccentricity -> "eccentricity"
   | Energy_change -> "energy"
+  | Angular_momentum_change -> "angular-momentum"
 
 let metric_of_key = function
   | "radial" -> Radial | "transverse" -> Transverse
   | "semimajor-axis" -> Semimajor_axis | "eccentricity" -> Eccentricity
-  | "energy" -> Energy_change | _ -> Distance
+  | "energy" -> Energy_change | "angular-momentum" -> Angular_momentum_change | _ -> Distance
 
 let solver_key = function Leapfrog -> "leapfrog" | Rk4 -> "rk4"
 let solver_of_key = function "rk4" -> Rk4 | _ -> Leapfrog
@@ -93,7 +95,7 @@ let query setup =
     | Distance -> base
     | (Radial | Transverse) as metric -> base ^ "&component=" ^ metric_key metric
     | (Semimajor_axis | Eccentricity) as metric -> base ^ "&element=" ^ metric_key metric
-    | Energy_change -> base ^ "&diagnostic=energy" in
+    | (Energy_change | Angular_momentum_change) as metric -> base ^ "&diagnostic=" ^ metric_key metric in
   let base = match setup.budget_km with
     | Some budget when valid_budget budget -> base ^ "&budgetKm=" ^ budget_key budget
     | _ -> base in
@@ -117,6 +119,7 @@ let from_query search =
     let metric =
       match List.assoc_opt "diagnostic" fields, List.assoc_opt "element" fields, List.assoc_opt "component" fields with
       | Some "energy", _, _ -> Energy_change
+      | Some "angular-momentum", _, _ -> Angular_momentum_change
       | _, Some "semimajor-axis", _ -> Semimajor_axis
       | _, Some "eccentricity", _ -> Eccentricity
       | _, _, Some "radial" -> Radial
@@ -135,11 +138,12 @@ let from_query search =
 
 type reading =
   { position : vector; velocity : vector; error : float; radial_error : float; transverse_error : float
-  ; semimajor_error : float option; eccentricity_error : float option; energy_drift_percent : float }
+  ; semimajor_error : float option; eccentricity_error : float option
+  ; energy_drift_percent : float; angular_momentum_drift_percent : float }
 type run =
   { readings : reading array; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
   ; semimajor_peak_frame : int; eccentricity_peak_frame : int
-  ; energy_peak_frame : int; peak_energy_drift : float }
+  ; energy_peak_frame : int; angular_momentum_peak_frame : int; peak_energy_drift : float }
 type result = { reference : vector array; coarse : run; fine : run }
 type convergence_sample = { steps : int; peak_error : float; objective_peak : float; observed_order : float option }
 type sweep = { reference_orbit : vector array; runs : run array; solver : solver; horizon : horizon }
@@ -152,6 +156,7 @@ let error_value metric reading =
   | Semimajor_axis -> reading.semimajor_error
   | Eccentricity -> reading.eccentricity_error
   | Energy_change -> Some reading.energy_drift_percent
+  | Angular_momentum_change -> Some reading.angular_momentum_drift_percent
 
 let error_peak_frame metric run =
   match metric with
@@ -161,6 +166,7 @@ let error_peak_frame metric run =
   | Semimajor_axis -> run.semimajor_peak_frame
   | Eccentricity -> run.eccentricity_peak_frame
   | Energy_change -> run.energy_peak_frame
+  | Angular_momentum_change -> run.angular_momentum_peak_frame
 
 let peak_magnitude metric run = Option.map abs_float (error_value metric run.readings.(error_peak_frame metric run))
 let peak_error run = run.readings.(run.peak_frame).error
@@ -200,6 +206,11 @@ let initial_bodies e =
                ; spin = 0.; phase = 0. } in
   recenter [| star; planet |]
 
+let relative_state (star : body) (planet : body) =
+  subtract planet.position star.position, subtract planet.velocity star.velocity
+
+let percent_change ~initial value = 100. *. (value -. initial) /. abs_float initial
+
 let rk4_step ~dt (position, velocity) =
   let derivative (position, velocity) =
     velocity, acceleration_toward ~mass:(star_mass +. planet_mass) (scale (-1.) position) in
@@ -214,7 +225,7 @@ let rk4_step ~dt (position, velocity) =
 
 let rk4_trajectory ~intervals ~subdivisions ~dt (initial : body array) =
   let star = initial.(0) and planet = initial.(1) in
-  let relative = ref (subtract planet.position star.position, subtract planet.velocity star.velocity) in
+  let relative = ref (relative_state star planet) in
   let body_at (body : body) fraction position velocity =
     { body with position = scale fraction position; velocity = scale fraction velocity } in
   let star_fraction = -.planet_mass /. (star_mass +. planet_mass) in
@@ -245,6 +256,8 @@ let prepare shape horizon =
   let duration = period *. float_of_int (orbits horizon) in
   let initial = initial_bodies e in
   let initial_energy = energy initial in
+  let initial_position, initial_velocity = relative_state initial.(0) initial.(1) in
+  let initial_momentum = cross initial_position initial_velocity in
   let run solver steps =
     let subdivisions = steps / intervals_per_orbit in
     let max_step = (period /. float_of_int intervals_per_orbit) /. float_of_int subdivisions in
@@ -253,21 +266,22 @@ let prepare shape horizon =
       | Rk4 -> rk4_trajectory ~intervals ~subdivisions ~dt:max_step initial in
     let readings = Array.mapi (fun frame sample ->
       let star = sample.bodies.(0) and planet = sample.bodies.(1) in
-      let position = subtract planet.position star.position in
-      let velocity = subtract planet.velocity star.velocity in
+      let position, velocity = relative_state star planet in
       let offset = subtract position reference.(frame) in
       let radial = radials.(frame mod intervals_per_orbit) in
       let radial_error = offset.x *. radial.x +. offset.y *. radial.y in
-      let transverse_error = radial.x *. offset.y -. radial.y *. offset.x in
+      let transverse_error = cross radial offset in
       let semimajor_error, eccentricity_error = element_errors e ~star planet in
-      let energy_drift_percent = 100. *. (sample.energy -. initial_energy) /. abs_float initial_energy in
+      let energy_drift_percent = percent_change ~initial:initial_energy sample.energy in
+      let angular_momentum_drift_percent = percent_change ~initial:initial_momentum (cross position velocity) in
       { position; velocity; error = norm offset; radial_error; transverse_error
-      ; semimajor_error; eccentricity_error; energy_drift_percent }) frames in
+      ; semimajor_error; eccentricity_error; energy_drift_percent; angular_momentum_drift_percent }) frames in
     let energy_peak_frame = peak_index Energy_change readings in
     { readings; peak_frame = peak_index Distance readings
     ; radial_peak_frame = peak_index Radial readings; transverse_peak_frame = peak_index Transverse readings
     ; semimajor_peak_frame = peak_index Semimajor_axis readings; eccentricity_peak_frame = peak_index Eccentricity readings
-    ; energy_peak_frame; peak_energy_drift = abs_float readings.(energy_peak_frame).energy_drift_percent }
+    ; energy_peak_frame; angular_momentum_peak_frame = peak_index Angular_momentum_change readings
+    ; peak_energy_drift = abs_float readings.(energy_peak_frame).energy_drift_percent }
   in
   reference, run
 

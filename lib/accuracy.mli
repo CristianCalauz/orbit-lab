@@ -4,7 +4,8 @@ type horizon = One_orbit | Four_orbits | Eight_orbits
 type solver = Leapfrog | Rk4
 type convergence_axis = Steps_per_orbit | Force_evaluations
 type objective = Position_error | Energy_drift
-type error_metric = Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change
+type error_metric =
+  | Distance | Radial | Transverse | Semimajor_axis | Eccentricity | Energy_change | Angular_momentum_change
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective
@@ -43,11 +44,12 @@ val from_query : string -> setup option
 
 type reading =
   { position : Physics.vector; velocity : Physics.vector; error : float; radial_error : float; transverse_error : float
-  ; semimajor_error : float option; eccentricity_error : float option; energy_drift_percent : float }
+  ; semimajor_error : float option; eccentricity_error : float option
+  ; energy_drift_percent : float; angular_momentum_drift_percent : float }
 type run =
   { readings : reading array; peak_frame : int; radial_peak_frame : int; transverse_peak_frame : int
   ; semimajor_peak_frame : int; eccentricity_peak_frame : int
-  ; energy_peak_frame : int; peak_energy_drift : float }
+  ; energy_peak_frame : int; angular_momentum_peak_frame : int; peak_energy_drift : float }
 type result = { reference : Physics.vector array; coarse : run; fine : run }
 
 (** Compare the selected integrator at two step sizes to an unsoftened Kepler
@@ -58,7 +60,9 @@ val compare : setup -> result
 val peak_error : run -> float
 
 (** Distance and semimajor axis errors use AU. Eccentricity is dimensionless.
-    Energy drift is signed as a percentage of the initial energy magnitude.
+    Energy and specific angular momentum drift use signed percentages of
+    their initial magnitudes. Specific angular momentum uses the star-relative
+    position and velocity cross product.
     Radial is positive outward from the star.
     Transverse is positive perpendicular to the reference radius in the
     direction of increasing orbital angle. Element errors measure the signed

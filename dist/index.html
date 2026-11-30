@@ -1125,6 +1125,7 @@
                 </optgroup>
                 <optgroup label="Conservation">
                   <option value="energy">Energy drift</option>
+                  <option value="angular-momentum">Angular momentum drift</option>
                 </optgroup>
               </select>
             </label>
@@ -1265,6 +1266,7 @@
           <p>Radial and transverse errors are signed projections of the position difference. Radial follows the line from the star to the reference position. Transverse is perpendicular to that line. The error budget uses total position error.</p>
           <p>Element drift compares the size and shape of the Kepler orbit fitted to the simulated position and velocity at each saved frame with the reference orbit. Semimajor axis is shown for bound ellipses. Eccentricity is unitless.</p>
           <p>Energy drift is the signed change from the initial energy, divided by its magnitude. Peak drift uses the largest absolute change across the saved frames. Use Run end to inspect the final state.</p>
+          <p>Angular momentum drift measures the change in the cross product of the star-relative position and velocity, as a percentage of its initial magnitude.</p>
         </section>
       </main>
       <footer class="footer">Newtonian gravity · Sandbox markers are enlarged · Built in OCaml</footer>

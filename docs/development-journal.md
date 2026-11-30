@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Angular momentum drift replay
+
+In `v1.48.0`, Accuracy lab measures specific angular momentum from the cross product of the star-relative position and velocity. The replay shows the signed change divided by the initial magnitude, expressed as a percentage. It also shows the largest sampled magnitude and the run-end reading. The CSV provides the state needed to reconstruct the diagnostic, and its setup query saves the selected replay view. [JPL Fundamentals of Orbital Mechanics, §7.2.2](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf)
+
+In the circular four-orbit example, RK4 at 120 steps per orbit ends at −1.37 × 10⁻⁵% after 1,920 force evaluations. Leapfrog at 480 steps per orbit has a peak drift of about 3.96 × 10⁻¹³% over its 1,921-evaluation run. Native tests and Edge verified the signed values and peak jumps against the exported state. The energy sweep and the force recommendation use the selected comparison metric. A future diagnostic could integrate forward and backward to measure how closely each solver returns to its initial state.
+
 ## 2026-11-30 Signed energy drift replay
 
 In `v1.47.0`, the energy replay displays the signed energy change as a percentage of the initial energy magnitude. The chart shares its playhead with the orbital paths and uses a symmetric scale around zero. The peak button jumps to the largest absolute sampled change, and the measurement table includes the signed change at the end. The replay view and the sweep objective are independently shareable.

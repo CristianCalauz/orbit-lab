@@ -66,7 +66,9 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
     let signed = metric <> Accuracy.Distance in
     let floor = if signed then -.ceiling else 0. in
     let right_margin = if last = Accuracy.intervals_per_orbit then 22. else 31. in
-    let left = match metric with Accuracy.Eccentricity | Accuracy.Energy_change -> 76. | _ -> 62. in
+    let left = match metric with
+      | Accuracy.Eccentricity | Accuracy.Energy_change | Accuracy.Angular_momentum_change -> 76.
+      | _ -> 62. in
     let right = width -. right_margin and top = 16. and bottom = height -. 33. in
     let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
     let y error = bottom -. (bottom -. top) *. (error -. floor) /. (ceiling -. floor) in
@@ -84,7 +86,7 @@ let error_chart (result : Accuracy.result) ~metric ~frame =
       let magnitude = abs_float error in
       let tick = match metric with
         | Accuracy.Eccentricity -> Printf.sprintf "%.2g" magnitude
-        | Accuracy.Energy_change -> Printf.sprintf "%.2g%%" magnitude
+        | Accuracy.Energy_change | Accuracy.Angular_momentum_change -> Printf.sprintf "%.2g%%" magnitude
         | _ -> kilometer_tick (Materials.kilometers magnitude) in
       label (sign ^ tick) (left -. 8.) (py +. 4.))
       (if signed then [ floor; 0.; ceiling ] else [ 0.; ceiling *. 0.5; ceiling ]);

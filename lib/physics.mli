@@ -37,6 +37,8 @@ val add : vector -> vector -> vector
 val subtract : vector -> vector -> vector
 val scale : float -> vector -> vector
 val distance : vector -> vector -> float
+(** The perpendicular component of the cross product of two planar vectors. *)
+val cross : vector -> vector -> float
 val momentum : body array -> vector
 val angular_momentum : body array -> float
 val spin_from_hours : float -> float

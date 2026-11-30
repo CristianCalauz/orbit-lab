@@ -118,7 +118,8 @@ let () =
       require (magnitude run.readings.(peak_frame) = Some peak
                && Array.for_all (fun reading -> Option.fold ~none:true ~some:(fun value -> value <= peak) (magnitude reading)) run.readings)
         "the peak frame should select the largest available magnitude over the run")
-      [ comparison.coarse; comparison.fine ]) [ Radial; Transverse; Semimajor_axis; Eccentricity; Energy_change ];
+      [ comparison.coarse; comparison.fine ])
+    [ Radial; Transverse; Semimajor_axis; Eccentricity; Energy_change; Angular_momentum_change ];
   List.iter (fun budget ->
     let setup = { Accuracy.default with budget_km = Some budget; frame = Some 60 } in
     require (Accuracy.from_query (Accuracy.query setup) = Some setup
@@ -316,4 +317,27 @@ let () =
     let frame = Accuracy.error_peak_frame Energy_change run in
     require (abs_float (value run frame) = run.peak_energy_drift && run.peak_energy_drift = peak_energy run)
       "the replay jump, original summary and absolute energy objective should agree")
-    [ replay.coarse; replay.fine; leapfrog_match.coarse; leapfrog_match.fine ]
+    [ replay.coarse; replay.fine; leapfrog_match.coarse; leapfrog_match.fine ];
+  let momentum_setup = { setup with metric = Angular_momentum_change } in
+  let momentum_query = "?accuracy=orbit-v1&eccentricity=0&steps=120&orbits=4&solver=rk4&axis=force&objective=energy&diagnostic=angular-momentum&budgetKm=1000000&budgetForce=1921&frame=480" in
+  require (Accuracy.query momentum_setup = momentum_query && Accuracy.from_query momentum_query = Some momentum_setup
+           && Accuracy.compare momentum_setup = replay)
+    "the angular momentum view should round-trip independently of the solver, sweep objective and budgets";
+  let angular_momentum (sample : Accuracy.reading) =
+    sample.position.x *. sample.velocity.y -. sample.position.y *. sample.velocity.x in
+  let drift (sample : Accuracy.reading) = sample.angular_momentum_drift_percent in
+  let check_momentum (run : Accuracy.run) =
+    let initial = angular_momentum run.readings.(0) in
+    require (near 1e-12 initial (sqrt (Physics.gravity *. 1.000003))
+             && drift run.readings.(0) = 0.) "the circular start should have the expected specific angular momentum";
+    Array.iter (fun reading ->
+      let expected = 100. *. (angular_momentum reading -. initial) /. abs_float initial in
+      require (drift reading = expected) "position and velocity should reproduce the sampled momentum drift") run.readings;
+    let frame = Accuracy.error_peak_frame Angular_momentum_change run in
+    let peak = Array.fold_left (fun previous reading -> max previous (abs_float (drift reading))) 0. run.readings in
+    require (abs_float (drift run.readings.(frame)) = peak) "the peak jump should select the largest angular momentum drift";
+    peak in
+  let leapfrog_drift = check_momentum leapfrog_match.coarse in
+  let rk4_drift = check_momentum replay.coarse in
+  require (leapfrog_drift < 1e-10 && rk4_drift > 1e-7 && drift replay.coarse.readings.(480) < 0.)
+    "leapfrog should conserve specific angular momentum to round-off and RK4 should show a signed loss for this run"

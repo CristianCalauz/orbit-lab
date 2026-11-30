@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0&amp;steps=480&amp;orbits=4&amp;axis=force&amp;objective=energy&amp;diagnostic=energy&amp;budgetKm=1000000&amp;budgetForce=1921&amp;frame=420">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=angular-momentum&amp;budgetKm=1000000&amp;budgetForce=1921&amp;frame=480">
             <img src="assets/orbit-accuracy.webp" width="1260" height="829" loading="lazy"
-              alt="Leapfrog energy drift rises and falls over four circular reference orbits, ending close to zero.">
+              alt="Over four circular reference orbits, RK4 loses more angular momentum at 120 steps per orbit than at 240.">
             <div>
-              <h3>See how energy drift changes over time</h3>
-              <p>Replay the signed energy change at two step sizes. Jump to the peak drift and compare it with the final reading.</p>
+              <h3>Track angular momentum over time</h3>
+              <p>Compare how two step sizes conserve angular momentum and reproduce the drift from the exported positions and velocities.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>
