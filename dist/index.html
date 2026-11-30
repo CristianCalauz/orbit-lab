@@ -1292,6 +1292,29 @@
             </div>
           </section>
         </div>
+        <section id="accuracy-component-planner" class="panel inspector-panel" aria-labelledby="accuracy-component-plan-title" hidden>
+          <div>
+            <h2 id="accuracy-component-plan-title">Component tolerance by eccentricity</h2>
+            <div class="accuracy-budget-controls">
+              <label class="field">Maximum peak magnitude (km)
+                <input id="accuracy-component-tolerance" type="text" inputmode="decimal" placeholder="2000000"
+                  aria-describedby="accuracy-component-plan-note accuracy-component-plan-status">
+              </label>
+            </div>
+            <p id="accuracy-component-plan-note" class="field-note">Tests 120, 240, 480, and 960 steps per orbit. Closest tested marks a result outside the tolerance. A 960-step peak opens in the half-step column.</p>
+            <p id="accuracy-component-plan-status" class="field-note" role="status"></p>
+          </div>
+          <div id="accuracy-component-plan-results" hidden>
+            <table class="accuracy-table accuracy-component-plan-table">
+              <thead><tr><th scope="col">Eccentricity</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>
+              <tbody id="accuracy-component-plan-rows"></tbody>
+            </table>
+            <div class="accuracy-export">
+              <button id="accuracy-component-plan-export" class="button small" type="button">Download tolerance CSV</button>
+              <a id="accuracy-component-plan-download" hidden download></a>
+            </div>
+          </div>
+        </section>
         <div id="accuracy-turnaround-sweep" class="accuracy-grid" hidden>
           <section class="panel space" aria-labelledby="accuracy-turnaround-chart-heading">
             <div class="space-toolbar">

@@ -12,7 +12,7 @@ type position_component = Total | Radial_component | Transverse_component
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
-  ; phase_view : phase_view; kepler_component : position_component
+  ; phase_view : phase_view; kepler_component : position_component; component_tolerance_km : float option
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
@@ -21,6 +21,7 @@ val shape_key : shape -> string
 val shape_of_key : string -> shape option
 val steps : resolution -> int
 val resolution_of_key : string -> resolution option
+val resolution_to_show : int -> resolution
 val matched_resolution : solver -> resolution
 val orbits : horizon -> int
 val horizon_of_key : string -> horizon option
@@ -150,6 +151,20 @@ val component_peak : position_component -> kepler_peak_set -> phase_sample
     supported eccentricities. Values are signed kilometers, and the closing
     periapsis of each complete orbit is reported as 360 degrees. *)
 val kepler_eccentricity_sweep : horizon:horizon -> kepler_eccentricity_sample array
+
+type component_work_sample = { steps : int; evaluations : int; peaks : kepler_peak_set }
+type component_work_study
+type tolerance_result = { run : component_work_sample; meets : bool }
+type eccentricity_tolerance_sample = { shape : shape; leapfrog_fit : tolerance_result; rk4_fit : tolerance_result }
+
+(** Measure both solvers at all tested step sizes and shapes for this horizon. *)
+val kepler_work_study : horizon:horizon -> component_work_study
+
+(** Choose the least work that meets the magnitude limit for each solver and
+    shape. If no tested run meets it, report the closest tested run, with ties
+    favoring less work. *)
+val component_tolerance_plan :
+  component_work_study -> component:position_component -> limit:float -> eccentricity_tolerance_sample array
 val meters_per_second : float -> float
 
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }

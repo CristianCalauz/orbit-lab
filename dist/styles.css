@@ -341,6 +341,12 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-phase-table [data-current] th, .accuracy-eccentricity-table [data-current] th { color: inherit; }
 .accuracy-eccentricity-table button { font-family: var(--mono); text-align: center; white-space: normal; }
 .accuracy-eccentricity-work { margin-top: 0.35rem; }
+#accuracy-component-planner { display: grid; grid-template-columns: minmax(0, 17.5rem) minmax(0, 1fr); align-items: start; gap: 1rem 2rem; }
+.accuracy-component-plan-run { display: grid; justify-items: end; gap: 0.3rem; }
+.accuracy-component-plan-run span { font-family: var(--mono); white-space: normal; }
+.accuracy-component-plan-run [data-closest] { color: #efb477; }
+#accuracy-component-plan-note { margin-top: 0.5rem; }
+#accuracy-component-plan-status:empty { display: none; }
 .accuracy-phase-table button { font-family: var(--mono); min-width: 3.7rem; }
 .accuracy-phase-peak { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 0.65rem; }
 #accuracy-phase-hint { margin-top: 0.35rem; }
@@ -358,7 +364,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-sweep-table [data-pair="half step"] th { color: var(--accent); }
 .accuracy-budget-controls { display: flex; flex-wrap: wrap; gap: 0.55rem 0.85rem; align-items: end; margin-top: 0.75rem; }
 .accuracy-budget-controls .field { flex: 1 1 11rem; min-width: 0; max-width: 15rem; }
-#accuracy-budget[aria-invalid="true"], #accuracy-force-budget[aria-invalid="true"] { border-color: #ff9d9d; }
+#accuracy-budget[aria-invalid="true"], #accuracy-force-budget[aria-invalid="true"], #accuracy-component-tolerance[aria-invalid="true"] { border-color: #ff9d9d; }
 #accuracy-budget-result:empty, #accuracy-force-result:empty { display: none; }
 #accuracy-force-planner { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
 #accuracy-force-planner > div { flex: 1 1 21rem; }
@@ -527,6 +533,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 }
 
 @media (max-width: 760px) {
+  #accuracy-component-planner { grid-template-columns: minmax(0, 1fr); }
   #accuracy-phase[data-matched] .accuracy-phase-plots { grid-template-columns: minmax(0, 1fr); }
   #accuracy-phase-rk4-plot { border-top: 1px solid var(--border); border-left: 0; }
   .workspace { grid-template-columns: minmax(0, 1fr); }

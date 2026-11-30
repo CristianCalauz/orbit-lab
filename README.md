@@ -122,6 +122,8 @@ Use **Position component** in that view to switch between total distance, signed
 
 **Peak error by eccentricity** compares both solvers at eccentricities 0, 0.3, 0.6, and 0.8 over the selected forward horizon. Each point is the largest sampled magnitude across the run, with the sign retained for the two components. The vertical scale is linear within 1,000 km of zero and logarithmic beyond it. The component selector is shared with the phase chart. Select a measured peak to open its eccentricity, solver, and frame.
 
+Enter a **Maximum peak magnitude** in kilometers to find the least work each solver needs at each eccentricity. The planner tests 120, 240, 480, and 960 steps per orbit and includes errors exactly at the tolerance. **Closest tested** marks a run outside the tolerance and opens the smallest measured magnitude. A 960-step result opens the 480/960 replay at the peak shown in its half-step column. The plan follows the selected component and forward horizon.
+
 **Final position error by turnaround** compares eight evenly spaced turnarounds across the full forward run at the two displayed step sizes. The dashed line marks the current turnaround. Choose a time in the table to jump to the end of its return and inspect the velocity error alongside the position error.
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. Both solvers use the same 0.000001 AU gravitational softening. Extending the run preserves the step size and the positions at earlier frames. Position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
@@ -147,6 +149,8 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 **Download matched peaks CSV** writes a peak for each solver and reference orbit, with its step count, force evaluations, and angle. In the round-trip comparison it records the growth rate and return frame. In **Matched Kepler error** it records total distance or the selected signed component and the forward frame. Each row links to the corresponding replay and restores the component.
 
 **Download sweep CSV** in the eccentricity panel writes the two matched-work peaks for each eccentricity. It records the exact signed error, the reference angle and forward frame, and a link to the corresponding replay.
+
+**Download tolerance CSV** records the recommended step count, force evaluations, whether the run meets the tolerance, its signed peak, and the replay column to inspect. The setup links preserve the component, horizon, and tolerance.
 
 ## Guided comparison
 
@@ -554,6 +558,10 @@ Compare leapfrog and RK4 at nearby force evaluation counts on a shared kilometer
 
 Compare signed radial and transverse errors using the same matched solver work. Verify the peak signs and angles against the forward reference vectors, and reopen each component from its CSV.
 
-### v1.57 · Sweep eccentricity at matched work (current)
+### v1.57 · Sweep eccentricity at matched work
 
 Compare the largest one-way errors across the four supported eccentricities at fixed work. Verify each peak against its standalone replay and preserve the component, shape, and solver in exported links.
+
+### v1.58 · Plan solver work for an error tolerance (current)
+
+Find the least tested work within a selected component tolerance for each solver and eccentricity. Verify exact threshold fits, closest tested results, and replay links for the half-step column.

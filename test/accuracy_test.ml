@@ -701,3 +701,73 @@ let () =
       | _ -> failwith "invalid eccentricity sweep row" in
     check 1 Leapfrog sample.leapfrog_peaks;
     check 2 Rk4 sample.rk4_peaks) sweep
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; metric = Kepler_phase
+    ; kepler_component = Radial_component; component_tolerance_km = Some 2e6; frame = Some 471 } in
+  require (Accuracy.from_query (Accuracy.query setup) = Some setup
+           && Accuracy.from_query "?accuracy=orbit-v1&diagnostic=kepler-phase&componentTolKm=0"
+              = Some { Accuracy.default with metric = Kepler_phase }
+           && Accuracy.from_query "?accuracy=orbit-v1&component=radial&componentTolKm=2000000"
+              = Some { Accuracy.default with metric = Radial })
+    "the tolerance should persist only for matching forward comparisons";
+  let study = Accuracy.kepler_work_study ~horizon:setup.horizon in
+  let candidates shape solver =
+    let study = Accuracy.sweep ~solver ~horizon:setup.horizon shape in
+    List.map (fun steps ->
+      let resolution = Accuracy.resolution_to_show steps in
+      let forward = Accuracy.comparison study resolution in
+      let run = if steps = Accuracy.steps resolution then forward.coarse else forward.fine in
+      let frame = Accuracy.error_peak_frame Radial run in
+      let value = Materials.kilometers (Option.get (Accuracy.error_value Radial run.readings.(frame))) in
+      steps, frame, value) [ 120; 240; 480; 960 ] in
+  let exact_limit = match candidates Eccentric Rk4 with
+    | (_, _, value) :: _ -> abs_float value
+    | [] -> assert false in
+  let check limit =
+    let results = Accuracy.component_tolerance_plan study ~component:setup.kepler_component ~limit in
+    require (Array.length results = 4) "the planner should include all supported shapes";
+    Array.iter (fun (sample : Accuracy.eccentricity_tolerance_sample) ->
+      let verify solver (fit : Accuracy.tolerance_result) =
+        let choices = candidates sample.shape solver in
+        let magnitude (_, _, value) = abs_float value in
+        let valid = List.filter (fun run -> magnitude run <= limit) choices in
+        let steps, frame, value = match valid with
+          | best :: _ -> best
+          | [] -> List.hd (List.stable_sort (fun a b -> Float.compare (magnitude a) (magnitude b)) choices) in
+        let peak = Accuracy.component_peak setup.kepler_component fit.run.peaks in
+        require (fit.meets = (valid <> []) && steps = fit.run.steps && frame = peak.frame && value = peak.value
+                 && fit.run.evaluations = Accuracy.force_evaluations solver setup.horizon steps)
+          "the least-work fit or closest tested run should agree with exhaustive standalone comparisons" in
+      verify Leapfrog sample.leapfrog_fit;
+      verify Rk4 sample.rk4_fit) results;
+    results in
+  let exact = check exact_limit in
+  require (exact.(2).rk4_fit.meets && exact.(2).rk4_fit.run.steps = 120)
+    "a negative peak should fit at exactly its absolute tolerance";
+  let tight = check 1e-6 in
+  require (Array.exists (fun (row : Accuracy.eccentricity_tolerance_sample) ->
+    not row.leapfrog_fit.meets && row.leapfrog_fit.run.steps = 960) tight)
+    "a strict tolerance should still expose the closest tested half-step run";
+  let csv = Accuracy_csv.render_component_tolerance setup ~limit:1e-6 tight in
+  let lines = String.split_on_char '\n' csv |> Array.of_list in
+  require (Array.length lines = 10
+           && String.ends_with ~suffix:"radial_error_km,replay_column,setup_query\r" lines.(0))
+    "the tolerance CSV should include the component and replay column";
+  Array.iteri (fun index (sample : Accuracy.eccentricity_tolerance_sample) ->
+    let verify offset solver (fit : Accuracy.tolerance_result) =
+      let peak = Accuracy.component_peak setup.kepler_component fit.run.peaks in
+      let resolution = Accuracy.resolution_to_show fit.run.steps in
+      match String.split_on_char ',' (String.trim lines.(2 * index + offset)) with
+      | [ shape; method_; steps; work; meets; limit; frame; angle; value; column; query ] ->
+        require (shape = Accuracy.shape_key sample.shape && method_ = Accuracy.solver_key solver
+                 && int_of_string steps = fit.run.steps && int_of_string work = fit.run.evaluations
+                 && bool_of_string meets = fit.meets && float_of_string limit = 1e-6 && int_of_string frame = peak.frame
+                 && float_of_string angle = peak.angle && float_of_string value = peak.value
+                 && column = (if fit.run.steps = 960 then "half_step" else "selected_step")
+                 && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some {
+                   setup with shape = sample.shape; solver; resolution; frame = Some peak.frame; component_tolerance_km = Some 1e-6 })
+          "each tolerance CSV row should preserve its exact decision and link the correct replay column"
+      | _ -> failwith "invalid component tolerance CSV row" in
+    verify 1 Leapfrog sample.leapfrog_fit;
+    verify 2 Rk4 sample.rk4_fit) tight

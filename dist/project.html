@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;frame=471#accuracy-eccentricity-sweep">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="418" loading="lazy"
-              alt="Signed radial peaks for leapfrog and RK4 at four eccentricities show both methods peaking inward at 0.8.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;frame=471#accuracy-component-planner">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="508" loading="lazy"
+              alt="A radial tolerance of two million kilometers compares the least tested work for both solvers across four eccentricities.">
             <div>
-              <h3>See how eccentricity changes solver error</h3>
-              <p>Compare four orbit shapes at nearly equal force counts. Switch position components or open any measured peak in the replay.</p>
+              <h3>Choose solver work for an error tolerance</h3>
+              <p>See which step counts meet a radial error limit across four eccentricities, then open a measured peak in the replay.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

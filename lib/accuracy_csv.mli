@@ -18,3 +18,7 @@ val render_matched_phase : ?forward:bool -> Accuracy.setup -> (Accuracy.phase_wo
 
 (** Export the selected component's peak for both solvers at each eccentricity. *)
 val render_eccentricity_sweep : Accuracy.setup -> Accuracy.kepler_eccentricity_sample array -> string
+
+(** Export each least-work fit or closest tested result and its replay link. *)
+val render_component_tolerance :
+  Accuracy.setup -> limit:float -> Accuracy.eccentricity_tolerance_sample array -> string

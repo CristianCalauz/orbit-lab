@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Plan solver work for an error tolerance
+
+In `v1.58.0`, the component tolerance planner measures both solvers at all four tested step counts and eccentricities. It keeps the measured peaks for the selected horizon so editing the tolerance or switching components reuses the same runs. The planner chooses the first work count whose largest sampled absolute error is at or under the tolerance. If all tested resolutions exceed it, the table labels the smallest measured magnitude **Closest tested**. A 960-step result opens the half-step column in the 480/960 replay.
+
+At eccentricity 0.6 over four orbits, a radial tolerance of 2 million km needs 960 leapfrog steps per orbit and 3,841 force evaluations. RK4 meets it at 120 steps per orbit and 1,920 evaluations. At eccentricity 0.8, RK4 needs 480 steps per orbit and 7,680 evaluations. Leapfrog’s closest tested peak is 58.343 million km inward. Native tests checked the inclusive boundary and the least-work result against exhaustive comparisons. Edge followed all eight peak links, reconstructed their signed errors, and reproduced the tolerance CSV offline. A follow-up could show how required work changes across several tolerances.
+
 ## 2026-11-30 Sweep eccentricity at matched work
 
 In `v1.57.0`, the matched Kepler view compares peak total distance, radial error, and transverse error across all four supported eccentricities. It computes one trajectory per solver and eccentricity, then reuses the three peaks when the selected component changes. The chart uses a linear scale near zero and a logarithmic scale beyond 1,000 km in magnitude to show small and large signed errors together. Every table peak and CSV query opens its measured eccentricity, solver, and frame.

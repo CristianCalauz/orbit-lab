@@ -14,7 +14,7 @@ type position_component = Total | Radial_component | Transverse_component
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
-  ; phase_view : phase_view; kepler_component : position_component
+  ; phase_view : phase_view; kepler_component : position_component; component_tolerance_km : float option
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
@@ -34,7 +34,7 @@ let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
   ; axis = Steps_per_orbit; objective = Position_error; round_trip = false; return_view = Position_mismatch; turnaround = None
-  ; phase_view = Selected_step; kepler_component = Total
+  ; phase_view = Selected_step; kepler_component = Total; component_tolerance_km = None
   ; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
@@ -94,6 +94,7 @@ let step_counts = [| 120; 240; 480; 960 |]
 let resolution_index = function Steps_120 -> 0 | Steps_240 -> 1 | Steps_480 -> 2
 let steps resolution = step_counts.(resolution_index resolution)
 let resolution_of_key = function "120" -> Some Steps_120 | "240" -> Some Steps_240 | "480" -> Some Steps_480 | _ -> None
+let resolution_to_show steps = Option.value (resolution_of_key (string_of_int steps)) ~default:Steps_480
 let matched_resolution = function Leapfrog -> Steps_480 | Rk4 -> Steps_120
 
 let valid_budget value = Float.is_finite value && value > 0.
@@ -132,6 +133,10 @@ let query setup =
     if not setup.round_trip && setup.metric = Kepler_phase && setup.kepler_component <> Total then
       base ^ "&component=" ^ position_component_key setup.kepler_component
     else base in
+  let base = match setup.component_tolerance_km with
+    | Some limit when not setup.round_trip && setup.metric = Kepler_phase && valid_budget limit ->
+      base ^ "&componentTolKm=" ^ budget_key limit
+    | _ -> base in
   let base =
     let turnaround = turnaround_frame setup in
     if setup.round_trip && turnaround < intervals setup.horizon then Printf.sprintf "%s&turnaround=%d" base turnaround
@@ -192,6 +197,7 @@ let from_query search =
          ; kepler_component = if metric = Kepler_phase then
              Option.fold ~none:Total ~some:position_component_of_key (List.assoc_opt "component" fields)
            else Total
+         ; component_tolerance_km = if metric = Kepler_phase then read "componentTolKm" budget_of_key else None
          ; budget_km = read "budgetKm" budget_of_key
          ; force_budget = read "budgetForce" force_budget_of_key
          ; frame }
@@ -491,20 +497,48 @@ type kepler_eccentricity_sample = { shape : shape; leapfrog_peaks : kepler_peak_
 let component_peak component peaks =
   match component with Total -> peaks.distance | Radial_component -> peaks.radial | Transverse_component -> peaks.transverse
 
+let supported_shapes = [| Circle; Mild_ellipse; Eccentric; High_eccentricity |]
+
+let kepler_peaks reference result =
+  let peak metric =
+    let frame = error_peak_frame metric result in
+    let angle = if frame > 0 && frame mod intervals_per_orbit = 0 then 360.
+      else angle_from_periapsis reference.(frame) in
+    let value = Option.get (error_value metric result.readings.(frame)) |> Materials.kilometers in
+    { frame; angle; value } in
+  { distance = peak Distance; radial = peak Radial; transverse = peak Transverse }
+
 let kepler_eccentricity_sweep ~horizon =
   Array.map (fun shape ->
     let reference, run = prepare shape horizon in
-    let peaks solver =
-      let result = run solver (steps (matched_resolution solver)) in
-      let peak metric =
-        let frame = error_peak_frame metric result in
-        let angle = if frame > 0 && frame mod intervals_per_orbit = 0 then 360.
-          else angle_from_periapsis reference.(frame) in
-        let value = Option.get (error_value metric result.readings.(frame)) |> Materials.kilometers in
-        { frame; angle; value } in
-      { distance = peak Distance; radial = peak Radial; transverse = peak Transverse } in
-    { shape; leapfrog_peaks = peaks Leapfrog; rk4_peaks = peaks Rk4 })
-    [| Circle; Mild_ellipse; Eccentric; High_eccentricity |]
+    let peaks solver = kepler_peaks reference (run solver (steps (matched_resolution solver))) in
+    { shape; leapfrog_peaks = peaks Leapfrog; rk4_peaks = peaks Rk4 }) supported_shapes
+
+type component_work_sample = { steps : int; evaluations : int; peaks : kepler_peak_set }
+type component_work_study = (shape * component_work_sample array * component_work_sample array) array
+type tolerance_result = { run : component_work_sample; meets : bool }
+type eccentricity_tolerance_sample = { shape : shape; leapfrog_fit : tolerance_result; rk4_fit : tolerance_result }
+
+let kepler_work_study ~horizon =
+  Array.map (fun shape ->
+    let reference, run = prepare shape horizon in
+    let measure solver =
+      Array.map (fun steps ->
+        { steps; evaluations = force_evaluations solver horizon steps
+        ; peaks = kepler_peaks reference (run solver steps) }) step_counts in
+    shape, measure Leapfrog, measure Rk4) supported_shapes
+
+let component_tolerance_plan study ~component ~limit =
+  if not (valid_budget limit) then invalid_arg "The component tolerance must be positive and finite";
+  let magnitude sample = abs_float (component_peak component sample.peaks).value in
+  let fit samples =
+    match Array.find_opt (fun sample -> magnitude sample <= limit) samples with
+    | Some run -> { run; meets = true }
+    | None ->
+      let run = Array.fold_left (fun best sample -> if magnitude sample < magnitude best then sample else best)
+        samples.(0) samples in
+      { run; meets = false } in
+  Array.map (fun (shape, leapfrog, rk4) -> { shape; leapfrog_fit = fit leapfrog; rk4_fit = fit rk4 }) study
 
 let turnaround_sweep sweep resolution =
   let forward = comparison sweep resolution in

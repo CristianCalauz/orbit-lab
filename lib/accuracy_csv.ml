@@ -122,3 +122,22 @@ let render_eccentricity_sweep (setup : Accuracy.setup) samples =
     write sample.shape Accuracy.Leapfrog sample.leapfrog_peaks;
     write sample.shape Accuracy.Rk4 sample.rk4_peaks) samples;
   Buffer.contents output
+
+let render_component_tolerance (setup : Accuracy.setup) ~limit samples =
+  let output = Buffer.create 4096 in
+  let setup = { setup with component_tolerance_km = Some limit } in
+  Printf.bprintf output "eccentricity,solver,steps_per_orbit,force_evaluations,within_tolerance,tolerance_km,forward_frame,reference_angle_deg,%s,replay_column,setup_query\r\n"
+    (position_error_column setup.kepler_component);
+  let write shape solver (fit : Accuracy.tolerance_result) =
+    let run = fit.run in
+    let resolution = Accuracy.resolution_to_show run.steps in
+    let column = if Accuracy.steps resolution = run.steps then "selected_step" else "half_step" in
+    let peak = Accuracy.component_peak setup.kepler_component run.peaks in
+    let query = kepler_peak_query setup ~shape ~solver ~resolution ~frame:peak.frame in
+    Printf.bprintf output "%s,%s,%d,%d,%b,%.17g,%d,%.17g,%.17g,%s,\"%s\"\r\n"
+      (Accuracy.shape_key shape) (Accuracy.solver_key solver) run.steps run.evaluations fit.meets
+      limit peak.frame peak.angle peak.value column query in
+  Array.iter (fun (sample : Accuracy.eccentricity_tolerance_sample) ->
+    write sample.shape Accuracy.Leapfrog sample.leapfrog_fit;
+    write sample.shape Accuracy.Rk4 sample.rk4_fit) samples;
+  Buffer.contents output
