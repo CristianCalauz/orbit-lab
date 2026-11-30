@@ -1,10 +1,11 @@
 type noise_model = Independent | Correlated
 type coverage_target = Depth | Midpoint
+type coverage_level = One_sigma | Ninety | Ninety_five
 
 type setup = private
   { noise_ppm : int; visits : int; seed : int; timing_offset : int option
   ; noise_model : noise_model; fit_noise_model : noise_model option
-  ; coverage_target : coverage_target }
+  ; coverage_target : coverage_target; coverage_level : coverage_level }
 
 val default : setup
 val make : noise_ppm:int -> visits:int -> seed:int -> timing_offset:int option -> setup option
@@ -18,6 +19,10 @@ val assumed_noise_model : setup -> noise_model
 val coverage_target_key : coverage_target -> string
 val coverage_target_of_key : string -> coverage_target
 val with_coverage_target : coverage_target -> setup -> setup
+val coverage_level_key : coverage_level -> string
+val coverage_level_of_key : string -> coverage_level
+val with_coverage_level : coverage_level -> setup -> setup
+val coverage_multiplier : coverage_level -> float
 val next_sample : setup -> setup
 
 type timing_range = { first_offset : int; last_offset : int }
@@ -65,9 +70,12 @@ val observe : setup -> flux:float array -> result
 
 type coverage_errors =
   | Depth_errors of { rmse_ppm : float; reported_error_ppm : float }
-  | Midpoint_errors of { rmse_samples : float option; estimates : int; edge_intervals : int }
+  | Midpoint_errors of { rmse_samples : float option; estimates : int }
 
-type coverage_summary = { covered : int; errors : coverage_errors }
+type coverage_counts = { covered : int; edge_intervals : int }
+type coverage_summary
+val counts_at : coverage_level -> coverage_summary -> coverage_counts
+val coverage_errors : coverage_summary -> coverage_errors
 type coverage_result = { trials : int; matching : coverage_summary; selected : coverage_summary }
 type coverage_run
 
@@ -76,7 +84,8 @@ type coverage_run
     the shift grid. Returns [None] for zero noise or an unidentifiable depth. *)
 val start_coverage : setup -> flux:float array -> coverage_run option
 
-(** Advance the same seeded stream and report cumulative coverage. Depth uses
-    one reported standard error, and timing uses the profiled ranges. Midpoint
-    RMSE uses trials with a fitted midpoint. All trials count toward coverage. *)
+(** Advance the same seeded stream and report cumulative coverage at every
+    level. For critical value [z], depth uses [z] reported standard errors and
+    midpoint uses a profiled chi-square increase of at most [z * z].
+    Midpoint RMSE uses fitted midpoints. All trials count toward coverage. *)
 val advance_coverage : coverage_run -> count:int -> coverage_result

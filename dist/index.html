@@ -903,12 +903,19 @@
               </div>
               <section id="transit-coverage" class="transit-coverage" aria-labelledby="transit-coverage-title">
                 <h3 id="transit-coverage-title">Interval coverage</h3>
-                <p id="transit-coverage-intro">Count how often fitted depth ± one standard error includes the true depth. Both fits use the same seeded stack, with shape and timing supplied.</p>
+                <p id="transit-coverage-intro">Count how often the fitted depth interval includes the true depth. Both fits use the same seeded stack, with shape and timing supplied.</p>
                 <div class="transit-coverage-action">
                   <label class="field">Measure coverage for
                     <select id="transit-coverage-target">
                       <option value="depth" selected>Transit depth</option>
                       <option value="timing">Transit midpoint</option>
+                    </select>
+                  </label>
+                  <label class="field">Nominal level
+                    <select id="transit-coverage-level">
+                      <option value="68.3">68.3%</option>
+                      <option value="90">90%</option>
+                      <option value="95">95%</option>
                     </select>
                   </label>
                   <button id="transit-coverage-run" class="button small" type="button" disabled>Run 128 trials</button>

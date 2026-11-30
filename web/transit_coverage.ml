@@ -4,38 +4,60 @@ open Browser
 
 let trial_count = 128
 let target_id = "transit-coverage-target"
+let level_id = "transit-coverage-level"
 
 let model_label = function
   | Photometry.Independent -> "Independent"
   | Photometry.Correlated -> "Correlated"
 
-let bind () =
-  let input = ref None and version = ref 0 in
+let bind ~on_level_change () =
+  let input = ref None and completed = ref None and version = ref 0 in
   let run_button = "transit-coverage-run" and status = "transit-coverage-status" in
   let results = "transit-coverage-results" in
   let schedule advance =
     ignore (Dom_html.window##setTimeout (Js.wrap_callback advance) (Js.number_of_float 0.))
   in
-  let render id count (summary : Photometry.coverage_summary) =
-    let percent = 100. *. float_of_int summary.covered /. float_of_int count in
-    set (id ^ "-rate") (Printf.sprintf "%d / %d · %.1f%%" summary.covered count percent);
+  let level () = Photometry.coverage_level_of_key (get_select level_id) in
+  let timing () = Photometry.coverage_target_of_key (get_select target_id) = Photometry.Midpoint in
+  let render id level count summary =
+    let { Photometry.covered; edge_intervals } = Photometry.counts_at level summary in
+    let percent = 100. *. float_of_int covered /. float_of_int count in
+    set (id ^ "-rate") (Printf.sprintf "%d / %d · %.1f%%" covered count percent);
     let details =
-      match summary.errors with
+      match Photometry.coverage_errors summary with
       | Photometry.Depth_errors { rmse_ppm; reported_error_ppm } ->
-        Printf.sprintf "Depth RMSE %.0f ppm · Reported SE %.0f ppm" rmse_ppm reported_error_ppm
-      | Photometry.Midpoint_errors { rmse_samples; estimates; edge_intervals } ->
+        let half_width = Photometry.coverage_multiplier level *. reported_error_ppm in
+        Printf.sprintf "Depth RMSE %.0f ppm · Interval ±%.0f ppm" rmse_ppm half_width
+      | Photometry.Midpoint_errors { rmse_samples; estimates } ->
         let sample_minutes = 60. *. Transit.hours (Transit.midpoint + 1) in
         let estimate = Option.fold ~none:"" ~some:(fun rms ->
           Printf.sprintf "Midpoint RMSE %.1f min · " (rms *. sample_minutes)) rmse_samples in
         Printf.sprintf "%sEstimates %d · At limit %d" estimate estimates edge_intervals
     in
     set (id ^ "-error") details;
-    attribute (get (id ^ "-bar")) "style" (Printf.sprintf "--coverage: %.4f%%" percent)
+    attribute (get (id ^ "-bar")) "style"
+      (Printf.sprintf "--coverage: %.4f%%; --nominal: %s%%" percent (Photometry.coverage_level_key level))
   in
+  let render_completed () =
+    let selected_level = level () in
+    Option.iter (fun (report : Photometry.coverage_result) ->
+      render "transit-coverage-matching" selected_level report.trials report.matching;
+      render "transit-coverage-selected" selected_level report.trials report.selected;
+      let nominal = Photometry.coverage_level_key selected_level in
+      let note = if timing () then
+          "A trial is at the limit when any band reaches a search endpoint. Trials without an estimate count as uncovered."
+        else "Rates vary with the seed." in
+      set "transit-coverage-note" (Printf.sprintf "The dashed line marks the nominal %s%% reference. %s" nominal note))
+      !completed
+  in
+  on (get level_id) Dom_html.Event.change (fun _ ->
+    on_level_change (level ());
+    render_completed ());
   click run_button (fun () ->
     Option.iter (fun (setup, ideal) ->
       Option.iter (fun run ->
         let started = !version in
+        completed := None;
         let batch_size = if setup.Photometry.coverage_target = Photometry.Midpoint then 4 else 8 in
         disable run_button true;
         hide results true;
@@ -48,8 +70,8 @@ let bind () =
               set status (Printf.sprintf "%d of %d trials" report.trials trial_count);
               schedule (advance (remaining - count)))
             else (
-              render "transit-coverage-matching" report.trials report.matching;
-              render "transit-coverage-selected" report.trials report.selected;
+              completed := Some report;
+              render_completed ();
               set "transit-coverage-matching-label" ("Matching fit · " ^ model_label setup.Photometry.noise_model);
               set "transit-coverage-selected-label" ("Selected fit · " ^ model_label (Photometry.assumed_noise_model setup));
               hide results false;
@@ -60,15 +82,11 @@ let bind () =
   fun data ->
     incr version;
     input := data;
+    completed := None;
     hide results true;
-    let timing = Photometry.coverage_target_of_key (get_select target_id) = Photometry.Midpoint in
-    set "transit-coverage-intro" (if timing then
+    set "transit-coverage-intro" (if timing () then
       "Count how often the fitted timing bands contain the simulated midpoint. Both fits use the same seeded stack and search the same time grid."
     else
-      "Count how often fitted depth ± one standard error includes the true depth. Both fits use the same seeded stack, with shape and timing supplied.");
-    set "transit-coverage-note" (if timing then
-      "The dashed line marks the nominal 68.3% reference. A trial is at the limit when any band reaches a search endpoint. Trials without an estimate count as uncovered."
-    else
-      "The dashed line marks 68.3% nominal coverage. Rates vary with the seed.");
+      "Count how often the fitted depth interval includes the true depth. Both fits use the same seeded stack, with shape and timing supplied.");
     disable run_button (Option.is_none data);
     set status (if Option.is_some data then "" else "Choose a transit with a positive noise level.")

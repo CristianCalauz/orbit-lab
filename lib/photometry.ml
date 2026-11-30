@@ -1,15 +1,17 @@
 type noise_model = Independent | Correlated
 type coverage_target = Depth | Midpoint
+type coverage_level = One_sigma | Ninety | Ninety_five
 
 type setup =
   { noise_ppm : int; visits : int; seed : int; timing_offset : int option
   ; noise_model : noise_model; fit_noise_model : noise_model option
-  ; coverage_target : coverage_target }
+  ; coverage_target : coverage_target; coverage_level : coverage_level }
 
 let max_seed = 999_999
 let default =
   { noise_ppm = 3000; visits = 16; seed = 1; timing_offset = None
-  ; noise_model = Independent; fit_noise_model = None; coverage_target = Depth }
+  ; noise_model = Independent; fit_noise_model = None
+  ; coverage_target = Depth; coverage_level = One_sigma }
 let timing_limit = 40
 
 let noise_model_key = function Independent -> "independent" | Correlated -> "correlated"
@@ -23,6 +25,15 @@ let assumed_noise_model setup = Option.value setup.fit_noise_model ~default:setu
 let coverage_target_key = function Depth -> "depth" | Midpoint -> "timing"
 let coverage_target_of_key = function "timing" -> Midpoint | _ -> Depth
 let with_coverage_target coverage_target setup = { setup with coverage_target }
+let coverage_level_key = function One_sigma -> "68.3" | Ninety -> "90" | Ninety_five -> "95"
+let coverage_level_of_key = function "90" -> Ninety | "95" -> Ninety_five | _ -> One_sigma
+let with_coverage_level coverage_level setup = { setup with coverage_level }
+
+(* Two-sided standard normal quantiles. The first level is exactly one sigma. *)
+let coverage_multiplier = function
+  | One_sigma -> 1.
+  | Ninety -> 1.6448536269514722
+  | Ninety_five -> 1.959963984540054
 
 let timing_offset_of_key = function
   | "-20" -> Some (-20) | "0" -> Some 0 | "20" -> Some 20 | _ -> None
@@ -83,12 +94,11 @@ type template =
   { offset : int; shape : float array; centered : float array
   ; mean_shape : float; power : float }
 
-let timing_fit ~noise_ppm ~best ~best_gain trials =
-  (* Gain subtracts the trial's squared error from the same flat model.
-     A difference of one noise variance corresponds to one chi-square unit. *)
+let timing_fit ~noise_ppm ~midpoint_offset profile =
+  (* A difference of one noise variance corresponds to one chi-square unit. *)
   let tolerance = (noise_ppm *. 1e-6) ** 2. in
-  let offsets = List.filter_map (fun (trial, gain, _) ->
-    if best_gain -. gain <= tolerance then Some trial.offset else None) trials
+  let offsets = List.filter_map (fun (offset, loss) ->
+    if loss <= tolerance then Some offset else None) profile
     |> List.sort Int.compare in
   let ranges = List.fold_left (fun ranges offset ->
     match ranges with
@@ -96,7 +106,7 @@ let timing_fit ~noise_ppm ~best ~best_gain trials =
       { previous with last_offset = offset } :: rest
     | _ -> { first_offset = offset; last_offset = offset } :: ranges) [] offsets
     |> List.rev in
-  { midpoint_offset = best.offset; ranges
+  { midpoint_offset; ranges
   ; reaches_limit = List.exists (fun offset -> abs offset = timing_limit) offsets }
 
 let dot first second =
@@ -141,6 +151,11 @@ let whiten rho =
 
 let maximum_depth = Array.fold_left (fun peak flux -> max peak (1. -. flux)) 0.
 
+type solved_fit =
+  { template : template; depth : float; baseline : float; profile : (int * float) list option }
+
+let standard_error_ppm noise_ppm fit = noise_ppm /. sqrt fit.template.power
+
 let prepare_depth_fit ~ideal ~search_timing ~rho =
   let peak = maximum_depth ideal in
   if peak = 0. then None
@@ -169,7 +184,7 @@ let prepare_depth_fit ~ideal ~search_timing ~rho =
           |> List.filter (fun trial -> trial.power > 0.)
         else []
       in
-      let fit samples noise_ppm =
+      let fit samples =
         let weighted_flux = whiten samples in
         let mean_flux = intercept weighted_flux in
         let residual = Array.mapi (fun index value -> mean_flux *. constant.(index) -. value) weighted_flux in
@@ -185,21 +200,14 @@ let prepare_depth_fit ~ideal ~search_timing ~rho =
           if gain > best_gain then fit else best) nominal_fit alternatives in
         let depth = cross /. trial.power in
         let baseline = mean_flux +. depth *. trial.mean_shape in
-        let timing =
+        let profile =
           if search_timing && gain > 0. then
-            Some (timing_fit ~noise_ppm ~best:trial ~best_gain:gain (nominal_fit :: alternatives))
+            (* Gains subtract squared errors from the same flat model. *)
+            Some (List.map (fun (candidate, candidate_gain, _) ->
+              candidate.offset, gain -. candidate_gain) (nominal_fit :: alternatives))
           else None
         in
-        let fitted_flux = Array.map (fun weight -> baseline -. depth *. weight) trial.shape in
-        let residual = Array.map2 ( -. ) samples fitted_flux in
-        let transformed_residual = whiten residual in
-        let residual_lag =
-          if noise_ppm = 0. then None
-          else lag_one_correlation transformed_residual
-        in
-        { depth_ppm = 1e6 *. depth
-        ; standard_error_ppm = noise_ppm /. sqrt trial.power
-        ; fitted_flux; residual; transformed_residual; timing; residual_lag }
+        { template = trial; depth; baseline; profile }
       in
       Some fit
 
@@ -232,7 +240,22 @@ let observe setup ~flux =
   let expected_rms_ppm = sigma_ppm /. sqrt visits in
   let search_timing = Option.is_some setup.timing_offset in
   let fit_rho = correlation (assumed_noise_model setup) in
-  let depths = Option.map (fun fit ->
+  let transform = whiten fit_rho in
+  let depths = Option.map (fun solve ->
+    let fit samples noise_ppm =
+      let solved = solve samples in
+      let fitted_flux = Array.map (fun weight ->
+        solved.baseline -. solved.depth *. weight) solved.template.shape in
+      let residual = Array.map2 ( -. ) samples fitted_flux in
+      let transformed_residual = transform residual in
+      let residual_lag =
+        if noise_ppm = 0. then None else lag_one_correlation transformed_residual in
+      let timing = Option.map
+        (timing_fit ~noise_ppm ~midpoint_offset:solved.template.offset) solved.profile in
+      { depth_ppm = 1e6 *. solved.depth
+      ; standard_error_ppm = standard_error_ppm noise_ppm solved
+      ; fitted_flux; residual; transformed_residual; timing; residual_lag }
+    in
     { first_depth = fit first sigma_ppm; average_depth = fit average expected_rms_ppm })
     (prepare_depth_fit ~ideal:flux ~search_timing ~rho:fit_rho) in
   { reference_flux; first; average; first_rms_ppm = rms_ppm first; average_rms_ppm = rms_ppm average
@@ -240,20 +263,27 @@ let observe setup ~flux =
 
 type coverage_errors =
   | Depth_errors of { rmse_ppm : float; reported_error_ppm : float }
-  | Midpoint_errors of { rmse_samples : float option; estimates : int; edge_intervals : int }
+  | Midpoint_errors of { rmse_samples : float option; estimates : int }
 
-type coverage_summary = { covered : int; errors : coverage_errors }
+type coverage_counts = { covered : int; edge_intervals : int }
+type coverage_summary = { counts : coverage_counts array; errors : coverage_errors }
 type coverage_result = { trials : int; matching : coverage_summary; selected : coverage_summary }
 
+let level_index = function One_sigma -> 0 | Ninety -> 1 | Ninety_five -> 2
+let multipliers = Array.map coverage_multiplier [| One_sigma; Ninety; Ninety_five |]
+let counts_at level summary = summary.counts.(level_index level)
+let coverage_errors summary = summary.errors
+
 type coverage_tally =
-  { mutable hits : int; mutable squared_error : float; standard_error_ppm : float
-  ; mutable estimates : int; mutable edge_intervals : int }
+  { counts : coverage_counts array; mutable squared_error : float; standard_error_ppm : float
+  ; mutable estimates : int }
 
 type coverage_run =
-  { sample : unit -> depth_fit * depth_fit
+  { sample : unit -> solved_fit * solved_fit
   ; target : coverage_target
   ; truth_ppm : float
   ; truth_offset : int
+  ; noise_variance : float
   ; matching_tally : coverage_tally
   ; selected_tally : coverage_tally
   ; mutable completed : int
@@ -278,36 +308,46 @@ let start_coverage setup ~flux =
            covariance shape and a marginal deviation smaller by sqrt(visits). *)
         let noise_at = visit_noise rho draw in
         let samples = Array.mapi (fun i flux -> flux +. sigma_ppm *. 1e-6 *. noise_at i) ideal in
-        let matched = matching samples sigma_ppm in
-        matched, (if fit_rho = rho then matched else selected samples sigma_ppm)
+        let matched = matching samples in
+        matched, (if fit_rho = rho then matched else selected samples)
       in
       let tally fit =
-        let standard_error_ppm = if search_timing then 0. else (fit ideal sigma_ppm : depth_fit).standard_error_ppm in
-        { hits = 0; squared_error = 0.; standard_error_ppm; estimates = 0; edge_intervals = 0 }
+        let standard_error_ppm = if search_timing then 0. else standard_error_ppm sigma_ppm (fit ideal) in
+        { counts = Array.make (Array.length multipliers) { covered = 0; edge_intervals = 0 }
+        ; squared_error = 0.; standard_error_ppm; estimates = 0 }
       in
       Some { sample; target = setup.coverage_target; truth_ppm = 1e6 *. maximum_depth ideal
            ; truth_offset = Option.value setup.timing_offset ~default:0
+           ; noise_variance = (sigma_ppm *. 1e-6) ** 2.
            ; matching_tally = tally matching; selected_tally = tally selected
            ; completed = 0 }
     | _ -> None
 
 let advance_coverage run ~count =
-  let add tally (fit : depth_fit) =
-    let record ~covered ~edge error =
-      if covered then tally.hits <- tally.hits + 1;
-      if edge then tally.edge_intervals <- tally.edge_intervals + 1;
+  let add (tally : coverage_tally) fit =
+    let record error ~loss ~edge_loss ~threshold =
+      Array.iteri (fun index z ->
+        let limit = threshold z in
+        let previous = tally.counts.(index) in
+        tally.counts.(index) <-
+          { covered = previous.covered + Bool.to_int (loss <= limit)
+          ; edge_intervals = previous.edge_intervals + Bool.to_int (edge_loss <= limit) })
+        multipliers;
       tally.estimates <- tally.estimates + 1;
       tally.squared_error <- tally.squared_error +. error *. error
     in
     match run.target with
     | Depth ->
-      let error = fit.depth_ppm -. run.truth_ppm in
-      record ~covered:(abs_float error <= fit.standard_error_ppm) ~edge:false error
+      let error = 1e6 *. fit.depth -. run.truth_ppm in
+      record error ~loss:(abs_float error) ~edge_loss:infinity
+        ~threshold:(fun z -> z *. tally.standard_error_ppm)
     | Midpoint ->
-      Option.iter (fun timing ->
-        let covered = List.exists (fun range ->
-          range.first_offset <= run.truth_offset && run.truth_offset <= range.last_offset) timing.ranges in
-        record ~covered ~edge:timing.reaches_limit (float_of_int (timing.midpoint_offset - run.truth_offset))) fit.timing
+      Option.iter (fun profile ->
+        let loss_at offset = Option.value (List.assoc_opt offset profile) ~default:infinity in
+        let edge_loss = min (loss_at (-timing_limit)) (loss_at timing_limit) in
+        record (float_of_int (fit.template.offset - run.truth_offset))
+          ~loss:(loss_at run.truth_offset) ~edge_loss
+          ~threshold:(fun z -> z *. z *. run.noise_variance)) fit.profile
   in
   for _ = 1 to count do
     let matching, selected = run.sample () in
@@ -320,8 +360,8 @@ let advance_coverage run ~count =
     let errors = match run.target with
       | Depth -> Depth_errors { rmse_ppm = rmse; reported_error_ppm = tally.standard_error_ppm }
       | Midpoint -> Midpoint_errors { rmse_samples = (if tally.estimates = 0 then None else Some rmse)
-                                  ; estimates = tally.estimates; edge_intervals = tally.edge_intervals }
+                                  ; estimates = tally.estimates }
     in
-    { covered = tally.hits; errors }
+    { counts = Array.copy tally.counts; errors }
   in
   { trials = run.completed; matching = summarize run.matching_tally; selected = summarize run.selected_tally }

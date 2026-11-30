@@ -33,7 +33,9 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
   let active = ref (Option.is_some initial) in
   let panel = get "transit-photometry" in
   let measurement = ref None in
-  let update_coverage = Transit_coverage.bind () in
+  let update_coverage = Transit_coverage.bind ~on_level_change:(fun level ->
+    options := Photometry.with_coverage_level level !options;
+    on_change (if !active then Some !options else None)) () in
   let noise = "transit-photometry-noise" and visits = "transit-photometry-visits" in
   let model = "transit-photometry-noise-model" in
   let fit_model = "transit-photometry-fit-noise" in
@@ -114,7 +116,8 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
       let coverage_target = Photometry.coverage_target_of_key (get_select Transit_coverage.target_id) in
       Option.iter (fun config ->
         options := config |> Photometry.with_noise_model noise_model
-          |> Photometry.with_fit_noise_model fit_noise_model |> Photometry.with_coverage_target coverage_target;
+          |> Photometry.with_fit_noise_model fit_noise_model |> Photometry.with_coverage_target coverage_target
+          |> Photometry.with_coverage_level (!options).coverage_level;
         publish ()) (Photometry.make ~noise_ppm ~visits ~seed:(!options).seed ~timing_offset)
     | _ -> ()
   in
@@ -122,6 +125,7 @@ let start ~initial ~current_setup (observation : Transit.result) ~on_change =
   set_select model (Photometry.noise_model_key (!options).noise_model);
   set_select fit_model (Option.fold ~none:"match" ~some:Photometry.noise_model_key (!options).fit_noise_model);
   set_select Transit_coverage.target_id (Photometry.coverage_target_key (!options).coverage_target);
+  set_select Transit_coverage.level_id (Photometry.coverage_level_key (!options).coverage_level);
   set_select visits (string_of_int (!options).visits);
   set_checked timing (Option.is_some (!options).timing_offset);
   Option.iter (fun frames -> set_select offset (string_of_int frames)) (!options).timing_offset;

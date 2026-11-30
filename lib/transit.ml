@@ -77,6 +77,10 @@ let query setup =
         | Photometry.Depth -> base
         | target -> base ^ "&coverage=" ^ Photometry.coverage_target_key target
       in
+      let base = match photo.coverage_level with
+        | Photometry.One_sigma -> base
+        | level -> base ^ "&coverageLevel=" ^ Photometry.coverage_level_key level
+      in
       (match photo.timing_offset with Some offset -> base ^ "&offset=" ^ string_of_int offset | None -> base)
     | None -> base
   in
@@ -95,9 +99,11 @@ let from_query search =
         let fit_noise_model = read "fitNoise" Photometry.noise_model_of_key in
         let coverage_target = Photometry.coverage_target_of_key
           (Option.value (List.assoc_opt "coverage" fields) ~default:"depth") in
+        let coverage_level = Photometry.coverage_level_of_key
+          (Option.value (List.assoc_opt "coverageLevel" fields) ~default:"68.3") in
         Option.map (fun config ->
           config |> Photometry.with_noise_model noise_model |> Photometry.with_fit_noise_model fit_noise_model
-            |> Photometry.with_coverage_target coverage_target)
+            |> Photometry.with_coverage_target coverage_target |> Photometry.with_coverage_level coverage_level)
           (Photometry.make ~noise_ppm ~visits ~seed ~timing_offset)
       | _ -> None
     in

@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Coverage at multiple levels
+
+In `v1.30.0`, **Nominal level** switches between 68.3%, 90%, and 95% for depth and midpoint coverage. The experiment records all three levels from a single set of paired trials. The fitter supplies the same depth estimates and timing profiles to all three counts. This also lets the repeated experiment skip residual arrays and rounded timing ranges used by the live display. The share link records the selected level and retains the previous default for older links.
+
+Depth uses the two-sided Gaussian multiplier `z`. Timing uses the profiled cutoffs `z²`, approximately 1, 2.706, and 3.841, and checks the loss at the injected midpoint and at both search endpoints. The reference line marks the nominal level. The discrete and bounded timing search can give different empirical coverage. [NIST standard normal critical values](https://www.itl.nist.gov/div898/handbook/eda/section3/eda3671.htm) · [Algeri et al. on profiled likelihoods](https://arxiv.org/abs/1911.10237)
+
+On the saved 16-visit correlated stack, changing the timing level from 68.3% to 95% raises coverage from 78 to 116 trials for the matching fit and from 30 to 56 for the independent fit, out of 128 trials. The matching timing band reaches a search endpoint in 12 trials at 95%. At the same level, depth coverage is 121 trials for the matching fit and 47 for the independent fit. Native tests checked the earlier counts, the ordering of coverage and endpoint counts, and link round trips. Edge verified level switches during and after a run, mobile layout, and reproduction over HTTP and from a local file.
+
 ## 2026-11-30 Midpoint interval coverage
 
 In `v1.29.0`, the repeated experiment can check transit midpoint bands. Each trial uses the same seeded stack for the matching and selected fits. The shape is supplied, and both fits search the existing 90-second grid from −60 to +60 minutes.
