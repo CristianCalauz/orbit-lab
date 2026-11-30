@@ -160,13 +160,15 @@ let followed_body model (sample : sample) =
 
 let render_timeline model (sample : sample) setup =
   let planned = model.timeline.intervals in
-  let index, last, playing, calculating =
+  let index, last, playing, calculating, restoring =
     match model.mode with
-    | Setup -> 0, planned, false, false
-    | Replay replay -> replay.index, Session.last replay, replay.playing, not (Replay.complete replay.track)
+    | Setup -> 0, planned, false, false, false
+    | Replay replay -> replay.index, Session.last replay, replay.playing, not (Replay.complete replay.track), Option.is_some replay.requested
   in
   hide "run-progress" (not calculating);
-  if calculating then set "run-progress" (Printf.sprintf "Calculating orbits · %d%% ready" (100 * last / planned));
+  if calculating then set "run-progress"
+    (Printf.sprintf "%s · %d%% ready" (if restoring then "Restoring shared frame" else "Calculating orbits") (100 * last / planned));
+  disable "share-setup" restoring;
   let error = if setup && not model.form_open then model.error else None in
   hide "run-error" (Option.is_none error);
   Option.iter (set "run-error") error;

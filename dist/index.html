@@ -109,6 +109,23 @@
             </section>
             <button id="add-planet" type="button" class="button add-planet" aria-controls="planet-form" aria-expanded="false">+ Add body</button>
             <button id="edit-system" type="button" class="button add-planet" hidden>Edit initial conditions</button>
+            <div class="setup-actions">
+              <button id="share-setup" type="button" class="button small" aria-expanded="false" aria-controls="setup-share-panel">Share setup</button>
+              <button id="open-setup" type="button" class="button small">Open setup file</button>
+              <input id="setup-file" type="file" accept=".json,application/json" aria-label="Orbit Lab setup file" hidden>
+            </div>
+            <p id="setup-error" class="error setup-feedback" role="alert" hidden></p>
+            <p id="setup-import-status" class="field-note setup-feedback" role="status"></p>
+            <section id="setup-share-panel" class="setup-share-panel" aria-label="Share this setup" hidden>
+              <p id="setup-share-time" class="field-note"></p>
+              <div id="setup-share-link" class="setup-link">
+                <label class="field">Link to this setup<input id="setup-url" type="text" readonly></label>
+                <button id="setup-copy" type="button" class="button small">Copy link</button>
+              </div>
+              <p id="setup-share-limit" class="field-note" hidden>This system is too large for a link. Share the setup file to reopen it.</p>
+              <a id="setup-download" class="button small" download="orbit-lab-setup.json">Download setup file</a>
+              <p id="setup-share-status" class="field-note" role="status"></p>
+            </section>
             <form id="planet-form" class="planet-form" hidden>
               <label class="field">Body type
                 <select id="body-kind">

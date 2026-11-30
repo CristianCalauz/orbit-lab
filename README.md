@@ -6,6 +6,8 @@ Open **Compare runs** to change the outer planet’s mass and overlay Earth’s 
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
+In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
+
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
 To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
@@ -21,7 +23,7 @@ Choose **Layered world** to inspect a planet's iron core, forsterite mantle, and
 The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static site, and all calculations run on the device.
 
 ```sh
-opam install dune js_of_ocaml js_of_ocaml-compiler js_of_ocaml-ppx
+opam install dune js_of_ocaml js_of_ocaml-compiler js_of_ocaml-ppx yojson
 opam exec -- dune build --profile release @runtest web/main.bc.js web/orbit_worker.bc.js
 cp _build/default/web/main.bc.js dist/orbit.js
 cp _build/default/web/orbit_worker.bc.js dist/orbit-worker.js
@@ -60,6 +62,12 @@ The reference run starts with the Sun, Earth, and an outer planet of 0.001 solar
 [`lib/comparison.ml`](lib/comparison.ml) defines the experiment, calculates the key moments, and encodes links. Both runs use the production solver and replay buffers with 480 saved intervals over three years. The solver advances by about ten minutes per step. The closest pass and largest separation refer to saved frames. Native checks halve the integration step and verify that those frames stay the same and that the sampled paths shift by less than 0.005 AU for each changed mass.
 
 The share link records the experiment version, mass multiplier, and saved frame in its query string. A static host can open the link directly and recompute the runs in the browser. Links on a private deployment follow that deployment’s access settings.
+
+## Sandbox setup files
+
+[`lib/shared_setup.ml`](lib/shared_setup.ml) writes and validates a versioned JSON snapshot. Downloaded files store every starting body in order, with its ID, type, mass, radius, position, velocity, spin, composition, and magnetic settings. `frame` is the saved interval index, or `null` for initial conditions. `selected` identifies the body to inspect. Units match the solver, with spin in radians per year, phase in radians, and dipole strength in microteslas.
+
+The link encodes the same setup in the URL fragment. An unmodified preset can use its preset key in place of a body list. Files allow up to 512 KiB, enough for the sandbox’s 32 massive bodies and 500 tracers. After opening a replay frame, the browser recomputes the trajectory and pauses at that frame. Invalid input is reported before replacing the current run.
 
 ## Development roadmap
 
@@ -101,8 +109,12 @@ The catalog includes quartz and forsterite. The same material inputs can describ
 
 **Verified** layered density and radii, conservation of each mineral's mass, and the dipole's inverse-cube falloff. An iron-rich recipe leaves the field unspecified even when rotation and the other dynamo inputs are present. A predictive dynamo model remains an extension that would need quantitative conductivity and convection inputs.
 
-### v0.7 · Portfolio comparison (current)
+### v0.7 · Portfolio comparison
 
 The guided comparison changes one input, overlays Earth’s path on a common scale, and links three moments on a shared timeline. Visitors can test 1×, 2×, 5×, and 10× the reference mass. **Verified** identical replay at 1×, visible divergence at the higher masses, and link round trips for all mass choices and timeline endpoints.
 
 The engine and experiment are separate OCaml modules shared by the native checks and the js_of_ocaml frontend. A Bonsai frontend on a supported Linux build remains a possible extension. See the [browser benchmark](docs/browser-benchmark.md) for the sandbox’s larger-system measurements.
+
+### v0.8 · Share custom sandbox systems (current)
+
+Share an initial setup or pause a replay and share the current frame. The snapshot preserves the system and inspector selection, including a remnant selected after a merger. Use a file to move a setup between installations or share one that exceeds the link limit.

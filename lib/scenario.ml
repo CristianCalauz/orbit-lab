@@ -202,7 +202,9 @@ let can_remove system ~id =
   | Some body -> is_tracer body || massive_count system > 1
 
 let within low high value = Float.is_finite value && value >= low && value <= high
+let valid_name name = String.trim name <> "" && String.length name <= 40
 let valid_mass = within 1e-15 5.
+let valid_radius = within 1e-10 0.05
 
 let add ?(magnetism = Magnetism.none) current (planet : planet) =
   let bodies = current.bodies in
@@ -219,9 +221,9 @@ let add ?(magnetism = Magnetism.none) current (planet : planet) =
   if not (can_add current planet.kind) then
     Error (Printf.sprintf "The system can hold up to %d %s."
       (if tracer then tracer_limit else massive_limit) (if tracer then "tracers" else "massive bodies"))
-  else if name = "" || String.length name > 40 then Error "Enter a name between 1 and 40 bytes."
+  else if not (valid_name name) then Error "Enter a name between 1 and 40 bytes."
   else if not tracer && not (valid_mass mass) then Error "Mass must be between 1e-15 and 5 M☉."
-  else if not tracer && not (within 1e-10 0.05 radius) then Error "Body radius must be between 1e-10 and 0.05 AU."
+  else if not tracer && not (valid_radius radius) then Error "Body radius must be between 1e-10 and 0.05 AU."
   else if not tracer && planet.spin_hours <> 0. && not (within 0.01 1e8 (abs_float planet.spin_hours))
   then Error "Enter 0 for no spin, or a period between 0.01 and 100,000,000 hours."
   else if not (within 0.0001 6. planet.distance) then Error "Orbit radius must be between 0.0001 and 6 AU."

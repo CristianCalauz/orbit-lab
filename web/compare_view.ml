@@ -8,33 +8,6 @@ let duration_label frame = Printf.sprintf "%.3f yr" (Comparison.time frame)
 let distance_label value = numeric value ^ " AU"
 let link id = Dom_html.getElementById_coerce id Dom_html.CoerceTo.a |> Option.get
 
-let absolute_link query =
-  let href = Js.to_string Dom_html.window##.location##.href in
-  let base = String.split_on_char '#' href |> List.hd |> String.split_on_char '?' |> List.hd in
-  base ^ query
-
-let copy_url () =
-  let field = input "compare-url" in
-  let value = field##.value in
-  let current () =
-    Js.to_string field##.value = Js.to_string value
-    && not (Js.Opt.test ((get "compare-share-box")##getAttribute (string "hidden")))
-  in
-  let manual () =
-    if current () then (
-      field##focus;
-      field##select;
-      set "compare-share-status" "The link is selected. Use your device’s copy command.")
-  in
-  try
-    let navigator = Js.Unsafe.get Dom_html.window "navigator" in
-    let clipboard = Js.Unsafe.get navigator "clipboard" in
-    let promise = Js.Unsafe.meth_call clipboard "writeText" [| Js.Unsafe.inject value |] in
-    ignore (Js.Unsafe.meth_call promise "then"
-      [| Js.Unsafe.inject (Js.wrap_callback (fun () -> if current () then set "compare-share-status" "Link copied."))
-       ; Js.Unsafe.inject (Js.wrap_callback (fun _ -> manual ())) |])
-  with _ -> manual ()
-
 let start (setup : Comparison.setup) =
   let intervals = Comparison.timeline.intervals in
   let selection = ref setup in
@@ -45,7 +18,7 @@ let start (setup : Comparison.setup) =
     hide "compare-share-box" (not !sharing);
     attribute (get "compare-share") "aria-expanded" (string_of_bool !sharing);
     if !sharing then (
-      let url = absolute_link (Comparison.query { !selection with frame = Some !frame }) in
+      let url = Share_link.absolute (Comparison.query { !selection with frame = Some !frame }) in
       if Js.to_string (input "compare-url")##.value <> url then set "compare-share-status" "";
       set_input "compare-url" url)
   in
@@ -152,7 +125,7 @@ let start (setup : Comparison.setup) =
     set "compare-share-status" "";
     render_share ();
     set "compare-play" (if !frame = intervals then "Play from start" else "Play"));
-  click "compare-copy" copy_url;
+  click "compare-copy" (Share_link.copy ~input_id:"compare-url" ~panel_id:"compare-share-box" ~status_id:"compare-share-status");
   on (input "compare-playhead") Dom_html.Event.input (fun _ ->
     Option.iter seek (int_of_string_opt (Js.to_string (input "compare-playhead")##.value)));
   List.iter (fun (id, index) ->

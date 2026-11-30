@@ -26,7 +26,8 @@ type draft =
   ; clockwise : bool
   }
 
-type replay = { track : Replay.t; index : int; sample : sample; playing : bool }
+type replay =
+  { track : Replay.t; index : int; sample : sample; playing : bool; requested : (int * int) option }
 type mode = Setup | Replay of replay
 
 type t =
@@ -47,6 +48,7 @@ type t =
 
 type action =
   | Load of Scenario.preset
+  | Load_shared of Shared_setup.t
   | Select of int
   | Toggle_form
   | Set_sizing of sizing
@@ -93,15 +95,14 @@ let default_draft ~kind bodies =
   ; core_assumptions = { conducting_liquid = false; convection = false }
   ; dipole = false
   ; field_strength = "25"
-  ; parent = bodies.(0).id
+  ; parent = (Option.get (Array.find_opt (fun body -> not (is_tracer body)) bodies)).id
   ; distance
   ; angle = "140"
   ; spin_hours = "0"
   ; clockwise = false
   }
 
-let make preset =
-  let system = Scenario.initial preset in
+let make_system preset (system : Scenario.system) =
   let bodies = system.bodies in
   let lunar = preset = Scenario.Moon_demo in
   let selected = bodies.(if lunar then 0 else min 1 (Array.length bodies - 1)).id in
@@ -120,8 +121,14 @@ let make preset =
   ; zoom = 1.
   }
 
+let make preset = make_system preset (Scenario.initial preset)
+
 let current model =
   match model.mode with Setup -> model.initial | Replay replay -> replay.sample
+
+let shared_setup model : Shared_setup.t =
+  let frame = match model.mode with Setup -> None | Replay replay -> Some replay.index in
+  { preset = model.preset; system = model.system; selected = model.selected; frame }
 
 let edit_draft draft field value =
   match field with
@@ -282,11 +289,27 @@ let select_frame value index =
   if index = value.index then value
   else { value with index; sample = Replay.sample value.track index }
 
-let seek value index = { (select_frame value index) with playing = false }
+let seek value index = { (select_frame value index) with playing = false; requested = None }
+
+let start_run ?requested model =
+  let { Scenario.duration; intervals; _ } = model.timeline in
+  let track = Replay.create ~duration ~intervals ~recipes:model.system.recipes model.initial in
+  let playing = Option.is_none requested in
+  let requested = match requested with Some (0, _) -> None | _ -> requested in
+  replay { model with form_open = false; error = None }
+    { track; index = 0; sample = model.initial; playing; requested }
+
+let load_shared model (setup : Shared_setup.t) =
+  let fresh = make_system setup.preset setup.system in
+  let selected = if Array.exists (fun body -> body.id = setup.selected) setup.system.bodies then setup.selected else fresh.selected in
+  let followed = Option.map (fun _ -> selected) fresh.followed in
+  let fresh = { fresh with selected; followed; speed = model.speed; trails = model.trails } in
+  match setup.frame with None -> fresh | Some index -> start_run ~requested:(index, setup.selected) fresh
 
 let update model action =
   match action, model.mode with
   | Load preset, _ -> { (make preset) with speed = model.speed; trails = model.trails }
+  | Load_shared setup, _ -> load_shared model setup
   | Select id, _ -> if id = model.selected then model else { model with selected = id }
   | Toggle_form, Setup -> { model with form_open = not model.form_open; error = None }
   | Set_sizing sizing, Setup -> { model with draft = { model.draft with sizing }; error = None }
@@ -304,18 +327,21 @@ let update model action =
     ; error = None
     }
   | Start, Setup when Array.length model.initial.bodies >= 2 ->
-    let { Scenario.duration; intervals; _ } = model.timeline in
-    let track = Replay.create ~duration ~intervals ~recipes:model.system.recipes model.initial in
-    replay { model with form_open = false; error = None }
-      { track; index = 0; sample = model.initial; playing = true }
+    start_run model
   | Receive (start, chunk, impacts), Replay value ->
-    if Replay.append value.track ~start ~impacts chunk then replay model value else model
+    if Replay.append value.track ~start ~impacts chunk then
+      match value.requested with
+      | Some (index, selected) when index <= last value ->
+        let selected = Option.value (Replay.resolve value.track ~frame:index selected) ~default:model.selected in
+        replay { model with selected } (seek value index)
+      | _ -> replay model value
+    else model
   | Calculation_failed, Replay value ->
     { (return_to_setup model value) with error = Some "The simulation stopped before finishing. Start again to retry." }
   | Toggle_play, Replay value ->
     let at_end = Replay.complete value.track && value.index = last value in
     let next = if at_end then select_frame value 0 else value in
-    replay model { next with playing = not value.playing }
+    replay model { next with playing = not value.playing; requested = None }
   | Tick, Replay value when value.playing ->
     let index = min (last value) (value.index + model.speed) in
     if index = value.index then model

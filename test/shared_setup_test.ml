@@ -1,0 +1,102 @@
+open Orbit
+open Physics
+
+let require condition message = if not condition then failwith message
+let valid = function Ok setup -> setup | Error message -> failwith message
+
+let compare (original : Shared_setup.t) (restored : Shared_setup.t) =
+  require (original.preset = restored.preset && original.selected = restored.selected && original.frame = restored.frame)
+    "setup metadata changed on restore";
+  require (original.system.bodies = restored.system.bodies) "starting conditions changed on restore";
+  Array.iter (fun body ->
+    let first = original.system and second = restored.system in
+    require (Scenario.kind first body.id = Scenario.kind second body.id
+             && List.assoc_opt body.id first.recipes = List.assoc_opt body.id second.recipes
+             && List.assoc_opt body.id first.magnetism = List.assoc_opt body.id second.magnetism)
+      "body metadata changed on restore")
+    original.system.bodies
+
+let test_roundtrip () =
+  List.iter (fun preset ->
+    let snapshot = Session.shared_setup (Session.make preset) in
+    let start = { snapshot with frame = Some 207 } in
+    let short = Shared_setup.encode ~compact:true start in
+    let file = Shared_setup.encode ~compact:false start in
+    require (String.length short < 140 && String.length file < Shared_setup.max_bytes)
+      "a preset should have a compact link and an explicit setup file";
+    compare start (valid (Shared_setup.decode short));
+    compare start (valid (Shared_setup.decode file));
+    require (Shared_setup.encode ~compact:true (valid (Shared_setup.decode file)) = short)
+      "the full preset file should still produce a compact link")
+    Scenario.presets;
+  let base = Scenario.initial Scenario.Solar in
+  let recipe =
+    match Materials.make_layers ~core:Iron ~mantle:Forsterite ~core_share:2750 with
+    | Ok recipe -> recipe
+    | Error _ -> failwith "invalid test recipe"
+  in
+  let field : Magnetism.settings =
+    { field = Option.get (Magnetism.dipole 40.); core = Some { conducting_liquid = true; convection = false } }
+  in
+  let planet : Scenario.planet =
+    { name = "Glacé \"🌑\""; kind = Planet; mass = 3e-6; size = Composition recipe
+    ; parent = 0; distance = 1.7; phase = 161.; spin_hours = -0.01 }
+  in
+  let system = Scenario.remove (valid (Scenario.add ~magnetism:field base planet)) ~id:1 in
+  let setup : Shared_setup.t = { preset = Solar; system; selected = 2; frame = None } in
+  compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:true setup)));
+  compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:false setup)))
+
+let replace key value = function
+  | `Assoc fields -> `Assoc ((key, value) :: List.remove_assoc key fields)
+  | _ -> failwith "expected object"
+
+let test_rejection () =
+  let setup = Session.shared_setup (Session.make Scenario.Solar) in
+  let json = Yojson.Safe.from_string (Shared_setup.encode ~compact:false setup) in
+  let reject input = require (Result.is_error (Shared_setup.decode input)) "invalid setup was accepted" in
+  let reject_json json = reject (Yojson.Safe.to_string json) in
+  let bodies = match Yojson.Safe.Util.member "bodies" json with `List bodies -> bodies | _ -> assert false in
+  let first, second = match bodies with [ first; second ] -> first, second | _ -> assert false in
+  reject "not JSON";
+  reject (String.make (Shared_setup.max_bytes + 1) ' ');
+  reject_json (replace "version" (`Int 2) json);
+  reject_json (replace "frame" (`Int 961) json);
+  reject_json (replace "bodies" (`List []) json);
+  reject_json (replace "bodies" (`List [ first; first ]) json);
+  reject_json (replace "bodies" (`List [ first; replace "mass" (`Intlit "1e999") second ]) json);
+  reject_json (replace "bodies" (`List [ first; replace "kind" (`String "tracer") second ]) json);
+  let center = Yojson.Safe.Util.member "position" first in
+  reject_json (replace "bodies" (`List [ first; replace "position" center second ]) json);
+  reject_json (replace "bodies" (`List (List.init (Scenario.tracer_limit + Scenario.massive_limit + 1) (fun _ -> first))) json)
+
+let test_restore_replay () =
+  let model = Session.make Scenario.Impact_demo in
+  let { Scenario.duration; intervals; max_step } = model.timeline in
+  let init = model.initial.bodies in
+  let run = prepare ~duration ~intervals ~max_step init in
+  let width = Replay.width (Array.length init) in
+  let buffer = Replay.buffer (width * intervals) in
+  let impacts = ref [] in
+  for frame = 1 to intervals do
+    next_frame run;
+    List.iter (fun impact -> impacts := (frame, impact) :: !impacts) (take_impacts run);
+    write_frame run (fun offset value -> buffer.{((frame - 1) * width) + offset} <- value)
+  done;
+  let remnant =
+    match !impacts with [ _, impact ] -> impact.remnant.id | _ -> failwith "expected one merger"
+  in
+  let setup = { (Session.shared_setup model) with frame = Some intervals; selected = remnant } in
+  let restored = Session.update (Session.make Scenario.Solar) (Load_shared setup) in
+  require ((Session.current restored).time = 0.) "loading should wait for available data";
+  let restored = Session.update restored (Receive (1, buffer, List.rev !impacts)) in
+  let after = Session.update restored Tick in
+  require (after == restored && after.selected = remnant
+           && (Session.shared_setup after).frame = Some intervals
+           && Array.length (Session.current after).bodies = 1)
+    "shared merger frame and selection must restore paused"
+
+let () =
+  test_roundtrip ();
+  test_rejection ();
+  test_restore_replay ()

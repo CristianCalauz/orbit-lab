@@ -1,0 +1,199 @@
+open Physics
+
+type t =
+  { preset : Scenario.preset
+  ; system : Scenario.system
+  ; selected : int
+  ; frame : int option
+  }
+
+let max_bytes = 512 * 1024
+let max_body_id = 1_000_000_000
+
+let kind_key = function
+  | Scenario.Star -> "star"
+  | Planet -> "planet"
+  | Moon -> "moon"
+  | Asteroid -> "asteroid"
+  | Tracer -> "tracer"
+
+let kinds = [ Scenario.Star; Planet; Moon; Asteroid; Tracer ]
+let ingredient value = `String (Materials.key value)
+let nullable encode = function None -> `Null | Some value -> encode value
+let vector { x; y } = `List [ `Float x; `Float y ]
+
+let recipe value =
+  match Materials.layers value with
+  | Some layers ->
+    `Assoc [ "core", ingredient layers.core; "mantle", ingredient layers.mantle; "core_share", `Int layers.core_share ]
+  | None ->
+    `List (List.map (fun (material, share) -> `List [ ingredient material; `Int share ]) (Materials.ingredients value))
+
+let magnetism (settings : Magnetism.settings) =
+  `Assoc
+    [ "surface_ut", nullable (fun value -> `Float value) (Magnetism.surface_strength settings.field)
+    ; "core", nullable (fun (core : Magnetism.conditions) ->
+        `Assoc [ "conducting_liquid", `Bool core.conducting_liquid; "convection", `Bool core.convection ]) settings.core
+    ]
+
+let body (system : Scenario.system) body =
+  `Assoc
+    [ "id", `Int body.id; "name", `String body.name; "kind", `String (kind_key (Scenario.kind system body.id))
+    ; "mass", `Float body.mass; "radius", `Float body.radius
+    ; "position", vector body.position; "velocity", vector body.velocity
+    ; "spin", `Float body.spin; "phase", `Float body.phase
+    ; "composition", nullable recipe (List.assoc_opt body.id system.recipes)
+    ; "magnetism", nullable magnetism (List.assoc_opt body.id system.magnetism)
+    ]
+
+let encode ~compact setup =
+  let built_in () =
+    let base = Scenario.initial setup.preset in
+    setup.system.bodies = base.bodies
+    && List.sort compare setup.system.recipes = List.sort compare base.recipes
+    && List.sort compare setup.system.magnetism = List.sort compare base.magnetism
+    && Array.for_all (fun body -> Scenario.kind setup.system body.id = Scenario.kind base body.id) base.bodies
+  in
+  let bodies =
+    if compact && built_in () then `Null
+    else `List (Array.to_list (Array.map (body setup.system) setup.system.bodies))
+  in
+  let json : Yojson.Safe.t =
+    `Assoc
+      [ "version", `Int 1; "preset", `String (Scenario.key setup.preset)
+      ; "selected", `Int setup.selected; "frame", nullable (fun value -> `Int value) setup.frame
+      ; "bodies", bodies
+      ]
+  in
+  if compact then Yojson.Safe.to_string json else Yojson.Safe.pretty_to_string json
+
+exception Invalid of string
+let invalid message = raise (Invalid message)
+let require condition message = if not condition then invalid message
+let object_fields = function `Assoc fields -> fields | _ -> invalid "Expected a JSON object."
+let read fields key =
+  match List.assoc_opt key fields with Some value -> value | None -> invalid ("Missing “" ^ key ^ "”.")
+let string = function `String value -> value | _ -> invalid "Expected text."
+let int = function `Int value -> value | _ -> invalid "Expected an integer."
+let bool = function `Bool value -> value | _ -> invalid "Expected a boolean."
+let float = function
+  | `Int value -> float_of_int value
+  | `Float value when Float.is_finite value -> value
+  | _ -> invalid "Expected a finite number."
+
+let option read = function `Null -> None | value -> Some (read value)
+let find key value items message =
+  match List.find_opt (fun item -> key item = value) items with Some item -> item | None -> invalid message
+
+let read_vector bound = function
+  | `List [ x; y ] ->
+    let x = float x and y = float y in
+    require (abs_float x <= bound && abs_float y <= bound) "A position or velocity is out of range.";
+    { x; y }
+  | _ -> invalid "Expected two coordinates."
+
+let read_material value =
+  match Materials.find (string value) with Some material -> material | None -> invalid "Unknown material."
+
+let read_recipe value =
+  let recipe =
+    match value with
+    | `List parts ->
+      let read_part = function
+        | `List [ material; share ] -> read_material material, int share
+        | _ -> invalid "Invalid material percentage."
+      in
+      require (List.length parts <= List.length Materials.catalog) "Too many recipe ingredients.";
+      Materials.make_recipe (List.map read_part parts)
+    | _ ->
+      let fields = object_fields value in
+      Materials.make_layers ~core:(read_material (read fields "core"))
+        ~mantle:(read_material (read fields "mantle")) ~core_share:(int (read fields "core_share"))
+  in
+  match recipe with Ok value -> value | Error _ -> invalid "Invalid composition."
+
+let read_magnetism value : Magnetism.settings =
+  let fields = object_fields value in
+  let field =
+    match read fields "surface_ut" with
+    | `Null -> Magnetism.unspecified
+    | value ->
+      match Magnetism.dipole (float value) with Some field -> field | None -> invalid "Invalid dipole strength."
+  in
+  let read_core value : Magnetism.conditions =
+    let fields = object_fields value in
+    { conducting_liquid = bool (read fields "conducting_liquid"); convection = bool (read fields "convection") }
+  in
+  { field; core = option read_core (read fields "core") }
+
+let read_body value =
+  let fields = object_fields value in
+  let body =
+    { id = int (read fields "id"); name = string (read fields "name")
+    ; mass = float (read fields "mass"); radius = float (read fields "radius")
+    ; position = read_vector 1e4 (read fields "position"); velocity = read_vector 1e6 (read fields "velocity")
+    ; spin = float (read fields "spin"); phase = float (read fields "phase")
+    }
+  in
+  let kind = find kind_key (string (read fields "kind")) kinds "Unknown body type." in
+  let composition = option read_recipe (read fields "composition") in
+  let field = option read_magnetism (read fields "magnetism") in
+  require (body.id >= 0 && body.id <= max_body_id) "A body ID is out of range.";
+  require (Scenario.valid_name body.name) "A body name must contain 1–40 bytes.";
+  require (abs_float body.phase <= 2. *. Float.pi) "A rotation phase is out of range.";
+  if kind = Tracer then
+    require (body.mass = 0. && body.radius = 0. && body.spin = 0. && composition = None && field = None)
+      "Tracers cannot have mass, radius, spin, composition, or a field."
+  else (
+    require (Scenario.valid_mass body.mass && Scenario.valid_radius body.radius) "A mass or radius is out of range.";
+    require (abs_float body.spin <= spin_from_hours 0.01) "A spin period is out of range.";
+    Option.iter (fun recipe ->
+      let radius = Materials.radius_au ~mass:body.mass recipe in
+      require (abs_float (body.radius -. radius) <= radius *. 1e-12) "The radius does not match the composition.")
+      composition;
+    Option.iter (fun (settings : Magnetism.settings) ->
+      require (settings.core = None || Option.is_some (Option.bind composition Materials.layers))
+        "Dynamo assumptions require a layered body.")
+      field);
+  body, kind, composition, field
+
+let read_system preset = function
+  | `Null -> Scenario.initial preset
+  | `List bodies ->
+    let count = List.length bodies in
+    require (count > 0 && count <= Scenario.massive_limit + Scenario.tracer_limit) "Invalid number of bodies.";
+    let entries = List.map read_body bodies in
+    let ids = Hashtbl.create count in
+    let massive = ref 0 in
+    let bodies = Array.of_list (List.map (fun (body, _, _, _) ->
+      require (not (Hashtbl.mem ids body.id)) "Body IDs must be unique.";
+      Hashtbl.add ids body.id ();
+      if not (is_tracer body) then incr massive;
+      body) entries) in
+    require (!massive > 0 && !massive <= Scenario.massive_limit && count - !massive <= Scenario.tracer_limit)
+      "The setup exceeds the massive-body or tracer limit.";
+    require (overlap bodies = None) "Massive bodies overlap at the start.";
+    let recipes = List.filter_map (fun (body, _, recipe, _) -> Option.map (fun r -> body.id, r) recipe) entries in
+    let magnetism = List.filter_map (fun (body, _, _, field) -> Option.map (fun f -> body.id, f) field) entries in
+    let kinds = List.map (fun (body, kind, _, _) -> body.id, kind) entries in
+    { Scenario.bodies; recipes; magnetism; kinds }
+  | _ -> invalid "Expected a list of bodies."
+
+let decode input =
+  if String.length input > max_bytes then Error "Setup files must be 512 KiB or smaller."
+  else
+    try
+      let fields = object_fields (Yojson.Safe.from_string input) in
+      require (int (read fields "version") = 1) "This setup version is unsupported.";
+      let preset = find Scenario.key (string (read fields "preset")) Scenario.presets "Unknown scenario." in
+      let system = read_system preset (read fields "bodies") in
+      let selected = int (read fields "selected") in
+      let frame = option int (read fields "frame") in
+      require (selected >= 0 && selected <= max_body_id + Scenario.massive_limit) "The selected body ID is out of range.";
+      Option.iter (fun index ->
+        require (Array.length system.bodies >= 2 && index >= 0 && index <= (Scenario.timeline preset system).intervals)
+          "This replay frame is unavailable.") frame;
+      Ok { preset; system; selected; frame }
+    with
+    | Invalid message -> Error message
+    | Yojson.Json_error _ | Stack_overflow -> Error "This file does not contain a valid Orbit Lab setup."

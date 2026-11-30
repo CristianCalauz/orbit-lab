@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Share custom sandbox systems
+
+In `v0.8.0`, **Share setup** captures the starting bodies, inspector selection, and optional replay frame. Keeping the starting conditions makes the same snapshot useful as a link and as a JSON file. A downloaded file includes every body. A built-in preset can use a shorter link that identifies the preset. An edited 531-body belt produced a 178,075-byte setup file and reopened from that file.
+
+The OCaml decoder checks the snapshot before it can replace the current system. Opening a saved replay uses the normal solver. Playback stays paused while the requested frame becomes available, and a saved remnant selection resolves against the rebuilt impact events. Loading a second run cancels the one it replaces.
+
+Native checks covered all preset round trips, a layered world with a Unicode name, invalid data, and remnant selection. Edge restored a custom world at frame 417 and the impact remnant at frame 128. The worker and local-file solver agreed on the custom world’s recorded position. The guided comparison checks still passed, and the 532-body sandbox measured a 16.7 ms 95th-percentile frame interval.
+
 ## 2026-11-30 Guided portfolio comparison
 
 In `v0.7.0`, **Compare runs** overlays two Earth trajectories with a single timeline. The changed run starts from the same positions and velocities and varies only the outer planet’s mass. Each run is plotted relative to its own star. Key-moment links jump to the initial frame, the closest saved pass, and the largest separation at the same simulated time. **Share this frame** restores the mass choice and frame from the URL.

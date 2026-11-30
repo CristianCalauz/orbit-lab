@@ -31,8 +31,12 @@ val initial : preset -> system
 val timeline : preset -> system -> timeline
 val kind : system -> int -> kind
 val kind_label : kind -> string
+val massive_limit : int
+val tracer_limit : int
 val can_add : system -> kind -> bool
 val can_remove : system -> id:int -> bool
+val valid_name : string -> bool
 val valid_mass : float -> bool
+val valid_radius : float -> bool
 val add : ?magnetism:Magnetism.settings -> system -> planet -> (system, string) result
 val remove : system -> id:int -> system
