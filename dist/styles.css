@@ -313,6 +313,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .compare-legend .accuracy-reference-line { border-top: 2px dashed #b3c8de; }
 .compare-legend .accuracy-coarse-line { border-top-color: #ffd27f; }
 .compare-legend .accuracy-measured-line { border-top-color: #82c2ff; }
+.compare-legend .accuracy-budget-line { border-top: 2px dashed #c4a6ff; }
 #accuracy-reduction, #accuracy-fine-label { color: var(--accent); }
 #accuracy-coarse-label { color: #ffd27f; }
 .accuracy-table { width: 100%; margin-top: 0.55rem; border-collapse: collapse; font-size: 0.82rem; }
@@ -325,6 +326,12 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-sweep-axis { padding: 0 0.65rem 0.55rem; text-align: center; }
 .accuracy-sweep-table [data-pair="selected step"] th { color: #ffd27f; }
 .accuracy-sweep-table [data-pair="half step"] th { color: var(--accent); }
+.accuracy-budget-controls { display: flex; flex-wrap: wrap; gap: 0.55rem 0.85rem; align-items: end; margin-top: 0.75rem; }
+.accuracy-budget-controls .field { flex: 1 1 11rem; min-width: 0; max-width: 15rem; }
+#accuracy-budget[aria-invalid="true"] { border-color: #ff9d9d; }
+#accuracy-budget-result:empty { display: none; }
+.accuracy-sweep-table [data-budget="within"] td:last-child { color: var(--accent); }
+.accuracy-sweep-table [data-budget="over"] td:last-child { color: var(--muted); }
 .transfer-intro { grid-template-columns: minmax(0, 1fr) auto; }
 .transfer-controls { display: grid; grid-template-columns: minmax(8rem, 11rem) minmax(12rem, 15rem); align-items: start; gap: 0.85rem; min-width: 0; }
 .transfer-burn-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 0.65rem; color: #dce7f0; font-size: 0.875rem; }

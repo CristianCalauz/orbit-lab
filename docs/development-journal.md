@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Step-size planner
+
+In `v1.38.0`, the **Peak error budget** finds the lowest tested step count with a peak position error at or below the entered value in kilometers. The chart marks the budget and the table marks each result. The planner uses the existing four measured runs. If every peak exceeds the budget, it reports the lowest measured error.
+
+A budget of 25 million km selects 240 steps at eccentricity 0.6, with a peak error of about 14.12 million km. At eccentricity 0.8, the same budget selects 960 steps, with a peak of about 24.00 million km. **Show 480 and 960 steps** opens the latter result as the half-step run with the current playhead.
+
+Native tests checked the inclusive boundary, the lowest qualifying step count, and numeric round trips. Edge checked keyboard replay selection, infeasible and invalid budgets, mobile layout, and reproduction from the shared URL on a local copy.
+
 ## 2026-11-30 Resolution sweep and observed order
 
 In `v1.37.0`, Accuracy lab reports the peak sampled position error at 120, 240, 480, and 960 steps per orbit. All runs share the same two-body start and the same 121 reference times. The replay selects two of the four saved trajectories. The new chart and table mark which pair the replay shows.

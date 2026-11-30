@@ -2,7 +2,7 @@ open Physics
 
 type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
-type setup = { shape : shape; resolution : resolution; frame : int option }
+type setup = { shape : shape; resolution : resolution; budget_km : float option; frame : int option }
 
 let intervals = 120
 let star_mass = 1.
@@ -10,7 +10,7 @@ let planet_mass = 3e-6
 let mu = gravity *. (star_mass +. planet_mass)
 let period = 2. *. Float.pi /. sqrt mu
 let time frame = period *. float_of_int frame /. float_of_int intervals
-let default = { shape = Eccentric; resolution = Steps_120; frame = None }
+let default = { shape = Eccentric; resolution = Steps_120; budget_km = None; frame = None }
 
 let eccentricity = function Circle -> 0. | Mild_ellipse -> 0.3 | Eccentric -> 0.6 | High_eccentricity -> 0.8
 let shape_key = function Circle -> "0" | Mild_ellipse -> "0.3" | Eccentric -> "0.6" | High_eccentricity -> "0.8"
@@ -23,9 +23,22 @@ let resolution_index = function Steps_120 -> 0 | Steps_240 -> 1 | Steps_480 -> 2
 let steps resolution = step_counts.(resolution_index resolution)
 let resolution_of_key = function "120" -> Some Steps_120 | "240" -> Some Steps_240 | "480" -> Some Steps_480 | _ -> None
 
+let valid_budget value = Float.is_finite value && value > 0.
+
+let budget_of_key value =
+  match float_of_string_opt (String.trim value) with
+  | Some number when valid_budget number -> Some number
+  | _ -> None
+
+let budget_key value =
+  Printf.sprintf "%.17g" value |> String.split_on_char '+' |> String.concat ""
+
 let query setup =
   let base = Printf.sprintf "?accuracy=orbit-v1&eccentricity=%s&steps=%d"
     (shape_key setup.shape) (steps setup.resolution) in
+  let base = match setup.budget_km with
+    | Some budget when valid_budget budget -> base ^ "&budgetKm=" ^ budget_key budget
+    | _ -> base in
   match setup.frame with
   | None -> base
   | Some frame -> Printf.sprintf "%s&frame=%d" base frame
@@ -41,6 +54,7 @@ let from_query search =
       | _ -> None) in
     Some { shape = Option.value (read "eccentricity" shape_of_key) ~default:default.shape
          ; resolution = Option.value (read "steps" resolution_of_key) ~default:default.resolution
+         ; budget_km = read "budgetKm" budget_of_key
          ; frame }
 
 type reading = { position : vector; error : float }
@@ -120,3 +134,9 @@ let convergence sweep =
         if previous > 0. && error > 0. then Some (log (previous /. error) /. log 2.)
         else None in
     { steps = step_counts.(index); peak_error = error; observed_order }) sweep.runs
+
+let meets_budget ~budget_km sample =
+  valid_budget budget_km && Materials.kilometers sample.peak_error <= budget_km
+
+let resolution_within_budget ~budget_km samples =
+  Array.find_opt (meets_budget ~budget_km) samples

@@ -1,6 +1,6 @@
 type shape = Circle | Mild_ellipse | Eccentric | High_eccentricity
 type resolution = Steps_120 | Steps_240 | Steps_480
-type setup = { shape : shape; resolution : resolution; frame : int option }
+type setup = { shape : shape; resolution : resolution; budget_km : float option; frame : int option }
 
 val default : setup
 val eccentricity : shape -> float
@@ -8,6 +8,8 @@ val shape_key : shape -> string
 val shape_of_key : string -> shape option
 val steps : resolution -> int
 val resolution_of_key : string -> resolution option
+val budget_of_key : string -> float option
+val budget_key : float -> string
 val intervals : int
 val period : float
 val time : int -> float
@@ -37,3 +39,9 @@ val comparison : sweep -> resolution -> result
 (** Report peak errors in AU. The observed order compares each error with
     the preceding resolution's error under a factor-of-two step refinement. *)
 val convergence : sweep -> convergence_sample array
+
+val meets_budget : budget_km:float -> convergence_sample -> bool
+
+(** The first tested resolution in the convergence sweep whose measured peak
+    error is at most the positive budget in kilometers. *)
+val resolution_within_budget : budget_km:float -> convergence_sample array -> convergence_sample option

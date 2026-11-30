@@ -88,7 +88,7 @@ let error_chart (result : Accuracy.result) ~frame =
     marker ctx coarse_color 4. (series result.coarse frame);
     marker ctx fine_color 3.5 (series result.fine frame))
 
-let convergence samples ~selected_steps =
+let convergence samples ~selected_steps ~budget_km =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in
     let measured = Array.map (fun (sample : Accuracy.convergence_sample) ->
@@ -117,6 +117,19 @@ let convergence samples ~selected_steps =
       let px = x index in
       Plot.line ctx px top px bottom;
       label (string_of_int sample.steps) px (height -. 10.)) samples;
+    Option.iter (fun budget ->
+      let log_budget = log10 budget in
+      let color = Js.string "#c4a6ff" in
+      if log_budget >= low && log_budget <= high then (
+        ctx##.strokeStyle := color;
+        Plot.set_dash ctx [| 7.; 4. |];
+        Plot.line ctx left (y log_budget) right (y log_budget);
+        Plot.set_dash ctx [||])
+      else (
+        ctx##.fillStyle := color;
+        ctx##.textAlign := Js.string "left";
+        if log_budget < low then label "Budget below chart" (left +. 7.) (bottom -. 8.)
+        else label "Budget above chart" (left +. 7.) (top +. 15.))) budget_km;
     let point index = x index, y measured.(index) in
     path ctx ~last sweep_color [||] point;
     path ctx ~last reference_color [| 5.; 5. |] (fun index -> x index, y (guide index));

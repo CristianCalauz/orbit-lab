@@ -15,7 +15,7 @@ let () =
              && rows.(0).observed_order = None)
       "the sweep should use the four doubling resolutions in order";
     List.iteri (fun index resolution ->
-      let setup : Accuracy.setup = { shape; resolution; frame = Some Accuracy.intervals } in
+      let setup : Accuracy.setup = { shape; resolution; budget_km = None; frame = Some Accuracy.intervals } in
       require (Accuracy.from_query (Accuracy.query setup) = Some setup)
         "accuracy links should round-trip all presets and their saved frame";
       let result = Accuracy.compare setup in
@@ -45,6 +45,29 @@ let () =
   let refined = Accuracy.compare { Accuracy.default with resolution = Steps_240 } in
   require (tested.fine = refined.coarse && near 0.2 (peak tested.coarse /. peak tested.fine) 4.)
     "the same step size should give the same result and exhibit second-order convergence";
+  let low_e = Accuracy.convergence (Accuracy.sweep Eccentric)
+  and high_e = Accuracy.convergence (Accuracy.sweep High_eccentricity) in
+  let recommend samples budget_km =
+    Accuracy.resolution_within_budget ~budget_km samples
+    |> Option.map (fun (sample : Accuracy.convergence_sample) -> sample.steps) in
+  require (recommend low_e 25_000_000. = Some 240 && recommend high_e 25_000_000. = Some 960
+           && recommend high_e 1_000_000. = None && recommend high_e 1e12 = Some 120)
+    "the planner should choose the fewest measured steps within budget or show no qualifying run";
+  let exact = Materials.kilometers low_e.(1).peak_error in
+  require (recommend low_e exact = Some 240 && recommend low_e (exact -. 1.) = Some 480
+           && recommend low_e infinity = None)
+    "the planner should accept an equal peak and reject invalid budgets";
+  List.iter (fun budget ->
+    let setup = { Accuracy.default with budget_km = Some budget; frame = Some 60 } in
+    require (Accuracy.from_query (Accuracy.query setup) = Some setup
+             && Accuracy.budget_of_key (Accuracy.budget_key budget) = Some budget)
+      "a shared plan should preserve its positive finite budget without rounding")
+    [ 25_000_000.; 0.1234567890123456; 1e20 ];
+  List.iter (fun value ->
+    require (Accuracy.budget_of_key value = None
+             && Accuracy.from_query ("?accuracy=orbit-v1&budgetKm=" ^ value) = Some Accuracy.default)
+      "empty, nonpositive, and nonfinite budgets should leave the planner blank")
+    [ ""; "-0.1"; "0"; "NaN"; "1e999"; "oops" ];
   require (Accuracy.from_query "?accuracy=orbit-v1&eccentricity=1&steps=0&frame=121" = Some Accuracy.default
            && Accuracy.from_query "?accuracy=unknown" = None)
     "invalid settings should fall back to the experiment defaults"

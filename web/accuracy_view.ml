@@ -15,8 +15,32 @@ let start (setup : Accuracy.setup) =
   let result = ref (Accuracy.comparison !study setup.resolution) in
   let frame = ref (Option.value setup.frame ~default:(!result).coarse.peak_frame) in
   let playing = ref false and sharing = ref false in
+  let budget_id = "accuracy-budget" and replay_id = "accuracy-budget-replay" in
+  let replay_choice = ref None in
+  let budget_text () = Js.to_string (input budget_id)##.value |> String.trim in
   let render_sweep () =
     let samples = Accuracy.convergence !study in
+    let budget_km = (!selection).budget_km in
+    let recommendation =
+      Option.bind budget_km (fun limit -> Accuracy.resolution_within_budget ~budget_km:limit samples) in
+    let invalid = Option.is_none budget_km && budget_text () <> "" in
+    attribute (get budget_id) "aria-invalid" (string_of_bool invalid);
+    set "accuracy-budget-result" (match budget_km, recommendation with
+      | _, Some sample -> Printf.sprintf "%d is the fewest tested steps per orbit within budget. Peak error is %s."
+          sample.steps (distance_label sample.peak_error)
+      | Some _, None ->
+        let best = Array.fold_left (fun lowest (sample : Accuracy.convergence_sample) ->
+          min lowest sample.peak_error) infinity samples in
+        "Budget is below every measured peak. Lowest measured error is " ^ distance_label best ^ "."
+      | None, None -> if invalid then "Enter a positive number in kilometers." else "");
+    replay_choice := Option.map (fun (sample : Accuracy.convergence_sample) ->
+      Option.value (Accuracy.resolution_of_key (string_of_int sample.steps)) ~default:Steps_480) recommendation;
+    hide replay_id (Option.is_none !replay_choice);
+    Option.iter (fun resolution ->
+      let count = Accuracy.steps resolution in
+      set replay_id (Printf.sprintf "Show %d and %d steps" count (count * 2))) !replay_choice;
+    hide "accuracy-budget-column" (Option.is_none budget_km);
+    hide "accuracy-budget-key" (Option.is_none budget_km);
     let selected_steps = Accuracy.steps (!selection).resolution in
     let rows = get "accuracy-sweep-rows" in
     text rows "";
@@ -40,8 +64,20 @@ let start (setup : Accuracy.setup) =
       in
       cell (distance_label sample.peak_error);
       cell (Option.fold ~none:"—" ~some:(Printf.sprintf "%.2f") sample.observed_order);
+      Option.iter (fun limit ->
+        let meets = Accuracy.meets_budget ~budget_km:limit sample in
+        attribute row "data-budget" (if meets then "within" else "over");
+        cell (if meets then "Within" else "Over")) budget_km;
       add rows row) samples;
-    Accuracy_plot.convergence samples ~selected_steps
+    Accuracy_plot.convergence samples ~selected_steps ~budget_km
+  in
+  let render_share () =
+    hide "accuracy-share-box" (not !sharing);
+    attribute (get "accuracy-share") "aria-expanded" (string_of_bool !sharing);
+    if !sharing then (
+      let url = Share_link.absolute (Accuracy.query { !selection with frame = Some !frame }) in
+      if Js.to_string (input "accuracy-url")##.value <> url then set "accuracy-share-status" "";
+      set_input "accuracy-url" url)
   in
   let render () =
     let render_run suffix (run : Accuracy.run) =
@@ -64,12 +100,7 @@ let start (setup : Accuracy.setup) =
       (Printf.sprintf "--progress: %.4f%%" (100. *. float_of_int !frame /. float_of_int Accuracy.intervals));
     set_input "accuracy-playhead" (string_of_int !frame);
     set "accuracy-play" (if !playing then "Pause" else if !frame = Accuracy.intervals then "Play from start" else "Play");
-    hide "accuracy-share-box" (not !sharing);
-    attribute (get "accuracy-share") "aria-expanded" (string_of_bool !sharing);
-    if !sharing then (
-      let url = Share_link.absolute (Accuracy.query { !selection with frame = Some !frame }) in
-      if Js.to_string (input "accuracy-url")##.value <> url then set "accuracy-share-status" "";
-      set_input "accuracy-url" url);
+    render_share ();
     Accuracy_plot.orbit !result ~frame:!frame;
     Accuracy_plot.error_chart !result ~frame:!frame
   in
@@ -82,7 +113,7 @@ let start (setup : Accuracy.setup) =
     match Accuracy.shape_of_key (get_select "accuracy-shape"), Accuracy.resolution_of_key (get_select "accuracy-steps") with
     | Some shape, Some resolution ->
       if shape <> (!selection).shape then study := Accuracy.sweep shape;
-      selection := { Accuracy.shape; resolution; frame = None };
+      selection := { !selection with shape; resolution };
       result := Accuracy.comparison !study resolution;
       render_sweep ();
       seek !frame
@@ -94,6 +125,16 @@ let start (setup : Accuracy.setup) =
   attribute (get "accuracy-nav") "aria-current" "page";
   set_select "accuracy-shape" (Accuracy.shape_key setup.shape);
   set_select "accuracy-steps" (string_of_int (Accuracy.steps setup.resolution));
+  set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
+  on (input budget_id) Dom_html.Event.input (fun _ ->
+    selection := { !selection with budget_km = Accuracy.budget_of_key (budget_text ()) };
+    render_sweep ();
+    render_share ());
+  click replay_id (fun () ->
+    Option.iter (fun resolution ->
+      set_select "accuracy-steps" (string_of_int (Accuracy.steps resolution));
+      recalculate ();
+      (get "accuracy-steps")##focus) !replay_choice);
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> recalculate ())) [ "accuracy-shape"; "accuracy-steps" ];
   on (input "accuracy-playhead") Dom_html.Event.input (fun _ ->
     Option.iter seek (int_of_string_opt (Js.to_string (input "accuracy-playhead")##.value)));

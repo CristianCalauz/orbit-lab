@@ -1165,6 +1165,7 @@
               <div class="compare-legend">
                 <span><i class="accuracy-measured-line"></i>Measured</span>
                 <span><i class="accuracy-reference-line"></i>Second-order guide</span>
+                <span id="accuracy-budget-key" hidden><i class="accuracy-budget-line"></i>Error budget</span>
               </div>
             </div>
             <canvas id="accuracy-convergence" role="img" aria-label="Logarithmic chart of peak position error in kilometers for 120 through 960 steps per orbit."></canvas>
@@ -1172,8 +1173,15 @@
           </section>
           <section class="panel inspector-panel compare-assumptions" aria-labelledby="accuracy-sweep-heading">
             <h2 id="accuracy-sweep-heading">Resolution sweep</h2>
+            <div class="accuracy-budget-controls">
+              <label class="field">Peak error budget (km)
+                <input id="accuracy-budget" type="text" inputmode="decimal" placeholder="25000000" aria-describedby="accuracy-budget-result">
+              </label>
+              <button id="accuracy-budget-replay" class="button small" type="button" hidden></button>
+            </div>
+            <p id="accuracy-budget-result" role="status"></p>
             <table class="accuracy-table accuracy-sweep-table">
-              <thead><tr><th scope="col">Steps per orbit</th><th scope="col">Peak error</th><th scope="col">Order from previous</th></tr></thead>
+              <thead><tr><th scope="col">Steps per orbit</th><th scope="col">Peak error</th><th scope="col">Order from previous</th><th id="accuracy-budget-column" scope="col" hidden>Budget</th></tr></thead>
               <tbody id="accuracy-sweep-rows"></tbody>
             </table>
             <p>Order 2 means the measured peak error drops by a factor of four when the step is halved. The dashed guide is anchored at the finest measured error.</p>

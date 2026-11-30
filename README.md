@@ -104,6 +104,8 @@ The star and planet start at periapsis on a 1 AU orbit. The reference uses the u
 
 The **Resolution sweep** measures peak position error at 120, 240, 480, and 960 steps per orbit. Each row’s observed order is `log₂(previous error / current error)`. At order 2, halving the step cuts the measured error to one quarter. The log-log chart shows a second-order guide through the finest measured point. Changing eccentricity computes the sweep. Picking a step count reuses the saved trajectories. [NASA on estimating convergence order from the log-log slope](https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html?force_isolation=true)
 
+Enter a **Peak error budget** in kilometers to find the fewest tested steps per orbit whose measured peak is within budget. The table marks each qualifying run and can open a replay pair that includes the recommended resolution. If the budget is below all four results, the planner shows the lowest measured error. Shared frames also preserve the budget.
+
 ## Guided comparison
 
 The reference run starts with the Sun, Earth, and an outer planet of 0.001 solar masses at 1.24 AU. The changed run multiplies only that mass. Both runs use the reference starting positions and velocities, so the changed planet’s velocity is held fixed even when its mass changes. The chart subtracts each run’s star position before overlaying Earth’s paths. Separation is the distance between Earth’s two positions at the same simulated time.
@@ -430,6 +432,10 @@ Link to a specific draw in a seeded coverage run. Verify that the link restores 
 
 Replay the sandbox solver at two step sizes beside a Kepler reference. Compare position error and energy drift across one revolution. Check the reference at both apsides, numerical convergence when halving the step, and share links that restore the same comparison.
 
-### v1.37 · Resolution sweep and observed order (current)
+### v1.37 · Resolution sweep and observed order
 
 Measure peak position error at four resolutions and compare the observed order with a second-order guide. Verify that the sweep agrees with all three replay pairs and that shared setups reproduce the same data.
+
+### v1.38 · Step-size planner (current)
+
+Use measured peak errors to choose a tested resolution within a user-supplied budget. Show the cutoff on the convergence chart, expose the qualifying replay pair, and verify equality at the budget boundary and reproduction from shared links.
