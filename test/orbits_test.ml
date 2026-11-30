@@ -105,20 +105,20 @@ let test_lagrange () =
   let l1, l4 = displacements before and finer_l1, finer_l4 = displacements fine.(intervals / 8) in
   require (abs_float (l1 -. finer_l1) < 1e-4 && abs_float (l4 -. finer_l4) < 1e-4)
     "the early probe motion should converge when the step is halved";
-  require (Option.is_some model.rotation && Session.lagrange_active model && model.selected = Lagrange.l4_probe_id)
+  require (Option.is_some model.rotation && Session.experiment model = Session.Lagrange && model.selected = Lagrange.l4_probe_id)
     "the experiment should open in the rotating view with the L4 probe selected";
   let followed = Session.update model Session.Toggle_follow in
   let rotated = Session.update followed Session.Toggle_rotation in
   require (followed.rotation = None && followed.followed = Some Lagrange.l4_probe_id
            && rotated.rotation = model.rotation && rotated.followed = None)
     "the camera should switch cleanly between following and rotating";
-  require (not (Session.lagrange_active (Session.update model (Session.Remove Lagrange.secondary_id))))
+  require (Session.experiment (Session.update model (Session.Remove Lagrange.secondary_id)) = Session.Sandbox)
     "editing the baseline must hide the equilibrium comparison";
   let setup = Session.shared_setup model in
   List.iter (fun compact ->
     match Shared_setup.decode (Shared_setup.encode ~compact setup) with
     | Ok saved ->
-      require (Session.lagrange_active (Session.update model (Session.Load_shared saved)))
+      require (Session.experiment (Session.update model (Session.Load_shared saved)) = Session.Lagrange)
         "built-in links and full setup files must preserve the Lagrange experiment"
     | Error message -> failwith message) [ true; false ]
 

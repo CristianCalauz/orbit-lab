@@ -6,11 +6,13 @@ let colors =
   [| "#ffd27f"; "#79f2c1"; "#b4a5ff"; "#ff9d9d"; "#82c2ff"; "#f5a5db"; "#e4ee87" |]
 
 let color id = colors.(id mod Array.length colors)
-let body_color ?(lagrange = false) body =
+let body_color ~experiment body =
   if not (is_tracer body) then color body.id
-  else if lagrange && body.id = Lagrange.l1_probe_id then "#ff9d9d"
-  else if lagrange then "#79e6ef"
-  else "#82c2ff"
+  else match experiment with
+    | Session.Lagrange when body.id = Lagrange.l1_probe_id -> "#ff9d9d"
+    | Session.Flyby when body.id = Flyby.probe_id Ahead -> "#ff9d9d"
+    | Session.Lagrange | Session.Flyby -> "#79e6ef"
+    | Session.Sandbox -> "#82c2ff"
 let label_font = "500 12px 'Cascadia Mono', Consolas, monospace"
 let element = "orbit-canvas"
 let n = Js.number_of_float
@@ -117,7 +119,7 @@ let grid ctx view =
   in
   ctx##fillText (Js.string label) (n 18.) (n (y -. 8.))
 
-let trail ctx view (replay : Session.replay) ~first ~bases ~lagrange body selected =
+let trail ctx view (replay : Session.replay) ~first ~bases ~experiment body selected =
   let position frame =
     let at body = Replay.position replay.track ~frame ~body in
     match at body.id, bases, view.followed with
@@ -128,8 +130,8 @@ let trail ctx view (replay : Session.replay) ~first ~bases ~lagrange body select
     | Some point, None, Some target ->
       Option.map (fun origin -> screen_relative view (subtract point origin)) (at target)
   in
-  ctx##.strokeStyle := Js.string (body_color ~lagrange body);
-  ctx##.globalAlpha := n (if selected || (lagrange && is_tracer body) then 0.8 else 0.33);
+  ctx##.strokeStyle := Js.string (body_color ~experiment body);
+  ctx##.globalAlpha := n (if selected || (experiment <> Session.Sandbox && is_tracer body) then 0.8 else 0.33);
   ctx##.lineWidth := n (if selected then 1.65 else 1.2);
   stroke_path ctx ~first ~last:replay.index position;
   ctx##.globalAlpha := n 1.
@@ -149,10 +151,10 @@ let tracer_points ctx view ~selected bodies =
   ctx##fill;
   ctx##.globalAlpha := n 1.
 
-let marker ctx view ~time ~lagrange ~selected ~show_label body =
+let marker ctx view ~time ~experiment ~selected ~show_label body =
   let x, y = screen view body.position in
-  let r = if lagrange && is_tracer body then 3. else radius view body in
-  let tint = Js.string (body_color ~lagrange body) in
+  let r = if experiment <> Session.Sandbox && is_tracer body then 3. else radius view body in
+  let tint = Js.string (body_color ~experiment body) in
   if x >= -30. && x <= view.width +. 30. && y >= -30. && y <= view.height +. 30. then (
       ctx##.strokeStyle := tint;
       ctx##.lineWidth := n 1.;
@@ -178,7 +180,7 @@ let marker ctx view ~time ~lagrange ~selected ~show_label body =
         ctx##.font := Js.string label_font;
         let near_edge = x > view.width -. 110. in
         let alignment, label_x, label_y =
-          if near_edge && lagrange && Option.is_some view.rotation && body.id = Lagrange.secondary_id then
+          if near_edge && experiment = Session.Lagrange && Option.is_some view.rotation && body.id = Lagrange.secondary_id then
             "center", x, y +. r +. 16.
           else if near_edge then "right", x -. r -. 11., y +. 4.
           else "left", x +. r +. 11., y +. 4.
@@ -202,6 +204,33 @@ let equilibrium_points ctx view ~reverse =
     [ "L1", Lagrange.l1; "L4", Lagrange.l4 ];
   ctx##.textAlign := Js.string "left"
 
+let flyby_guides ctx view bodies =
+  let find id = Array.find_opt (fun body -> body.id = id) bodies in
+  match find Flyby.giant_id, find Flyby.sun_id with
+  | Some giant, Some sun ->
+    let x, y = screen view giant.position in
+    ctx##.strokeStyle := Js.string "#60788c";
+    ctx##.lineWidth := n 1.;
+    set_dash ctx [| 4.; 5. |];
+    circle ctx x y (Flyby.checkpoint_distance *. view.scale);
+    ctx##stroke;
+    set_dash ctx [||];
+    let motion = subtract giant.velocity sun.velocity in
+    let speed = norm motion in
+    if speed > 0. then (
+      let direction = scale (1. /. speed) motion in
+      let cross = { x = -.direction.y; y = direction.x } in
+      let at along across =
+        screen view (add giant.position (add (scale along direction) (scale across cross)))
+      in
+      let start_x, start_y = at 0.006 0. in
+      let tip_x, tip_y = at 0.034 0. in
+      line ctx start_x start_y tip_x tip_y;
+      List.iter (fun side ->
+        let bx, by = at 0.028 side in
+        line ctx bx by tip_x tip_y) [ -0.004; 0.004 ])
+  | _ -> ()
+
 let last_draw = ref None
 
 let draw model =
@@ -209,18 +238,19 @@ let draw model =
     (fun (canvas : Dom_html.canvasElement Js.t) ->
       let pixel_ratio = min 2. (max 1. (Js.float_of_number Dom_html.window##.devicePixelRatio)) in
       let sample = Session.current model in
-      let lagrange = Session.lagrange_active model in
+      let experiment = Session.experiment model in
+      let probes = experiment <> Session.Sandbox in
       let view = viewport canvas model sample in
       let previous = !last_draw in
       let same =
         match previous with
-        | Some (old_canvas, old_sample, old_view, old_ratio, old_selected, old_trails, old_lagrange) ->
+        | Some (old_canvas, old_sample, old_view, old_ratio, old_selected, old_trails, old_experiment) ->
           canvas == old_canvas && sample == old_sample && view = old_view && pixel_ratio = old_ratio
-          && model.Session.selected = old_selected && model.Session.trails = old_trails && lagrange = old_lagrange
+          && model.Session.selected = old_selected && model.Session.trails = old_trails && experiment = old_experiment
         | None -> false
       in
       if not same && view.scale > 0. then (
-        last_draw := Some (canvas, sample, view, pixel_ratio, model.selected, model.trails, lagrange);
+        last_draw := Some (canvas, sample, view, pixel_ratio, model.selected, model.trails, experiment);
         let width = int_of_float (view.width *. pixel_ratio) in
         let height = int_of_float (view.height *. pixel_ratio) in
         if width <> canvas##.width then canvas##.width := width;
@@ -229,14 +259,15 @@ let draw model =
         ctx##setTransform (n pixel_ratio) (n 0.) (n 0.) (n pixel_ratio) (n 0.) (n 0.);
         ctx##clearRect (n 0.) (n 0.) (n view.width) (n view.height);
         grid ctx view;
-        (match model.rotation, view.rotation with
-         | Some pair, Some _ when lagrange -> equilibrium_points ctx view ~reverse:(pair.primary = Lagrange.secondary_id)
+        (match experiment, model.rotation, view.rotation with
+         | Session.Lagrange, Some pair, Some _ -> equilibrium_points ctx view ~reverse:(pair.primary = Lagrange.secondary_id)
+         | Session.Flyby, _, _ -> flyby_guides ctx view sample.bodies
          | _ -> ());
         let crowded = Array.length sample.bodies > 100 in
         let notable body = not (is_tracer body) && (not crowded || body.mass >= 1e-8) in
         (match model.mode with
          | Replay replay when model.trails ->
-           let first = max 0 (replay.index - 300) in
+           let first = if experiment = Session.Flyby then 0 else max 0 (replay.index - 300) in
            let bases =
              match model.rotation, view.rotation with
              | Some pair, Some _ ->
@@ -247,16 +278,16 @@ let draw model =
            Array.iter
              (fun body ->
                let selected = body.id = model.selected in
-               if lagrange || notable body || selected then trail ctx view replay ~first ~bases ~lagrange body selected)
+               if probes || notable body || selected then trail ctx view replay ~first ~bases ~experiment body selected)
              sample.bodies
          | Setup | Replay _ -> ());
-        if not lagrange then tracer_points ctx view ~selected:model.selected sample.bodies;
+        if not probes then tracer_points ctx view ~selected:model.selected sample.bodies;
         Array.iter
           (fun body ->
             let selected = body.id = model.selected in
-            if lagrange || selected || not (is_tracer body) then
-              let show_label = (selected && not lagrange) || notable body in
-              marker ctx view ~time:sample.time ~lagrange ~selected ~show_label body)
+            if probes || selected || not (is_tracer body) then
+              let show_label = (selected && not probes) || notable body in
+              marker ctx view ~time:sample.time ~experiment ~selected ~show_label body)
           sample.bodies))
     (canvas ())
 

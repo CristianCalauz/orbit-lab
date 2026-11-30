@@ -12,6 +12,8 @@ Choose **Lagrange points** in the sandbox and start the simulation. Both probes 
 
 In any sandbox system with two or more massive bodies, open **Rotating view** and choose the two starting bodies that define the frame. **Swap bodies** reverses the axis at the same playhead position. Try **Eccentric orbits** with the Sun and Circle as the pair to watch Ellipse move in their frame. **Share setup** saves the active pair and current time.
 
+Choose **Gravity assist** and start the simulation to compare two probes passing opposite sides of Giant. The orbit view follows the planet. Use **Closest pass** to see their speed near the planet, then **Departure** to compare each probe's outgoing speed with its approach.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -105,6 +107,12 @@ A one-solar-mass Sun and a 0.01-solar-mass Giant start on circular orbits about 
 [`lib/camera.ml`](lib/camera.ml) centers the view on the selected pair's mass-weighted barycenter and points the positive x-axis from the primary to the secondary. Each trail point uses the pair's orientation at its own saved frame. Positions on the plot are still in AU, so the bodies can move closer together or farther apart along the axis. The solver and telemetry use the original simulation state. [JPL's barycentric rotating frame convention](https://ssd.jpl.nasa.gov/tools/periodic_orbits.html)
 
 If an impact removes either reference body, the plot returns to the simulation frame at those times. Seek back before the impact to use the saved pair again. The Lagrange preset opens in its original Sun–Giant frame. Swapping those bodies also flips the displayed equilibrium points.
+
+## Gravity assist
+
+Giant has 0.001 solar masses and starts in a circular orbit 5.2 AU from the Sun. The probes begin 0.11 AU outward from Giant, offset by 0.022 AU on opposite sides along its direction of motion. They approach at the same planet-relative speed. The massless probes feel the Sun and Giant's gravity throughout the replay.
+
+[`lib/flyby.ml`](lib/flyby.ml) uses the encounter finder to locate the closest saved pass and the first outbound frame just outside the initial separation. The table subtracts each reference body's velocity vector before taking the probe's speed. Comparing at nearly the same separation limits the effect of Giant's local potential on the measured speed difference. In the Sun's frame, the incoming and outgoing velocity vectors combine with Giant's orbital motion in different directions. [NASA on how gravity assists change trajectories](https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/)
 
 ## Sandbox setup files
 
@@ -260,6 +268,10 @@ Adjust the arrival burn from 0% to 150%. Compare the ideal and simulated orbit a
 
 Compare a massless probe near L1 with one near L4. Use a rotating camera to hold the massive bodies on the same axis and verify the difference in the two probes' distances from equilibrium. Share a saved frame using the sandbox's existing setup links.
 
-### v1.13 · Rotating reference frames (current)
+### v1.13 · Rotating reference frames
 
 Choose and swap two massive starting bodies in any sandbox system. Verify that their trails follow the rotating axis at each saved frame, the original view returns when a reference body merges, and a shared link restores the ordered pair and playhead.
+
+### v1.14 · Gravity assist (current)
+
+Compare two flybys on opposite sides of a moving planet. Measure the change in Sun-relative and planet-relative speed at the same distance on approach and departure. Inspect the closest saved passes and share either departure frame.

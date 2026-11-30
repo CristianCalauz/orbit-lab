@@ -1,4 +1,4 @@
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo | Eccentric_demo | Lagrange_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo | Eccentric_demo | Lagrange_demo | Flyby_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -30,6 +30,7 @@ val label : preset -> string
 val description : preset -> string
 val initial : preset -> system
 val lagrange_baseline : system -> bool
+val flyby_baseline : system -> bool
 val timeline : preset -> system -> timeline
 val kind : system -> int -> kind
 val kind_label : kind -> string

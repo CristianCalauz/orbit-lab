@@ -134,6 +134,48 @@
               <ul id="impact-list" class="impact-list"></ul>
             </section>
           </section>
+          <section id="flyby-panel" class="panel flyby-panel" aria-labelledby="flyby-heading" hidden>
+            <div class="timeline-heading">
+              <h2 id="flyby-heading">Gravity assist</h2>
+              <button id="flyby-approach" class="button small" type="button" disabled>Approach</button>
+            </div>
+            <p id="flyby-start-hint" class="field-note">Start the simulation to compare two probes passing opposite sides of Giant.</p>
+            <div id="flyby-results" hidden>
+              <p class="field-note flyby-note">Speeds in km/s. Approach and departure use the dashed ring around Giant. The arrow shows Giant’s motion.</p>
+              <div class="flyby-cards">
+                <section class="flyby-card" aria-labelledby="flyby-behind-heading">
+                  <h3 id="flyby-behind-heading"><i class="flyby-behind" aria-hidden="true"></i>Behind Giant</h3>
+                  <table aria-labelledby="flyby-behind-heading">
+                    <thead><tr><th scope="col">Relative to</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Change</th></tr></thead>
+                    <tbody>
+                      <tr><th scope="row">Sun</th><td id="flyby-behind-sun-in">—</td><td id="flyby-behind-sun-out">—</td><td id="flyby-behind-sun-delta">—</td></tr>
+                      <tr><th scope="row">Giant</th><td id="flyby-behind-giant-in">—</td><td id="flyby-behind-giant-out">—</td><td id="flyby-behind-giant-delta">—</td></tr>
+                    </tbody>
+                  </table>
+                  <p class="field-note flyby-live">At playhead <strong id="flyby-behind-live-sun">—</strong> Sun <span aria-hidden="true">·</span> <strong id="flyby-behind-live-giant">—</strong> Giant</p>
+                  <div class="flyby-jumps">
+                    <button id="flyby-behind-closest" type="button" class="button small" disabled>Closest pass<span id="flyby-behind-closest-distance">—</span></button>
+                    <button id="flyby-behind-departure" type="button" class="button small" disabled>Departure</button>
+                  </div>
+                </section>
+                <section class="flyby-card" aria-labelledby="flyby-ahead-heading">
+                  <h3 id="flyby-ahead-heading"><i class="flyby-ahead" aria-hidden="true"></i>Ahead of Giant</h3>
+                  <table aria-labelledby="flyby-ahead-heading">
+                    <thead><tr><th scope="col">Relative to</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Change</th></tr></thead>
+                    <tbody>
+                      <tr><th scope="row">Sun</th><td id="flyby-ahead-sun-in">—</td><td id="flyby-ahead-sun-out">—</td><td id="flyby-ahead-sun-delta">—</td></tr>
+                      <tr><th scope="row">Giant</th><td id="flyby-ahead-giant-in">—</td><td id="flyby-ahead-giant-out">—</td><td id="flyby-ahead-giant-delta">—</td></tr>
+                    </tbody>
+                  </table>
+                  <p class="field-note flyby-live">At playhead <strong id="flyby-ahead-live-sun">—</strong> Sun <span aria-hidden="true">·</span> <strong id="flyby-ahead-live-giant">—</strong> Giant</p>
+                  <div class="flyby-jumps">
+                    <button id="flyby-ahead-closest" type="button" class="button small" disabled>Closest pass<span id="flyby-ahead-closest-distance">—</span></button>
+                    <button id="flyby-ahead-departure" type="button" class="button small" disabled>Departure</button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </section>
           <section id="telemetry-panel" class="panel telemetry" aria-labelledby="telemetry-heading" hidden>
             <div class="telemetry-toolbar">
               <div>
@@ -218,6 +260,7 @@
               <option value="interior">Layered world</option>
               <option value="eccentric">Eccentric orbits</option>
               <option value="lagrange">Lagrange points</option>
+              <option value="flyby">Gravity assist</option>
             </select>
             <p class="scenario-description" id="scenario-description"></p>
             <label class="field collision-field">Impact outcome

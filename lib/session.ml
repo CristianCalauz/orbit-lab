@@ -32,6 +32,7 @@ type draft =
 type replay =
   { track : Replay.t; index : int; sample : sample; playing : bool; requested : (int * int) option }
 type mode = Setup | Replay of replay
+type experiment = Sandbox | Lagrange | Flyby
 
 type t =
   { preset : Scenario.preset
@@ -124,9 +125,11 @@ let default_rotation preset (system : Scenario.system) =
 let make_system preset (system : Scenario.system) =
   let bodies = system.bodies in
   let lunar = preset = Scenario.Moon_demo in
+  let flyby = preset = Scenario.Flyby_demo && Scenario.flyby_baseline system in
   let rotation = default_rotation preset system in
   let selected =
     if Option.is_some rotation then Lagrange.l4_probe_id
+    else if flyby then Flyby.probe_id Behind
     else bodies.(if lunar then 0 else min 1 (Array.length bodies - 1)).id
   in
   { preset
@@ -143,7 +146,7 @@ let make_system preset (system : Scenario.system) =
   ; undo_velocity = None
   ; speed = 1
   ; trails = true
-  ; followed = (if lunar then Some selected else None)
+  ; followed = (if lunar then Some selected else if flyby then Some Flyby.giant_id else None)
   ; rotation
   ; zoom = 1.
   }
@@ -153,8 +156,11 @@ let make preset = make_system preset (Scenario.initial preset)
 let current model =
   match model.mode with Setup -> model.initial | Replay replay -> replay.sample
 
-let lagrange_active model =
-  model.preset = Scenario.Lagrange_demo && model.maneuvers = [] && Scenario.lagrange_baseline model.system
+let experiment model =
+  match model.preset with
+  | Scenario.Lagrange_demo when model.maneuvers = [] && Scenario.lagrange_baseline model.system -> Lagrange
+  | Scenario.Flyby_demo when model.maneuvers = [] && Scenario.flyby_baseline model.system -> Flyby
+  | _ -> Sandbox
 
 let body_position (sample : sample) id =
   Option.map (fun body -> body.position) (Array.find_opt (fun body -> body.id = id) sample.bodies)
@@ -407,7 +413,11 @@ let load_shared model (setup : Shared_setup.t) =
   let rotation, followed =
     match setup.rotation with
     | Default ->
-      (if setup.maneuvers = [] then fresh.rotation else None), Option.map (fun _ -> selected) fresh.followed
+      let followed =
+        if setup.preset = Scenario.Moon_demo then Option.map (fun _ -> selected) fresh.followed
+        else fresh.followed
+      in
+      (if setup.maneuvers = [] then fresh.rotation else None), followed
     | Off -> None, None
     | Pair (primary, secondary) -> Camera.pair setup.system.bodies ~primary ~secondary, None
   in

@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Gravity assist
+
+In `v1.14.0`, two massless probes pass opposite sides of a giant planet. The orbit view follows Giant and shows both trails, the planet's direction of motion, and the distance used for the speed comparison. The Project page opens a saved replay at departure.
+
+We compare the speeds at the first outgoing sample outside the starting separation. Sampling both legs at almost the same distance makes it easier to see the lasting change in the Sun's frame after the temporary rise in planet-relative speed during the flyby. The experiment uses the normal sandbox solver, replay buffer, encounter finder, and share format. [NASA on gravity assists](https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/)
+
+Both probes reached about 0.01504 AU from Giant. At departure, 38.15 days into the replay, the probe passing behind the planet gained 5.37 km/s relative to the Sun and the probe passing ahead lost 7.46 km/s. Each changed by less than 0.01 km/s relative to Giant. Halving the solver step preserved both saved checkpoints. Both Edge solver modes gave the same results and restored the bookmarked frame and selected probe.
+
 ## 2026-11-30 Rotating reference frames
 
 In `v1.13.0`, the sandbox lets visitors choose any two massive starting bodies for the rotating view. The primary and secondary set the direction of the horizontal axis, and the plot still uses AU. The Project page links to an **Eccentric orbits** replay with Circle first and the Sun second.

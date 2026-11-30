@@ -303,7 +303,7 @@ let render_interior model body recipe =
     Option.iter (fun value -> set "selected-field-two" (numeric value ^ " µT"))
       (Magnetism.equatorial_at ~radius_ratio:2. settings.field))
 
-let render_inspector model (sample : sample) ~lagrange setup =
+let render_inspector model (sample : sample) ~experiment setup =
   let energy_change = energy_drift model in
   let drift =
     match energy_change with
@@ -323,11 +323,11 @@ let render_inspector model (sample : sample) ~lagrange setup =
       let remnant =
         match model.mode with Setup -> None | Replay replay -> Replay.remnant_inventory replay.track body.id
       in
-      attribute (get "selected-swatch") "style" ("--swatch:" ^ Plot.body_color ~lagrange body);
+      attribute (get "selected-swatch") "style" ("--swatch:" ^ Plot.body_color ~experiment body);
       set "selected-name" body.name;
       set "selected-kind"
         (if Option.is_some remnant then "Merger remnant"
-         else if lagrange && tracer then "Massless probe"
+         else if experiment <> Sandbox && tracer then "Massless probe"
          else Scenario.kind_label (Scenario.kind model.system body.id));
       set "selected-speed" (numeric (norm body.velocity) ^ " AU/yr");
       let distance_label, separation =
@@ -385,13 +385,13 @@ let render_inspector model (sample : sample) ~lagrange setup =
   hide "overlap" (Option.is_none overlap_text);
   set "overlap" (Option.value overlap_text ~default:"")
 
-let build_body_list dispatch ~lagrange bodies =
+let build_body_list dispatch ~experiment bodies =
   let list = get "body-list" in
   let tracer_list = get "tracer-list" in
   let menu = select "orbit-parent" in
   let tracer_count = Array.fold_left (fun count body -> if is_tracer body then count + 1 else count) 0 bodies in
   hide "tracer-details" (tracer_count = 0);
-  set "tracer-summary" (Printf.sprintf "%s (%d)" (if lagrange then "Probes" else "Asteroid tracers") tracer_count);
+  set "tracer-summary" (Printf.sprintf "%s (%d)" (if experiment <> Sandbox then "Probes" else "Asteroid tracers") tracer_count);
   text list "";
   text tracer_list "";
   text menu "";
@@ -407,7 +407,7 @@ let build_body_list dispatch ~lagrange bodies =
          attribute button "class" "body-entry";
          attribute button "type" "button";
          attribute dot "class" "swatch";
-         attribute dot "style" ("--swatch:" ^ Plot.body_color ~lagrange body);
+         attribute dot "style" ("--swatch:" ^ Plot.body_color ~experiment body);
          attribute name "class" "body-name";
          attribute mass "class" "body-mass";
          text name body.name;
@@ -427,7 +427,7 @@ let build_body_list dispatch ~lagrange bodies =
 let handler = ref (fun (_ : Session.action) -> ())
 let last_bodies = ref [||]
 let last_body_count = ref 0
-let last_lagrange = ref false
+let last_experiment = ref Sandbox
 let body_buttons = ref []
 let last_selected = ref None
 let last_impacts = ref (None, 0)
@@ -657,18 +657,20 @@ let render model =
   disable "collision-rule" (not setup);
   let bodies = sample.bodies in
   let count = Array.length bodies in
-  let lagrange = Session.lagrange_active model in
-  let rebuilt = model.initial.bodies != !last_bodies || count <> !last_body_count || lagrange <> !last_lagrange in
+  let experiment = Session.experiment model in
+  let rebuilt = model.initial.bodies != !last_bodies || count <> !last_body_count || experiment <> !last_experiment in
   if rebuilt then (
     last_bodies := model.initial.bodies;
     last_body_count := count;
-    last_lagrange := lagrange;
-    body_buttons := build_body_list !handler ~lagrange bodies;
+    last_experiment := experiment;
+    body_buttons := build_body_list !handler ~experiment bodies;
     set "body-count" (Printf.sprintf "%d %s" (Array.length bodies) (if Array.length bodies = 1 then "body" else "bodies"));
     set_select "scenario" (Scenario.key model.preset);
     set "scenario-description"
-      (if model.preset = Scenario.Lagrange_demo && not lagrange then "Custom system based on the Lagrange points preset."
-       else Scenario.description model.preset);
+      (match model.preset, experiment with
+       | Scenario.Lagrange_demo, Sandbox -> "Custom system based on the Lagrange points preset."
+       | Scenario.Flyby_demo, Sandbox -> "Custom system based on the Gravity assist preset."
+       | _ -> Scenario.description model.preset);
     let scale, unit = time_unit model in
     for tick = 0 to 4 do
       let value = model.timeline.duration *. scale *. float_of_int tick /. 4. in
@@ -680,8 +682,8 @@ let render model =
     List.iter (fun (id, button) -> attribute button "aria-pressed" (string_of_bool (id = model.selected))) !body_buttons);
   render_form model setup;
   render_timeline model sample setup;
-  render_inspector model sample ~lagrange setup;
-  render_lagrange model sample lagrange;
+  render_inspector model sample ~experiment setup;
+  render_lagrange model sample (experiment = Lagrange);
   render_maneuvers model;
   render_impacts model;
   Plot.draw model
