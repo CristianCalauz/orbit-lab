@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;budgetForce=1920&amp;frame=471#accuracy-horizon-sweep">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="472" loading="lazy"
-              alt="Leapfrog fits eight orbits on a circle, while RK4 fits more orbits at eccentricities 0.6 and 0.8 under the same limits.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=240&amp;orbits=4&amp;solver=leapfrog&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;budgetForce=1920&amp;frame=70#accuracy-crossings">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="425" loading="lazy"
+              alt="The four-orbit leapfrog run first exceeds the radial error tolerance on day 213.1. RK4 stays within tolerance for all four orbits.">
             <div>
-              <h3>Compare how many orbits fit both limits</h3>
-              <p>Set an error tolerance and a force cap. Compare each solver across four eccentricities and open any qualifying run at its peak error.</p>
+              <h3>Find where orbital error exceeds a tolerance</h3>
+              <p>Compare leapfrog and RK4 under the same limits, then open the first saved frame beyond the tolerance.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

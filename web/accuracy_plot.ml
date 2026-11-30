@@ -376,6 +376,47 @@ let horizon_sweep_chart samples ~active =
       ctx##.fillStyle := Js.string reference_color;
       label (Accuracy.shape_key sample.shape) x (height -. 10.)) samples)
 
+let crossing_chart samples ~active ~component ~limit =
+  Plot.draw_on "accuracy-crossing-chart" (fun ctx width height ->
+    let left = 34. and right = width -. 18. and top = 12. and bottom = height -. 32. in
+    let longest = float_of_int (Accuracy.intervals Accuracy.Eight_orbits) in
+    let x frame = left +. (right -. left) *. float_of_int frame /. longest in
+    let spacing = (bottom -. top) /. float_of_int (Array.length samples) in
+    Array.iteri (fun index (row : Accuracy.horizon_tolerance_sample) ->
+      if row.horizon = active then (
+        ctx##.fillStyle := Js.string "#182a38";
+        ctx##fillRect (n 0.) (n (top +. float_of_int index *. spacing)) (n width) (n spacing))) samples;
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.textAlign := Js.string "center";
+    for orbit = 0 to 8 do
+      let tick = x (orbit * Accuracy.intervals_per_orbit) in
+      Plot.line ctx tick top tick bottom;
+      ctx##fillText (Js.string (string_of_int orbit)) (n tick) (n (height -. 10.))
+    done;
+    ctx##.textAlign := Js.string "right";
+    Array.iteri (fun index (row : Accuracy.horizon_tolerance_sample) ->
+      let center = top +. (float_of_int index +. 0.5) *. spacing in
+      ctx##.fillStyle := Js.string reference_color;
+      ctx##fillText (Js.string (string_of_int (Accuracy.orbits row.horizon))) (n (left -. 10.)) (n (center +. 4.));
+      let line color y fit =
+        let endpoint ~crossed frame =
+          let end_x = x frame in
+          ctx##.strokeStyle := Js.string color;
+          ctx##.lineWidth := n 2.;
+          Plot.line ctx left y end_x y;
+          if crossed then marker ctx color 4. (end_x, y) else (
+            marker ctx "#0d1620" 4. (end_x, y);
+            ctx##stroke) in
+        match Accuracy.horizon_crossing ~component ~limit fit with
+        | Unavailable -> ()
+        | Within_tolerance -> endpoint ~crossed:false (Accuracy.intervals row.horizon)
+        | First_crossing sample -> endpoint ~crossed:true sample.frame in
+      line sweep_color (center -. 8.) row.leapfrog_horizon;
+      line rk4_color (center +. 8.) row.rk4_horizon) samples)
+
 let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in

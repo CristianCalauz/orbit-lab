@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Find the first saved tolerance crossing
+
+In `v1.62.0`, the matched Kepler view plots the first sampled error above the tolerance for each affordable run chosen by the shared planner. The cache keeps each component's successive absolute-error records, so a binary search can find the earliest qualifying frame when the tolerance changes. The table and CSV preserve the signed sample, reference angle, and evaluations through that frame. The definition uses the saved frames, which are spaced at 120 intervals per reference orbit.
+
+At eccentricity 0.6 with a 2 million km radial tolerance and a cap of 1,920 evaluations, the four-orbit leapfrog candidate first crosses at frame 70, about day 213.1. It is 2.021 million km outward after 141 evaluations. The four-orbit RK4 run stays within tolerance through its last saved frame. Native tests compared crossings and exact equality cases with direct scans. Edge verified both replay columns, offline CSV reproduction, and the layout down to 320 px. A follow-up could measure how long the error remains above tolerance after the first crossing.
+
 ## 2026-11-30 Compare longest fits across eccentricities
 
 In `v1.61.0`, the matched Kepler view compares the longest qualifying horizon for both solvers at eccentricities 0, 0.3, 0.6, and 0.8. The overview and detailed planners share a cache keyed by eccentricity and horizon. Changing a limit reuses the measured peaks and force evaluations. The table opens each qualifying run at its peak, and the CSV records all eight decisions with exact counts and replay links for the fits.

@@ -203,3 +203,29 @@ let render_longest_horizons (setup : Accuracy.setup) ~limit ~force_limit samples
     write row.shape Accuracy.Leapfrog row.leapfrog_longest;
     write row.shape Accuracy.Rk4 row.rk4_longest) samples;
   Buffer.contents output
+
+let render_horizon_crossings (setup : Accuracy.setup) ~limit ~force_limit samples =
+  let output = Buffer.create 4096 in
+  let component = setup.kepler_component in
+  let setup = { setup with component_tolerance_km = Some limit; force_budget = Some force_limit } in
+  Printf.bprintf output "eccentricity,reference_orbits,solver,steps_per_orbit,full_run_evaluations,tolerance_km,force_limit,status,forward_frame,elapsed_days,reference_angle_deg,%s,evaluations_through_frame,replay_column,setup_query\r\n"
+    (position_error_column component);
+  let write horizon solver (fit : Accuracy.horizon_fit) =
+    let run = fit.run in
+    Printf.bprintf output "%s,%d,%s,%d,%d,%.17g,%Ld,"
+      (Accuracy.shape_key setup.shape) (Accuracy.orbits horizon) (Accuracy.solver_key solver)
+      run.steps run.evaluations limit force_limit;
+    match Accuracy.horizon_crossing ~component ~limit fit with
+    | Unavailable -> Buffer.add_string output "above_work_cap,,,,,,,\r\n"
+    | Within_tolerance -> Buffer.add_string output "within_tolerance,,,,,,,\r\n"
+    | First_crossing sample ->
+      let resolution = Accuracy.resolution_to_show run.steps in
+      let column = if run.steps = Accuracy.steps resolution then "selected_step" else "half_step" in
+      let query = kepler_peak_query { setup with horizon } ~shape:setup.shape ~solver ~resolution ~frame:sample.frame in
+      let work = Accuracy.force_evaluations_through_frame solver sample.frame run.steps in
+      Printf.bprintf output "crossed,%d,%.17g,%.17g,%.17g,%d,%s,\"%s\"\r\n"
+        sample.frame (Accuracy.elapsed_days sample.frame) sample.angle sample.value work column query in
+  Array.iter (fun (row : Accuracy.horizon_tolerance_sample) ->
+    write row.horizon Accuracy.Leapfrog row.leapfrog_horizon;
+    write row.horizon Accuracy.Rk4 row.rk4_horizon) samples;
+  Buffer.contents output

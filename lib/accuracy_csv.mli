@@ -34,3 +34,7 @@ val render_horizon_tolerance :
 (** Export every shape's longest fits and explicit no-fit results. *)
 val render_longest_horizons :
   Accuracy.setup -> limit:float -> force_limit:int64 -> Accuracy.eccentricity_horizon_sample array -> string
+
+(** Export the first saved tolerance crossing for each affordable planner run. *)
+val render_horizon_crossings :
+  Accuracy.setup -> limit:float -> force_limit:int64 -> Accuracy.horizon_tolerance_sample array -> string

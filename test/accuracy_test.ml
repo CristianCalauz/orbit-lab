@@ -922,3 +922,62 @@ let () =
       "an unaffordable fallback should never count as a fit";
     check 1 Leapfrog;
     check 2 Rk4) none
+
+let () =
+  let cache = Accuracy.create_kepler_work_cache () in
+  let setup = { Accuracy.default with horizon = Four_orbits; metric = Kepler_phase
+    ; kepler_component = Radial_component; component_tolerance_km = Some 2e6; force_budget = Some 1920L } in
+  let study = Accuracy.kepler_horizon_study cache ~shape:setup.shape in
+  let verify component limit force_limit =
+    let results = Accuracy.horizon_tolerance_plan study ~component ~limit ~force_limit in
+    Array.iter (fun (row : Accuracy.horizon_tolerance_sample) ->
+      let check solver (fit : Accuracy.horizon_fit) =
+        let crossing = Accuracy.horizon_crossing ~component ~limit fit in
+        if fit.outcome = Above_work_cap then
+          require (crossing = Unavailable) "unaffordable runs should have no crossing sample"
+        else (
+          let resolution = Accuracy.resolution_to_show fit.run.steps in
+          let forward = Accuracy.comparison (Accuracy.sweep ~solver ~horizon:row.horizon setup.shape) resolution in
+          let run = if Accuracy.steps resolution = fit.run.steps then forward.coarse else forward.fine in
+          let metric = Accuracy.component_metric component in
+          let values = Array.map (fun r -> Materials.kilometers (Option.get (Accuracy.error_value metric r))) run.readings in
+          let first limit = Array.find_index (fun value -> abs_float value > limit) values in
+          let check_first limit (crossing : Accuracy.tolerance_crossing) =
+            match first limit, crossing with
+            | None, Within_tolerance -> ()
+            | Some index, First_crossing sample ->
+              let angle = if index > 0 && index mod Accuracy.intervals_per_orbit = 0 then 360.
+                else Accuracy.reference_angle forward index in
+              require (sample.frame = index && sample.value = values.(index) && sample.angle = angle)
+                "the crossing should match the first saved signed measurement beyond the limit"
+            | _ -> failwith "the cached crossing must equal a direct replay scan" in
+          check_first limit crossing;
+          match crossing with
+          | First_crossing sample ->
+            let equality = abs_float sample.value in
+            check_first equality (Accuracy.horizon_crossing ~component ~limit:equality fit)
+          | _ -> ()) in
+      check Leapfrog row.leapfrog_horizon;
+      check Rk4 row.rk4_horizon) results;
+    results in
+  let radial = verify Radial_component 2e6 1920L in
+  ignore (verify Transverse_component 1000. 30720L);
+  ignore (verify Total 1. 119L);
+  let crossing = match Accuracy.horizon_crossing ~component:Radial_component ~limit:2e6 radial.(1).leapfrog_horizon with
+    | First_crossing sample -> sample | _ -> failwith "the four-orbit leapfrog fallback should cross" in
+  let csv = Accuracy_csv.render_horizon_crossings setup ~limit:2e6 ~force_limit:1920L radial in
+  let lines = String.split_on_char '\n' csv |> Array.of_list in
+  let columns index = String.split_on_char ',' (String.trim lines.(index)) in
+  require (Array.length lines = 8 && List.length (columns 0) = 15
+           && columns 1 = [ "0.6"; "1"; "leapfrog"; "480"; "481"; "2000000"; "1920"; "within_tolerance"; ""; ""; ""; ""; ""; ""; "" ]
+           && columns 6 = [ "0.6"; "8"; "rk4"; "120"; "3840"; "2000000"; "1920"; "above_work_cap"; ""; ""; ""; ""; ""; ""; "" ])
+    "the CSV should distinguish runs within tolerance from over-cap candidates without inventing crossing data";
+  match columns 3 with
+  | [ "0.6"; "4"; "leapfrog"; "240"; "961"; "2000000"; "1920"; "crossed"; frame; days; angle; value; work; "selected_step"; query ] ->
+    require (int_of_string frame = crossing.frame && float_of_string days = Accuracy.elapsed_days crossing.frame
+             && float_of_string angle = crossing.angle && float_of_string value = crossing.value
+             && int_of_string work = 1 + 2 * crossing.frame
+             && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some {
+               setup with resolution = Steps_240; frame = Some crossing.frame })
+      "a crossing CSV row should preserve work through that frame and reopen the exact forward replay"
+  | _ -> failwith "invalid crossing CSV row"

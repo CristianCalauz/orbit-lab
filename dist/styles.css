@@ -327,10 +327,10 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-table tbody tr { border-top: 1px solid var(--border); }
 .accuracy-table td { font-family: var(--mono); white-space: nowrap; }
 .accuracy-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
-#accuracy-convergence, #accuracy-turnaround-chart, #accuracy-phase-chart, #accuracy-phase-rk4-chart, #accuracy-eccentricity-chart, #accuracy-tolerance-chart, #accuracy-horizon-sweep-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
+#accuracy-convergence, #accuracy-turnaround-chart, #accuracy-phase-chart, #accuracy-phase-rk4-chart, #accuracy-eccentricity-chart, #accuracy-tolerance-chart, #accuracy-horizon-sweep-chart, #accuracy-crossing-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
 #accuracy-turnaround-sweep .space { display: flex; flex-direction: column; }
 #accuracy-turnaround-chart { flex: 1; min-height: clamp(13rem, 24vw, 18rem); }
-#accuracy-phase, #accuracy-eccentricity-sweep, #accuracy-tolerance-curve, #accuracy-horizon-sweep { align-items: start; }
+#accuracy-phase, #accuracy-eccentricity-sweep, #accuracy-tolerance-curve, #accuracy-horizon-sweep, #accuracy-crossings { align-items: start; }
 .compare-legend .accuracy-tolerance-rk4-line { border-top: 2px dashed #fa97be; }
 .accuracy-tolerance-curve-table button { font-family: var(--mono); text-align: center; white-space: normal; }
 .accuracy-tolerance-work { display: grid; justify-items: end; gap: 0.2rem; }
@@ -343,6 +343,11 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-phase-table [data-current], .accuracy-eccentricity-table [data-current], .accuracy-horizon-sweep-table [data-current] { background: #182a38; }
 .accuracy-phase-table [data-current] th, .accuracy-eccentricity-table [data-current] th, .accuracy-horizon-sweep-table [data-current] th { color: inherit; }
 .accuracy-horizon-sweep-table [data-no-fit] { color: var(--muted); white-space: normal; }
+.accuracy-crossing-table { table-layout: fixed; }
+.accuracy-crossing-table th:first-child { width: 15%; }
+.accuracy-crossing-table [data-crossing="within_tolerance"] { color: var(--accent); }
+.accuracy-crossing-table [data-crossing="above_work_cap"] { color: var(--muted); }
+.accuracy-crossing-table .accuracy-component-plan-run { white-space: normal; }
 .accuracy-eccentricity-table button { font-family: var(--mono); text-align: center; white-space: normal; }
 .accuracy-eccentricity-work { margin-top: 0.35rem; }
 #accuracy-component-planner, #accuracy-horizon-planner { display: grid; grid-template-columns: minmax(0, 17.5rem) minmax(0, 1fr); align-items: start; gap: 1rem 2rem; }

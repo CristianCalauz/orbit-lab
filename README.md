@@ -128,6 +128,8 @@ Enter a **Maximum peak magnitude** in kilometers to find the least work each sol
 
 **Run length under both limits** combines the component tolerance with **Maximum force evaluations**. It tests 1, 4, and 8 reference orbits for the selected eccentricity and reports the longest tested fit for each solver. A qualifying cell uses the least work at that run length. **Closest under cap** shows the smallest measured error among affordable runs. **Above work cap** shows the cheapest tested run. The two limits stay in sync with the component tolerance and force budget controls.
 
+**First tolerance crossing** shows how long the planner's selected runs stay within tolerance at the saved frames. A filled dot marks the first saved frame whose absolute error exceeds the tolerance. An open dot marks a run that stays within tolerance through its final frame. The table shows which candidates are above the work cap. Select a day to replay the crossing and inspect its signed error, reference angle, and force evaluations through that frame.
+
 **Longest fit by eccentricity** applies those limits to all four tested eccentricities in one chart. Each solver's bar shows its longest qualifying run. A dash marks a shape with no tested fit for that solver. The table shows the step count and evaluations for each fit. Select a run to open its measured peak, or use **Edit limits** to return to the shared controls.
 
 **Final position error by turnaround** compares eight evenly spaced turnarounds across the full forward run at the two displayed step sizes. The dashed line marks the current turnaround. Choose a time in the table to jump to the end of its return and inspect the velocity error alongside the position error.
@@ -161,6 +163,8 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 **Download curve CSV** records the exact tolerance at each work change, its signed measured peak, the tested step count, and the replay column. Each setup link applies that threshold and opens its peak.
 
 **Download run-length CSV** records both limits, the fit or fallback for each solver and run length, the signed peak, and the replay column. The setup links preserve the limits and open the selected run length.
+
+**Download crossing CSV** records the status of all six runs and the exact sample and replay link for each first crossing. Total run work and work through the crossing frame have separate columns.
 
 **Download longest-fit CSV** exports one row per eccentricity and solver under the shared limits. Each fit records its signed peak, replay column, and setup link. Rows marked `no_tested_fit` record the limits and leave the run fields empty.
 
@@ -586,6 +590,10 @@ Show where each solver’s least tested work changes as the tolerance varies. Ve
 
 Compare the three tested run lengths against a component tolerance and force cap. Verify the exact cap boundary, distinguish the two fallback cases, and reopen each result at its measured peak.
 
-### v1.61 · Compare longest fits across eccentricities (current)
+### v1.61 · Compare longest fits across eccentricities
 
 Compare each solver's longest tested fit across all four eccentricities under shared limits. Verify the results against the detailed planner and reopen each qualifying peak from the chart's companion table or CSV.
+
+### v1.62 · Find the first saved tolerance crossing (current)
+
+Identify the earliest sampled error above the tolerance for each affordable run selected by the planner. Verify the strict threshold, signed error, work at the crossing frame, and both replay columns against the standalone trajectories.

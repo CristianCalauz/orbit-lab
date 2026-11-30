@@ -499,13 +499,15 @@ let component_peak component peaks =
 
 let supported_shapes = [| Circle; Mild_ellipse; Eccentric; High_eccentricity |]
 
+let kepler_sample reference frame value =
+  let angle = if frame > 0 && frame mod intervals_per_orbit = 0 then 360.
+    else angle_from_periapsis reference.(frame) in
+  { frame; angle; value = Materials.kilometers value }
+
 let kepler_peaks reference result =
   let peak metric =
     let frame = error_peak_frame metric result in
-    let angle = if frame > 0 && frame mod intervals_per_orbit = 0 then 360.
-      else angle_from_periapsis reference.(frame) in
-    let value = Option.get (error_value metric result.readings.(frame)) |> Materials.kilometers in
-    { frame; angle; value } in
+    kepler_sample reference frame (Option.get (error_value metric result.readings.(frame))) in
   { distance = peak Distance; radial = peak Radial; transverse = peak Transverse }
 
 let kepler_eccentricity_sweep ~horizon =
@@ -514,7 +516,10 @@ let kepler_eccentricity_sweep ~horizon =
     let peaks solver = kepler_peaks reference (run solver (steps (matched_resolution solver))) in
     { shape; leapfrog_peaks = peaks Leapfrog; rk4_peaks = peaks Rk4 }) supported_shapes
 
-type component_work_sample = { steps : int; evaluations : int; peaks : kepler_peak_set }
+type kepler_error_history =
+  { distance_records : phase_sample array; radial_records : phase_sample array; transverse_records : phase_sample array }
+
+type component_work_sample = { steps : int; evaluations : int; peaks : kepler_peak_set; history : kepler_error_history }
 type component_work_study = (shape * component_work_sample array * component_work_sample array) array
 type tolerance_result = { run : component_work_sample; meets : bool }
 type eccentricity_tolerance_sample = { shape : shape; leapfrog_fit : tolerance_result; rk4_fit : tolerance_result }
@@ -523,6 +528,16 @@ type kepler_work_cache = (shape * horizon, component_work_sample array * compone
 
 let create_kepler_work_cache () : kepler_work_cache = Hashtbl.create 12
 
+(* Only a new absolute-error record can be the first sample beyond a limit. *)
+let kepler_error_records reference result metric =
+  let records = ref [] and largest = ref neg_infinity in
+  Array.iteri (fun frame reading ->
+    let value = Option.get (error_value metric reading) in
+    if abs_float value > !largest then (
+      largest := abs_float value;
+      records := kepler_sample reference frame value :: !records)) result.readings;
+  Array.of_list (List.rev !records)
+
 let kepler_work_for_shape cache ~horizon shape =
   match Hashtbl.find_opt cache (shape, horizon) with
   | Some work -> work
@@ -530,8 +545,13 @@ let kepler_work_for_shape cache ~horizon shape =
     let reference, run = prepare shape horizon in
     let measure solver =
       Array.map (fun steps ->
-        { steps; evaluations = force_evaluations solver horizon steps
-        ; peaks = kepler_peaks reference (run solver steps) }) step_counts in
+        let records = kepler_error_records reference (run solver steps) in
+        let history = { distance_records = records Distance; radial_records = records Radial
+          ; transverse_records = records Transverse } in
+        let last records = records.(Array.length records - 1) in
+        let peaks = { distance = last history.distance_records; radial = last history.radial_records
+          ; transverse = last history.transverse_records } in
+        { steps; evaluations = force_evaluations solver horizon steps; peaks; history }) step_counts in
     let work = measure Leapfrog, measure Rk4 in
     Hashtbl.add cache (shape, horizon) work;
     work
@@ -572,6 +592,21 @@ type horizon_work_study = (horizon * component_work_sample array * component_wor
 type horizon_outcome = Within_limits | Outside_tolerance | Above_work_cap
 type horizon_fit = { run : component_work_sample; outcome : horizon_outcome }
 type horizon_tolerance_sample = { horizon : horizon; leapfrog_horizon : horizon_fit; rk4_horizon : horizon_fit }
+type tolerance_crossing = First_crossing of phase_sample | Within_tolerance | Unavailable
+
+let horizon_crossing ~component ~limit fit =
+  match fit.outcome with
+  | Above_work_cap -> Unavailable
+  | _ when component_magnitude component fit.run <= limit -> Within_tolerance
+  | _ ->
+    let history = fit.run.history in
+    let records = match component with Total -> history.distance_records
+      | Radial_component -> history.radial_records | Transverse_component -> history.transverse_records in
+    let rec first lower upper =
+      if lower = upper then records.(lower) else
+      let middle = lower + (upper - lower) / 2 in
+      if abs_float records.(middle).value > limit then first lower middle else first (middle + 1) upper in
+    First_crossing (first 0 (Array.length records - 1))
 
 let kepler_horizon_study cache ~shape =
   Array.map (fun horizon ->

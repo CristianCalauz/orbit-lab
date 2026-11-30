@@ -152,7 +152,8 @@ val component_peak : position_component -> kepler_peak_set -> phase_sample
     periapsis of each complete orbit is reported as 360 degrees. *)
 val kepler_eccentricity_sweep : horizon:horizon -> kepler_eccentricity_sample array
 
-type component_work_sample = { steps : int; evaluations : int; peaks : kepler_peak_set }
+type kepler_error_history
+type component_work_sample = { steps : int; evaluations : int; peaks : kepler_peak_set; history : kepler_error_history }
 type component_work_study
 type kepler_work_cache
 type tolerance_result = { run : component_work_sample; meets : bool }
@@ -181,6 +182,11 @@ type horizon_work_study
 type horizon_outcome = Within_limits | Outside_tolerance | Above_work_cap
 type horizon_fit = { run : component_work_sample; outcome : horizon_outcome }
 type horizon_tolerance_sample = { horizon : horizon; leapfrog_horizon : horizon_fit; rk4_horizon : horizon_fit }
+type tolerance_crossing = First_crossing of phase_sample | Within_tolerance | Unavailable
+
+(** For an affordable run, find the first saved frame whose absolute error is
+    strictly greater than the positive tolerance. *)
+val horizon_crossing : component:position_component -> limit:float -> horizon_fit -> tolerance_crossing
 
 val kepler_horizon_study : kepler_work_cache -> shape:shape -> horizon_work_study
 
