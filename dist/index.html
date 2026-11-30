@@ -805,10 +805,16 @@
             </section>
             <section class="panel inspector-panel compare-assumptions" aria-labelledby="transit-fit-heading">
               <h2 id="transit-fit-heading">Radius estimate</h2>
-              <p>In Jupiter radii, using the deepest sample, known stellar size, and viewing angle.</p>
+              <p>Radii are in Jupiter radii, with stellar size and viewing angle supplied. RMS error uses all 481 samples for either method.</p>
+              <label class="field transit-fit-method">Fit method
+                <select id="transit-fit-method">
+                  <option value="depth" selected>Deepest sample</option>
+                  <option value="curve">Whole light curve</option>
+                </select>
+              </label>
               <dl class="compare-measurements transit-fit-grid">
-                <div><dt>Uniform-disc fit</dt><dd id="transit-fit-uniform">—</dd></div>
-                <div><dt>Limb-darkened fit</dt><dd id="transit-fit-limb">—</dd></div>
+                <div><dt>Uniform-disc fit</dt><dd><span id="transit-fit-uniform">—</span><small id="transit-fit-uniform-rms"></small></dd></div>
+                <div><dt>Limb-darkened fit</dt><dd><span id="transit-fit-limb">—</span><small id="transit-fit-limb-rms"></small></dd></div>
               </dl>
               <p id="transit-fit-empty" hidden>A flat light curve gives no radius estimate.</p>
             </section>

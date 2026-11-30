@@ -115,7 +115,7 @@ let test_radius_fit () =
   let fit radius tilt brightness =
     let setup = { Transit.default with radius; tilt; brightness } in
     let observation = Transit.observe orbit setup in
-    let fitted = Option.get (Transit.fit_radius observation) in
+    let fitted = Option.get (Transit.fit_radius ~fit_method:Deepest observation) in
     let expected = Transit.planet_radius radius /. Transit.planet_radius Jupiter in
     let match_model, other =
       match brightness with
@@ -124,7 +124,7 @@ let test_radius_fit () =
     in
     require (near 1e-10 match_model.jupiter_radii expected)
       "the assumed observing model should recover the simulated radius";
-    let flux = Transit.fitted_flux orbit ~tilt other in
+    let flux = other.flux in
     let deepest = (Option.get observation.moments).deepest in
     require (near 1e-10 flux.(deepest) observation.samples.(deepest).flux
              && Array.exists Fun.id (Array.mapi (fun frame value ->
@@ -143,22 +143,75 @@ let test_radius_fit () =
     [ Transit.Small; Jupiter; Large ];
   List.iter (fun brightness ->
     let miss = Transit.observe orbit { Transit.default with tilt = Eight; brightness } in
-    require (Transit.fit_radius miss = None) "a flat curve should not produce a radius")
+    require (Transit.fit_radius ~fit_method:Deepest miss = None
+             && Transit.fit_radius ~fit_method:Whole_curve miss = None)
+      "a flat curve should not produce a radius")
     [ Transit.Uniform; Limb_darkening ]
+
+let test_whole_curve_fit () =
+  let orbit = Transit.trajectory () in
+  let for_profiles radius tilt brightness =
+    let observation = Transit.observe orbit { Transit.default with radius; tilt; brightness } in
+    let depth = Option.get (Transit.fit_radius ~fit_method:Deepest observation)
+    and whole = Option.get (Transit.fit_radius ~fit_method:Whole_curve observation) in
+    let matching = match brightness with Transit.Uniform -> whole.uniform | Limb_darkening -> whole.limb_darkened in
+    let expected = Transit.planet_radius radius /. Transit.planet_radius Jupiter in
+    require (near 1e-7 matching.jupiter_radii expected && matching.rms_ppm < 0.001
+             && whole.uniform.rms_ppm <= depth.uniform.rms_ppm +. 1e-9
+             && whole.limb_darkened.rms_ppm <= depth.limb_darkened.rms_ppm +. 1e-9)
+      "the full fit should recover the simulated radius and improve the overall residuals";
+    let check_rms (fit : Transit.fit) =
+      let sum = ref 0. in
+      Array.iteri (fun i flux ->
+        let diff = flux -. observation.samples.(i).flux in
+        sum := !sum +. diff *. diff) fit.flux;
+      require (near 1e-9 fit.rms_ppm (1e6 *. sqrt (!sum /. float_of_int (Transit.intervals + 1))))
+        "the displayed RMS must use every saved sample and the actual plotted curve"
+    in
+    check_rms whole.uniform;
+    check_rms whole.limb_darkened;
+    observation, depth, whole
+  in
+  List.iter (fun radius ->
+    List.iter (fun tilt ->
+      List.iter (fun brightness -> ignore (for_profiles radius tilt brightness)) [ Transit.Uniform; Limb_darkening ])
+      [ Transit.Edge_on; Two; Five_half ])
+    [ Transit.Small; Jupiter; Large ];
+  let observation, depth, whole = for_profiles Jupiter Edge_on Limb_darkening in
+  let deepest = (Option.get observation.moments).deepest in
+  require (whole.uniform.rms_ppm < depth.uniform.rms_ppm -. 10.
+           && abs_float (whole.uniform.flux.(deepest) -. observation.samples.(deepest).flux) > 0.0001)
+    "the fit should be able to trade a peak match for a better whole-curve residual";
+  (* Independently sweep uniform-disc models across the size range containing the minimum. *)
+  for i = 1 to 200 do
+    let ratio = float_of_int i *. 0.01 *. Transit.planet_radius Jupiter /. Transit.star_radius in
+    let sum = Array.fold_left (fun total (sample : Transit.reading) ->
+      let separation = Physics.norm sample.sky /. Transit.star_radius in
+      let flux = 1. -. Transit.covered_fraction ~planet_ratio:ratio ~separation in
+      let diff = flux -. sample.flux in
+      total +. diff *. diff) 0. observation.samples in
+    let error = 1e6 *. sqrt (sum /. float_of_int (Transit.intervals + 1)) in
+    require (whole.uniform.rms_ppm <= error +. 1e-6)
+      "the refined estimate should improve on the independent radius sweep"
+  done
 
 let test_query () =
   List.iter (fun radius -> List.iter (fun tilt -> List.iter (fun brightness ->
-    List.iter (fun fit_overlay ->
-      List.iter (fun frame ->
-        let setup : Transit.setup = { radius; tilt; brightness; fit_overlay; frame } in
-        require (Transit.from_query (Transit.query setup) = Some setup)
-          "shared observations must restore exact geometry, brightness, fit overlay, and frame")
-        [ None; Some 0; Some Transit.midpoint; Some Transit.intervals ])
-      [ false; true ])
+    List.iter (fun fit_method ->
+      List.iter (fun fit_overlay ->
+        List.iter (fun frame ->
+          let setup : Transit.setup = { radius; tilt; brightness; fit_method; fit_overlay; frame } in
+          require (Transit.from_query (Transit.query setup) = Some setup)
+            "shared observations must restore geometry, brightness, fit method, overlay, and frame")
+          [ None; Some 0; Some Transit.midpoint; Some Transit.intervals ])
+        [ false; true ])
+      [ Transit.Deepest; Whole_curve ])
     [ Transit.Uniform; Limb_darkening ]) [ Transit.Edge_on; Two; Five_half; Eight ])
     [ Transit.Small; Jupiter; Large ];
   require (Transit.from_query "?transit=light-curve-v1&radius=unknown&tilt=NaN&frame=-1" = Some Transit.default
-           && Transit.from_query "?transit=light-curve-v1&brightness=unknown&fit=unknown" = Some Transit.default
+           && Transit.from_query "?transit=light-curve-v1&brightness=unknown&fit=unknown&method=unknown" = Some Transit.default
+           && Transit.from_query "?transit=light-curve-v1&brightness=limb&fit=on&frame=240"
+              = Some { Transit.default with brightness = Limb_darkening; fit_overlay = true; frame = Some 240 }
            && Transit.from_query "?transit=light-curve-v1&radius=1.4&tilt=2&frame=258"
               = Some { Transit.default with radius = Large; tilt = Two; frame = Some 258 }
            && Transit.from_query "?transit=light-curve-v1&frame=481" = Some Transit.default
@@ -171,4 +224,5 @@ let () =
   test_orbit ();
   test_limb_darkening ();
   test_radius_fit ();
+  test_whole_curve_fit ();
   test_query ()

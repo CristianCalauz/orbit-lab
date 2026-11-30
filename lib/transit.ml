@@ -3,8 +3,10 @@ open Physics
 type radius = Small | Jupiter | Large
 type tilt = Edge_on | Two | Five_half | Eight
 type brightness = Uniform | Limb_darkening
+type fit_method = Deepest | Whole_curve
 type setup =
-  { radius : radius; tilt : tilt; brightness : brightness; fit_overlay : bool; frame : int option }
+  { radius : radius; tilt : tilt; brightness : brightness
+  ; fit_method : fit_method; fit_overlay : bool; frame : int option }
 
 let star_radius = 0.00465
 let radius_key = function Small -> "0.6" | Jupiter -> "1" | Large -> "1.4"
@@ -16,6 +18,8 @@ let tilt_of_key = function "0" -> Some Edge_on | "2" -> Some Two | "5.5" -> Some
 let degrees = function Edge_on -> 0. | Two -> 2. | Five_half -> 5.5 | Eight -> 8.
 let brightness_key = function Uniform -> "uniform" | Limb_darkening -> "limb"
 let brightness_of_key = function "uniform" -> Some Uniform | "limb" -> Some Limb_darkening | _ -> None
+let fit_method_key = function Deepest -> "depth" | Whole_curve -> "curve"
+let fit_method_of_key = function "depth" -> Some Deepest | "curve" -> Some Whole_curve | _ -> None
 let coefficient = function Uniform -> 0. | Limb_darkening -> 0.6
 let mu radius = sqrt (max 0. (1. -. (radius *. radius)))
 let intensity brightness radius =
@@ -26,7 +30,9 @@ let intervals = 480
 let midpoint = intervals / 2
 let window_hours = 12.
 let hours frame = window_hours *. float_of_int (frame - midpoint) /. float_of_int intervals
-let default = { radius = Jupiter; tilt = Edge_on; brightness = Uniform; fit_overlay = false; frame = None }
+let default =
+  { radius = Jupiter; tilt = Edge_on; brightness = Uniform
+  ; fit_method = Deepest; fit_overlay = false; frame = None }
 
 let query setup =
   let base = "?transit=light-curve-v1&radius=" ^ radius_key setup.radius ^ "&tilt=" ^ tilt_key setup.tilt in
@@ -34,6 +40,7 @@ let query setup =
     match setup.brightness with Uniform -> base | mode -> base ^ "&brightness=" ^ brightness_key mode
   in
   let base = if setup.fit_overlay then base ^ "&fit=on" else base in
+  let base = match setup.fit_method with Deepest -> base | method_ -> base ^ "&method=" ^ fit_method_key method_ in
   match setup.frame with None -> base | Some frame -> base ^ "&frame=" ^ string_of_int frame
 
 let from_query search =
@@ -48,6 +55,7 @@ let from_query search =
     Some { radius = Option.value (read "radius" radius_of_key) ~default:default.radius
          ; tilt = Option.value (read "tilt" tilt_of_key) ~default:default.tilt
          ; brightness = Option.value (read "brightness" brightness_of_key) ~default:default.brightness
+         ; fit_method = Option.value (read "method" fit_method_of_key) ~default:default.fit_method
          ; fit_overlay = List.assoc_opt "fit" fields = Some "on"
          ; frame
          }
@@ -65,6 +73,15 @@ let covered_fraction ~planet_ratio:r ~separation:d =
     let triangle = 0.5 *. sqrt (max 0. ((1. +. r -. d) *. (d +. 1. -. r) *. (d +. r -. 1.) *. (d +. 1. +. r))) in
     max 0. (min maximum ((stellar_segment +. planet_segment -. triangle) /. Float.pi))
 
+let limb_nodes =
+  let step = Float.pi /. 128. in
+  Array.init 63 (fun index ->
+    let i = index + 1 in
+    let t = float_of_int i *. step in
+    let sine = sin t in
+    let simpson = if i mod 2 = 0 then 2. else 4. in
+    sine *. sine, 2. *. step *. simpson *. sin (2. *. t) /. (3. *. Float.pi))
+
 (* The integral of mu over the blocked region, divided by pi. The fully covered
    central disc is analytic. In the partial band, sin² maps the endpoints to
    zero Jacobian so the annular arc and stellar limb are smooth for Simpson's rule. *)
@@ -76,19 +93,12 @@ let blocked_mu ~planet_ratio:r ~separation:d =
   if high <= low then full
   else
     let span = high -. low in
-    let step = Float.pi /. 128. in
-    let sum = ref 0. in
-    for i = 1 to 63 do
-      let t = float_of_int i *. step in
-      let sine = sin t in
-      let radius = low +. (span *. sine *. sine) in
+    let weighted = Array.fold_left (fun sum (fraction, weight) ->
+      let radius = low +. (span *. fraction) in
       let cosine = ((radius *. radius) +. (d *. d) -. (r *. r)) /. (2. *. radius *. d) in
       let angle = acos_unit cosine in
-      let term = mu radius *. radius *. angle *. span *. sin (2. *. t) in
-      let weight = if i mod 2 = 0 then 2. else 4. in
-      sum := !sum +. (weight *. term)
-    done;
-    full +. (2. *. step *. !sum /. (3. *. Float.pi))
+      sum +. (weight *. mu radius *. radius *. angle)) 0. limb_nodes in
+    full +. (span *. weighted)
 
 let dimming brightness ~planet_ratio ~separation area =
   match brightness with
@@ -119,7 +129,7 @@ let trajectory () =
   Physics.trajectory ~duration ~intervals ~max_step:(1. /. (240. *. year_hours)) (recenter [| star; planet |])
   |> Array.map (fun sample -> subtract sample.bodies.(1).position sample.bodies.(0).position)
 
-type reading = { sky : vector; flux : float; uniform_flux : float }
+type reading = { sky : vector; in_front : bool; flux : float; uniform_flux : float }
 type moments = { ingress : int; deepest : int; egress : int; duration_hours : float }
 type kind = Full | Grazing | Miss
 type result =
@@ -129,10 +139,11 @@ let sample_orbit trajectory ~tilt ~brightness ~ratio =
   let inclination = sin (degrees tilt *. Float.pi /. 180.) in
   Array.map (fun position ->
     let sky = { x = position.y; y = position.x *. inclination } in
+    let in_front = position.x > 0. in
     let separation = norm sky /. star_radius in
-    let covered = if position.x > 0. then covered_fraction ~planet_ratio:ratio ~separation else 0. in
+    let covered = if in_front then covered_fraction ~planet_ratio:ratio ~separation else 0. in
     let blocked = dimming brightness ~planet_ratio:ratio ~separation covered in
-    { sky; flux = 1. -. blocked; uniform_flux = 1. -. covered }) trajectory
+    { sky; in_front; flux = 1. -. blocked; uniform_flux = 1. -. covered }) trajectory
 
 let observe trajectory setup =
   let ratio = planet_radius setup.radius /. star_radius in
@@ -163,29 +174,77 @@ let observe trajectory setup =
     { samples; moments = Some { ingress; deepest = !deepest; egress; duration_hours = finish -. start }
     ; depth; uniform_depth; kind }
 
-type fit = { brightness : brightness; jupiter_radii : float }
+type fit = { jupiter_radii : float; rms_ppm : float; flux : float array }
 type fits = { uniform : fit; limb_darkened : fit }
 
-let fit_radius observation =
+let predicted_depth brightness ~ratio ~separation =
+  let area = covered_fraction ~planet_ratio:ratio ~separation in
+  dimming brightness ~planet_ratio:ratio ~separation area
+
+let radius_at_depth brightness ~separation target =
+  let rec bisect low high remaining =
+    let ratio = (low +. high) /. 2. in
+    if remaining = 0 then ratio
+    else if predicted_depth brightness ~ratio ~separation < target then bisect ratio high (remaining - 1)
+    else bisect low ratio (remaining - 1)
+  in
+  bisect 0. (1. +. separation) 48
+
+let minimize ~upper objective =
+  let steps = 16 in
+  let spacing = upper /. float_of_int steps in
+  let radius index = spacing *. float_of_int index in
+  let best = ref 0 and score = ref (objective 0.) in
+  for i = 1 to steps do
+    let value = objective (radius i) in
+    if value < !score then (best := i; score := value)
+  done;
+  let fraction = (sqrt 5. -. 1.) /. 2. in
+  let rec refine low high x loss_x y loss_y remaining =
+    if remaining = 0 then if loss_x <= loss_y then x else y
+    else if loss_x <= loss_y then
+      let next = y -. fraction *. (y -. low) in
+      refine low y next (objective next) x loss_x (remaining - 1)
+    else
+      let next = x +. fraction *. (high -. x) in
+      refine x high y loss_y next (objective next) (remaining - 1)
+  in
+  let low = radius (max 0 (!best - 1)) and high = radius (min steps (!best + 1)) in
+  let x = high -. fraction *. (high -. low) and y = low +. fraction *. (high -. low) in
+  let candidate = refine low high x (objective x) y (objective y) 34 in
+  if objective candidate <= !score then candidate else radius !best
+
+let fit_radius ~fit_method observation =
   Option.map (fun moments ->
-    let separation = norm observation.samples.(moments.deepest).sky /. star_radius in
+    let separation sample = norm sample.sky /. star_radius in
+    let deepest = separation observation.samples.(moments.deepest) in
+    let samples = Array.map (fun (sample : reading) ->
+      (if sample.in_front then Some (separation sample) else None), sample.flux) observation.samples in
+    let outer = Array.fold_left (fun bound (separation, flux) ->
+      if flux < 1. then max bound (Option.value separation ~default:0.) else bound) deepest samples in
     let estimate brightness =
-      let rec bisect low high remaining =
-        let ratio = (low +. high) /. 2. in
-        if remaining = 0 then ratio
-        else
-          let area = covered_fraction ~planet_ratio:ratio ~separation in
-          let depth = dimming brightness ~planet_ratio:ratio ~separation area in
-          if depth < observation.depth then bisect ratio high (remaining - 1)
-          else bisect low ratio (remaining - 1)
+      let predict ratio = function
+        | Some separation -> 1. -. predicted_depth brightness ~ratio ~separation
+        | None -> 1.
       in
-      (* Increasing the planet radius adds blocked light. At 1 + separation
-         it covers the whole star and brackets any nonzero observed depth. *)
-      let radius = bisect 0. (1. +. separation) 48 in
-      { brightness; jupiter_radii = radius *. star_radius /. planet_radius Jupiter }
+      let squared_error ratio =
+        Array.fold_left (fun sum (separation, flux) ->
+          let residual = predict ratio separation -. flux in
+          sum +. residual *. residual) 0. samples
+      in
+      let baseline = radius_at_depth brightness ~separation:deepest observation.depth in
+      let ratio =
+        match fit_method with
+        | Deepest -> baseline
+        | Whole_curve ->
+          (* At this radius even the outermost dimmed sample blocks at least the
+             measured peak. A larger radius can only increase the residuals. *)
+          let upper = radius_at_depth brightness ~separation:outer observation.depth in
+          let candidate = minimize ~upper squared_error in
+          if squared_error candidate < squared_error baseline then candidate else baseline
+      in
+      let flux = Array.map (fun (separation, _) -> predict ratio separation) samples in
+      let rms_ppm = 1e6 *. sqrt (squared_error ratio /. float_of_int (Array.length samples)) in
+      { jupiter_radii = ratio *. star_radius /. planet_radius Jupiter; rms_ppm; flux }
     in
     { uniform = estimate Uniform; limb_darkened = estimate Limb_darkening }) observation.moments
-
-let fitted_flux trajectory ~tilt fit =
-  let ratio = fit.jupiter_radii *. planet_radius Jupiter /. star_radius in
-  sample_orbit trajectory ~tilt ~brightness:fit.brightness ~ratio |> Array.map (fun reading -> reading.flux)

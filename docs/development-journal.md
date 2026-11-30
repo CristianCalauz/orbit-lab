@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Whole light-curve fitting
+
+In `v1.18.0`, **Radius estimate** offers a whole-curve fit alongside the deepest-sample method. Both report RMS brightness error over the same 481 samples. The fit reuses the projected orbit and varies the planet radius. The Project page opens a saved whole-curve comparison. Earlier links select the deepest-sample method.
+
+We bracket the radius using the outermost dimmed sample, scan that range, and refine the best interval with golden-section search. We choose the lower-RMS fit between the refined radius and the deepest-sample estimate. The annular integration reuses its quadrature nodes between evaluations. [NASA on fitting transit observations](https://science.nasa.gov/citizen-science/exoplanet-watch/how-to-contribute/how-to-analyze-your-data/)
+
+For an edge-on limb-darkened planet of one Jupiter radius, the uniform-disc estimate moves from 1.117 to 1.051 Jupiter radii and its RMS error drops from 1,049.7 to 755.1 ppm. The matching limb-darkened fit returns 1.000 Jupiter radius. Native tests check radius recovery across the preset transits and compare the central fit with an independent radius sweep. Edge verified shared and legacy links, both browsing modes, and the mobile layout. Switching methods took 32–35 ms in the central example on the local test machine.
+
 ## 2026-11-30 Transit radius inference
 
 In `v1.17.0`, **Radius estimate** uses the deepest sample to fit a planet size under both stellar brightness profiles. The experiment supplies the stellar radius and the planet’s projected separation. The **Overlay the alternate fit** control shows the light curve produced by the other profile’s inferred radius. Earlier links keep their original comparison.

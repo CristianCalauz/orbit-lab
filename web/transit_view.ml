@@ -6,7 +6,7 @@ let time frame =
   let elapsed = Transit.hours frame in
   if elapsed = 0. then "0.00 h" else Printf.sprintf "%+.2f h" elapsed
 
-let comparison trajectory (setup : Transit.setup) (observation : Transit.result) (fits : Transit.fits option) =
+let comparison (setup : Transit.setup) (observation : Transit.result) (fits : Transit.fits option) =
   match setup.fit_overlay, fits with
   | true, Some fits ->
     let model, fit =
@@ -14,7 +14,7 @@ let comparison trajectory (setup : Transit.setup) (observation : Transit.result)
       | Transit.Uniform -> "Limb-darkened fit", fits.limb_darkened
       | Transit.Limb_darkening -> "Uniform-disc fit", fits.uniform
     in
-    Some ("Simulated curve", model, Transit.fitted_flux trajectory ~tilt:setup.tilt fit)
+    Some ("Simulated curve", model, fit.flux)
   | _ when setup.brightness = Transit.Limb_darkening ->
     let uniform = Array.map (fun (sample : Transit.reading) -> sample.uniform_flux) observation.samples in
     Some ("Limb darkening", "Uniform disc", uniform)
@@ -23,15 +23,15 @@ let comparison trajectory (setup : Transit.setup) (observation : Transit.result)
 let start (setup : Transit.setup) =
   let trajectory = Transit.trajectory () in
   let selection = ref setup in
-  let observe setup =
+  let observe (setup : Transit.setup) =
     let result = Transit.observe trajectory setup in
-    result, Transit.fit_radius result
+    result, Transit.fit_radius ~fit_method:setup.fit_method result
   in
   let measurement = ref (observe setup) in
   let reference = ref None in
   let compare () =
     let observation, fits = !measurement in
-    reference := comparison trajectory !selection observation fits
+    reference := comparison !selection observation fits
   in
   compare ();
   let frame = ref (Option.value setup.frame ~default:Transit.midpoint) in
@@ -57,11 +57,17 @@ let start (setup : Transit.setup) =
       set "transit-observed-key" primary;
       set "transit-reference-key" model) !reference;
     set "transit-uniform-depth" (Printf.sprintf "%.3f%%" (100. *. observation.uniform_depth));
-    let fit_radius select =
-      Option.fold ~none:"—" ~some:(fun fitted -> Printf.sprintf "%.3f" (select fitted).Transit.jupiter_radii) fits
+    let render_fit id select =
+      let fitted = Option.map select fits in
+      let show measure format =
+        Option.fold ~none:"—" ~some:(fun (fit : Transit.fit) -> format (measure fit)) fitted
+      in
+      set id (show (fun fit -> fit.jupiter_radii) (Printf.sprintf "%.3f"));
+      hide (id ^ "-rms") (Option.is_none fitted);
+      set (id ^ "-rms") (show (fun fit -> fit.rms_ppm) (Printf.sprintf "%.1f ppm RMS"))
     in
-    set "transit-fit-uniform" (fit_radius (fun fitted -> fitted.uniform));
-    set "transit-fit-limb" (fit_radius (fun fitted -> fitted.limb_darkened));
+    render_fit "transit-fit-uniform" (fun fitted -> fitted.uniform);
+    render_fit "transit-fit-limb" (fun fitted -> fitted.limb_darkened);
     hide "transit-fit-empty" (Option.is_some fits);
     disable "transit-fit-overlay" (Option.is_none fits);
     set_checked "transit-fit-overlay" show_fit;
@@ -110,6 +116,7 @@ let start (setup : Transit.setup) =
   set_select "transit-radius" (Transit.radius_key setup.radius);
   set_select "transit-tilt" (Transit.tilt_key setup.tilt);
   set_select "transit-brightness" (Transit.brightness_key setup.brightness);
+  set_select "transit-fit-method" (Transit.fit_method_key setup.fit_method);
   on (select "transit-radius") Dom_html.Event.change (fun _ ->
     Option.iter (fun radius -> change { !selection with radius }) (Transit.radius_of_key (get_select "transit-radius")));
   on (select "transit-tilt") Dom_html.Event.change (fun _ ->
@@ -117,6 +124,13 @@ let start (setup : Transit.setup) =
   on (select "transit-brightness") Dom_html.Event.change (fun _ ->
     Option.iter (fun brightness -> change { !selection with brightness })
       (Transit.brightness_of_key (get_select "transit-brightness")));
+  on (select "transit-fit-method") Dom_html.Event.change (fun _ ->
+    Option.iter (fun fit_method ->
+      let observation, _ = !measurement in
+      selection := { !selection with fit_method };
+      measurement := observation, Transit.fit_radius ~fit_method observation;
+      compare ();
+      seek !frame) (Transit.fit_method_of_key (get_select "transit-fit-method")));
   let overlay = input "transit-fit-overlay" in
   on overlay Dom_html.Event.change (fun _ ->
     selection := { !selection with fit_overlay = Js.to_bool overlay##.checked };
