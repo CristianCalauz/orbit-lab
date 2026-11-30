@@ -12,6 +12,7 @@ type return_view = Position_mismatch | Error_growth
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
+  ; phase_half_step : bool
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
@@ -31,6 +32,7 @@ let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
   ; axis = Steps_per_orbit; objective = Position_error; round_trip = false; return_view = Position_mismatch; turnaround = None
+  ; phase_half_step = false
   ; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
@@ -113,6 +115,9 @@ let query setup =
     let turnaround = turnaround_frame setup in
     if setup.round_trip && turnaround < intervals setup.horizon then Printf.sprintf "%s&turnaround=%d" base turnaround
     else base in
+  let base =
+    if setup.round_trip && setup.return_view = Error_growth && setup.phase_half_step then base ^ "&phaseStep=half"
+    else base in
   let base = match setup.budget_km with
     | Some budget when valid_budget budget -> base ^ "&budgetKm=" ^ budget_key budget
     | _ -> base in
@@ -158,6 +163,7 @@ let from_query search =
          ; round_trip
          ; return_view = Option.value return_view ~default:default.return_view
          ; turnaround
+         ; phase_half_step = return_view = Some Error_growth && List.assoc_opt "phaseStep" fields = Some "half"
          ; budget_km = read "budgetKm" budget_of_key
          ; force_budget = read "budgetForce" force_budget_of_key
          ; frame }
@@ -191,6 +197,24 @@ let growth_per_day samples frame =
 
 let return_growth run frame =
   if frame = 0 then None else Some (growth_per_day run.samples frame)
+
+type phase_sample = { return_frame : int; angle : float; rate : float }
+type phase_cycle = { points : phase_sample array; peak_index : int }
+
+let phase_cycles forward returned =
+  let turnaround = Array.length returned.samples - 1 in
+  let stride = intervals_per_orbit in
+  Array.init ((turnaround + stride - 1) / stride) (fun orbit ->
+    let first = orbit * stride in
+    let peak_index = ref 0 in
+    let points = Array.init (min stride (turnaround - first)) (fun index ->
+      let forward_frame = first + index in
+      let return_frame = turnaround - forward_frame in
+      { return_frame; angle = reference_angle forward forward_frame
+      ; rate = growth_per_day returned.samples return_frame }) in
+    Array.iteri (fun index point ->
+      if point.rate >= points.(!peak_index).rate then peak_index := index) points;
+    { points; peak_index = !peak_index })
 
 let error_value metric reading =
   match metric with

@@ -1209,6 +1209,29 @@
             </div>
           </section>
         </div>
+        <div id="accuracy-phase" class="accuracy-grid" hidden>
+          <section class="panel space" aria-labelledby="accuracy-phase-chart-heading">
+            <div class="space-toolbar">
+              <h2 id="accuracy-phase-chart-heading">Error growth by reference angle</h2>
+              <label class="field accuracy-sweep-control">Integration step
+                <select id="accuracy-phase-step">
+                  <option id="accuracy-phase-selected" value="selected">Selected step</option>
+                  <option id="accuracy-phase-half" value="half">Half step</option>
+                </select>
+              </label>
+            </div>
+            <canvas id="accuracy-phase-chart" role="img" aria-label="Signed growth rate by matched forward reference angle, one curve per orbit. The dashed marker follows the replay."></canvas>
+            <p class="field-note accuracy-sweep-axis">Angle from periapsis · Signed growth in km/day</p>
+          </section>
+          <section class="panel inspector-panel" aria-labelledby="accuracy-phase-peaks-heading">
+            <h2 id="accuracy-phase-peaks-heading">Peaks by forward orbit</h2>
+            <p class="field-note" id="accuracy-phase-hint">Choose an angle to jump to its peak. The return visits higher-numbered orbits first.</p>
+            <table class="accuracy-table accuracy-phase-table" aria-describedby="accuracy-phase-hint">
+              <thead><tr><th scope="col">Forward orbit</th><th scope="col">Peak rate (km/day)</th><th scope="col">Reference angle</th></tr></thead>
+              <tbody id="accuracy-phase-rows"></tbody>
+            </table>
+          </section>
+        </div>
         <div id="accuracy-turnaround-sweep" class="accuracy-grid" hidden>
           <section class="panel space" aria-labelledby="accuracy-turnaround-chart-heading">
             <div class="space-toolbar">

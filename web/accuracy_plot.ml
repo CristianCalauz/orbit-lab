@@ -132,6 +132,52 @@ let error_chart (result : Accuracy.result) ~metric ~return_view ~retrace ~frame 
     Option.iter (marker ctx coarse_color 4.) (series coarse frame);
     Option.iter (marker ctx fine_color 3.5) (series fine frame))
 
+let phase_colors = [| "#82c2ff"; "#ffd27f"; "#79f2c1"; "#fa97be"; "#c4a6ff"; "#ff9d82"; "#75dfdf"; "#ccdf8a" |]
+let phase_color orbit = phase_colors.(orbit)
+
+let phase_chart cycles ~magnitude ~current =
+  Plot.draw_on "accuracy-phase-chart" (fun ctx width height ->
+    let peak = if magnitude = 0. then 1e-12 else 1.05 *. magnitude in
+    let left = 72. and right = width -. 22. and top = 15. and bottom = height -. 32. in
+    let x angle = left +. (right -. left) *. angle /. 360. in
+    let y rate = bottom -. (bottom -. top) *. (rate +. peak) /. (2. *. peak) in
+    let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+    ctx##.lineWidth := n 1.;
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.textAlign := Js.string "right";
+    List.iter (fun rate ->
+      let py = y rate in
+      ctx##.strokeStyle := Js.string (if rate = 0. then "#65798e" else "#2b3a49");
+      Plot.line ctx left py right py;
+      let sign = if rate < 0. then "−" else if rate > 0. then "+" else "" in
+      let value = abs_float rate in
+      label (sign ^ (if value < 1. then Printf.sprintf "%.2g" value else distance_tick value)) (left -. 8.) (py +. 4.))
+      [ -.peak; 0.; peak ];
+    ctx##.textAlign := Js.string "center";
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    for quadrant = 0 to 4 do
+      let angle = quadrant * 90 in
+      let px = x (float_of_int angle) in
+      Plot.line ctx px top px bottom;
+      label (Printf.sprintf "%d°" angle) px (height -. 10.)
+    done;
+    let point (sample : Accuracy.phase_sample) = x sample.angle, y sample.rate in
+    Option.iter (fun (_, sample) ->
+      let px, _ = point sample in
+      ctx##.strokeStyle := Js.string reference_color;
+      Plot.set_dash ctx [| 3.; 3. |];
+      Plot.line ctx px top px bottom;
+      Plot.set_dash ctx [||]) current;
+    Array.iteri (fun orbit (cycle : Accuracy.phase_cycle) ->
+      let last = Array.length cycle.points - 1 in
+      let color = phase_color orbit in
+      if last = 0 then marker ctx color 3.5 (point cycle.points.(0))
+      else path ctx ~last color [||] (fun index -> Some (point cycle.points.(index)))) cycles;
+    Option.iter (fun (orbit, sample) ->
+      marker ctx reference_color 5.5 (point sample);
+      marker ctx (phase_color orbit) 4. (point sample)) current)
+
 let turnaround_chart samples ~turnaround =
   Plot.draw_on "accuracy-turnaround-chart" (fun ctx width height ->
     let final_position (sample : Accuracy.return_sample) = 1000. *. Materials.kilometers sample.position_error in

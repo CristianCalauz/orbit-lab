@@ -63,6 +63,7 @@ let start (setup : Accuracy.setup) =
     match (!selection).solver with Accuracy.Leapfrog -> leapfrog, rk4 | Accuracy.Rk4 -> rk4, leapfrog in
   let result = ref (Accuracy.comparison (fst (study_pair ())) setup.resolution) in
   let retrace_cache = ref None in
+  let phase_cache = ref None in
   let turnaround_cache = ref None in
   let forward_last () = Accuracy.intervals (!selection).horizon in
   let turnaround_frame () = Accuracy.turnaround_frame !selection in
@@ -73,6 +74,7 @@ let start (setup : Accuracy.setup) =
     | None ->
       let returned = Accuracy.retrace ~turnaround:(turnaround_frame ()) (fst (study_pair ())) (!selection).resolution in
       retrace_cache := Some returned;
+      phase_cache := None;
       returned in
   let default_frame = if setup.round_trip then 0 else Accuracy.error_peak_frame setup.metric (!result).coarse in
   let frame = ref (Option.value setup.frame ~default:default_frame) in
@@ -82,6 +84,7 @@ let start (setup : Accuracy.setup) =
   let replay_choice = ref None in
   let force_choice = ref None in
   let turnaround_id = "accuracy-turnaround" in
+  let phase_step_id = "accuracy-phase-step" in
   let snapshot () = { !selection with frame = Some !frame } in
   let growth_view () = (!selection).round_trip && (!selection).return_view = Accuracy.Error_growth in
   let update_error_labels () =
@@ -134,6 +137,7 @@ let start (setup : Accuracy.setup) =
     set "accuracy-export" (if returning then "Download return CSV" else "Download replay CSV");
     hide "accuracy-return-velocity-row" (not returning);
     hide "accuracy-growth-angle-row" (not (growth_view ()));
+    hide "accuracy-phase" (not (growth_view ()));
     attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
   in
   let show_turnaround frame =
@@ -267,6 +271,20 @@ let start (setup : Accuracy.setup) =
       if Js.to_string (input "accuracy-url")##.value <> url then set "accuracy-share-status" "";
       set_input "accuracy-url" url)
   in
+  let draw_phase_chart () =
+    if growth_view () then
+      Option.iter (fun ((cycles : Accuracy.phase_cycle array), rows, magnitude) ->
+        let stride = Accuracy.intervals_per_orbit in
+        let forward = turnaround_frame () - !frame in
+        let current = if !frame = 0 then None else
+          let orbit = forward / stride in
+          Some (orbit, cycles.(orbit).points.(forward mod stride)) in
+        Array.iteri (fun orbit row ->
+          let active = Option.fold ~none:false ~some:(fun (index, _) -> index = orbit) current in
+          if active <> Js.to_bool (row##hasAttribute (string "data-current")) then
+            if active then attribute row "data-current" "" else row##removeAttribute (string "data-current")) rows;
+        Accuracy_plot.phase_chart cycles ~magnitude ~current) !phase_cache
+  in
   let render () =
     let metric = (!selection).metric in
     let retrace = if (!selection).round_trip then Some (return_pass ()) else None in
@@ -327,12 +345,58 @@ let start (setup : Accuracy.setup) =
       (if Option.is_some retrace then "Play return" else "Play from start") else "Play");
     render_share ();
     Accuracy_plot.orbit !result ~retrace ~frame:!frame;
-    Accuracy_plot.error_chart !result ~metric ~return_view:(!selection).return_view ~retrace ~frame:!frame
+    Accuracy_plot.error_chart !result ~metric ~return_view:(!selection).return_view ~retrace ~frame:!frame;
+    draw_phase_chart ()
   in
   let seek index =
     playing := false;
     frame := max 0 (min index (last_frame ()));
     render ()
+  in
+  let render_phase_panel () =
+    if growth_view () then (
+      if Option.is_none !phase_cache then (
+        let returned = return_pass () in
+        let run = if (!selection).phase_half_step then returned.fine_return else returned.coarse_return in
+        let cycles = Accuracy.phase_cycles !result run in
+        let steps = Accuracy.steps (!selection).resolution in
+        set "accuracy-phase-selected" (Printf.sprintf "%d steps per orbit" steps);
+        set "accuracy-phase-half" (Printf.sprintf "%d steps per orbit" (2 * steps));
+        let table = get "accuracy-phase-rows" in
+        text table "";
+        let rows = Array.mapi (fun orbit (cycle : Accuracy.phase_cycle) ->
+          let row = Dom_html.createTr document in
+          let title = Dom_html.createTh document in
+          let swatch = Dom_html.createSpan document in
+          let number = Dom_html.createSpan document in
+          let value = Dom_html.createTd document in
+          let angle = Dom_html.createTd document in
+          let jump = Dom_html.createButton document in
+          let peak = cycle.points.(cycle.peak_index) in
+          let partial = Array.length cycle.points < Accuracy.intervals_per_orbit in
+          attribute title "scope" "row";
+          attribute swatch "aria-hidden" "true";
+          attribute swatch "class" "phase-dot";
+          attribute swatch "style" ("background-color: " ^ Accuracy_plot.phase_color orbit);
+          text number (Printf.sprintf "%d%s" (orbit + 1) (if partial then " (partial)" else ""));
+          text value (growth_label (Some peak.rate));
+          attribute jump "class" "button small";
+          attribute jump "type" "button";
+          attribute jump "aria-label" (Printf.sprintf "Jump to orbit %d peak at %.1f degrees" (orbit + 1) peak.angle);
+          text jump (Printf.sprintf "%.1f°" peak.angle);
+          on jump Dom_html.Event.click (fun _ ->
+            seek peak.return_frame;
+            (get "accuracy-playhead")##focus);
+          add title swatch;
+          add title number;
+          add angle jump;
+          add row title;
+          add row value;
+          add row angle;
+          add table row;
+          row) cycles in
+        phase_cache := Some (cycles, rows, run.growth_peak_magnitude));
+      draw_phase_chart ())
   in
   let render_turnaround_selection () =
     if (!selection).round_trip then
@@ -349,6 +413,7 @@ let start (setup : Accuracy.setup) =
       retrace_cache := None;
       update_timeline ());
     seek return_frame;
+    render_phase_panel ();
     render_turnaround_selection ()
   in
   let render_turnaround_sweep () =
@@ -402,6 +467,7 @@ let start (setup : Accuracy.setup) =
       update_timeline ();
       render_sweep ();
       seek !frame;
+      render_phase_panel ();
       render_turnaround_sweep ()
     | _ -> ()
   in
@@ -416,6 +482,7 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-metric" (if setup.round_trip then Accuracy.return_view_key setup.return_view else Accuracy.metric_key setup.metric);
   set_select "accuracy-axis" (Accuracy.axis_key setup.axis);
   set_select "accuracy-objective" (Accuracy.objective_key setup.objective);
+  set_select phase_step_id (if setup.phase_half_step then "half" else "selected");
   update_timeline ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
   set_input force_id (Option.fold ~none:"" ~some:Int64.to_string setup.force_budget);
@@ -447,7 +514,13 @@ let start (setup : Accuracy.setup) =
       ; return_view = Option.value return_view ~default:Accuracy.Position_mismatch };
     update_timeline ();
     seek (if same_direction then !frame else turnaround_frame () - !frame);
+    render_phase_panel ();
     render_turnaround_sweep ());
+  on (get phase_step_id) Dom_html.Event.change (fun _ ->
+    selection := { !selection with phase_half_step = get_select phase_step_id = "half" };
+    phase_cache := None;
+    render_phase_panel ();
+    render_share ());
   let read_turnaround () = int_of_string_opt (Js.to_string (input turnaround_id)##.value) in
   on (input turnaround_id) Dom_html.Event.input (fun _ -> Option.iter show_turnaround (read_turnaround ()));
   on (input turnaround_id) Dom_html.Event.change (fun _ ->
@@ -520,4 +593,5 @@ let start (setup : Accuracy.setup) =
       render ()))) (Js.number_of_float 33.));
   render ();
   render_sweep ();
+  render_phase_panel ();
   render_turnaround_sweep ()

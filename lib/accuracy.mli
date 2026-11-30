@@ -10,6 +10,7 @@ type return_view = Position_mismatch | Error_growth
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
+  ; phase_half_step : bool
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
@@ -109,6 +110,14 @@ val retrace : ?turnaround:int -> sweep -> resolution -> retrace
 (** Signed change in position mismatch over the preceding saved interval,
     in kilometers per day. At the turnaround there is no preceding interval. *)
 val return_growth : return_run -> int -> float option
+
+type phase_sample = { return_frame : int; angle : float; rate : float }
+type phase_cycle = { points : phase_sample array; peak_index : int }
+
+(** Group rate samples by the matched forward interval. Cycles and their points
+    follow the forward replay, starting with periapsis. The turnaround has no
+    rate sample. Ties for the highest rate use the earliest return frame. *)
+val phase_cycles : result -> return_run -> phase_cycle array
 val meters_per_second : float -> float
 
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }

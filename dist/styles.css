@@ -327,9 +327,15 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-table tbody tr { border-top: 1px solid var(--border); }
 .accuracy-table td { font-family: var(--mono); white-space: nowrap; }
 .accuracy-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
-#accuracy-convergence, #accuracy-turnaround-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
+#accuracy-convergence, #accuracy-turnaround-chart, #accuracy-phase-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
 #accuracy-turnaround-sweep .space { display: flex; flex-direction: column; }
 #accuracy-turnaround-chart { flex: 1; min-height: clamp(13rem, 24vw, 18rem); }
+#accuracy-phase { align-items: start; }
+.accuracy-phase-table .phase-dot { display: inline-block; width: 0.55rem; height: 0.55rem; margin-right: 0.35rem; border-radius: 50%; }
+.accuracy-phase-table [data-current] { background: #182a38; }
+.accuracy-phase-table [data-current] th { color: inherit; }
+.accuracy-phase-table button { font-family: var(--mono); min-width: 3.7rem; }
+#accuracy-phase-hint { margin-top: 0.35rem; }
 .accuracy-turnaround-table button { min-width: 6.5rem; text-align: left; }
 .accuracy-turnaround-table button[aria-current="true"] { border-color: var(--accent); color: var(--accent); }
 #accuracy-turnaround-samples-heading + .field-note { margin-top: 0.35rem; }
@@ -338,7 +344,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-convergence-toolbar { flex-direction: column; align-items: stretch; }
 .accuracy-convergence-controls, .accuracy-sweep-control { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.65rem; }
 .accuracy-convergence-controls { justify-content: space-between; }
-#accuracy-axis, #accuracy-objective { width: auto; max-width: 100%; }
+#accuracy-axis, #accuracy-objective, #accuracy-phase-step { width: auto; max-width: 100%; }
 .accuracy-sweep-axis { padding: 0 0.65rem 0.55rem; text-align: center; }
 .accuracy-sweep-table [data-pair="selected step"] th { color: #ffd27f; }
 .accuracy-sweep-table [data-pair="half step"] th { color: var(--accent); }

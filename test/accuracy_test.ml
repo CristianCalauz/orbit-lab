@@ -502,3 +502,38 @@ let () =
            && float_of_string (List.nth peak_row 15) = Accuracy.reference_angle forward (turnaround - frame)
            && Scanf.sscanf (List.nth peak_row 16) "%S" Fun.id = query)
     "growth CSV rows should include exact rates and matched reference angles with reproducible settings"
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; solver = Rk4; round_trip = true
+    ; return_view = Error_growth; turnaround = Some 293; phase_half_step = true; frame = Some 172 } in
+  let query = Accuracy.query setup in
+  require (String.ends_with ~suffix:"&diagnostic=round-trip-growth&turnaround=293&phaseStep=half&frame=172" query
+           && Accuracy.from_query query = Some setup
+           && Accuracy.from_query "?accuracy=orbit-v1&diagnostic=round-trip&phaseStep=half"
+              = Some { Accuracy.default with round_trip = true })
+    "the phase chart should save its integration step in the growth view";
+  let study = Accuracy.sweep ~horizon:setup.horizon ~solver:setup.solver setup.shape in
+  let forward = Accuracy.comparison study setup.resolution in
+  let turnaround = Accuracy.turnaround_frame setup in
+  let retrace = Accuracy.retrace ~turnaround study setup.resolution in
+  let check (run : Accuracy.return_run) =
+    let cycles = Accuracy.phase_cycles forward run in
+    require (Array.map (fun (cycle : Accuracy.phase_cycle) -> Array.length cycle.points) cycles = [| 120; 120; 53 |])
+      "phase cycles should include the two complete forward orbits and the observed part of the third";
+    Array.iteri (fun orbit (cycle : Accuracy.phase_cycle) ->
+      let peak = cycle.points.(cycle.peak_index) in
+      Array.iteri (fun index (point : Accuracy.phase_sample) ->
+        let frame = orbit * 120 + index in
+        require (point.return_frame = turnaround - frame
+                 && point.angle = Accuracy.reference_angle forward frame
+                 && (index = 0 || point.angle > cycle.points.(index - 1).angle)
+                 && point.angle >= 0. && point.angle < 360.
+                 && Some point.rate = Accuracy.return_growth run point.return_frame
+                 && (point.rate < peak.rate || point.rate = peak.rate && point.return_frame >= peak.return_frame))
+          "every point should use the correct forward angle, signed rate, and return frame") cycle.points) cycles in
+  check retrace.coarse_return;
+  check retrace.fine_return;
+  let constant = { retrace.coarse_return with samples = Array.make 121 retrace.coarse_return.samples.(0) } in
+  let tied = (Accuracy.phase_cycles forward constant).(0) in
+  require (tied.points.(tied.peak_index).return_frame = 1)
+    "tied phase peaks should jump to the first occurrence in return time"

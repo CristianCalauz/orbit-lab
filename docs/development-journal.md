@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Compare error growth by orbital phase
+
+In `v1.53.0`, the growth view overlays one curve per forward reference orbit. Each interval is assigned to the orbit of its matched forward frame and plotted at its Kepler angle from periapsis. Using the same angle axis makes the curves comparable even when a turnaround includes a partial orbit. The chart reuses the sampled rates, and the table seeks to each orbit’s highest rate. The phase chart’s integration step is included in share and CSV setup links.
+
+In the eccentricity 0.6 RK4 replay with a three-orbit turnaround, the highest rate occurs at 53.5° in each of the three matched orbits. At 120 steps per orbit the return encounters those peaks in the order 3,208, 12,603, and 28,201 km/day. The half-step peaks are 98.46, 392.9, and 884.7 km/day. Native tests covered the orbit boundary, partial cycles, and the tie rule. Edge checked both sets of peaks against the exported samples and verified the keyboard and offline replay. A follow-up could compare peak angles across the two solvers at similar force evaluation counts.
+
 ## 2026-11-30 Round-trip error growth
 
 In `v1.52.0`, the growth view divides the change in position mismatch by the time between adjacent saved frames. Each signed reading belongs to the end of its interval. Both peak buttons use the matching forward sample to locate the reference orbit at that instant. The return CSV in this view adds the signed rate and the reference angle from periapsis.
