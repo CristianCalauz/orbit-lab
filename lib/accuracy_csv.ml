@@ -181,3 +181,25 @@ let render_horizon_tolerance (setup : Accuracy.setup) ~limit ~force_limit sample
     write row.horizon Accuracy.Leapfrog row.leapfrog_horizon;
     write row.horizon Accuracy.Rk4 row.rk4_horizon) samples;
   Buffer.contents output
+
+let render_longest_horizons (setup : Accuracy.setup) ~limit ~force_limit samples =
+  let output = Buffer.create 4096 in
+  let setup = { setup with component_tolerance_km = Some limit; force_budget = Some force_limit } in
+  Printf.bprintf output "eccentricity,solver,status,reference_orbits,steps_per_orbit,force_evaluations,tolerance_km,force_limit,forward_frame,reference_angle_deg,%s,replay_column,setup_query\r\n"
+    (position_error_column setup.kepler_component);
+  let write shape solver (fit : Accuracy.longest_horizon_fit option) =
+    Printf.bprintf output "%s,%s," (Accuracy.shape_key shape) (Accuracy.solver_key solver);
+    match fit with
+    | None -> Printf.bprintf output "no_tested_fit,,,,%.17g,%Ld,,,,,\r\n" limit force_limit
+    | Some fit ->
+      let horizon = fit.fit_horizon and run = fit.fit_run in
+      let resolution = Accuracy.resolution_to_show run.steps in
+      let column = if run.steps = Accuracy.steps resolution then "selected_step" else "half_step" in
+      let peak = Accuracy.component_peak setup.kepler_component run.peaks in
+      let query = kepler_peak_query { setup with horizon } ~shape ~solver ~resolution ~frame:peak.frame in
+      Printf.bprintf output "within_limits,%d,%d,%d,%.17g,%Ld,%d,%.17g,%.17g,%s,\"%s\"\r\n"
+        (Accuracy.orbits horizon) run.steps run.evaluations limit force_limit peak.frame peak.angle peak.value column query in
+  Array.iter (fun (row : Accuracy.eccentricity_horizon_sample) ->
+    write row.shape Accuracy.Leapfrog row.leapfrog_longest;
+    write row.shape Accuracy.Rk4 row.rk4_longest) samples;
+  Buffer.contents output

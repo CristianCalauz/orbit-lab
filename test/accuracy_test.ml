@@ -711,7 +711,7 @@ let () =
            && Accuracy.from_query "?accuracy=orbit-v1&component=radial&componentTolKm=2000000"
               = Some { Accuracy.default with metric = Radial })
     "the tolerance should persist only for matching forward comparisons";
-  let study = Accuracy.kepler_work_study ~horizon:setup.horizon in
+  let study = Accuracy.kepler_work_study (Accuracy.create_kepler_work_cache ()) ~horizon:setup.horizon in
   let candidates shape solver =
     let study = Accuracy.sweep ~solver ~horizon:setup.horizon shape in
     List.map (fun steps ->
@@ -775,7 +775,7 @@ let () =
 let () =
   let setup = { Accuracy.default with horizon = Four_orbits; metric = Kepler_phase; kepler_component = Radial_component
     ; component_tolerance_km = Some 2e6 } in
-  let study = Accuracy.kepler_work_study ~horizon:setup.horizon in
+  let study = Accuracy.kepler_work_study (Accuracy.create_kepler_work_cache ()) ~horizon:setup.horizon in
   let check index shape component =
     let leapfrog, rk4 = Accuracy.component_tolerance_curve study ~shape ~component in
     let check_curve (points : Accuracy.tolerance_breakpoint array) select =
@@ -822,7 +822,7 @@ let () =
 let () =
   let setup = { Accuracy.default with horizon = Four_orbits; solver = Rk4; metric = Kepler_phase
     ; kepler_component = Radial_component; component_tolerance_km = Some 2e6; force_budget = Some 1920L } in
-  let study = Accuracy.kepler_horizon_study ~shape:setup.shape in
+  let study = Accuracy.kepler_horizon_study (Accuracy.create_kepler_work_cache ()) ~shape:setup.shape in
   let plan force_limit = Accuracy.horizon_tolerance_plan study ~component:setup.kepler_component ~limit:2e6 ~force_limit in
   let results = plan 1920L in
   require (Array.map (fun (row : Accuracy.horizon_tolerance_sample) -> row.horizon) results
@@ -873,3 +873,52 @@ let () =
              && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some peak.frame })
       "the selected replay should restore the exact signed peak, horizon, and both limits"
   | _ -> failwith "invalid joint planner CSV row"
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; solver = Rk4; metric = Kepler_phase
+    ; kepler_component = Radial_component; component_tolerance_km = Some 2e6; force_budget = Some 1920L } in
+  let cache = Accuracy.create_kepler_work_cache () in
+  let sweep force_limit = Accuracy.horizon_plan_by_eccentricity cache ~component:setup.kepler_component ~limit:2e6 ~force_limit in
+  let results = sweep 1920L in
+  require (Array.map (fun (row : Accuracy.eccentricity_horizon_sample) -> row.shape) results
+           = [| Circle; Mild_ellipse; Eccentric; High_eccentricity |])
+    "the longest fit overview should keep all four eccentricities in order";
+  Array.iter (fun (row : Accuracy.eccentricity_horizon_sample) ->
+    let study = Accuracy.kepler_horizon_study cache ~shape:row.shape in
+    let details = Accuracy.horizon_tolerance_plan study ~component:setup.kepler_component ~limit:2e6 ~force_limit:1920L in
+    let expected select = Array.fold_left (fun result (sample : Accuracy.horizon_tolerance_sample) ->
+      let fit : Accuracy.horizon_fit = select sample in
+      if fit.outcome = Within_limits then Some (sample.horizon, fit.run) else result) None details in
+    let chosen = Option.map (fun (fit : Accuracy.longest_horizon_fit) -> fit.fit_horizon, fit.fit_run) in
+    require (chosen row.leapfrog_longest = expected (fun sample -> sample.leapfrog_horizon)
+             && chosen row.rk4_longest = expected (fun sample -> sample.rk4_horizon))
+      "the overview should replay the longest eligible detailed fit for each solver") results;
+  let leapfrog = Option.get results.(2).leapfrog_longest and rk4 = Option.get results.(2).rk4_longest in
+  require (leapfrog.fit_horizon = One_orbit && leapfrog.fit_run.evaluations = 481
+           && rk4.fit_horizon = Four_orbits && rk4.fit_run.evaluations = 1920
+           && (Option.get (sweep 1919L).(2).rk4_longest).fit_horizon = One_orbit)
+    "the work cap is inclusive and lowering it can shorten a tested fit";
+  let csv force_limit rows = Accuracy_csv.render_longest_horizons setup ~limit:2e6 ~force_limit rows
+    |> String.split_on_char '\n' |> Array.of_list in
+  let columns lines index = String.split_on_char ',' (String.trim lines.(index)) in
+  let lines = csv 1920L results in
+  require (Array.length lines = 10 && String.starts_with ~prefix:"eccentricity,solver,status,reference_orbits,steps_per_orbit," lines.(0))
+    "the overview export should contain one row per eccentricity and solver";
+  (match columns lines 6 with
+   | [ "0.6"; "rk4"; "within_limits"; "4"; "120"; "1920"; "2000000"; "1920"; frame; angle; error; "selected_step"; query ] ->
+     let peak = Accuracy.component_peak Radial_component rk4.fit_run.peaks in
+     require (int_of_string frame = peak.frame && float_of_string angle = peak.angle && float_of_string error = peak.value
+              && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some peak.frame })
+       "a fit CSV row should preserve the exact signed peak and its replay setup"
+   | _ -> failwith "invalid longest fit CSV row");
+  let none = sweep 119L in
+  let no_fit = csv 119L none in
+  Array.iteri (fun index (row : Accuracy.eccentricity_horizon_sample) ->
+    let check offset solver =
+      require (columns no_fit (2 * index + offset) =
+               [ Accuracy.shape_key row.shape; Accuracy.solver_key solver; "no_tested_fit"; ""; ""; ""; "2000000"; "119"; ""; ""; ""; ""; "" ])
+        "a missing fit CSV row should preserve the limits and omit the run and replay" in
+    require (Option.is_none row.leapfrog_longest && Option.is_none row.rk4_longest)
+      "an unaffordable fallback should never count as a fit";
+    check 1 Leapfrog;
+    check 2 Rk4) none

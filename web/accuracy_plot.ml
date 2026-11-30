@@ -337,6 +337,45 @@ let tolerance_chart (leapfrog, rk4) ~horizon ~limit =
     series sweep_color [||] leapfrog;
     series rk4_color [| 6.; 4. |] rk4)
 
+let horizon_sweep_chart samples ~active =
+  Plot.draw_on "accuracy-horizon-sweep-chart" (fun ctx width height ->
+    let left = 42. and right = width -. 16. and top = 21. and bottom = height -. 33. in
+    let count = Array.length samples in
+    let group = (right -. left) /. float_of_int count in
+    let center index = left +. (float_of_int index +. 0.5) *. group in
+    let y orbits = bottom -. (bottom -. top) *. float_of_int orbits /. 8. in
+    let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+    Array.iteri (fun index (sample : Accuracy.eccentricity_horizon_sample) ->
+      if sample.shape = active then (
+        ctx##.fillStyle := Js.string "#182a38";
+        ctx##fillRect (n (center index -. group *. 0.47)) (n (top -. 8.)) (n (group *. 0.94)) (n (bottom -. top +. 15.)))) samples;
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.lineWidth := n 1.;
+    ctx##.textAlign := Js.string "right";
+    List.iter (fun orbits ->
+      let py = y orbits in
+      Plot.line ctx left py right py;
+      label (string_of_int orbits) (left -. 8.) (py +. 4.)) [ 0; 1; 4; 8 ];
+    ctx##.textAlign := Js.string "center";
+    let bar_width = min 23. (group *. 0.3) in
+    let bar color center = function
+      | Some (fit : Accuracy.longest_horizon_fit) ->
+        let py = y (Accuracy.orbits fit.fit_horizon) in
+        ctx##.fillStyle := Js.string color;
+        ctx##fillRect (n (center -. bar_width *. 0.5)) (n py) (n bar_width) (n (bottom -. py))
+      | None ->
+        ctx##.strokeStyle := Js.string color;
+        ctx##.lineWidth := n 2.;
+        Plot.line ctx (center -. 4.) bottom (center +. 4.) bottom in
+    Array.iteri (fun index (sample : Accuracy.eccentricity_horizon_sample) ->
+      let x = center index in
+      bar sweep_color (x -. bar_width *. 0.65) sample.leapfrog_longest;
+      bar rk4_color (x +. bar_width *. 0.65) sample.rk4_longest;
+      ctx##.fillStyle := Js.string reference_color;
+      label (Accuracy.shape_key sample.shape) x (height -. 10.)) samples)
+
 let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in

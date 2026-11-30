@@ -119,11 +119,11 @@ let start (setup : Accuracy.setup) =
   let phase_cache = ref None in
   let eccentricity_cache = ref None in
   let eccentricity_rows = ref None in
-  let component_work_cache = ref None in
+  let work_cache = Accuracy.create_kepler_work_cache () in
   let tolerance_results = ref [||] in
   let tolerance_curve_cache = ref None in
-  let horizon_work_cache = ref None in
   let horizon_results = ref [||] in
+  let horizon_sweep_results = ref [||] in
   let turnaround_cache = ref None in
   let forward_last () = Accuracy.intervals (!selection).horizon in
   let turnaround_frame () = Accuracy.turnaround_frame !selection in
@@ -218,6 +218,8 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-eccentricity-sweep" (not (kepler_phase ()));
     hide "accuracy-component-planner" (not (kepler_phase ()));
     hide "accuracy-horizon-planner" (not (kepler_phase ()));
+    hide "accuracy-horizon-sweep" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
+      || Option.is_none (!selection).force_budget);
     hide "accuracy-tolerance-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
     attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
   in
@@ -656,6 +658,10 @@ let start (setup : Accuracy.setup) =
       Accuracy_plot.tolerance_chart curves ~horizon:setup.horizon ~limit
     | _ -> ()
   in
+  let draw_horizon_sweep () =
+    if kepler_phase () && Array.length !horizon_sweep_results > 0 then
+      Accuracy_plot.horizon_sweep_chart !horizon_sweep_results ~active:(!selection).shape
+  in
   let rec render_eccentricity_panel () =
     if kepler_phase () then (
       let setup = !selection in
@@ -723,12 +729,7 @@ let start (setup : Accuracy.setup) =
       text table "";
       tolerance_results := [||];
       Option.iter (fun limit ->
-        let study = match !component_work_cache with
-          | Some (horizon, study) when horizon = setup.horizon -> study
-          | _ ->
-            let study = Accuracy.kepler_work_study ~horizon:setup.horizon in
-            component_work_cache := Some (setup.horizon, study);
-            study in
+        let study = Accuracy.kepler_work_study work_cache ~horizon:setup.horizon in
         let results = Accuracy.component_tolerance_plan study ~component ~limit in
         tolerance_results := results;
         Array.iter (fun (sample : Accuracy.eccentricity_tolerance_sample) ->
@@ -822,26 +823,23 @@ let start (setup : Accuracy.setup) =
         (if invalid_tolerance then "Enter a positive tolerance in kilometers."
         else if invalid_force then "Enter a positive whole number of force evaluations." else "");
       hide "accuracy-horizon-plan-results" (missing_tolerance || missing_force);
+      hide "accuracy-horizon-sweep" (missing_tolerance || missing_force);
       let table = get "accuracy-horizon-plan-rows" in
       text table "";
       horizon_results := [||];
+      horizon_sweep_results := [||];
       match setup.component_tolerance_km, setup.force_budget with
       | Some limit, Some force_limit ->
-        let study = match !horizon_work_cache with
-          | Some (shape, study) when shape = setup.shape -> study
-          | _ ->
-            let study = Accuracy.kepler_horizon_study ~shape:setup.shape in
-            horizon_work_cache := Some (setup.shape, study);
-            study in
+        let study = Accuracy.kepler_horizon_study work_cache ~shape:setup.shape in
         let results = Accuracy.horizon_tolerance_plan study ~component ~limit ~force_limit in
         horizon_results := results;
-        let longest select =
-          let orbits = Array.fold_left (fun maximum (sample : Accuracy.horizon_tolerance_sample) ->
-            if (select sample : Accuracy.horizon_fit).outcome = Accuracy.Within_limits then Accuracy.orbits sample.horizon
-            else maximum) 0 results in
-          match orbits with 0 -> "no tested fit" | 1 -> "1 orbit" | count -> Printf.sprintf "%d orbits" count in
+        let longest solver = match Accuracy.longest_fitting_horizon results solver with
+          | None -> "no tested fit"
+          | Some fit -> match Accuracy.orbits fit.fit_horizon with
+            | 1 -> "1 orbit"
+            | count -> Printf.sprintf "%d orbits" count in
         set "accuracy-horizon-summary" (Printf.sprintf "Longest within both limits · Leapfrog %s · RK4 %s"
-          (longest (fun sample -> sample.leapfrog_horizon)) (longest (fun sample -> sample.rk4_horizon)));
+          (longest Accuracy.Leapfrog) (longest Accuracy.Rk4));
         Array.iter (fun (sample : Accuracy.horizon_tolerance_sample) ->
           let row = Dom_html.createTr document in
           let heading = Dom_html.createTh document in
@@ -863,8 +861,63 @@ let start (setup : Accuracy.setup) =
             let cell = append_work_result row ~component ~context ~solver ~run:fit.run
               ~meets:(fit.outcome = Accuracy.Within_limits) ~label ~open_replay in
             attribute cell "data-outcome" status) [ Accuracy.Leapfrog, sample.leapfrog_horizon; Accuracy.Rk4, sample.rk4_horizon ];
-          add table row) results
+          add table row) results;
+        render_horizon_sweep ~limit ~force_limit ~error
       | _ -> ())
+  and render_horizon_sweep ~limit ~force_limit ~error =
+    let setup = !selection in
+    let component = setup.kepler_component in
+    let results = Accuracy.horizon_plan_by_eccentricity work_cache ~component ~limit ~force_limit in
+    horizon_sweep_results := results;
+    set "accuracy-horizon-sweep-context"
+      (Printf.sprintf "%s · %s tolerance · %Ld force evaluations" error (tolerance_label limit) force_limit);
+    let table = get "accuracy-horizon-sweep-rows" in
+    text table "";
+    Array.iter (fun (sample : Accuracy.eccentricity_horizon_sample) ->
+      let row = Dom_html.createTr document in
+      let heading = Dom_html.createTh document in
+      let eccentricity = Accuracy.shape_key sample.shape in
+      attribute heading "scope" "row";
+      text heading eccentricity;
+      if sample.shape = setup.shape then attribute row "data-current" "";
+      add row heading;
+      let add_fit solver fit =
+        let cell = Dom_html.createTd document in
+        (match fit with
+        | None ->
+          attribute cell "data-no-fit" "";
+          text cell "No tested fit"
+        | Some (fit : Accuracy.longest_horizon_fit) ->
+          let run = fit.fit_run in
+          let resolution = Accuracy.resolution_to_show run.steps in
+          let peak = Accuracy.component_peak component run.peaks in
+          let content = Dom_html.createDiv document in
+          let button = Dom_html.createButton document in
+          let orbits = Accuracy.orbits fit.fit_horizon in
+          let label = Printf.sprintf "%d %s" orbits (if orbits = 1 then "orbit" else "orbits") in
+          let name = if solver = Accuracy.Leapfrog then "Leapfrog" else "RK4" in
+          let column = if Accuracy.steps resolution = run.steps then "" else " in the half-step column" in
+          attribute content "class" "accuracy-component-plan-run";
+          attribute button "type" "button";
+          attribute button "class" "button small";
+          attribute button "aria-label" (Printf.sprintf "Open %s at eccentricity %s over %s at %d steps per orbit%s"
+            name eccentricity label run.steps column);
+          text button label;
+          on button Dom_html.Event.click (fun _ ->
+            open_kepler_peak ~horizon:fit.fit_horizon sample.shape solver resolution peak.frame;
+            render_eccentricity_panel ();
+            render_component_planner ();
+            (get "accuracy-playhead")##focus);
+          add content button;
+          let detail = Dom_html.createSpan document in
+          text detail (Printf.sprintf "%d steps · %d evals" run.steps run.evaluations);
+          add content detail;
+          add cell content);
+        add row cell in
+      add_fit Accuracy.Leapfrog sample.leapfrog_longest;
+      add_fit Accuracy.Rk4 sample.rk4_longest;
+      add table row) results;
+    draw_horizon_sweep ()
   in
   let recalculate () =
     match Accuracy.shape_of_key (get_select "accuracy-shape"),
@@ -1065,6 +1118,14 @@ let start (setup : Accuracy.setup) =
       download_csv ~link_id:"accuracy-horizon-plan-download" ~filename
         (Accuracy_csv.render_horizon_tolerance setup ~limit ~force_limit !horizon_results)
     | _ -> ());
+  click "accuracy-horizon-sweep-export" (fun () ->
+    let setup = !selection in
+    match setup.component_tolerance_km, setup.force_budget with
+    | Some limit, Some force_limit when kepler_phase () ->
+      let filename = "orbit-lab-longest-fits-" ^ Accuracy.position_component_key setup.kepler_component ^ ".csv" in
+      download_csv ~link_id:"accuracy-horizon-sweep-download" ~filename
+        (Accuracy_csv.render_longest_horizons setup ~limit ~force_limit !horizon_sweep_results)
+    | _ -> ());
   click "accuracy-turnaround-export" (fun () ->
     Option.iter (fun (samples, _) ->
       let setup = !selection in
@@ -1074,7 +1135,7 @@ let start (setup : Accuracy.setup) =
       download_csv ~link_id:"accuracy-turnaround-download" ~filename (Accuracy_csv.render_turnaround_sweep setup samples))
       !turnaround_cache);
   on Dom_html.window Dom_html.Event.resize (fun _ ->
-    render (); render_sweep (); render_turnaround_selection (); render_eccentricity_panel (); draw_tolerance_curve ());
+    render (); render_sweep (); render_turnaround_selection (); render_eccentricity_panel (); draw_tolerance_curve (); draw_horizon_sweep ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       let last = last_frame () and stride = Accuracy.intervals_per_orbit in

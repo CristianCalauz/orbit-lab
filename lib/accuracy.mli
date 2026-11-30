@@ -154,11 +154,15 @@ val kepler_eccentricity_sweep : horizon:horizon -> kepler_eccentricity_sample ar
 
 type component_work_sample = { steps : int; evaluations : int; peaks : kepler_peak_set }
 type component_work_study
+type kepler_work_cache
 type tolerance_result = { run : component_work_sample; meets : bool }
 type eccentricity_tolerance_sample = { shape : shape; leapfrog_fit : tolerance_result; rk4_fit : tolerance_result }
 
 (** Measure both solvers at all tested step sizes and shapes for this horizon. *)
-val kepler_work_study : horizon:horizon -> component_work_study
+val kepler_work_study : kepler_work_cache -> horizon:horizon -> component_work_study
+
+(** Reuse measured work and peaks across tolerance, horizon and shape views. *)
+val create_kepler_work_cache : unit -> kepler_work_cache
 
 (** Choose the least work that meets the magnitude limit for each solver and
     shape. If no tested run meets it, report the closest tested run, with ties
@@ -178,13 +182,24 @@ type horizon_outcome = Within_limits | Outside_tolerance | Above_work_cap
 type horizon_fit = { run : component_work_sample; outcome : horizon_outcome }
 type horizon_tolerance_sample = { horizon : horizon; leapfrog_horizon : horizon_fit; rk4_horizon : horizon_fit }
 
-val kepler_horizon_study : shape:shape -> horizon_work_study
+val kepler_horizon_study : kepler_work_cache -> shape:shape -> horizon_work_study
 
 (** For 1, 4 and 8 orbits, choose each solver's least tested work within both
     limits. If the tolerance cannot be met within the cap, return the closest
     affordable run. If even the cheapest run exceeds the cap, return it. *)
 val horizon_tolerance_plan :
   horizon_work_study -> component:position_component -> limit:float -> force_limit:int64 -> horizon_tolerance_sample array
+
+type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
+type eccentricity_horizon_sample =
+  { shape : shape; leapfrog_longest : longest_horizon_fit option; rk4_longest : longest_horizon_fit option }
+
+val longest_fitting_horizon : horizon_tolerance_sample array -> solver -> longest_horizon_fit option
+
+(** The longest tested run within both limits, and its least tested work,
+    for each solver at all four supported eccentricities. *)
+val horizon_plan_by_eccentricity :
+  kepler_work_cache -> component:position_component -> limit:float -> force_limit:int64 -> eccentricity_horizon_sample array
 val meters_per_second : float -> float
 
 type turnaround_sample = { turn_frame : int; coarse_end : return_sample; fine_end : return_sample }

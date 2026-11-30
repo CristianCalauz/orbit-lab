@@ -519,18 +519,26 @@ type component_work_study = (shape * component_work_sample array * component_wor
 type tolerance_result = { run : component_work_sample; meets : bool }
 type eccentricity_tolerance_sample = { shape : shape; leapfrog_fit : tolerance_result; rk4_fit : tolerance_result }
 type tolerance_breakpoint = { tolerance_km : float; run : component_work_sample }
+type kepler_work_cache = (shape * horizon, component_work_sample array * component_work_sample array) Hashtbl.t
 
-let kepler_work_for_shape ~horizon shape =
-  let reference, run = prepare shape horizon in
-  let measure solver =
-    Array.map (fun steps ->
-      { steps; evaluations = force_evaluations solver horizon steps
-      ; peaks = kepler_peaks reference (run solver steps) }) step_counts in
-  measure Leapfrog, measure Rk4
+let create_kepler_work_cache () : kepler_work_cache = Hashtbl.create 12
 
-let kepler_work_study ~horizon =
+let kepler_work_for_shape cache ~horizon shape =
+  match Hashtbl.find_opt cache (shape, horizon) with
+  | Some work -> work
+  | None ->
+    let reference, run = prepare shape horizon in
+    let measure solver =
+      Array.map (fun steps ->
+        { steps; evaluations = force_evaluations solver horizon steps
+        ; peaks = kepler_peaks reference (run solver steps) }) step_counts in
+    let work = measure Leapfrog, measure Rk4 in
+    Hashtbl.add cache (shape, horizon) work;
+    work
+
+let kepler_work_study cache ~horizon =
   Array.map (fun shape ->
-    let leapfrog, rk4 = kepler_work_for_shape ~horizon shape in
+    let leapfrog, rk4 = kepler_work_for_shape cache ~horizon shape in
     shape, leapfrog, rk4) supported_shapes
 
 let component_magnitude component run = abs_float (component_peak component run.peaks).value
@@ -565,9 +573,9 @@ type horizon_outcome = Within_limits | Outside_tolerance | Above_work_cap
 type horizon_fit = { run : component_work_sample; outcome : horizon_outcome }
 type horizon_tolerance_sample = { horizon : horizon; leapfrog_horizon : horizon_fit; rk4_horizon : horizon_fit }
 
-let kepler_horizon_study ~shape =
+let kepler_horizon_study cache ~shape =
   Array.map (fun horizon ->
-    let leapfrog, rk4 = kepler_work_for_shape ~horizon shape in
+    let leapfrog, rk4 = kepler_work_for_shape cache ~horizon shape in
     horizon, leapfrog, rk4) [| One_orbit; Four_orbits; Eight_orbits |]
 
 let horizon_tolerance_plan study ~component ~limit ~force_limit =
@@ -582,6 +590,25 @@ let horizon_tolerance_plan study ~component ~limit ~force_limit =
       { run = chosen.run; outcome = if chosen.meets then Within_limits else Outside_tolerance } in
   Array.map (fun (horizon, leapfrog, rk4) ->
     { horizon; leapfrog_horizon = fit leapfrog; rk4_horizon = fit rk4 }) study
+
+type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
+type eccentricity_horizon_sample =
+  { shape : shape; leapfrog_longest : longest_horizon_fit option; rk4_longest : longest_horizon_fit option }
+
+let longest_fitting_horizon results solver =
+  Array.fold_left (fun best sample ->
+    let fit = match solver with Leapfrog -> sample.leapfrog_horizon | Rk4 -> sample.rk4_horizon in
+    if fit.outcome = Within_limits
+       && Option.fold ~none:true ~some:(fun previous -> orbits sample.horizon > orbits previous.fit_horizon) best
+    then Some { fit_horizon = sample.horizon; fit_run = fit.run }
+    else best) None results
+
+let horizon_plan_by_eccentricity cache ~component ~limit ~force_limit =
+  Array.map (fun shape ->
+    let study = kepler_horizon_study cache ~shape in
+    let results = horizon_tolerance_plan study ~component ~limit ~force_limit in
+    { shape; leapfrog_longest = longest_fitting_horizon results Leapfrog; rk4_longest = longest_fitting_horizon results Rk4 })
+    supported_shapes
 
 let turnaround_sweep sweep resolution =
   let forward = comparison sweep resolution in

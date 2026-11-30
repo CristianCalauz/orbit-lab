@@ -30,3 +30,7 @@ val render_tolerance_curve :
 (** Export the least-work fit or the applicable fallback for each horizon and solver. *)
 val render_horizon_tolerance :
   Accuracy.setup -> limit:float -> force_limit:int64 -> Accuracy.horizon_tolerance_sample array -> string
+
+(** Export every shape's longest fits and explicit no-fit results. *)
+val render_longest_horizons :
+  Accuracy.setup -> limit:float -> force_limit:int64 -> Accuracy.eccentricity_horizon_sample array -> string

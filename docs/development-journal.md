@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Compare longest fits across eccentricities
+
+In `v1.61.0`, the matched Kepler view compares the longest qualifying horizon for both solvers at eccentricities 0, 0.3, 0.6, and 0.8. The overview and detailed planners share a cache keyed by eccentricity and horizon. Changing a limit reuses the measured peaks and force evaluations. The table opens each qualifying run at its peak, and the CSV records all eight decisions with exact counts and replay links for the fits.
+
+At a 2 million km radial tolerance and 1,920 force evaluations, leapfrog fits 8, 4, and 1 orbits across eccentricities 0, 0.3, and 0.6. It has no tested fit at 0.8. RK4 fits 4, 4, 4, and 1 orbits across the same cases. Native tests checked the overview against the detailed plans and verified the exact cap boundary. Edge reproduced each peak link and the CSV offline, and checked the chart and table down to 320 px. A follow-up could show where in an orbit each run first crosses the tolerance.
+
 ## 2026-11-30 Plan run length under error and work limits
 
 In `v1.60.0`, the matched Kepler view compares 1, 4, and 8 reference orbits at a shared component tolerance and force evaluation cap. For each solver and run length, the planner chooses the cheapest tested fit. When a solver misses the tolerance at every affordable step count, it reports the closest affordable run. When the cheapest tested run exceeds the cap, it reports that run and identifies the work limit. The CSV records the status, both limits, and the exact replay frame.
