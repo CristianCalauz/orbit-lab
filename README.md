@@ -14,6 +14,8 @@ In any sandbox system with two or more massive bodies, open **Rotating view** an
 
 Choose **Gravity assist** and start the simulation to compare two probes passing opposite sides of Giant. The orbit view follows the planet. Use **Closest pass** to see their speed near the planet, then **Departure** to compare each probe's outgoing speed with its approach.
 
+Open **Transit lab** to watch a planet cross a star and plot the visible starlight. Change the planet’s radius or the angle above its orbital plane. Use the timeline or click the light curve to seek. **Share this frame** preserves the viewing geometry and exact frame.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -113,6 +115,14 @@ If an impact removes either reference body, the plot returns to the simulation f
 Giant has 0.001 solar masses and starts in a circular orbit 5.2 AU from the Sun. The probes begin 0.11 AU outward from Giant, offset by 0.022 AU on opposite sides along its direction of motion. They approach at the same planet-relative speed. The massless probes feel the Sun and Giant's gravity throughout the replay.
 
 [`lib/flyby.ml`](lib/flyby.ml) uses the encounter finder to locate the closest saved pass and the first outbound frame just outside the initial separation. The table subtracts each reference body's velocity vector before taking the probe's speed. Comparing at nearly the same separation limits the effect of Giant's local potential on the measured speed difference. In the Sun's frame, the incoming and outgoing velocity vectors combine with Giant's orbital motion in different directions. [NASA on how gravity assists change trajectories](https://science.nasa.gov/learn/basics-of-space-flight/chapter4-1/)
+
+## Transit lab
+
+[`lib/transit.ml`](lib/transit.ml) solves one circular orbit segment with a 1-solar-mass star and a 0.001-solar-mass planet at 0.05 AU. The 12-hour replay contains 481 samples spaced 90 seconds apart. The planet's mass and the solved positions stay fixed while radius and viewing angle change. [NASA on the transit method](https://science.nasa.gov/exoplanets/whats-a-transit/)
+
+The observer sees two discs drawn at the same scale. The planet is opaque, and the star has uniform brightness. The model divides the overlap area by the area of the stellar disc to calculate the dimming. For a full transit, the maximum fractional dimming is the square of the planet-to-star radius ratio. The **First dimming** and **Last dimming** jumps use the sampled frames. The duration uses linear interpolation between samples at the two contacts. [NASA’s geometric transit model](https://science.nasa.gov/wp-content/uploads/2023/09/Transit_Math-2.pdf) · [NASA Exoplanet Archive's radius convention](https://exoplanetarchive.ipac.caltech.edu/docs/atmospheres/atmospheres_calc.html)
+
+The default Jupiter-sized planet reaches 1.056% dimming in a 3.20-hour edge-on transit. At 5.5° above the orbital plane, the maximum dip is 0.321%. The 8° view misses the star.
 
 ## Sandbox setup files
 
@@ -272,6 +282,10 @@ Compare a massless probe near L1 with one near L4. Use a rotating camera to hold
 
 Choose and swap two massive starting bodies in any sandbox system. Verify that their trails follow the rotating axis at each saved frame, the original view returns when a reference body merges, and a shared link restores the ordered pair and playhead.
 
-### v1.14 · Gravity assist (current)
+### v1.14 · Gravity assist
 
 Compare two flybys on opposite sides of a moving planet. Measure the change in Sun-relative and planet-relative speed at the same distance on approach and departure. Inspect the closest saved passes and share either departure frame.
+
+### v1.15 · Transit lab (current)
+
+Project the same solved orbit from several angles and calculate the light curve from the overlapping discs. Verify that a larger planet produces a deeper dip, a grazing chord has a smaller dip, and a miss leaves the light curve flat. Share the selected geometry and time.

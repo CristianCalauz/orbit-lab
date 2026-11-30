@@ -1,0 +1,94 @@
+open Js_of_ocaml
+open Orbit
+
+let n = Js.number_of_float
+let color = Js.string
+
+let canvas id = Dom_html.getElementById_coerce id Dom_html.CoerceTo.canvas |> Option.get
+
+let draw_on id draw =
+  let canvas = canvas id in
+  let width = float_of_int canvas##.clientWidth and height = float_of_int canvas##.clientHeight in
+  if width > 0. && height > 0. then (
+    let ratio = min 2. (max 1. (Js.float_of_number Dom_html.window##.devicePixelRatio)) in
+    let pixels size = int_of_float (size *. ratio) in
+    if canvas##.width <> pixels width then canvas##.width := pixels width;
+    if canvas##.height <> pixels height then canvas##.height := pixels height;
+    let ctx = canvas##getContext Dom_html._2d_ in
+    ctx##setTransform (n ratio) (n 0.) (n 0.) (n ratio) (n 0.) (n 0.);
+    ctx##clearRect (n 0.) (n 0.) (n width) (n height);
+    draw ctx width height)
+
+let sky radius (result : Transit.result) ~frame =
+  draw_on "transit-sky" (fun ctx width height ->
+    let scale = min (width /. 0.044) (0.28 *. height /. Transit.star_radius) in
+    let view : Plot.viewport =
+      { width; height; scale; center = { x = 0.; y = 0. }; followed = None; rotation = None }
+    in
+    let center_x, center_y = Plot.screen_relative view view.center in
+    let star_radius = Transit.star_radius *. scale in
+    ctx##.fillStyle := color "#ffd38e";
+    ctx##.shadowColor := color "#ffc269";
+    ctx##.shadowBlur := n 23.;
+    Plot.circle ctx center_x center_y star_radius;
+    ctx##fill;
+    ctx##.shadowBlur := n 0.;
+    ctx##.strokeStyle := color "#a39581";
+    ctx##.globalAlpha := n 0.6;
+    ctx##.lineWidth := n 1.;
+    Plot.set_dash ctx [| 4.; 6. |];
+    Plot.stroke_path ctx ~first:0 ~last:Transit.intervals (fun index ->
+      Some (Plot.screen_relative view result.samples.(index).sky));
+    Plot.set_dash ctx [||];
+    ctx##.globalAlpha := n 1.;
+    let x, y = Plot.screen_relative view result.samples.(frame).sky in
+    let planet_radius = Transit.planet_radius radius *. scale in
+    ctx##.fillStyle := color "#0b1320";
+    ctx##.strokeStyle := color "#93a8bd";
+    Plot.circle ctx x y planet_radius;
+    ctx##fill;
+    ctx##stroke)
+
+let left = 61.
+let right width = width -. 18.
+
+let curve (result : Transit.result) ~frame =
+  draw_on "transit-curve" (fun ctx width height ->
+    let span = right width -. left in
+    let top = 15. and bottom = height -. 28. in
+    let x index = left +. (span *. float_of_int index /. float_of_int Transit.intervals) in
+    let y flux = top +. ((1. -. flux) /. 0.025 *. (bottom -. top)) in
+    ctx##.font := color Plot.label_font;
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := color "#2c3a47";
+    ctx##.fillStyle := color "#a6b8c8";
+    ctx##.textAlign := color "right";
+    List.iter (fun flux ->
+      let row = y flux in
+      Plot.line ctx left row (right width) row;
+      ctx##fillText (color (Printf.sprintf "%.0f%%" (100. *. flux))) (n (left -. 8.)) (n (row +. 4.)))
+      [ 1.; 0.99; 0.98 ];
+    ctx##.textAlign := color "center";
+    List.iter (fun index ->
+      let column = x index in
+      Plot.line ctx column top column bottom;
+      ctx##fillText (color (Printf.sprintf "%.0f h" (Transit.hours index))) (n column) (n (bottom +. 18.)))
+      [ 0; Transit.midpoint / 2; Transit.midpoint; Transit.midpoint + (Transit.midpoint / 2); Transit.intervals ];
+    ctx##.strokeStyle := color "#79f2c1";
+    ctx##.lineWidth := n 2.;
+    Plot.stroke_path ctx ~first:0 ~last:Transit.intervals (fun index -> Some (x index, y result.samples.(index).flux));
+    let cursor = x frame and brightness = y result.samples.(frame).flux in
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := color "#e3ba84";
+    Plot.line ctx cursor top cursor bottom;
+    ctx##.fillStyle := color "#ffd38e";
+    Plot.circle ctx cursor brightness 4.;
+    ctx##fill)
+
+let select_frame (event : Dom_html.mouseEvent Js.t) =
+  let canvas = canvas "transit-curve" in
+  let bounds = canvas##getBoundingClientRect in
+  let width = float_of_int canvas##.clientWidth in
+  let x = Js.float_of_number event##.clientX -. Js.float_of_number bounds##.left in
+  let fraction = max 0. (min 1. ((x -. left) /. (right width -. left))) in
+  int_of_float (Float.round (fraction *. float_of_int Transit.intervals))

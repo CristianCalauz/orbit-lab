@@ -23,6 +23,7 @@
           <a id="sandbox-nav" href="?" aria-current="page">Sandbox</a>
           <a id="comparison-nav" href="?compare=mass-v1&amp;mass=5">Compare runs</a>
           <a id="transfer-nav" href="?transfer=hohmann-v1">Transfer lab</a>
+          <a id="transit-nav" href="?transit=light-curve-v1">Transit lab</a>
           <a href="project.html">Project</a>
         </nav>
       </header>
@@ -653,7 +654,7 @@
               <p id="transfer-progress" class="run-progress" role="status">Calculating trajectory…</p>
               <p id="transfer-error" class="error run-progress" role="alert" hidden>The transfer calculation stopped.</p>
               <input id="transfer-playhead" type="range" min="0" value="0" aria-label="Transfer time" disabled>
-              <div class="transfer-moments">
+              <div class="experiment-moments">
                 <button id="transfer-departure" class="button small" type="button" disabled>Departure<span id="transfer-departure-time"></span></button>
                 <button id="transfer-arrive" class="button small" type="button" disabled>Arrival<span id="transfer-arrive-time"></span></button>
                 <button id="transfer-later" class="button small" type="button" disabled>Later<span id="transfer-later-time"></span></button>
@@ -715,7 +716,91 @@
           </aside>
         </div>
       </main>
-      <footer class="footer">Newtonian gravity · Body markers are enlarged · Built in OCaml</footer>
+      <main id="transit" class="comparison-workspace" hidden>
+        <section class="panel compare-intro transit-intro" aria-labelledby="transit-title">
+          <div>
+            <h2 id="transit-title">Transit lab</h2>
+            <p>Watch a planet pass in front of its star. Change the planet’s radius or your viewing angle to see how much starlight it blocks.</p>
+          </div>
+          <div class="transit-controls">
+            <label class="field">Radius (Jupiter radii)
+              <select id="transit-radius">
+                <option value="0.6">0.60</option>
+                <option value="1" selected>1.00</option>
+                <option value="1.4">1.40</option>
+              </select>
+            </label>
+            <label class="field">Angle above orbital plane
+              <select id="transit-tilt">
+                <option value="0" selected>0° · edge-on</option>
+                <option value="2">2°</option>
+                <option value="5.5">5.5°</option>
+                <option value="8">8°</option>
+              </select>
+            </label>
+          </div>
+        </section>
+        <div class="workspace">
+          <div class="simulation-column">
+            <section class="panel space" aria-labelledby="transit-sky-heading">
+              <div class="space-toolbar"><h2 id="transit-sky-heading">View through the telescope</h2></div>
+              <div class="transit-sky">
+                <canvas id="transit-sky" role="img" aria-label="The planet’s silhouette against the stellar disc, drawn to the same scale."></canvas>
+              </div>
+            </section>
+            <section class="panel space" aria-labelledby="transit-curve-heading">
+              <div class="space-toolbar transit-curve-heading">
+                <h2 id="transit-curve-heading">Light curve</h2>
+                <span class="field-note">Click the curve to seek</span>
+              </div>
+              <canvas id="transit-curve" role="img" aria-label="Visible starlight as a percentage of unobscured brightness versus time from conjunction. Use the timeline for keyboard navigation."></canvas>
+            </section>
+            <section class="panel timeline" aria-labelledby="transit-timeline-heading">
+              <div class="timeline-heading">
+                <h2 id="transit-timeline-heading">Time from conjunction</h2>
+                <output id="transit-time" class="clock" for="transit-playhead">0.00 h</output>
+              </div>
+              <input id="transit-playhead" type="range" min="0" max="480" value="240" aria-label="Time from conjunction">
+              <div class="experiment-moments">
+                <button id="transit-ingress" class="button small" type="button">First dimming<span id="transit-ingress-time"></span></button>
+                <button id="transit-deepest" class="button small" type="button">Deepest<span id="transit-deepest-time"></span></button>
+                <button id="transit-egress" class="button small" type="button">Last dimming<span id="transit-egress-time"></span></button>
+              </div>
+              <div class="transport">
+                <div class="transport-buttons">
+                  <button id="transit-play" class="button primary" type="button">Play</button>
+                  <button id="transit-restart" class="button" type="button">Restart</button>
+                </div>
+                <button id="transit-share" class="button" type="button" aria-expanded="false" aria-controls="transit-share-box">Share this frame</button>
+              </div>
+              <div id="transit-share-box" class="compare-share-box" hidden>
+                <label class="field">Link to this observation<input id="transit-url" type="text" readonly></label>
+                <button id="transit-copy" type="button" class="button small">Copy link</button>
+                <p id="transit-share-status" class="field-note" role="status"></p>
+              </div>
+            </section>
+          </div>
+          <aside class="sidebar">
+            <section class="panel inspector-panel" aria-labelledby="transit-observation">
+              <div class="side-heading">
+                <h2 id="transit-observation">Observation</h2>
+                <span id="transit-kind" class="status"></span>
+              </div>
+              <dl class="compare-measurements">
+                <div class="compare-gap"><dt>Starlight at playhead</dt><dd id="transit-flux">—</dd></div>
+                <div><dt>Maximum dimming</dt><dd id="transit-depth">—</dd></div>
+                <div><dt>Transit duration</dt><dd id="transit-duration">—</dd></div>
+              </dl>
+            </section>
+            <section class="panel inspector-panel compare-assumptions" aria-labelledby="transit-model">
+              <h2 id="transit-model">Observation model</h2>
+              <p>The star has uniform brightness. The planet blocks light where the two discs overlap. Its mass and circular orbit at 0.05 AU stay fixed as you change its radius.</p>
+              <p><a href="https://science.nasa.gov/exoplanets/whats-a-transit/">NASA on transits</a></p>
+            </section>
+          </aside>
+        </div>
+      </main>
+      <footer class="footer">Newtonian gravity · Sandbox markers are enlarged · Built in OCaml</footer>
     </div>
     <noscript>Orbit Lab needs JavaScript to run the simulation in your browser.</noscript>
   </body>

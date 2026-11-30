@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Transit lab
+
+In `v1.15.0`, **Transit lab** connects the orbit solver to a simulated observation. The telescope view and light curve follow the same playhead. Visitors can change radius and angle above the orbital plane, jump between contacts, and share a particular observation.
+
+We solve the short orbit segment once and reuse its positions when the viewing geometry changes. The radius affects the projected silhouette and the blocked light. The planet's mass and orbit stay fixed. The uniform-brightness model lets us check a full transit against the square of the radius ratio. [NASA on the transit light curve](https://science.nasa.gov/resource/light-curve-of-a-planet-transiting-its-star/)
+
+The Jupiter-sized example gives a 1.056% edge-on dip over 3.20 hours. A 5.5° view grazes the disc and gives a 0.321% dip, while 8° misses it. Native checks covered disc overlap, transit duration, the symmetry of a circular transit, and share queries. Edge verified the same results over HTTP and from a local file, click and keyboard seeking, and layouts down to 320 pixels.
+
 ## 2026-11-30 Gravity assist
 
 In `v1.14.0`, two massless probes pass opposite sides of a giant planet. The orbit view follows Giant and shows both trails, the planet's direction of motion, and the distance used for the speed comparison. The Project page opens a saved replay at departure.
