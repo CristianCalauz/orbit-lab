@@ -6,6 +6,8 @@ Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binar
 
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
+To build a planet from elements, open **Add planet**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
+
 ## Build
 
 The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static site, and all calculations run on the device.
@@ -27,19 +29,23 @@ On Windows, `.\build.cmd` runs the same checks and stages the browser bundle. It
 
 [`lib/physics.ml`](lib/physics.ml) contains the integrator. [`lib/scenario.ml`](lib/scenario.ml) validates initial conditions, and [`lib/session.ml`](lib/session.ml) defines the model and typed actions. [`web/browser.ml`](web/browser.ml) and [`web/plot.ml`](web/plot.ml) connect that model to the browser. The native OCaml checks cover the two-body orbit, momentum and energy conservation, time reversal, invalid input, and replay.
 
+## Composition model
+
+[`lib/materials.ml`](lib/materials.ml) stores reference densities for solid iron, nickel, silicon, and carbon as graphite. It validates mass percentages in hundredths of a percent, so 33.33%, 33.33%, and 33.34% add to exactly 100%. [NIST reference densities](https://physics.nist.gov/PhysRefData/XrayMassCoef/tab1.html)
+
+For each ingredient, the model divides its mass by its reference density to estimate its volume. The sum gives the planet's volume, which determines the mean density and the radius of a sphere. The estimate assumes constant solid densities and additive volumes. With manual sizing, the inspector computes mean density from the entered mass and spherical radius. [NASA solar mass and radius](https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html) · [JPL astronomical unit definition](https://cneos.jpl.nasa.gov/glossary/au.html)
+
 ## Development roadmap
 
-### v0.1 · Gravity sandbox (current)
+### v0.1 · Gravity sandbox
 
 Create planets with a mass, radius, and starting orbit. Run planar mutual gravity, return to the initial conditions, and inspect any frame with the timeline. Keep the two-body orbit, close encounter, and deterministic replay as regression cases for the later releases.
 
-### v0.2 · Planet composition
+### v0.2 · Planet composition (current)
 
-Keep manual mass and radius as a creation option. Add a composition option where the user chooses a mass and enters percentages **by mass** for a short list of elements, such as iron, nickel, silicon, and carbon. Give each material a documented reference density and physical state. Show the total while editing and require it to reach 100% before placing the planet.
+Manual mass and radius remain a creation option. In composition mode, the user chooses a mass and enters percentages **by mass** for iron, nickel, silicon, and carbon. The editor shows the total and requires 100% before placement.
 
-Estimate the volume by adding each component's mass divided by its reference density. Derive the mean density and spherical radius from that total volume. The motion stays in a plane, and the planet's density calculation uses a three-dimensional sphere. With manual mass and radius, show the mean density calculated from those two inputs. Label the composition result as an estimate based on additive volumes and constant material densities. A future materials catalog can add minerals and layered interiors.
-
-**Done when** a pure element reproduces its catalog density, invalid mixes are rejected, and two bodies of equal mass get different radii when their recipes have different densities. Use an iron-rich and a silicon-rich planet as the demo.
+**Verified** that a pure element reproduces its catalog density, invalid mixes are rejected, and the equal-mass preset gives the iron-rich and silicon-rich planets different radii.
 
 ### v0.3 · Moons, asteroids, and larger systems
 

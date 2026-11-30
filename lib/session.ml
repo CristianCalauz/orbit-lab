@@ -1,11 +1,14 @@
 open Physics
 
-type field = Name | Mass | Radius | Parent | Distance | Angle
+type sizing = Manual | Recipe
+type field = Name | Mass | Radius | Parent | Distance | Angle | Percentage of Materials.element
 
 type draft =
   { name : string
   ; mass : string
   ; radius : string
+  ; sizing : sizing
+  ; percentages : (Materials.element * string) list
   ; parent : int
   ; distance : string
   ; angle : string
@@ -16,6 +19,7 @@ type mode = Setup | Replay of replay
 
 type t =
   { preset : Scenario.preset
+  ; system : Scenario.system
   ; initial : sample
   ; selected : int
   ; mode : mode
@@ -31,6 +35,7 @@ type action =
   | Load of Scenario.preset
   | Select of int
   | Toggle_form
+  | Set_sizing of sizing
   | Change of field * string
   | Add
   | Remove of int
@@ -53,14 +58,19 @@ let default_draft bodies =
   { name = ""
   ; mass = "0.001"
   ; radius = "0.0005"
+  ; sizing = Manual
+  ; percentages =
+      [ Materials.Iron, "70"; Materials.Nickel, "10"; Materials.Silicon, "20"; Materials.Carbon, "0" ]
   ; parent = bodies.(0).id
   ; distance = "1.6"
   ; angle = "140"
   }
 
 let make preset =
-  let bodies = Scenario.initial preset in
+  let system = Scenario.initial preset in
+  let bodies = system.bodies in
   { preset
+  ; system
   ; initial = initial_sample bodies
   ; selected = bodies.(min 1 (Array.length bodies - 1)).id
   ; mode = Setup
@@ -83,27 +93,68 @@ let edit_draft draft field value =
   | Parent -> { draft with parent = Option.value (int_of_string_opt value) ~default:draft.parent }
   | Distance -> { draft with distance = value }
   | Angle -> { draft with angle = value }
+  | Percentage element ->
+    let percentages =
+      List.map (fun (key, old) -> key, (if key = element then value else old)) draft.percentages
+    in
+    { draft with percentages }
+
+let ( let* ) = Result.bind
+
+let draft_recipe draft =
+  let rec parse amounts = function
+    | [] -> Materials.make_recipe (List.rev amounts)
+    | (element, value) :: remaining ->
+      match Materials.parse_percentage value with
+      | None -> Error Materials.Invalid_percentage
+      | Some parts -> parse ((element, parts) :: amounts) remaining
+  in
+  parse [] draft.percentages
+
+let parse_number name value =
+  match float_of_string_opt (String.trim value) with
+  | Some number -> Ok number
+  | None -> Error ("Enter a number for " ^ name ^ ".")
+
+let draft_size draft =
+  match draft.sizing with
+  | Manual ->
+    let* radius = parse_number "body radius" draft.radius in
+    Ok (Scenario.Radius radius)
+  | Recipe ->
+    match draft_recipe draft with
+    | Ok recipe -> Ok (Scenario.Composition recipe)
+    | Error (Materials.Total _) -> Error "Composition must total 100% by mass."
+    | Error Materials.Invalid_percentage ->
+      Error "Enter 0–100% for each element, with up to two decimal places."
+    | Error Materials.Repeated_element -> Error "Each element can appear once in the recipe."
+
+let set_system model (system : Scenario.system) =
+  { model with system; initial = initial_sample system.bodies }
 
 let submit model =
   let draft = model.draft in
   let bodies = model.initial.bodies in
   let name = String.trim draft.name in
   let name = if name = "" then Printf.sprintf "Planet %d" (Array.length bodies + 1) else name in
-  match List.map (fun value -> float_of_string_opt (String.trim value))
-          [ draft.mass; draft.radius; draft.distance; draft.angle ] with
-  | [ Some mass; Some radius; Some distance; Some phase ] ->
-    let planet : Scenario.planet = { name; mass; radius; parent = draft.parent; distance; phase } in
-    (match Scenario.add bodies planet with
-     | Error message -> { model with error = Some message }
-     | Ok updated ->
-       { model with
-         initial = initial_sample updated
-       ; selected = updated.(Array.length updated - 1).id
-       ; draft = { draft with name = ""; angle = Printf.sprintf "%.0f" (mod_float (phase +. 57.) 360.) }
-       ; form_open = false
-       ; error = None
-       })
-  | _ -> { model with error = Some "Enter a number for each of the four numeric fields." }
+  let result =
+    let* mass = parse_number "mass" draft.mass in
+    let* size = draft_size draft in
+    let* distance = parse_number "orbit radius" draft.distance in
+    let* phase = parse_number "starting angle" draft.angle in
+    let planet : Scenario.planet = { name; mass; size; parent = draft.parent; distance; phase } in
+    let* system = Scenario.add model.system planet in
+    Ok (system, phase)
+  in
+  match result with
+  | Error message -> { model with error = Some message }
+  | Ok (system, phase) ->
+    { (set_system model system) with
+      selected = system.bodies.(Array.length system.bodies - 1).id
+    ; draft = { draft with name = ""; angle = Printf.sprintf "%.0f" (mod_float (phase +. 57.) 360.) }
+    ; form_open = false
+    ; error = None
+    }
 
 let last replay = Array.length replay.frames - 1
 let replay model value = { model with mode = Replay value }
@@ -114,14 +165,14 @@ let update model action =
   | Load preset, _ -> { (make preset) with speed = model.speed; trails = model.trails }
   | Select id, _ -> if id = model.selected then model else { model with selected = id }
   | Toggle_form, Setup -> { model with form_open = not model.form_open; error = None }
+  | Set_sizing sizing, Setup -> { model with draft = { model.draft with sizing }; error = None }
   | Change (field, value), Setup -> { model with draft = edit_draft model.draft field value; error = None }
   | Add, Setup -> submit model
   | Remove id, Setup ->
-    let bodies = Scenario.remove model.initial.bodies ~id in
-    let fallback value = if value = id then bodies.(0).id else value in
-    { model with
-      initial = initial_sample bodies
-    ; selected = fallback model.selected
+    let system = Scenario.remove model.system ~id in
+    let fallback value = if value = id then system.bodies.(0).id else value in
+    { (set_system model system) with
+      selected = fallback model.selected
     ; draft = { model.draft with parent = fallback model.draft.parent }
     ; error = None
     }

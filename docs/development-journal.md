@@ -1,10 +1,20 @@
 # Orbit Lab Development Journal
 
-The first release, `v0.1.0`, established a browser sandbox for mutual gravity and a timeline that can replay the same orbit. The next release adds planet composition. The [roadmap](../README.md#development-roadmap) records the scope and completion checks for each version.
+The first release, `v0.1.0`, established a browser sandbox for mutual gravity and a timeline that can replay the same orbit. The composition release adds a way to build planets from elements. The [roadmap](../README.md#development-roadmap) records the scope and completion checks for each version.
 
 ## Keeping the journal current
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
+
+## 2026-11-30 Planet composition
+
+In `v0.2.0`, a planet can take its radius from an elemental recipe. We chose mass percentages because they let us estimate each ingredient's share of the volume from its density. The initial model uses solid reference densities and adds the ingredient volumes to estimate the planet's size. We store the recipe outside the orbit solver so the timeline can show it without adding composition data to each physics snapshot.
+
+The **Compare compositions** scenario makes the difference visible. Its iron-rich and silicon-rich planets have the same mass, but their estimated radii are about 5,635 km and 8,285 km, respectively. The radius comparison uses a shared scale independent of the orbit view.
+
+Native checks cover the density calculation, invalid and fractional totals, recipe retention during replay, and the equal-mass preset. Edge checks covered both creation modes, live estimates, validation, timeline replay, and the comparison display.
+
+The next milestone is moons and asteroids. The first experiment will be a planet and its moon, with a timestep and softening length suited to the shorter orbit.
 
 ## 2026-11-30 Roadmap and version history
 

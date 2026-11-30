@@ -72,17 +72,41 @@
               <option value="solar">Sun &amp; Earth</option>
               <option value="binary">Binary stars</option>
               <option value="encounter">Close encounter</option>
+              <option value="composition">Compare compositions</option>
             </select>
             <p class="scenario-description" id="scenario-description"></p>
             <ul id="body-list" class="body-list"></ul>
+            <section id="radius-comparison" class="radius-comparison" aria-labelledby="comparison-heading" hidden>
+              <div class="comparison-heading">
+                <h3 id="comparison-heading">Radius comparison</h3>
+                <span id="comparison-mass"></span>
+              </div>
+              <div id="comparison-bodies" class="comparison-bodies"></div>
+            </section>
             <button id="add-planet" type="button" class="button add-planet" aria-controls="planet-form" aria-expanded="false">+ Add planet</button>
             <button id="edit-system" type="button" class="button add-planet" hidden>Edit initial conditions</button>
             <form id="planet-form" class="planet-form" hidden>
               <label class="field">Name<input id="planet-name" type="text" maxlength="40" placeholder="Optional"></label>
               <div class="field-pair">
                 <label class="field">Mass (M☉)<input id="planet-mass" type="number" step="any" inputmode="decimal" required></label>
-                <label class="field">Body radius (AU)<input id="planet-radius" type="number" step="any" inputmode="decimal" required></label>
+                <label class="field">Sizing
+                  <select id="planet-sizing">
+                    <option value="manual">Set radius</option>
+                    <option value="recipe">Composition</option>
+                  </select>
+                </label>
               </div>
+              <label id="manual-radius" class="field">Body radius (AU)<input id="planet-radius" type="number" step="any" inputmode="decimal" required></label>
+              <fieldset id="recipe-fields" class="recipe-fields" hidden disabled>
+                <legend>Composition by mass (%)</legend>
+                <div id="recipe-inputs" class="field-pair"></div>
+                <output id="recipe-total" class="recipe-total" aria-live="polite"></output>
+                <dl id="recipe-estimate" class="stats-grid" hidden>
+                  <div class="stat"><dt>Estimated density</dt><dd id="recipe-density"></dd></div>
+                  <div class="stat"><dt>Estimated radius</dt><dd id="recipe-radius"></dd></div>
+                </dl>
+                <p class="field-note">The estimate adds the volumes of the solid ingredients.</p>
+              </fieldset>
               <label class="field">Orbit around<select id="orbit-parent"></select></label>
               <div class="field-pair">
                 <label class="field">Orbit radius (AU)<input id="orbit-distance" type="number" step="any" inputmode="decimal" required></label>
@@ -104,6 +128,10 @@
               <div class="stat"><dt>Distance from center</dt><dd id="selected-distance"></dd></div>
               <div class="stat"><dt>Mass</dt><dd id="selected-mass"></dd></div>
               <div class="stat"><dt>Body radius</dt><dd id="selected-radius"></dd></div>
+              <div class="stat"><dt id="selected-density-label">Mean density</dt><dd id="selected-density"></dd></div>
+            </dl>
+            <dl id="selected-recipe" class="body-recipe" hidden>
+              <div class="stat"><dt>Composition by mass</dt><dd id="selected-ingredients"></dd></div>
             </dl>
             <p class="coordinates" id="selected-position"></p>
             <button id="remove-body" type="button" class="button remove" hidden>Remove body</button>

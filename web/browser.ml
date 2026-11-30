@@ -25,6 +25,9 @@ let on node event f =
 let click id f = on (get id) Dom_html.Event.click (fun _ -> f ())
 let numeric value = Printf.sprintf "%.4g" value
 let time value = Printf.sprintf "%.2f yr" value
+let percent parts = Printf.sprintf "%g%%" (float_of_int parts /. 100.)
+let density value = numeric value ^ " g/cm³"
+let radius_km au = Printf.sprintf "%.0f km" (Materials.kilometers au)
 
 let set_input id value =
   let node = input id in
@@ -32,6 +35,38 @@ let set_input id value =
 
 let set_select id value = (select id)##.value := string value
 let get_select id = Js.to_string (select id)##.value
+
+let recipe_input_id element =
+  "recipe-" ^ String.lowercase_ascii (Materials.describe element).symbol
+
+let render_recipe draft =
+  List.iter (fun (element, value) -> set_input (recipe_input_id element) value) draft.percentages;
+  let recipe = draft_recipe draft in
+  let status =
+    match recipe with
+    | Ok _ -> "Total 100%"
+    | Error (Materials.Total total) when total < 10_000 ->
+      Printf.sprintf "Total %s · %s remaining" (percent total) (percent (10_000 - total))
+    | Error (Materials.Total total) ->
+      Printf.sprintf "Total %s · %s over" (percent total) (percent (total - 10_000))
+    | Error Materials.Invalid_percentage -> "Use 0–100%, with up to two decimal places."
+    | Error Materials.Repeated_element -> "Each element can appear once."
+  in
+  let output = get "recipe-total" in
+  if (Js.Opt.to_option output##.textContent |> Option.map Js.to_string) <> Some status
+  then text output status;
+  attribute output "data-valid" (string_of_bool (Result.is_ok recipe));
+  hide "recipe-estimate" (Result.is_error recipe);
+  match recipe with
+  | Error _ -> ()
+  | Ok recipe ->
+    set "recipe-density" (density (Materials.density recipe));
+    let radius =
+      match float_of_string_opt draft.mass with
+      | Some mass when Scenario.valid_mass mass -> radius_km (Materials.radius_au ~mass recipe)
+      | _ -> "—"
+    in
+    set "recipe-radius" radius
 
 let render_form model setup =
   let open_ = setup && model.form_open in
@@ -43,9 +78,16 @@ let render_form model setup =
   attribute (get "add-planet") "aria-expanded" (string_of_bool open_);
   if open_ then (
     let draft = model.draft in
+    let using_recipe = draft.sizing = Recipe in
     set_input "planet-name" draft.name;
     set_input "planet-mass" draft.mass;
     set_input "planet-radius" draft.radius;
+    set_select "planet-sizing" (if using_recipe then "recipe" else "manual");
+    hide "manual-radius" using_recipe;
+    disable "planet-radius" using_recipe;
+    hide "recipe-fields" (not using_recipe);
+    disable "recipe-fields" (not using_recipe);
+    if using_recipe then render_recipe draft;
     set_input "orbit-distance" draft.distance;
     set_input "orbit-angle" draft.angle;
     set_select "orbit-parent" (string_of_int draft.parent);
@@ -97,6 +139,22 @@ let render_inspector model sample setup =
       set "selected-distance" (numeric (norm body.position) ^ " AU");
       set "selected-mass" (numeric body.mass ^ " M☉");
       set "selected-radius" (numeric body.radius ^ " AU");
+      let recipe = List.assoc_opt body.id model.system.recipes in
+      hide "selected-recipe" (Option.is_none recipe);
+      let label, value =
+        match recipe with
+        | None -> "Mean density", Materials.bulk_density ~mass:body.mass ~radius:body.radius
+        | Some recipe ->
+          let ingredients =
+            Materials.ingredients recipe
+            |> List.map (fun (element, parts) -> (Materials.describe element).symbol ^ " " ^ percent parts)
+            |> String.concat " · "
+          in
+          set "selected-ingredients" ingredients;
+          "Estimated density", Materials.density recipe
+      in
+      set "selected-density-label" label;
+      set "selected-density" (density value);
       set "selected-position" (Printf.sprintf "x % .4f AU    y % .4f AU" body.position.x body.position.y);
       set "remove-body" ("Remove " ^ body.name))
     body;
@@ -146,6 +204,41 @@ let handler = ref (fun (_ : Session.action) -> ())
 let last_bodies = ref [||]
 let body_buttons = ref []
 
+let render_comparison model =
+  let composed_bodies =
+    Array.to_list model.initial.bodies
+    |> List.filter (fun body -> List.mem_assoc body.id model.system.recipes)
+  in
+  match composed_bodies with
+  | first :: second :: _ when model.preset = Scenario.Composition_demo && first.mass = second.mass ->
+    hide "radius-comparison" false;
+    set "comparison-mass" (numeric first.mass ^ " M☉ each");
+    let container = get "comparison-bodies" in
+    text container "";
+    let max_radius = max first.radius second.radius in
+    let draw (body : Physics.body) =
+      let row = Dom_html.createDiv document in
+      let disc = Dom_html.createSpan document in
+      let name = Dom_html.createSpan document in
+      let radius = Dom_html.createSpan document in
+      attribute row "class" "comparison-body";
+      attribute disc "class" "comparison-disc";
+      attribute disc "aria-hidden" "true";
+      attribute disc "style"
+        (Printf.sprintf "--diameter:%.2fpx;--swatch:%s"
+           (54. *. body.radius /. max_radius) (Plot.color body.id));
+      attribute name "class" "comparison-name";
+      attribute radius "class" "comparison-radius";
+      text name body.name;
+      text radius (radius_km body.radius);
+      add row disc;
+      add row name;
+      add row radius;
+      add container row
+    in
+    List.iter draw [ first; second ]
+  | _ -> hide "radius-comparison" true
+
 let render model =
   let sample = current model in
   let setup = model.mode = Setup in
@@ -155,15 +248,39 @@ let render model =
     body_buttons := build_body_list !handler bodies;
     set "body-count" (Printf.sprintf "%d %s" (Array.length bodies) (if Array.length bodies = 1 then "body" else "bodies"));
     set_select "scenario" (Scenario.key model.preset);
-    set "scenario-description" (Scenario.description model.preset));
+    set "scenario-description" (Scenario.description model.preset);
+    render_comparison model);
   List.iter (fun (id, button) -> attribute button "aria-pressed" (string_of_bool (id = model.selected))) !body_buttons;
   render_form model setup;
   render_timeline model sample setup;
   render_inspector model sample setup;
   Plot.draw model
 
+let bind_recipe_inputs dispatch =
+  let container = get "recipe-inputs" in
+  List.iter
+    (fun element ->
+      let material = Materials.describe element in
+      let label = Dom_html.createLabel document in
+      let field = Dom_html.createInput document in
+      attribute label "class" "field";
+      attribute label "title" (material.symbol ^ " · Solid reference density " ^ density material.density);
+      text label material.name;
+      attribute field "id" (recipe_input_id element);
+      attribute field "type" "number";
+      attribute field "inputmode" "decimal";
+      attribute field "min" "0";
+      attribute field "max" "100";
+      attribute field "step" "any";
+      on field Dom_html.Event.input
+        (fun _ -> dispatch (Change (Percentage element, Js.to_string field##.value)));
+      add label field;
+      add container label)
+    Materials.elements
+
 let bind ~model dispatch =
   handler := dispatch;
+  bind_recipe_inputs dispatch;
   click "play" (fun () -> dispatch (if (model ()).mode = Setup then Start else Toggle_play));
   click "restart" (fun () -> dispatch Restart);
   click "step" (fun () -> dispatch Step);
@@ -183,6 +300,8 @@ let bind ~model dispatch =
       Option.iter (fun preset -> dispatch (Load preset)) (List.find_opt (fun preset -> Scenario.key preset = key) Scenario.presets));
   on (select "speed") Dom_html.Event.change
     (fun _ -> Option.iter (fun speed -> dispatch (Speed speed)) (int_of_string_opt (get_select "speed")));
+  on (select "planet-sizing") Dom_html.Event.change
+    (fun _ -> dispatch (Set_sizing (if get_select "planet-sizing" = "recipe" then Recipe else Manual)));
   on (input "playhead") Dom_html.Event.input
     (fun _ -> Option.iter (fun index -> dispatch (Seek index)) (int_of_string_opt (Js.to_string (input "playhead")##.value)));
   List.iter

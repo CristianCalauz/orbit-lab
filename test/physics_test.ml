@@ -4,7 +4,8 @@ open Physics
 let require condition message = if not condition then failwith message
 
 let () =
-  let initial = Scenario.initial Scenario.Solar in
+  let solar = Scenario.initial Scenario.Solar in
+  let initial = solar.bodies in
   let frames = trajectory ~years:8 initial in
   require (Array.length frames = 961 && frames.(960).time = 8.) "wrong timeline length";
   require (frames.(0).bodies = initial) "timeline must start at its initial state";
@@ -17,11 +18,11 @@ let () =
       let relative_error = abs_float ((frame.energy -. frames.(0).energy) /. frames.(0).energy) in
       require (relative_error < 1e-7) "circular orbit energy drift exceeded tolerance")
     frames;
-  let binary = Scenario.initial Scenario.Binary in
+  let binary = (Scenario.initial Scenario.Binary).bodies in
   let binary_next = step ~dt:0.01 binary in
   require (distance binary.(0).position binary_next.(0).position > 0.001)
     "the primary body must respond to gravity too";
-  let encounter = Scenario.initial Scenario.Encounter in
+  let encounter = (Scenario.initial Scenario.Encounter).bodies in
   let with_third_body = step ~dt:0.02 encounter in
   let without_third_body = step ~dt:0.02 (Array.sub encounter 0 2) in
   require (distance with_third_body.(1).position without_third_body.(1).position > 1e-5)
@@ -31,9 +32,9 @@ let () =
   require (distance previous.(1).position initial.(1).position < 1e-12)
     "leapfrog should be time reversible to numerical precision";
   let invalid : Scenario.planet =
-    { name = "Invalid"; mass = nan; radius = 0.001; parent = 0; distance = 1.3; phase = 0. }
+    { name = "Invalid"; mass = nan; size = Scenario.Radius 0.001; parent = 0; distance = 1.3; phase = 0. }
   in
-  require (Result.is_error (Scenario.add initial invalid)) "non-finite mass should be rejected";
+  require (Result.is_error (Scenario.add solar invalid)) "non-finite mass should be rejected";
   let model = Session.make Scenario.Encounter in
   let run = Session.update model Session.Start in
   let at_frame = Session.update run (Session.Seek 400) in
