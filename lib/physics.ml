@@ -7,9 +7,19 @@ type body =
   ; radius : float
   ; position : vector
   ; velocity : vector
+  ; spin : float
+  ; phase : float
   }
 
 type sample = { time : float; bodies : body array; energy : float }
+type impact =
+  { time : float
+  ; first_slot : int
+  ; second_slot : int
+  ; remnant : body
+  ; kinetic_loss : float
+  ; energy_change : float
+  }
 
 let zero = { x = 0.; y = 0. }
 let add a b = { x = a.x +. b.x; y = a.y +. b.y }
@@ -18,6 +28,16 @@ let scale factor v = { x = factor *. v.x; y = factor *. v.y }
 let norm_squared v = (v.x *. v.x) +. (v.y *. v.y)
 let norm v = sqrt (norm_squared v)
 let distance a b = norm (subtract a b)
+let cross a b = (a.x *. b.y) -. (a.y *. b.x)
+let inertia ~mass ~radius = 0.4 *. mass *. radius *. radius
+let spin_from_hours hours = if hours = 0. then 0. else 2. *. Float.pi *. 8766. /. hours
+let spin_hours spin = if spin = 0. then 0. else 2. *. Float.pi *. 8766. /. abs_float spin
+let spin_momentum body = inertia ~mass:body.mass ~radius:body.radius *. body.spin
+
+let angular_momentum bodies =
+  Array.fold_left
+    (fun sum body -> sum +. (body.mass *. cross body.position body.velocity) +. spin_momentum body)
+    0. bodies
 
 let gravity = 4. *. Float.pi *. Float.pi
 let softening = 0.000001
@@ -81,7 +101,8 @@ let for_each_tracer_pair groups f =
 
 type state =
   { bodies : body array
-  ; groups : groups
+  ; mutable groups : groups
+  ; active : bool array
   ; masses : float array
   ; x : float array
   ; y : float array
@@ -89,12 +110,14 @@ type state =
   ; vy : float array
   ; ax : float array
   ; ay : float array
+  ; mutable next_id : int
   }
 
 let state bodies =
   let count = Array.length bodies in
-  { bodies
+  { bodies = Array.copy bodies
   ; groups = groups bodies
+  ; active = Array.make count true
   ; masses = Array.map (fun body -> body.mass) bodies
   ; x = Array.map (fun body -> body.position.x) bodies
   ; y = Array.map (fun body -> body.position.y) bodies
@@ -102,6 +125,7 @@ let state bodies =
   ; vy = Array.map (fun body -> body.velocity.y) bodies
   ; ax = Array.make count 0.
   ; ay = Array.make count 0.
+  ; next_id = 1 + Array.fold_left (fun high body -> max high body.id) (-1) bodies
   }
 
 let accelerations s =
@@ -149,7 +173,9 @@ let state_energy s =
   Array.iter
     (fun i ->
       let vx = s.vx.(i) and vy = s.vy.(i) in
-      total := !total +. (0.5 *. s.masses.(i) *. ((vx *. vx) +. (vy *. vy))))
+      let body = s.bodies.(i) in
+      total := !total +. (0.5 *. s.masses.(i) *. ((vx *. vx) +. (vy *. vy)))
+               +. (0.5 *. spin_momentum body *. body.spin))
     s.groups.massive;
   for_each_massive_pair s.groups (fun i j ->
     let dx = s.x.(j) -. s.x.(i) and dy = s.y.(j) -. s.y.(i) in
@@ -172,43 +198,142 @@ let shortest_period bodies =
   for_each_tracer_pair groups estimate;
   !shortest
 
-let advance s dt =
-  let half = 0.5 *. dt in
+let kick s dt =
   for i = 0 to Array.length s.x - 1 do
-    s.vx.(i) <- s.vx.(i) +. (half *. s.ax.(i));
-    s.vy.(i) <- s.vy.(i) +. (half *. s.ay.(i));
-    s.x.(i) <- s.x.(i) +. (dt *. s.vx.(i));
-    s.y.(i) <- s.y.(i) +. (dt *. s.vy.(i))
-  done;
-  accelerations s;
-  for i = 0 to Array.length s.x - 1 do
-    s.vx.(i) <- s.vx.(i) +. (half *. s.ax.(i));
-    s.vy.(i) <- s.vy.(i) +. (half *. s.ay.(i))
+    if s.active.(i) then (
+      s.vx.(i) <- s.vx.(i) +. (dt *. s.ax.(i));
+      s.vy.(i) <- s.vy.(i) +. (dt *. s.ay.(i)))
   done
 
+let drift s dt =
+  for i = 0 to Array.length s.x - 1 do
+    if s.active.(i) then (
+      s.x.(i) <- s.x.(i) +. (dt *. s.vx.(i));
+      s.y.(i) <- s.y.(i) +. (dt *. s.vy.(i)))
+  done
+
+(* During a leapfrog drift, relative positions move along a line. Solve for
+   the first contact along that segment, including a pass through the sphere. *)
+let first_contact s dt =
+  let earliest = ref infinity in
+  let pair = ref None in
+  for_each_massive_pair s.groups (fun i j ->
+    let dx = s.x.(j) -. s.x.(i) and dy = s.y.(j) -. s.y.(i) in
+    let vx = s.vx.(j) -. s.vx.(i) and vy = s.vy.(j) -. s.vy.(i) in
+    let radius = s.bodies.(i).radius +. s.bodies.(j).radius in
+    let c = (dx *. dx) +. (dy *. dy) -. (radius *. radius) in
+    let approach = (dx *. vx) +. (dy *. vy) in
+    let time =
+      if c <= 0. then 0.
+      else if approach >= 0. then infinity
+      else
+        let discriminant = (approach *. approach) -. (((vx *. vx) +. (vy *. vy)) *. c) in
+        if discriminant < 0. then infinity else c /. (sqrt discriminant -. approach)
+    in
+    if time <= dt && time < !earliest then (
+      earliest := time;
+      pair := Some (i, j)));
+  Option.map (fun (i, j) -> !earliest, i, j) !pair
+
+let body_at s i =
+  { s.bodies.(i) with
+    position = { x = s.x.(i); y = s.y.(i) }
+  ; velocity = { x = s.vx.(i); y = s.vy.(i) }
+  }
+
+let merge s ~time i j =
+  let before = state_energy s in
+  let a = body_at s i and b = body_at s j in
+  let mass = a.mass +. b.mass in
+  let reduced = a.mass *. b.mass /. mass in
+  let delta_p = subtract b.position a.position in
+  let delta_v = subtract b.velocity a.velocity in
+  let angular = spin_momentum a +. spin_momentum b +. (reduced *. cross delta_p delta_v) in
+  let kinetic = 0.5 *. ((reduced *. norm_squared delta_v) +. (spin_momentum a *. a.spin) +. (spin_momentum b *. b.spin)) in
+  let size = Float.cbrt ((a.radius ** 3.) +. (b.radius ** 3.)) in
+  (* A compact remnant can require extra rotational energy in a grazing impact.
+     Expand the sphere if needed to store its angular momentum without that gain. *)
+  let minimum_radius = if kinetic = 0. then 0. else abs_float angular /. sqrt (0.8 *. mass *. kinetic) in
+  let radius = max size minimum_radius in
+  let moment = inertia ~mass ~radius in
+  let spin = if moment = 0. then 0. else angular /. moment in
+  let combine a_value b_value = add (scale (a.mass /. mass) a_value) (scale (b.mass /. mass) b_value) in
+  let remnant =
+    { id = s.next_id; name = ""; mass; radius
+    ; position = combine a.position b.position
+    ; velocity = combine a.velocity b.velocity
+    ; spin; phase = atan2 delta_p.y delta_p.x -. (spin *. time)
+    }
+  in
+  s.next_id <- s.next_id + 1;
+  s.bodies.(i) <- remnant;
+  s.masses.(i) <- mass;
+  s.x.(i) <- remnant.position.x;
+  s.y.(i) <- remnant.position.y;
+  s.vx.(i) <- remnant.velocity.x;
+  s.vy.(i) <- remnant.velocity.y;
+  s.active.(j) <- false;
+  let massive = Array.to_list s.groups.massive |> List.filter (fun slot -> slot <> j) |> Array.of_list in
+  s.groups <- { s.groups with massive };
+  { time; first_slot = i; second_slot = j; remnant
+  ; kinetic_loss = max 0. (kinetic -. (0.5 *. moment *. spin *. spin))
+  ; energy_change = state_energy s -. before
+  }
+
+let rec advance s ~time ~on_impact dt =
+  let half = 0.5 *. dt in
+  kick s half;
+  match (if dt >= 0. then first_contact s dt else None) with
+  | None ->
+    drift s dt;
+    accelerations s;
+    kick s half
+  | Some (elapsed, i, j) ->
+    drift s elapsed;
+    (* Contact was found along the predicted drift. Rephase the velocity
+       kicks to the shorter interval before measuring impact energy. *)
+    let contact_half = 0.5 *. elapsed in
+    kick s (contact_half -. half);
+    accelerations s;
+    kick s contact_half;
+    let time = time +. elapsed in
+    on_impact (merge s ~time i j);
+    accelerations s;
+    advance s ~time ~on_impact (dt -. elapsed)
+
 let bodies_at s =
-  Array.mapi
-    (fun i body ->
-      { body with position = { x = s.x.(i); y = s.y.(i) }; velocity = { x = s.vx.(i); y = s.vy.(i) } })
-    s.bodies
+  let active = ref [] in
+  for i = Array.length s.bodies - 1 downto 0 do
+    if s.active.(i) then active := body_at s i :: !active
+  done;
+  Array.of_list !active
 
 let step ~dt bodies =
   let s = state bodies in
   accelerations s;
-  advance s dt;
+  advance s ~time:0. ~on_impact:ignore dt;
   bodies_at s
 
-type run = { state : state; dt : float; substeps : int }
+type run =
+  { state : state; dt : float; substeps : int; mutable time : float; mutable impacts : impact list }
 
 let prepare ~duration ~intervals ~max_step initial =
   let state = state initial in
   let sample_interval = duration /. float_of_int intervals in
   let substeps = max 1 (int_of_float (ceil (sample_interval /. max_step))) in
   accelerations state;
-  { state; dt = sample_interval /. float_of_int substeps; substeps }
+  { state; dt = sample_interval /. float_of_int substeps; substeps; time = 0.; impacts = [] }
 
 let next_frame run =
-  for _ = 1 to run.substeps do advance run.state run.dt done
+  for _ = 1 to run.substeps do
+    advance run.state ~time:run.time ~on_impact:(fun impact -> run.impacts <- impact :: run.impacts) run.dt;
+    run.time <- run.time +. run.dt
+  done
+
+let take_impacts run =
+  let impacts = List.rev run.impacts in
+  run.impacts <- [];
+  impacts
 
 let write_frame run write =
   let s = run.state in

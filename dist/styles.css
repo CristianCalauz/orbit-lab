@@ -70,6 +70,17 @@ h1, h2, h3, p, ul, dl, dd { margin: 0; }
 #playhead { display: block; width: 100%; height: 0.4rem; appearance: none; margin: 1.3rem 0 0.75rem; border-radius: 1rem; background: linear-gradient(90deg, var(--accent) var(--progress), #526a80 var(--progress) var(--ready), #2b3948 var(--ready)); cursor: ew-resize; }
 .run-progress { margin-top: 0.55rem; font-size: 0.875rem; }
 #run-progress { color: var(--muted); }
+.playhead-region { position: relative; }
+.impact-markers { position: absolute; inset: 0 0.45rem; pointer-events: none; }
+.impact-mark { position: absolute; bottom: 0.08rem; width: 1.2rem; height: 1.15rem; padding: 0; transform: translateX(-50%); background: transparent; border: 0; pointer-events: auto; }
+.impact-mark::before { content: ""; position: absolute; left: 50%; bottom: 0.38rem; width: 0.48rem; height: 0.48rem; background: #ffd27f; border: 1px solid #111a25; border-radius: 1px; transform: translateX(-50%) rotate(45deg); }
+.impact-section { border-top: 1px solid var(--border); margin-top: 0.9rem; padding-top: 0.8rem; }
+.impact-section h3 { font-size: 0.9rem; }
+.impact-list { list-style: none; padding: 0; display: grid; gap: 0.55rem; margin: 0.55rem 0 0; }
+.impact-entry { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.55rem 0.9rem; padding: 0.55rem 0.7rem; background: #0d1620; border: 1px solid var(--border); border-radius: 0.48rem; }
+.impact-entry strong { font-size: 0.875rem; }
+.impact-entry .impact-meta { color: var(--muted); font: 0.79rem var(--mono); margin-top: 0.28rem; }
+.impact-entry .impact-actions { display: flex; gap: 0.4rem; }
 #playhead:disabled { cursor: default; background: #283746; }
 #playhead::-webkit-slider-thumb { appearance: none; width: 0.9rem; height: 0.9rem; border-radius: 50%; background: var(--accent); border: 2px solid #10251c; }
 #playhead::-moz-range-thumb { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--accent); border: 2px solid #10251c; }

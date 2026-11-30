@@ -26,7 +26,7 @@ let () =
       match previous.mode, next.mode with
       | Session.Setup, Session.Replay run ->
         stop_work := Driver.start ~timeline:next.timeline ~initial:next.initial.bodies ~track:run.track
-          ~receive:(fun start data -> dispatch (Session.Receive (start, data)))
+          ~receive:(fun start data impacts -> dispatch (Session.Receive (start, data, impacts)))
           ~failed:(fun () -> dispatch Session.Calculation_failed)
       | Session.Replay _, Session.Replay run when Replay.complete run.track ->
         stop_work := (fun () -> ())

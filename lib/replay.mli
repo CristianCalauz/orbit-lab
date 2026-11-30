@@ -1,12 +1,23 @@
 type buffer = (float, Bigarray.float64_elt, Bigarray.c_layout) Bigarray.Array1.t
 type t
+type event =
+  { frame : int
+  ; impact : Physics.impact
+  ; first : Physics.body
+  ; second : Physics.body
+  ; remnant : Physics.body
+  }
 
 val buffer : int -> buffer
 val width : int -> int
-val create : duration:float -> intervals:int -> Physics.sample -> t
-val append : t -> start:int -> buffer -> bool
+val create : duration:float -> intervals:int -> recipes:(int * Materials.recipe) list -> Physics.sample -> t
+val append : t -> start:int -> impacts:(int * Physics.impact) list -> buffer -> bool
 val available : t -> int
 val complete : t -> bool
 val bytes : t -> int
-val position : t -> frame:int -> body:int -> Physics.vector
+val position : t -> frame:int -> body:int -> Physics.vector option
 val sample : t -> int -> Physics.sample
+val events : t -> event list
+val energy_change : t -> int -> float
+val resolve : t -> frame:int -> int -> int option
+val remnant_inventory : t -> int -> Materials.inventory option

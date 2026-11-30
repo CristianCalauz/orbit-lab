@@ -1,7 +1,9 @@
 open Physics
 
 type sizing = Manual | Recipe
-type field = Name | Mass | Radius | Parent | Distance | Angle | Percentage of Materials.element
+type field =
+  | Name | Mass | Radius | Parent | Distance | Angle | Spin_hours | Spin_direction
+  | Percentage of Materials.element
 
 type draft =
   { name : string
@@ -13,6 +15,8 @@ type draft =
   ; parent : int
   ; distance : string
   ; angle : string
+  ; spin_hours : string
+  ; clockwise : bool
   }
 
 type replay = { track : Replay.t; index : int; sample : sample; playing : bool }
@@ -44,11 +48,12 @@ type action =
   | Add
   | Remove of int
   | Start
-  | Receive of int * Replay.buffer
+  | Receive of int * Replay.buffer * (int * Physics.impact) list
   | Calculation_failed
   | Toggle_play
   | Tick
   | Seek of int
+  | Jump of int * int
   | Step
   | Restart
   | Edit
@@ -77,6 +82,8 @@ let default_draft ~kind bodies =
   ; parent = bodies.(0).id
   ; distance
   ; angle = "140"
+  ; spin_hours = "0"
+  ; clockwise = false
   }
 
 let make preset =
@@ -110,6 +117,8 @@ let edit_draft draft field value =
   | Parent -> { draft with parent = Option.value (int_of_string_opt value) ~default:draft.parent }
   | Distance -> { draft with distance = value }
   | Angle -> { draft with angle = value }
+  | Spin_hours -> { draft with spin_hours = value }
+  | Spin_direction -> { draft with clockwise = (value = "clockwise") }
   | Percentage element ->
     let percentages =
       List.map (fun (key, old) -> key, (if key = element then value else old)) draft.percentages
@@ -190,7 +199,14 @@ let submit model =
     in
     let* distance = parse_number "orbit radius" draft.distance in
     let* phase = parse_number "starting angle" draft.angle in
-    let planet : Scenario.planet = { name; kind = draft.kind; mass; size; parent = draft.parent; distance; phase } in
+    let* hours = if draft.kind = Scenario.Tracer then Ok 0. else parse_number "spin period" draft.spin_hours in
+    let* spin_hours =
+      if hours < 0. then Error "Spin period must be zero or positive."
+      else Ok (if draft.clockwise then -.hours else hours)
+    in
+    let planet : Scenario.planet =
+      { name; kind = draft.kind; mass; size; parent = draft.parent; distance; phase; spin_hours }
+    in
     let* system = Scenario.add model.system planet in
     Ok (system, phase)
   in
@@ -205,7 +221,17 @@ let submit model =
     }
 
 let last replay = Replay.available replay.track
-let replay model value = { model with mode = Replay value }
+let replay model value =
+  let resolve = Replay.resolve value.track ~frame:value.index in
+  let selected = Option.value (resolve model.selected) ~default:value.sample.bodies.(0).id in
+  { model with mode = Replay value; selected; followed = Option.bind model.followed resolve }
+
+let return_to_setup model value =
+  let resolve = Replay.resolve value.track ~frame:0 in
+  { model with mode = Setup
+  ; selected = Option.value (resolve model.selected) ~default:model.initial.bodies.(0).id
+  ; followed = Option.bind model.followed resolve
+  }
 let select_frame value index =
   let index = max 0 (min (last value) index) in
   if index = value.index then value
@@ -234,13 +260,13 @@ let update model action =
     }
   | Start, Setup when Array.length model.initial.bodies >= 2 ->
     let { Scenario.duration; intervals; _ } = model.timeline in
-    let track = Replay.create ~duration ~intervals model.initial in
+    let track = Replay.create ~duration ~intervals ~recipes:model.system.recipes model.initial in
     replay { model with form_open = false; error = None }
       { track; index = 0; sample = model.initial; playing = true }
-  | Receive (start, chunk), Replay value ->
-    if Replay.append value.track ~start chunk then replay model value else model
-  | Calculation_failed, Replay _ ->
-    { model with mode = Setup; error = Some "The simulation stopped before finishing. Start again to retry." }
+  | Receive (start, chunk, impacts), Replay value ->
+    if Replay.append value.track ~start ~impacts chunk then replay model value else model
+  | Calculation_failed, Replay value ->
+    { (return_to_setup model value) with error = Some "The simulation stopped before finishing. Start again to retry." }
   | Toggle_play, Replay value ->
     let at_end = Replay.complete value.track && value.index = last value in
     let next = if at_end then select_frame value 0 else value in
@@ -252,9 +278,10 @@ let update model action =
       let next = select_frame value index in
       replay model { next with playing = index < last value || not (Replay.complete value.track) }
   | Seek index, Replay value -> replay model (seek value index)
+  | Jump (index, selected), Replay value -> replay { model with selected } (seek value index)
   | Step, Replay value -> replay model (seek value (value.index + 1))
   | Restart, Replay value -> replay model (seek value 0)
-  | Edit, Replay _ -> { model with mode = Setup }
+  | Edit, Replay value -> return_to_setup model value
   | Speed speed, _ when List.mem speed [ 1; 2; 4 ] -> { model with speed }
   | Toggle_trails, _ -> { model with trails = not model.trails }
   | Toggle_follow, _ ->
@@ -265,17 +292,27 @@ let update model action =
 
 let radial_extent model =
   let bodies = model.initial.bodies in
-  match Option.bind model.followed (fun id -> Array.find_opt (fun body -> body.id = id) bodies) with
+  let focus_bodies =
+    match model.mode with
+    | Replay value when List.exists (fun event -> event.Replay.remnant.id = Option.value model.followed ~default:(-1)) (Replay.events value.track) ->
+      value.sample.bodies
+    | _ -> bodies
+  in
+  match Option.bind model.followed (fun id -> Array.find_opt (fun body -> body.id = id) focus_bodies) with
   | None -> Array.fold_left (fun bound body -> max bound (norm body.position +. body.radius)) 1e-4 bodies
   | Some origin ->
     let closest =
       Array.fold_left
         (fun bound body ->
           if body.id = origin.id then bound else min bound (distance origin.position body.position))
-        infinity bodies
+        infinity focus_bodies
     in
     max (max 1e-4 (3. *. origin.radius)) (if Float.is_finite closest then closest else 0.)
 
 let energy_drift model sample =
   let original = model.initial.energy in
-  if original = 0. then None else Some (100. *. (sample.energy -. original) /. abs_float original)
+  let impact_change =
+    match model.mode with Setup -> 0. | Replay value -> Replay.energy_change value.track value.index
+  in
+  if original = 0. then None
+  else Some (100. *. (sample.energy -. original -. impact_change) /. abs_float original)

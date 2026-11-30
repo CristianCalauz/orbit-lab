@@ -1,4 +1,4 @@
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -19,6 +19,7 @@ type planet =
   ; parent : int
   ; distance : float
   ; phase : float
+  ; spin_hours : float
   }
 
 val presets : preset list

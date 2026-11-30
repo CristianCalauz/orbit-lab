@@ -108,9 +108,12 @@ let render_form model setup =
     hide "physical-fields" tracer;
     hide "tracer-note" (not tracer);
     disable "planet-mass" tracer;
+    disable "spin-hours" tracer;
     set_input "planet-name" draft.name;
     set_input "planet-mass" draft.mass;
     set_input "planet-radius" draft.radius;
+    set_input "spin-hours" draft.spin_hours;
+    set_select "spin-direction" (if draft.clockwise then "clockwise" else "counterclockwise");
     set_select "planet-sizing" (if using_recipe then "recipe" else "manual");
     hide "manual-radius" using_recipe;
     disable "planet-radius" (tracer || using_recipe);
@@ -180,9 +183,12 @@ let render_inspector model sample setup =
   Option.iter
     (fun body ->
       let tracer = is_tracer body in
+      let remnant =
+        match model.mode with Setup -> None | Replay replay -> Replay.remnant_inventory replay.track body.id
+      in
       attribute (get "selected-swatch") "style" ("--swatch:" ^ Plot.body_color body);
       set "selected-name" body.name;
-      set "selected-kind" (Scenario.kind_label (Scenario.kind model.system body.id));
+      set "selected-kind" (if Option.is_some remnant then "Merger remnant" else Scenario.kind_label (Scenario.kind model.system body.id));
       set "selected-speed" (numeric (norm body.velocity) ^ " AU/yr");
       let distance_label, separation =
         match followed_body model sample with
@@ -196,12 +202,27 @@ let render_inspector model sample setup =
       set "selected-radius" (length body.radius);
       hide "radius-stat" tracer;
       hide "density-stat" tracer;
+      hide "spin-stat" tracer;
+      let rotation =
+        if body.spin = 0. then "No spin"
+        else numeric (spin_hours body.spin) ^ " hr · " ^ (if body.spin > 0. then "CCW" else "CW")
+      in
+      set "selected-spin" rotation;
       let recipe = List.assoc_opt body.id model.system.recipes in
-      hide "selected-recipe" (Option.is_none recipe);
+      hide "selected-recipe" (Option.is_none recipe && Option.is_none remnant);
+      let bulk () = if tracer then 0. else Materials.bulk_density ~mass:body.mass ~radius:body.radius in
       let label, value =
-        match recipe with
-        | None -> "Mean density", if tracer then 0. else Materials.bulk_density ~mass:body.mass ~radius:body.radius
-        | Some recipe ->
+        match remnant, recipe with
+        | Some inventory, _ ->
+          let fraction mass = Printf.sprintf "%.2f%%" (100. *. mass /. body.mass) in
+          let ingredients =
+            List.map (fun (element, mass) -> (Materials.describe element).symbol ^ " " ^ fraction mass) inventory.known
+          in
+          let ingredients = if inventory.unknown > 0. then ingredients @ [ "Unknown " ^ fraction inventory.unknown ] else ingredients in
+          set "selected-ingredients" (String.concat " · " ingredients);
+          "Mean density", bulk ()
+        | None, None -> "Mean density", bulk ()
+        | None, Some recipe ->
           let ingredients =
             Materials.ingredients recipe
             |> List.map (fun (element, parts) -> (Materials.describe element).symbol ^ " " ^ percent parts)
@@ -264,8 +285,66 @@ let build_body_list dispatch bodies =
 
 let handler = ref (fun (_ : Session.action) -> ())
 let last_bodies = ref [||]
+let last_body_count = ref 0
 let body_buttons = ref []
 let last_selected = ref None
+let last_impacts = ref (None, 0)
+
+let render_impacts model =
+  let track, events =
+    match model.mode with
+    | Setup -> None, []
+    | Replay value -> Some value.track, Replay.events value.track
+  in
+  let old, count = !last_impacts in
+  let same_track =
+    match track, old with None, None -> true | Some a, Some b -> a == b | _ -> false
+  in
+  let next_count = List.length events in
+  if not same_track || count <> next_count then (
+    last_impacts := track, next_count;
+    let list = get "impact-list" and markers = get "impact-markers" in
+    hide "impact-section" (events = []);
+    text list "";
+    text markers "";
+    let button kind label description action =
+      let node = Dom_html.createButton document in
+      attribute node "type" "button";
+      attribute node "class" kind;
+      attribute node "aria-label" description;
+      text node label;
+      on node Dom_html.Event.click (fun _ -> !handler action);
+      node
+    in
+    List.iter
+      (fun (event : Replay.event) ->
+        let before = Jump (event.frame - 1, event.first.id) in
+        let after = Jump (event.frame, event.remnant.id) in
+        let timestamp = time model event.impact.time in
+        let names = event.first.name ^ " + " ^ event.second.name in
+        let marker = button "impact-mark" "" ("Jump after " ^ names ^ " impact at " ^ timestamp) after in
+        attribute marker "title" (names ^ " · " ^ timestamp);
+        attribute marker "style"
+          (Printf.sprintf "left:%.3f%%" (100. *. event.impact.time /. model.timeline.duration));
+        add markers marker;
+        let row = Dom_html.createLi document in
+        let description = Dom_html.createDiv document in
+        let title = document##createElement (string "strong") in
+        let detail = Dom_html.createDiv document in
+        let actions = Dom_html.createDiv document in
+        attribute row "class" "impact-entry";
+        attribute detail "class" "impact-meta";
+        attribute actions "class" "impact-actions";
+        text title names;
+        text detail (timestamp ^ " · Kinetic energy lost " ^ numeric event.impact.kinetic_loss ^ " M☉·AU²/yr²");
+        add description title;
+        add description detail;
+        add actions (button "button small impact-before" "Before" ("Frame before " ^ names ^ " impact") before);
+        add actions (button "button small impact-after" "After" ("Frame after " ^ names ^ " impact") after);
+        add row description;
+        add row actions;
+        add list row)
+      events)
 
 let render_comparison model =
   let composed_bodies =
@@ -305,10 +384,12 @@ let render_comparison model =
 let render model =
   let sample = current model in
   let setup = model.mode = Setup in
-  let bodies = model.initial.bodies in
-  let rebuilt = bodies != !last_bodies in
+  let bodies = sample.bodies in
+  let count = Array.length bodies in
+  let rebuilt = model.initial.bodies != !last_bodies || count <> !last_body_count in
   if rebuilt then (
-    last_bodies := bodies;
+    last_bodies := model.initial.bodies;
+    last_body_count := count;
     body_buttons := build_body_list !handler bodies;
     set "body-count" (Printf.sprintf "%d %s" (Array.length bodies) (if Array.length bodies = 1 then "body" else "bodies"));
     set_select "scenario" (Scenario.key model.preset);
@@ -325,6 +406,7 @@ let render model =
   render_form model setup;
   render_timeline model sample setup;
   render_inspector model sample setup;
+  render_impacts model;
   Plot.draw model
 
 let bind_recipe_inputs dispatch =
@@ -376,10 +458,14 @@ let bind ~model dispatch =
     (fun _ -> dispatch (Set_sizing (if get_select "planet-sizing" = "recipe" then Recipe else Manual)));
   on (select "body-kind") Dom_html.Event.change
     (fun _ -> Option.iter (fun kind -> dispatch (Set_kind kind)) (List.assoc_opt (get_select "body-kind") body_kinds));
+  on (select "spin-direction") Dom_html.Event.change
+    (fun _ -> dispatch (Change (Spin_direction, get_select "spin-direction")));
   on (input "playhead") Dom_html.Event.input
     (fun _ -> Option.iter (fun index -> dispatch (Seek index)) (int_of_string_opt (Js.to_string (input "playhead")##.value)));
   List.iter
     (fun (id, field) -> on (input id) Dom_html.Event.input (fun _ -> dispatch (Change (field, Js.to_string (input id)##.value))))
-    [ "planet-name", Name; "planet-mass", Mass; "planet-radius", Radius; "orbit-distance", Distance; "orbit-angle", Angle ];
+    [ "planet-name", Name; "planet-mass", Mass; "planet-radius", Radius; "orbit-distance", Distance
+    ; "orbit-angle", Angle; "spin-hours", Spin_hours
+    ];
   on (select "orbit-parent") Dom_html.Event.change (fun _ -> dispatch (Change (Parent, get_select "orbit-parent")));
   on (get "planet-form") Dom_html.Event.submit (fun event -> Dom.preventDefault event; dispatch Add)

@@ -16,7 +16,7 @@ type viewport =
   ; height : float
   ; scale : float
   ; center : vector
-  ; followed_index : int option
+  ; followed : int option
   }
 
 let canvas () =
@@ -28,13 +28,13 @@ let viewport (canvas : Dom_html.canvasElement Js.t) model bodies =
   let width = float_of_int canvas##.clientWidth in
   let height = float_of_int canvas##.clientHeight in
   let scale = min width height *. 0.37 *. model.Session.zoom /. Session.radial_extent model in
-  let followed_index =
-    Option.bind model.Session.followed (fun id -> Array.find_index (fun body -> body.id = id) bodies)
+  let target =
+    Option.bind model.Session.followed (fun id -> Array.find_opt (fun body -> body.id = id) bodies)
   in
   let center =
-    match followed_index with Some index -> bodies.(index).position | None -> { x = 0.; y = 0. }
+    match target with Some body -> body.position | None -> { x = 0.; y = 0. }
   in
-  { width; height; scale; center; followed_index }
+  { width; height; scale; center; followed = Option.map (fun body -> body.id) target }
 
 let screen_relative view position =
   (view.width *. 0.5 +. (position.x *. view.scale), view.height *. 0.5 -. (position.y *. view.scale))
@@ -89,23 +89,27 @@ let grid ctx view =
   in
   ctx##fillText (Js.string label) (n 18.) (n (y -. 8.))
 
-let trail ctx view (replay : Session.replay) i body selected =
+let trail ctx view (replay : Session.replay) body selected =
   let position frame =
     let at body = Replay.position replay.track ~frame ~body in
-    match view.followed_index with
-    | None -> screen view (at i)
-    | Some index -> screen_relative view (subtract (at i) (at index))
+    match at body.id, view.followed with
+    | None, _ -> None
+    | Some point, None -> Some (screen view point)
+    | Some point, Some target ->
+      Option.map (fun origin -> screen_relative view (subtract point origin)) (at target)
   in
   let first = max 0 (replay.index - 300) in
-  let first_x, first_y = position first in
   ctx##.strokeStyle := Js.string (body_color body);
   ctx##.globalAlpha := n (if selected then 0.67 else 0.33);
   ctx##.lineWidth := n (if selected then 1.65 else 1.2);
   ctx##beginPath;
-  ctx##moveTo (n first_x) (n first_y);
-  for frame = first + 1 to replay.index do
-    let x, y = position frame in
-    ctx##lineTo (n x) (n y)
+  let connected = ref false in
+  for frame = first to replay.index do
+    match position frame with
+    | None -> connected := false
+    | Some (x, y) ->
+      if !connected then ctx##lineTo (n x) (n y) else ctx##moveTo (n x) (n y);
+      connected := true
   done;
   ctx##stroke;
   ctx##.globalAlpha := n 1.
@@ -125,7 +129,7 @@ let tracer_points ctx view ~selected bodies =
   ctx##fill;
   ctx##.globalAlpha := n 1.
 
-let marker ctx view ~selected ~show_label body =
+let marker ctx view ~time ~selected ~show_label body =
   let x, y = screen view body.position in
   let r = radius view body in
   let tint = Js.string (body_color body) in
@@ -142,6 +146,12 @@ let marker ctx view ~selected ~show_label body =
       circle ctx x y r;
       ctx##fill;
       ctx##.shadowBlur := n 0.;
+      if body.spin <> 0. then (
+        let angle = body.phase +. (body.spin *. time) in
+        let offset = 0.61 *. r in
+        ctx##.fillStyle := Js.string "#122338";
+        circle ctx (x +. (offset *. cos angle)) (y -. (offset *. sin angle)) (max 1.3 (r *. 0.16));
+        ctx##fill);
       if show_label then (
         ctx##.fillStyle := Js.string (if selected then "#ecfff6" else "#b8cad9");
         ctx##.font := Js.string label_font;
@@ -180,10 +190,10 @@ let draw model =
         let notable body = not (is_tracer body) && (not crowded || body.mass >= 1e-8) in
         (match model.mode with
          | Replay replay when model.trails ->
-           Array.iteri
-             (fun i body ->
+           Array.iter
+             (fun body ->
                let selected = body.id = model.selected in
-               if notable body || selected then trail ctx view replay i body selected)
+               if notable body || selected then trail ctx view replay body selected)
              sample.bodies
          | Setup | Replay _ -> ());
         tracer_points ctx view ~selected:model.selected sample.bodies;
@@ -191,7 +201,7 @@ let draw model =
           (fun body ->
             let selected = body.id = model.selected in
             if selected || not (is_tracer body) then
-              marker ctx view ~selected ~show_label:(selected || notable body) body)
+              marker ctx view ~time:sample.time ~selected ~show_label:(selected || notable body) body)
           sample.bodies))
     (canvas ())
 

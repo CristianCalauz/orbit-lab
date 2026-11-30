@@ -18,6 +18,10 @@ val parse_percentage : string -> int option
 val make_recipe : (element * int) list -> (recipe, error) result
 val ingredients : recipe -> (element * int) list
 
+type inventory = { known : (element * float) list; unknown : float }
+val inventory : mass:float -> recipe option -> inventory
+val combine : inventory -> inventory -> inventory
+
 val density : recipe -> float
 val radius_au : mass:float -> recipe -> float
 val bulk_density : mass:float -> radius:float -> float

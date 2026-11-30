@@ -1,6 +1,6 @@
 open Physics
 
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -21,9 +21,10 @@ type planet =
   ; parent : int
   ; distance : float
   ; phase : float
+  ; spin_hours : float
   }
 
-let presets = [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt ]
+let presets = [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt; Impact_demo ]
 
 let key = function
   | Solar -> "solar"
@@ -33,6 +34,7 @@ let key = function
   | Moon_demo -> "moon"
   | Belt_demo -> "belt"
   | Large_belt -> "large-belt"
+  | Impact_demo -> "impact"
 
 let label = function
   | Solar -> "Sun & Earth"
@@ -42,6 +44,7 @@ let label = function
   | Moon_demo -> "Earth & Moon"
   | Belt_demo -> "Asteroid belt"
   | Large_belt -> "Large asteroid belt"
+  | Impact_demo -> "Glancing impact"
 
 let description = function
   | Solar -> "A nearly circular Earth orbit. Add another planet to see how it changes the system."
@@ -51,6 +54,7 @@ let description = function
   | Moon_demo -> "Follow Earth as the Moon completes a roughly 27-day orbit. The timeline covers 180 days."
   | Belt_demo -> "A giant planet perturbs 48 asteroid tracers. Select a dot to follow its trail."
   | Large_belt -> "Explore an extended belt with 32 massive bodies and 500 tracers. Select a body to see its trail."
+  | Impact_demo -> "Two worlds collide off center. Use the impact marker to compare their incoming motion with the remnant’s spin."
 
 let kind_label = function
   | Star -> "Star"
@@ -62,13 +66,20 @@ let kind_label = function
 let kind system id = Option.value (List.assoc_opt id system.kinds) ~default:Planet
 
 let body id name mass radius : body =
-  { id; name; mass; radius; position = { x = 0.; y = 0. }; velocity = { x = 0.; y = 0. } }
+  { id; name; mass; radius; position = { x = 0.; y = 0. }; velocity = { x = 0.; y = 0. }
+  ; spin = 0.; phase = 0.
+  }
 
 let orbit around ~distance ~phase (body : body) =
   let position, velocity = circular_orbit ~around ~mass:body.mass ~distance ~phase in
   { body with position; velocity }
 
 let system ?(recipes = []) ?(kinds = []) bodies = { bodies = recenter bodies; recipes; kinds }
+
+let recipe parts =
+  match Materials.make_recipe parts with
+  | Ok recipe -> recipe
+  | Error _ -> invalid_arg "Invalid built-in composition"
 
 let belt ~large =
   let sun = body 0 "Sun" 1. 0.00465 in
@@ -94,7 +105,8 @@ let belt ~large =
 let initial = function
   | Solar ->
     let sun = body 0 "Sun" 1. 0.00465 in
-    system ~kinds:[ 0, Star ] [| sun; orbit sun ~distance:1. ~phase:0.4 (body 1 "Earth" 0.000003003 0.0000426) |]
+    let earth = { (body 1 "Earth" 0.000003003 0.0000426) with spin = spin_from_hours 24. } in
+    system ~kinds:[ 0, Star ] [| sun; orbit sun ~distance:1. ~phase:0.4 earth |]
   | Binary ->
     let primary = body 0 "Aster" 1. 0.00465 in
     system ~kinds:[ 0, Star; 1, Star ]
@@ -109,11 +121,6 @@ let initial = function
   | Composition_demo ->
     let sun = body 0 "Sun" 1. 0.00465 in
     let mass = 0.000003003 in
-    let recipe parts =
-      match Materials.make_recipe parts with
-      | Ok recipe -> recipe
-      | Error _ -> invalid_arg "Invalid built-in composition"
-    in
     let iron_rich = recipe [ Materials.Iron, 9000; Materials.Nickel, 1000 ] in
     let silicon_rich = recipe [ Materials.Iron, 1000; Materials.Silicon, 9000 ] in
     let planet id name phase recipe =
@@ -125,19 +132,37 @@ let initial = function
        ; planet 2 "Silicon-rich" (0.4 +. Float.pi) silicon_rich
       |]
   | Moon_demo ->
-    let earth = body 0 "Earth" 0.000003003 0.0000426 in
-    let moon = body 1 "Moon" 0.00000003694 0.00001161 in
+    let earth = { (body 0 "Earth" 0.000003003 0.0000426) with spin = spin_from_hours 24. } in
+    let moon = { (body 1 "Moon" 0.00000003694 0.00001161) with spin = spin_from_hours 655.72 } in
     let distance = 384_400. /. Materials.kilometers 1. in
     system ~kinds:[ 1, Moon ] [| earth; orbit earth ~distance ~phase:0. moon |]
   | Belt_demo -> belt ~large:false
   | Large_belt -> belt ~large:true
+  | Impact_demo ->
+    let iron = recipe [ Materials.Iron, 9000; Materials.Nickel, 1000 ] in
+    let stone = recipe [ Materials.Silicon, 9000; Materials.Carbon, 1000 ] in
+    let world id name mass mix spin x y vx =
+      { (body id name mass (Materials.radius_au ~mass mix)) with
+        position = { x; y }; velocity = { x = vx; y = 0. }; spin = spin_from_hours spin
+      }
+    in
+    system ~recipes:[ 0, iron; 1, stone ]
+      [| world 0 "Ferrum" 5e-7 iron 12. (-0.00065) (-0.000007) 0.17
+       ; world 1 "Silica" 3.2e-7 stone (-18.) 0.00065 0.000007 (-0.17)
+      |]
 
 let timeline preset system =
   let period = shortest_period system.bodies in
-  let normal_duration = if preset = Moon_demo then 180. /. 365.25 else 8. in
+  let normal_duration =
+    match preset with
+    | Moon_demo -> 180. /. 365.25
+    | Impact_demo -> 8. /. 365.25
+    | _ -> 8.
+  in
+  let step_limit = if preset = Impact_demo then 1. /. (365.25 *. 24. *. 60.) else 1. /. 960. in
   { duration = min normal_duration (32. *. period)
   ; intervals = 960
-  ; max_step = min (1. /. 960.) (period /. 160.)
+  ; max_step = min step_limit (period /. 160.)
   }
 
 let massive_count system =
@@ -176,6 +201,8 @@ let add current (planet : planet) =
   else if name = "" || String.length name > 40 then Error "Enter a name between 1 and 40 bytes."
   else if not tracer && not (valid_mass mass) then Error "Mass must be between 1e-15 and 5 M☉."
   else if not tracer && not (within 1e-10 0.05 radius) then Error "Body radius must be between 1e-10 and 0.05 AU."
+  else if not tracer && planet.spin_hours <> 0. && not (within 0.01 1e8 (abs_float planet.spin_hours))
+  then Error "Enter 0 for no spin, or a period between 0.01 and 100,000,000 hours."
   else if not (within 0.0001 6. planet.distance) then Error "Orbit radius must be between 0.0001 and 6 AU."
   else if not (within 0. 360. planet.phase) then Error "Starting angle must be between 0° and 360°."
   else
@@ -187,7 +214,8 @@ let add current (planet : planet) =
     | Some parent ->
       let id = 1 + Array.fold_left (fun max_id body -> max max_id body.id) (-1) bodies in
       let phase = planet.phase *. Float.pi /. 180. in
-      let candidate = orbit parent ~distance:planet.distance ~phase (body id name mass radius) in
+      let spin = if tracer then 0. else spin_from_hours planet.spin_hours in
+      let candidate = orbit parent ~distance:planet.distance ~phase { (body id name mass radius) with spin } in
       let updated = Array.append bodies [| candidate |] in
       match overlap updated with
       | Some _ -> Error "The new body overlaps an existing body at the start. Change its position or size."

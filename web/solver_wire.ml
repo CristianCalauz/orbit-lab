@@ -11,22 +11,69 @@ let now () =
 let to_js data = Typed_array.from_genarray Typed_array.Float64 (Bigarray.genarray_of_array1 data)
 let from_js data = Bigarray.array1_of_genarray (Typed_array.to_genarray data)
 
+let body_width = 9
+
+let write_body data offset body =
+  data.{offset} <- float_of_int body.id;
+  data.{offset + 1} <- body.mass;
+  data.{offset + 2} <- body.radius;
+  data.{offset + 3} <- body.position.x;
+  data.{offset + 4} <- body.position.y;
+  data.{offset + 5} <- body.velocity.x;
+  data.{offset + 6} <- body.velocity.y;
+  data.{offset + 7} <- body.spin;
+  data.{offset + 8} <- body.phase
+
+let read_body data offset =
+  { id = int_of_float data.{offset}
+  ; name = ""
+  ; mass = data.{offset + 1}
+  ; radius = data.{offset + 2}
+  ; position = { x = data.{offset + 3}; y = data.{offset + 4} }
+  ; velocity = { x = data.{offset + 5}; y = data.{offset + 6} }
+  ; spin = data.{offset + 7}
+  ; phase = data.{offset + 8}
+  }
+
 let encode (timeline : Scenario.timeline) bodies =
-  let data = Replay.buffer (3 + (6 * Array.length bodies)) in
+  let data = Replay.buffer (3 + (body_width * Array.length bodies)) in
   data.{0} <- timeline.duration;
   data.{1} <- float_of_int timeline.intervals;
   data.{2} <- timeline.max_step;
-  Array.iteri
-    (fun i body ->
-      let offset = 3 + (6 * i) in
-      data.{offset} <- body.mass;
-      data.{offset + 1} <- body.radius;
-      data.{offset + 2} <- body.position.x;
-      data.{offset + 3} <- body.position.y;
-      data.{offset + 4} <- body.velocity.x;
-      data.{offset + 5} <- body.velocity.y)
-    bodies;
+  Array.iteri (fun i body -> write_body data (3 + (body_width * i)) body) bodies;
   to_js data
+
+let event_width = 4 + body_width + 2
+
+let encode_impacts impacts =
+  let data = Replay.buffer (event_width * List.length impacts) in
+  List.iteri
+    (fun i (frame, (impact : impact)) ->
+      let offset = event_width * i in
+      data.{offset} <- float_of_int frame;
+      data.{offset + 1} <- impact.time;
+      data.{offset + 2} <- float_of_int impact.first_slot;
+      data.{offset + 3} <- float_of_int impact.second_slot;
+      write_body data (offset + 4) impact.remnant;
+      data.{offset + event_width - 2} <- impact.kinetic_loss;
+      data.{offset + event_width - 1} <- impact.energy_change)
+    impacts;
+  to_js data
+
+let decode_impacts values =
+  let data = from_js values in
+  let length = Bigarray.Array1.dim data in
+  if length mod event_width <> 0 then invalid_arg "Invalid impact data";
+  List.init (length / event_width) (fun i ->
+    let offset = event_width * i in
+    ( int_of_float data.{offset}
+    , { time = data.{offset + 1}
+      ; first_slot = int_of_float data.{offset + 2}
+      ; second_slot = int_of_float data.{offset + 3}
+      ; remnant = read_body data (offset + 4)
+      ; kinetic_loss = data.{offset + event_width - 2}
+      ; energy_change = data.{offset + event_width - 1}
+      } ))
 
 type job =
   { run : Physics.run
@@ -45,20 +92,12 @@ let create (timeline : Scenario.timeline) bodies =
 let decode values =
   let data = from_js values in
   let length = Bigarray.Array1.dim data in
-  if length < 3 || (length - 3) mod 6 <> 0 then invalid_arg "Invalid orbit input";
+  if length < 3 || (length - 3) mod body_width <> 0 then invalid_arg "Invalid orbit input";
   let timeline : Scenario.timeline =
     { duration = data.{0}; intervals = int_of_float data.{1}; max_step = data.{2} }
   in
   let bodies =
-    Array.init ((length - 3) / 6) (fun i ->
-      let offset = 3 + (6 * i) in
-      { id = i
-      ; name = ""
-      ; mass = data.{offset}
-      ; radius = data.{offset + 1}
-      ; position = { x = data.{offset + 2}; y = data.{offset + 3} }
-      ; velocity = { x = data.{offset + 4}; y = data.{offset + 5} }
-      })
+    Array.init ((length - 3) / body_width) (fun i -> read_body data (3 + (body_width * i)))
   in
   create timeline bodies
 
@@ -71,8 +110,10 @@ let pump ~budget_ms job =
   let capacity = min (if start = 1 then 1 else 32) (job.intervals - start + 1) in
   let data = Replay.buffer (capacity * job.width) in
   let frames = ref 0 in
+  let impacts = ref [] in
   while !frames < capacity && (!frames = 0 || now () -. started < budget_ms) do
     Physics.next_frame job.run;
+    List.iter (fun event -> impacts := (start + !frames, event) :: !impacts) (Physics.take_impacts job.run);
     let offset = !frames * job.width in
     Physics.write_frame job.run (fun index value -> data.{offset + index} <- value);
     incr frames
@@ -80,4 +121,4 @@ let pump ~budget_ms job =
   job.next <- job.next + !frames;
   job.elapsed_ms <- job.elapsed_ms +. (now () -. started);
   let data = if !frames = capacity then data else Bigarray.Array1.sub data 0 (!frames * job.width) in
-  start, data, job.elapsed_ms
+  start, data, List.rev !impacts, job.elapsed_ms

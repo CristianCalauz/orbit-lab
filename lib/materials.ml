@@ -44,6 +44,25 @@ let make_recipe parts =
 
 let ingredients recipe = recipe
 
+type inventory = { known : (element * float) list; unknown : float }
+
+let inventory ~mass = function
+  | None -> { known = []; unknown = mass }
+  | Some recipe ->
+    { known = List.map (fun (element, parts) -> element, mass *. float_of_int parts /. float_of_int recipe_total) recipe
+    ; unknown = 0.
+    }
+
+let combine a b =
+  let mass element inventory = Option.value (List.assoc_opt element inventory.known) ~default:0. in
+  { known = List.filter_map
+      (fun element ->
+        let total = mass element a +. mass element b in
+        if total = 0. then None else Some (element, total))
+      elements
+  ; unknown = a.unknown +. b.unknown
+  }
+
 let density recipe =
   let volume_per_gram =
     List.fold_left

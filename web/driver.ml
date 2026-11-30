@@ -24,10 +24,10 @@ let start ~timeline ~initial ~track ~receive ~failed =
     cancelled := true;
     !stop_work ()
   in
-  let deliver path (start, chunk, elapsed) =
+  let deliver path (start, chunk, impacts, elapsed) =
     if not !cancelled then (
       let previous = Replay.available track in
-      receive start chunk;
+      receive start chunk impacts;
       if Replay.available track = previous then (stop (); failed ())
       else if Replay.complete track then (
         (try record_metrics ~path ~solver_ms:elapsed timeline track with _ -> ());
@@ -61,7 +61,8 @@ let start ~timeline ~initial ~track ~receive ~failed =
         (if !active then try
            let packet = event##.data in
            let values = Solver_wire.from_js packet##.values in
-           deliver "worker" (packet##.start, values, Js.float_of_number packet##.solverMs)
+           let impacts = Solver_wire.decode_impacts packet##.events in
+           deliver "worker" (packet##.start, values, impacts, Js.float_of_number packet##.solverMs)
          with _ -> stop (); failed ());
         Js._true);
       worker##.onerror := Dom.handler (fun _ ->

@@ -6,6 +6,16 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Spin and mergers
+
+In `v0.5.0`, a body can spin clockwise or counterclockwise, and a contact can merge two massive bodies. The solver checks the space covered during each drift so a fast body can collide between saved frames. The first browser check exposed a large numerical energy change in the impact demo. Splitting the step at contact and using finer steps in the demo brought its corrected drift below 1% at the first frame after the impact.
+
+Every remnant gets a new identity. Replay stores the identity and material inventory changes as events beside the existing numeric frame buffer. That lets the timeline rewind to the original bodies without drawing their trails under the remnant's name. The **Glancing impact** preset merges Ferrum and Silica around day 1.07 and leaves a remnant spinning once every 16.55 hours.
+
+Native checks cover fast collisions, near misses, simultaneous contacts, conservation, and replay. Edge checks confirmed the same impact timeline in the worker and the local-file fallback. The 532-body benchmark still measured a 16.7 ms 95th-percentile display interval, with the full replay ready in 1.23 seconds on the reference desktop.
+
+The next milestone is magnetic fields and richer materials. The spin input and remnant inventory give that work a starting point.
+
 ## 2026-11-30 Browser performance
 
 The 50-body belt in `v0.3.0` spent 62 ms inside the Start click on the reference machine, because it calculated the full replay before returning. In `v0.4.0`, a Web Worker streams the first playable frame and then batches the remaining frames. The first frame has a worker startup cost, but the controls are available while the rest of the orbit is calculated.
