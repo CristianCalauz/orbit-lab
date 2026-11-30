@@ -6,6 +6,16 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Maneuver comparison
+
+In `v1.8.0`, **Compare with original** overlays both trajectories of the maneuver target under the timeline. Both positions use the same saved time and scale. The comparison reports their distance at the playhead and can jump to the largest shared separation from the maneuver onward.
+
+We start the original calculation when the panel opens. Closing it during calculation cancels that work. A completed comparison is reused until the replay changes. The view keeps the target’s exact body ID so a merger ends its path. It scans each newly available frame once for bounds and the peak. Playback moves the markers over cached paths. Shared setup files retain their existing format.
+
+Native checks covered partially available replays, gaps, ties, and the peak against an independent scan of the solver output. In Edge, adding 3 km/s at year 2 in **Sun & Earth** gave a largest separation of 2.537 AU at year 7, frame 840. Both solver modes agreed. In **Glancing impact**, the modified path continued after the original path ended at a merger, and the distance readout showed a gap.
+
+The 532-body benchmark finished the original replay for comparison in 1.23 seconds. The additional packed replay used 15.61 MiB. With the comparison open, the 95th-percentile display interval was 16.7 ms.
+
 ## 2026-11-30 Scheduled maneuvers
 
 In `v1.7.0`, the velocity planner can schedule one change at a paused frame. The replay starts from the same initial conditions and applies the vector after that interval’s contacts. The saved position stays fixed at the maneuver frame, and subsequent frames use the changed velocity. The timeline and speed chart mark the change. Removing the maneuver restores the original run at the same playhead position.

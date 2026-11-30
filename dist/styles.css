@@ -83,6 +83,19 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .maneuver-mark:disabled { opacity: 0.48; pointer-events: none; }
 .scheduled-maneuver { display: grid; gap: 0.5rem; min-width: 0; margin-top: 0.6rem; padding: 0.65rem; border: 1px solid #5d3e55; border-radius: 0.5rem; background: #221b2b; }
 .scheduled-maneuver h3 { margin-bottom: 0.22rem; font-size: 0.875rem; color: #f2a9cc; }
+.maneuver-comparison { min-width: 0; border: 1px solid #5d3e55; border-radius: 0.45rem; background: #151a27; }
+.maneuver-comparison > summary { padding: 0.58rem 0.65rem; color: #f4c3da; font-size: 0.875rem; font-weight: 650; cursor: pointer; }
+.maneuver-comparison > summary:focus-visible { outline: 2px solid #f2a9cc; outline-offset: 2px; border-radius: 0.45rem; }
+.maneuver-comparison-content { display: grid; gap: 0.55rem; min-width: 0; }
+.maneuver-comparison > .maneuver-comparison-content { padding: 0 0.65rem 0.65rem; }
+.maneuver-comparison-figure { margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 0.45rem; background: #0b121c; }
+.maneuver-comparison-plot { position: relative; height: clamp(13rem, 27vw, 20rem); }
+.maneuver-comparison-plot canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.maneuver-comparison-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 0.9rem; padding: 0.5rem; color: var(--muted); font-size: 0.75rem; }
+.maneuver-comparison-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.maneuver-comparison-key span::before { content: ""; width: 0.9rem; border-top: 2px solid var(--accent); }
+.maneuver-comparison-key .original::before { border-top: 2px dashed #ffd27f; }
+.maneuver-comparison .stat { min-width: 0; overflow-wrap: anywhere; }
 .impact-section { border-top: 1px solid var(--border); margin-top: 0.9rem; padding-top: 0.8rem; }
 .impact-section h3 { font-size: 0.9rem; }
 .impact-list { list-style: none; padding: 0; display: grid; gap: 0.55rem; margin: 0.55rem 0 0; max-height: 19rem; overflow-y: auto; }

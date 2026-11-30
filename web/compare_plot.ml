@@ -11,17 +11,8 @@ let path ctx view track ~until ~color ~pattern ~opacity =
   ctx##.globalAlpha := n opacity;
   ctx##.lineWidth := n 2.;
   Plot.set_dash ctx pattern;
-  ctx##beginPath;
-  let connected = ref false in
-  for frame = 0 to until do
-    match Comparison.relative track ~frame ~body:Comparison.earth with
-    | None -> connected := false
-    | Some point ->
-      let x, y = Plot.screen view point in
-      if !connected then ctx##lineTo (n x) (n y) else ctx##moveTo (n x) (n y);
-      connected := true
-  done;
-  ctx##stroke;
+  Plot.stroke_path ctx ~first:0 ~last:until (fun frame ->
+    Option.map (Plot.screen view) (Comparison.relative track ~frame ~body:Comparison.earth));
   Plot.set_dash ctx [||];
   ctx##.globalAlpha := n 1.
 

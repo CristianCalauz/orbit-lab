@@ -86,6 +86,32 @@
                 <button id="scheduled-maneuver-jump" type="button" class="button small" hidden>Maneuver frame</button>
                 <button id="scheduled-maneuver-remove" type="button" class="button small">Remove maneuver</button>
               </div>
+              <details id="maneuver-comparison" class="maneuver-comparison" hidden>
+                <summary>Compare with original</summary>
+                <div class="maneuver-comparison-content">
+                  <p id="maneuver-comparison-status" class="field-note" role="status" hidden></p>
+                  <div id="maneuver-comparison-readings" class="maneuver-comparison-content" hidden>
+                    <figure class="maneuver-comparison-figure">
+                      <div class="maneuver-comparison-plot">
+                        <canvas id="maneuver-comparison-traces" aria-hidden="true"></canvas>
+                        <canvas id="maneuver-comparison-cursor" role="img" aria-label="Original and modified paths of the maneuver target on a shared scale, with positions at the timeline playhead"></canvas>
+                      </div>
+                      <figcaption class="maneuver-comparison-key">
+                        <span class="original">Original trajectory</span>
+                        <span class="modified">With maneuver</span>
+                      </figcaption>
+                    </figure>
+                    <dl class="stats-grid">
+                      <div class="stat"><dt>Separation at playhead</dt><dd id="maneuver-comparison-distance">—</dd></div>
+                      <div class="stat">
+                        <dt>Largest separation</dt>
+                        <dd><button id="maneuver-comparison-widest" class="telemetry-jump" type="button" disabled><span id="maneuver-comparison-peak">—</span><span id="maneuver-comparison-time"></span></button></dd>
+                      </div>
+                    </dl>
+                    <p id="maneuver-comparison-gap" class="field-note" hidden></p>
+                  </div>
+                </div>
+              </details>
             </section>
             <section id="impact-section" class="impact-section" aria-labelledby="impact-heading" hidden>
               <h3 id="impact-heading">Impacts</h3>

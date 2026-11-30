@@ -8,11 +8,13 @@ let sandbox preset =
   let reconcile_share = ref (fun _ -> ()) in
   let render_telemetry = ref (fun _ -> ()) in
   let render_orbit = ref (fun _ -> ()) in
+  let render_maneuver_comparison = ref (fun _ -> ()) in
   let render () =
     Browser.render !model;
     !reconcile_share !model;
     !render_telemetry !model;
-    !render_orbit !model
+    !render_orbit !model;
+    !render_maneuver_comparison !model
   in
   let schedule_render () =
     if not !render_pending then (
@@ -49,6 +51,7 @@ let sandbox preset =
   Browser.bind ~model:(fun () -> !model) dispatch;
   render_orbit := Orbit_inspector.bind ~model:(fun () -> !model) dispatch;
   render_telemetry := Telemetry_view.bind ~model:(fun () -> !model) dispatch;
+  render_maneuver_comparison := Maneuver_comparison_view.bind ~model:(fun () -> !model) ~refresh:schedule_render dispatch;
   render ();
   reconcile_share := Share_setup.bind ~model:(fun () -> !model) dispatch;
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () -> dispatch Session.Tick)) (Js.number_of_float 33.))

@@ -20,6 +20,8 @@ In setup, expand **Plan a velocity change** under **Orbit estimate**. Enter a sp
 
 To change a velocity during a run, pause on a saved frame after the start and open the same planner. **Schedule maneuver** rebuilds the replay and pauses at the change. Use **Previous frame** and **Maneuver frame** to inspect the transition, or **Remove maneuver** to restore the original trajectory at the same playhead position.
 
+Open **Compare with original** below a scheduled maneuver to overlay both paths of the affected body. Their markers move with the playhead. **Largest separation** jumps to the saved frame where the maneuver changed the body’s position the most.
+
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
 To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
@@ -118,6 +120,8 @@ Each replay can contain one maneuver. The solver advances to its saved frame, re
 
 The maneuver changes kinetic energy at a fixed position. The solver records that signed change separately so the energy chart tracks numerical drift. A change to the starting conditions or collision rule clears the plan. The simulator keeps a fixed origin even when an impulse changes the system’s momentum.
 
+The comparison calculates the original trajectory on demand using the same starting setup, timeline, and collision rule. The distance readout measures the separation between the target’s two positions at the same saved frame. The largest value starts its search at the maneuver, and a tie uses the earliest frame. After the target merges in either run, that path ends and the comparison shows a gap. A finished original replay stays cached for the current run.
+
 ## Impact outcomes
 
 **Merge bodies** makes a remnant that carries the incoming mass, linear and angular momentum, and material inventory. The inspector accounts for the signed energy change at contact when calculating drift.
@@ -206,6 +210,10 @@ Find every interval where a pair of bodies is within a chosen distance in the sa
 
 Preview a velocity change along or against a body’s motion relative to its reference, or toward or away from the reference. Apply the change to the starting setup, undo the latest edit, or run and share the modified system.
 
-### v1.7 · Scheduled maneuvers (current)
+### v1.7 · Scheduled maneuvers
 
 Schedule a velocity change from a paused replay, navigate to the frames around it, and remove or share the planned run. The timeline and telemetry mark the change, and corrected energy drift accounts for it.
+
+### v1.8 · Maneuver comparison (current)
+
+Overlay the original and modified trajectories for the maneuver target. Compare their positions at the playhead or jump to the saved frame with the largest separation.

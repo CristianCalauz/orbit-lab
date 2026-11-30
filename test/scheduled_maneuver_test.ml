@@ -62,6 +62,18 @@ let test_schedule () =
    | _ -> failwith "expected a recorded maneuver");
   require (near (Option.get (Replay.energy_drift original_track ~frame)) (Option.get (Replay.energy_drift result ~frame)))
     "applying the maneuver does not look like integration drift";
+  let comparison = Maneuver_comparison.create ~original:original_track ~modified:result plan in
+  Maneuver_comparison.refresh comparison;
+  let widest = Option.get (Maneuver_comparison.widest comparison) in
+  let expected = ref (frame, 0.) in
+  for index = frame to Replay.intervals result do
+    let first = (Replay.sample original_track index).bodies.(1) in
+    let second = (Replay.sample result index).bodies.(1) in
+    let gap = distance first.position second.position in
+    if gap > snd !expected then expected := index, gap
+  done;
+  require (widest.frame = fst !expected && near widest.distance (snd !expected))
+    "the comparison peak matches a scan of the actual scheduled and original positions";
   let removed = receive (Session.update ready Remove_maneuver) baseline_data in
   require (removed.maneuver = None && (Session.shared_setup removed).frame = Some frame
            && Session.current removed = Session.current original)
@@ -102,6 +114,46 @@ let test_contact_order () =
       "an unreadable resulting velocity is skipped without changing the frame"
   | _ -> failwith "expected the impact fixture to produce one merger"
 
+let test_comparison () =
+  let initial = (Session.make Scenario.Solar).initial in
+  let original = Replay.create ~duration:4. ~intervals:4 ~recipes:[] initial in
+  let modified = Replay.create ~duration:4. ~intervals:4 ~recipes:[] initial in
+  let plan : Physics.maneuver = { frame = 2; body_id = 1; delta = { x = 0.; y = 1. } } in
+  let comparison = Maneuver_comparison.create ~original ~modified plan in
+  let append track frame ?(impacts = []) x =
+    let data = Replay.buffer (Replay.width 2) in
+    Bigarray.Array1.fill data 0.;
+    data.{5} <- x;
+    require (Replay.append track ~start:frame ~impacts data) "the comparison fixture should append";
+    Maneuver_comparison.refresh comparison
+  in
+  let separation frame =
+    Maneuver_comparison.separation (Maneuver_comparison.positions comparison ~frame)
+  in
+  append original 1 0.;
+  append original 2 1.;
+  append modified 1 8.;
+  require (Maneuver_comparison.available comparison = 1 && separation 2 = None
+           && Maneuver_comparison.widest comparison = None)
+    "the slower replay limits positions and the peak begins at the maneuver";
+  append modified 2 4.;
+  append original 3 2.;
+  append modified 3 5.;
+  let remnant = { initial.bodies.(0) with id = 2; mass = 1. +. initial.bodies.(1).mass } in
+  let contact =
+    { time = 3.8; first_slot = 0; second_slot = 1; outcome = Merger remnant; kinetic_loss = 0.; energy_change = 0. }
+  in
+  append original 4 ~impacts:[ 4, contact ] 99.;
+  append modified 4 10.;
+  require (separation 2 = Some 3. && separation 4 = None
+           && Maneuver_comparison.widest comparison = Some { frame = 2; distance = 3. })
+    "a merger ends one path, and equally wide separations use the earliest shared frame";
+  let pair = Maneuver_comparison.positions comparison ~frame:4 in
+  let bounds = Option.get (Maneuver_comparison.bounds comparison) in
+  require (pair.original = None && pair.modified = Some { x = 10.; y = 0. } && near 10. bounds.maximum.x)
+    "the visible path continues to contribute to plot bounds after the other target disappears"
+
 let () =
   test_schedule ();
-  test_contact_order ()
+  test_contact_order ();
+  test_comparison ()

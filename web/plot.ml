@@ -61,6 +61,18 @@ let set_dash ctx pattern =
   let lengths = Js.array (Array.map n pattern) in
   ignore (Js.Unsafe.meth_call ctx "setLineDash" [| Js.Unsafe.inject lengths |])
 
+let stroke_path ctx ~first ~last position =
+  ctx##beginPath;
+  let connected = ref false in
+  for frame = first to last do
+    match position frame with
+    | None -> connected := false
+    | Some (x, y) ->
+      if !connected then ctx##lineTo (n x) (n y) else ctx##moveTo (n x) (n y);
+      connected := true
+  done;
+  ctx##stroke
+
 let grid ctx view =
   let cx, cy = screen view view.center in
   ctx##.strokeStyle := Js.string "#233241";
@@ -106,16 +118,7 @@ let trail ctx view (replay : Session.replay) body selected =
   ctx##.strokeStyle := Js.string (body_color body);
   ctx##.globalAlpha := n (if selected then 0.67 else 0.33);
   ctx##.lineWidth := n (if selected then 1.65 else 1.2);
-  ctx##beginPath;
-  let connected = ref false in
-  for frame = first to replay.index do
-    match position frame with
-    | None -> connected := false
-    | Some (x, y) ->
-      if !connected then ctx##lineTo (n x) (n y) else ctx##moveTo (n x) (n y);
-      connected := true
-  done;
-  ctx##stroke;
+  stroke_path ctx ~first ~last:replay.index position;
   ctx##.globalAlpha := n 1.
 
 let tracer_points ctx view ~selected bodies =
