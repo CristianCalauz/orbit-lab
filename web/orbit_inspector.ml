@@ -72,12 +72,28 @@ let bind ~model dispatch =
     hide "maneuver-status" (message = "")
   in
   let render_planner (state : Session.t) ~(reference : Physics.body) (body : Physics.body) =
-    let next = state.system, body.id, reference.id in
+    let timing =
+      match state.mode with
+      | Setup -> None
+      | Replay replay -> Some (replay.index, time state replay.sample.time)
+    in
+    let next = state.system, body.id, reference.id, timing in
     (match !context with
-     | Some (system, selected, primary) when system == state.system && selected = body.id && primary = reference.id -> ()
+     | Some (system, selected, primary, previous)
+       when system == state.system && selected = body.id && primary = reference.id && previous = timing -> ()
      | _ -> context := Some next; status "");
-    let undoable = Option.fold ~none:false ~some:(fun (id, _) -> id = body.id) state.undo_velocity in
+    let undoable =
+      state.mode = Setup && Option.fold ~none:false ~some:(fun (id, _) -> id = body.id) state.undo_velocity
+    in
     hide "maneuver-undo" (not undoable);
+    let help, action =
+      match timing with
+      | None -> "Change this body’s velocity at the start of the run.", "Apply change"
+      | Some (frame, label) ->
+        Printf.sprintf "Schedule the change at %s, frame %d." label frame, "Schedule maneuver"
+    in
+    set "maneuver-help" (help ^ " Direction is relative to the body chosen above.");
+    set "maneuver-apply" action;
     let value = Js.to_string amount##.value in
     let preview =
       match float_of_string_opt value with
@@ -138,7 +154,7 @@ let bind ~model dispatch =
       in
       hide "orbit-elements" (Option.is_none estimate);
       hide "orbit-inspector-empty" (Option.is_some estimate);
-      let can_plan = state.mode = Setup && Option.is_some estimate in
+      let can_plan = Option.is_some estimate && (state.mode = Setup || Session.can_schedule_maneuver state) in
       hide "maneuver-planner" (not can_plan);
       match estimate with
       | Some (reference, body, orbit) ->
@@ -167,7 +183,8 @@ let bind ~model dispatch =
       set_input "maneuver-delta" "";
       dispatch (Session.Change_velocity (draft.reference, draft.direction, draft.delta_km_s));
       let after : Session.t = model () in
-      if after.system != before.system then status "Starting velocity updated." else render after)
+      if after.system != before.system then status "Starting velocity updated."
+      else if after == before then render after)
       !pending);
   click "maneuver-undo" (fun () ->
     let before : Session.t = model () in

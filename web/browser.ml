@@ -223,7 +223,7 @@ let render_timeline model (sample : sample) setup =
   attribute follow "aria-pressed" (string_of_bool (Option.is_some followed));
   attribute follow "title"
     (if Option.is_some followed then "Return to the center of mass view" else "Center the view on the selected body");
-  set "reference-frame" (match followed with None -> "Center of mass frame" | Some body -> "Following " ^ body.name);
+  set "reference-frame" (match followed with None -> "Simulation frame" | Some body -> "Following " ^ body.name);
   disable "zoom-out" (model.zoom <= 0.15);
   disable "zoom-in" (model.zoom >= 32.)
 
@@ -288,7 +288,7 @@ let render_inspector model (sample : sample) setup =
         match followed_body model sample with
         | Some target when body.id <> target.id ->
           "Distance to " ^ target.name, distance body.position target.position
-        | _ -> "Distance from system center", norm body.position
+        | _ -> "Distance from origin", norm body.position
       in
       set "selected-distance-label" distance_label;
       set "selected-distance" (length separation);
@@ -384,6 +384,45 @@ let last_body_count = ref 0
 let body_buttons = ref []
 let last_selected = ref None
 let last_impacts = ref (None, 0)
+
+let render_maneuver model =
+  hide "scheduled-maneuver" (Option.is_none model.maneuver);
+  hide "maneuver-marker" (Option.is_none model.maneuver);
+  Option.iter (fun (plan : Physics.maneuver) ->
+    let track = match model.mode with Setup -> None | Replay replay -> Some replay.track in
+    let ready = Option.fold ~none:(-1) ~some:Replay.available track in
+    let name =
+      match Array.find_opt (fun body -> body.id = plan.body_id) model.initial.bodies with
+      | Some body -> body.name
+      | None ->
+        let remnant = Option.bind track (fun track ->
+          Replay.events track |> List.find_map (fun event ->
+            match Replay.remnant event with Some body when body.id = plan.body_id -> Some body | _ -> None))
+        in
+        Option.fold ~none:(Printf.sprintf "Body %d" plan.body_id) ~some:(fun (body : Physics.body) -> body.name) remnant
+    in
+    let progress = float_of_int plan.frame /. float_of_int model.timeline.intervals in
+    let label = time model (model.timeline.duration *. progress) in
+    let detail = Printf.sprintf "%s · %s · frame %d · %s km/s Δv" name label plan.frame
+        (numeric (Maneuver.speed_km_s plan.delta)) in
+    set "scheduled-maneuver-detail" detail;
+    set "scheduled-maneuver-status"
+      (match track, Option.bind track Replay.maneuver_event with
+       | None, _ -> "Applies on the next run. Editing the starting setup clears this maneuver."
+       | Some _, None -> "Calculating the maneuver frame…"
+       | _, Some { outcome = Physics.Applied _; _ } -> "Velocity change applied."
+       | _, Some { outcome = Body_missing; _ } -> "Skipped. The body is unavailable at this frame."
+       | _, Some { outcome = Velocity_out_of_range; _ } -> "Skipped. The resulting velocity is out of range.");
+    let marker = get "maneuver-marker" in
+    attribute marker "style" (Printf.sprintf "left:%.3f%%" (100. *. progress));
+    attribute marker "aria-label" ("Jump to scheduled maneuver for " ^ name ^ " at " ^ label);
+    attribute marker "title" detail;
+    disable "maneuver-marker" (ready < plan.frame);
+    hide "scheduled-maneuver-before" (Option.is_none track);
+    hide "scheduled-maneuver-jump" (Option.is_none track);
+    disable "scheduled-maneuver-before" (ready < plan.frame - 1);
+    disable "scheduled-maneuver-jump" (ready < plan.frame))
+    model.maneuver
 
 let render_impacts model =
   let track = match model.mode with Setup -> None | Replay value -> Some value.track in
@@ -510,6 +549,7 @@ let render model =
   render_form model setup;
   render_timeline model sample setup;
   render_inspector model sample setup;
+  render_maneuver model;
   render_impacts model;
   Plot.draw model
 
@@ -553,6 +593,14 @@ let bind ~model dispatch =
   click "play" (fun () -> dispatch (if (model ()).mode = Setup then Start else Toggle_play));
   click "restart" (fun () -> dispatch Restart);
   click "step" (fun () -> dispatch Step);
+  let maneuver_frame offset () =
+    Option.iter (fun (plan : Physics.maneuver) -> dispatch (Jump (plan.frame + offset, plan.body_id)))
+      (model ()).maneuver
+  in
+  click "maneuver-marker" (maneuver_frame 0);
+  click "scheduled-maneuver-before" (maneuver_frame (-1));
+  click "scheduled-maneuver-jump" (maneuver_frame 0);
+  click "scheduled-maneuver-remove" (fun () -> dispatch Remove_maneuver);
   click "trails" (fun () -> dispatch Toggle_trails);
   click "follow" (fun () -> dispatch Toggle_follow);
   click "zoom-out" (fun () -> dispatch (Zoom 0.8));

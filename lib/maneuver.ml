@@ -6,7 +6,7 @@ let seconds_per_year = 365.25 *. 86_400.
 let km_per_au = Materials.kilometers 1.
 let speed_km_s vector = norm vector *. km_per_au /. seconds_per_year
 
-let change ~(reference : body) (body : body) ~direction ~delta_km_s =
+let increment ~(reference : body) (body : body) ~direction ~delta_km_s =
   if body.id = reference.id || not (Float.is_finite reference.mass && reference.mass > 0.) then
     Error "Choose another massive body as the reference."
   else if not (Float.is_finite delta_km_s) || delta_km_s <= 0. then
@@ -25,12 +25,15 @@ let change ~(reference : body) (body : body) ~direction ~delta_km_s =
         | Along_velocity | Against_velocity -> "Relative velocity is zero. Choose a radial direction."
         | Radial_out | Radial_in -> "The bodies share a position, so there is no radial direction.")
     else
-      let delta = sign *. delta_km_s *. (seconds_per_year /. km_per_au) in
+      let magnitude = sign *. delta_km_s *. (seconds_per_year /. km_per_au) in
       let unit = { x = axis.x /. length; y = axis.y /. length } in
-      let velocity = add body.velocity (scale delta unit) in
-      let limit = Scenario.velocity_component_limit in
-      if not (abs_float velocity.x <= limit && abs_float velocity.y <= limit) then
+      let delta = scale magnitude unit in
+      let velocity = add body.velocity delta in
+      if not (valid_velocity velocity) then
         Error "This change would exceed the setup’s velocity range."
       else if velocity = body.velocity then
         Error "This change is too small to affect the velocity."
-      else Ok velocity
+      else Ok delta
+
+let change ~reference body ~direction ~delta_km_s =
+  Result.map (add body.velocity) (increment ~reference body ~direction ~delta_km_s)

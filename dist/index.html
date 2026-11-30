@@ -45,7 +45,7 @@
               <canvas id="orbit-canvas" aria-label="Orbital positions. Select a body from the system list to inspect it.">
                 Use the inspector to read a body’s orbital position.
               </canvas>
-              <span id="reference-frame" class="reference-frame">Center of mass frame</span>
+              <span id="reference-frame" class="reference-frame">Simulation frame</span>
             </div>
           </section>
           <section class="panel timeline" aria-labelledby="timeline-heading">
@@ -58,6 +58,9 @@
             <div class="playhead-region">
               <input id="playhead" type="range" min="0" max="960" value="0" aria-label="Simulation time" disabled>
               <div id="impact-markers" class="impact-markers" aria-label="Impact markers"></div>
+              <div class="impact-markers">
+                <button id="maneuver-marker" class="maneuver-mark" type="button" hidden></button>
+              </div>
             </div>
             <div class="ticks" aria-hidden="true">
               <span id="timeline-tick-0">0 yr</span><span id="timeline-tick-1">2 yr</span><span id="timeline-tick-2">4 yr</span><span id="timeline-tick-3">6 yr</span><span id="timeline-tick-4">8 yr</span>
@@ -72,6 +75,18 @@
                 <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
               </label>
             </div>
+            <section id="scheduled-maneuver" class="scheduled-maneuver" aria-labelledby="scheduled-maneuver-heading" hidden>
+              <div>
+                <h3 id="scheduled-maneuver-heading">Scheduled maneuver</h3>
+                <p id="scheduled-maneuver-detail" class="field-note"></p>
+                <p id="scheduled-maneuver-status" class="field-note" role="status"></p>
+              </div>
+              <div class="maneuver-actions">
+                <button id="scheduled-maneuver-before" type="button" class="button small" hidden>Previous frame</button>
+                <button id="scheduled-maneuver-jump" type="button" class="button small" hidden>Maneuver frame</button>
+                <button id="scheduled-maneuver-remove" type="button" class="button small">Remove maneuver</button>
+              </div>
+            </section>
             <section id="impact-section" class="impact-section" aria-labelledby="impact-heading" hidden>
               <h3 id="impact-heading">Impacts</h3>
               <ul id="impact-list" class="impact-list"></ul>
@@ -416,7 +431,7 @@
             </details>
             <p class="coordinates" id="selected-position"></p>
             <button id="remove-body" type="button" class="button remove" hidden>Remove body</button>
-            <dl class="diagnostic"><dt title="Percent change in total energy from the initial frame, after accounting for impacts">Energy drift</dt><dd id="energy-drift"></dd></dl>
+            <dl class="diagnostic"><dt title="Percent change in total energy from the initial frame, after accounting for impacts and maneuvers">Energy drift</dt><dd id="energy-drift"></dd></dl>
             <p id="overlap" class="field-note" hidden></p>
           </section>
         </aside>

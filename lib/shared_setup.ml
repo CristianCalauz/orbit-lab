@@ -4,6 +4,7 @@ type t =
   { preset : Scenario.preset
   ; system : Scenario.system
   ; collision : collision_rule
+  ; maneuver : maneuver option
   ; selected : int
   ; frame : int option
   }
@@ -22,6 +23,11 @@ let kinds = [ Scenario.Star; Planet; Moon; Asteroid; Tracer ]
 let ingredient value = `String (Materials.key value)
 let nullable encode = function None -> `Null | Some value -> encode value
 let vector { x; y } = `List [ `Float x; `Float y ]
+
+let collision_key = function Merge -> "merge" | Elastic -> "elastic"
+
+let encode_maneuver (maneuver : Physics.maneuver) =
+  `Assoc [ "frame", `Int maneuver.frame; "body", `Int maneuver.body_id; "delta_velocity", vector maneuver.delta ]
 
 let recipe value =
   match Materials.layers value with
@@ -61,8 +67,11 @@ let encode ~compact setup =
   in
   let json : Yojson.Safe.t =
     let version =
-      match setup.collision with Merge -> [ "version", `Int 1 ]
-      | Elastic -> [ "version", `Int 2; "collision", `String "elastic" ]
+      match setup.maneuver, setup.collision with
+      | None, Merge -> [ "version", `Int 1 ]
+      | None, Elastic -> [ "version", `Int 2; "collision", `String "elastic" ]
+      | Some maneuver, collision ->
+        [ "version", `Int 3; "collision", `String (collision_key collision); "maneuver", encode_maneuver maneuver ]
     in
     `Assoc (version @
       [ "preset", `String (Scenario.key setup.preset)
@@ -137,7 +146,7 @@ let read_body value =
     { id = int (read fields "id"); name = string (read fields "name")
     ; mass = float (read fields "mass"); radius = float (read fields "radius")
     ; position = read_vector 1e4 (read fields "position")
-    ; velocity = read_vector Scenario.velocity_component_limit (read fields "velocity")
+    ; velocity = read_vector velocity_component_limit (read fields "velocity")
     ; spin = float (read fields "spin"); phase = float (read fields "phase")
     }
   in
@@ -185,27 +194,50 @@ let read_system preset = function
     { Scenario.bodies; recipes; magnetism; kinds }
   | _ -> invalid "Expected a list of bodies."
 
+let read_maneuver ~intervals value =
+  let fields = object_fields value in
+  let plan : Physics.maneuver =
+    { frame = int (read fields "frame")
+    ; body_id = int (read fields "body")
+    ; delta = read_vector max_float (read fields "delta_velocity")
+    }
+  in
+  require (valid_maneuver ~intervals plan && plan.body_id <= max_body_id + Scenario.massive_limit)
+    "The scheduled maneuver is out of range.";
+  plan
+
 let decode input =
   if String.length input > max_bytes then Error "Setup files must be 512 KiB or smaller."
   else
     try
       let fields = object_fields (Yojson.Safe.from_string input) in
+      let version = int (read fields "version") in
       let collision =
-        match int (read fields "version") with
+        match version with
         | 1 -> Merge
-        | 2 when string (read fields "collision") = "elastic" -> Elastic
-        | 2 -> invalid "Unknown collision rule."
+        | 2 | 3 ->
+          (match string (read fields "collision") with
+           | "elastic" -> Elastic
+           | "merge" when version = 3 -> Merge
+           | _ -> invalid "Unknown collision rule.")
         | _ -> invalid "This setup version is unsupported."
       in
       let preset = find Scenario.key (string (read fields "preset")) Scenario.presets "Unknown scenario." in
       let system = read_system preset (read fields "bodies") in
       let selected = int (read fields "selected") in
       let frame = option int (read fields "frame") in
+      let intervals = (Scenario.timeline preset system).intervals in
+      let maneuver =
+        if version = 3 then (
+          require (Array.length system.bodies >= 2) "A maneuver needs a runnable setup.";
+          Some (read_maneuver ~intervals (read fields "maneuver")))
+        else None
+      in
       require (selected >= 0 && selected <= max_body_id + Scenario.massive_limit) "The selected body ID is out of range.";
       Option.iter (fun index ->
-        require (Array.length system.bodies >= 2 && index >= 0 && index <= (Scenario.timeline preset system).intervals)
+        require (Array.length system.bodies >= 2 && index >= 0 && index <= intervals)
           "This replay frame is unavailable.") frame;
-      Ok { preset; system; collision; selected; frame }
+      Ok { preset; system; collision; maneuver; selected; frame }
     with
     | Invalid message -> Error message
     | Yojson.Json_error _ | Stack_overflow -> Error "This file does not contain a valid Orbit Lab setup."

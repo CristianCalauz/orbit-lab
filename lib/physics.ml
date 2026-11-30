@@ -23,6 +23,18 @@ type impact =
   ; energy_change : float
   }
 
+type maneuver = { frame : int; body_id : int; delta : vector }
+type maneuver_outcome = Applied of float | Body_missing | Velocity_out_of_range
+type maneuver_event = { frame : int; outcome : maneuver_outcome }
+
+let velocity_component_limit = 1e6
+let valid_velocity v = abs_float v.x <= velocity_component_limit && abs_float v.y <= velocity_component_limit
+
+let valid_maneuver ~intervals (maneuver : maneuver) =
+  maneuver.frame > 0 && maneuver.frame <= intervals && maneuver.body_id >= 0
+  && Float.is_finite maneuver.delta.x && Float.is_finite maneuver.delta.y
+  && (maneuver.delta.x <> 0. || maneuver.delta.y <> 0.)
+
 let zero = { x = 0.; y = 0. }
 let add a b = { x = a.x +. b.x; y = a.y +. b.y }
 let subtract a b = { x = a.x -. b.x; y = a.y -. b.y }
@@ -389,26 +401,67 @@ let step ?(collision = Merge) ~dt bodies =
   advance collision s ~time:0. ~on_impact:ignore dt;
   bodies_at s
 
-type run =
-  { state : state; collision : collision_rule; dt : float; substeps : int; mutable time : float; mutable impacts : impact list }
+let apply_maneuver s (maneuver : maneuver) =
+  let rec find i =
+    if i = Array.length s.bodies then Body_missing
+    else if s.active.(i) && s.bodies.(i).id = maneuver.body_id then
+      let previous = { x = s.vx.(i); y = s.vy.(i) } in
+      let velocity = add previous maneuver.delta in
+      if not (valid_velocity velocity) || velocity = previous then Velocity_out_of_range
+      else
+        let change = subtract velocity previous and sum = add velocity previous in
+        let energy = 0.5 *. s.masses.(i) *. ((change.x *. sum.x) +. (change.y *. sum.y)) in
+        if not (Float.is_finite energy) then Velocity_out_of_range
+        else (
+          s.vx.(i) <- velocity.x;
+          s.vy.(i) <- velocity.y;
+          Applied energy)
+    else find (i + 1)
+  in
+  find 0
 
-let prepare ?(collision = Merge) ~duration ~intervals ~max_step initial =
+type run =
+  { state : state
+  ; collision : collision_rule
+  ; dt : float
+  ; substeps : int
+  ; maneuver : maneuver option
+  ; mutable frame : int
+  ; mutable time : float
+  ; mutable impacts : impact list
+  ; mutable maneuver_event : maneuver_event option
+  }
+
+let prepare ?(collision = Merge) ?maneuver ~duration ~intervals ~max_step initial =
+  Option.iter (fun plan ->
+    if not (valid_maneuver ~intervals plan) then invalid_arg "Invalid scheduled maneuver") maneuver;
   let state = state initial in
   let sample_interval = duration /. float_of_int intervals in
   let substeps = max 1 (int_of_float (ceil (sample_interval /. max_step))) in
   accelerations state;
-  { state; collision; dt = sample_interval /. float_of_int substeps; substeps; time = 0.; impacts = [] }
+  { state; collision; dt = sample_interval /. float_of_int substeps; substeps
+  ; maneuver; frame = 0; time = 0.; impacts = []; maneuver_event = None }
 
 let next_frame run =
   for _ = 1 to run.substeps do
     advance run.collision run.state ~time:run.time ~on_impact:(fun impact -> run.impacts <- impact :: run.impacts) run.dt;
     run.time <- run.time +. run.dt
-  done
+  done;
+  run.frame <- run.frame + 1;
+  match run.maneuver with
+  | Some maneuver when maneuver.frame = run.frame ->
+    run.maneuver_event <- Some { frame = run.frame; outcome = apply_maneuver run.state maneuver }
+  | _ -> ()
 
 let take_impacts run =
   let impacts = List.rev run.impacts in
   run.impacts <- [];
   impacts
+
+let take_maneuver run =
+  let event = run.maneuver_event in
+  run.maneuver_event <- None;
+  event
 
 let write_frame run write =
   let s = run.state in
@@ -421,8 +474,8 @@ let write_frame run write =
     write (offset + 3) s.vy.(i)
   done
 
-let trajectory ?(collision = Merge) ~duration ~intervals ~max_step initial =
-  let run = prepare ~collision ~duration ~intervals ~max_step initial in
+let trajectory ?(collision = Merge) ?maneuver ~duration ~intervals ~max_step initial =
+  let run = prepare ~collision ?maneuver ~duration ~intervals ~max_step initial in
   Array.init (intervals + 1) (fun index ->
     if index > 0 then next_frame run;
     { time = duration *. float_of_int index /. float_of_int intervals

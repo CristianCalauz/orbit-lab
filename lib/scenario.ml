@@ -222,7 +222,6 @@ let within low high value = Float.is_finite value && value >= low && value <= hi
 let valid_name name = String.trim name <> "" && String.length name <= 40
 let valid_mass = within 1e-15 5.
 let valid_radius = within 1e-10 0.05
-let velocity_component_limit = 1e6
 
 let radius_of_size ~mass = function
   | Radius radius -> radius

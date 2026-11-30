@@ -67,7 +67,7 @@ let test_setup () =
     "the existing share format stores the new velocity and other setup settings";
   let replay = Session.update after Start in
   require (Session.update replay change == replay && Session.update replay Undo_velocity == replay)
-    "velocity changes cannot alter an active replay";
+    "velocity changes cannot alter a playing replay";
   let setup = Session.update replay Edit in
   let restored = Session.update setup Undo_velocity in
   require (restored.initial.bodies = before.initial.bodies && restored.initial.energy = before.initial.energy

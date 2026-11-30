@@ -24,6 +24,13 @@ type impact =
   ; energy_change : float
   }
 
+type maneuver = { frame : int; body_id : int; delta : vector }
+type maneuver_outcome = Applied of float | Body_missing | Velocity_out_of_range
+type maneuver_event = { frame : int; outcome : maneuver_outcome }
+
+val velocity_component_limit : float
+val valid_velocity : vector -> bool
+val valid_maneuver : intervals:int -> maneuver -> bool
 val norm : vector -> float
 val add : vector -> vector -> vector
 val subtract : vector -> vector -> vector
@@ -45,9 +52,10 @@ val shortest_period : body array -> float
 val energy : body array -> float
 val step : ?collision:collision_rule -> dt:float -> body array -> body array
 type run
-val prepare : ?collision:collision_rule -> duration:float -> intervals:int -> max_step:float -> body array -> run
+val prepare : ?collision:collision_rule -> ?maneuver:maneuver -> duration:float -> intervals:int -> max_step:float -> body array -> run
 val next_frame : run -> unit
 val take_impacts : run -> impact list
+val take_maneuver : run -> maneuver_event option
 val write_frame : run -> (int -> float -> unit) -> unit
-val trajectory : ?collision:collision_rule -> duration:float -> intervals:int -> max_step:float -> body array -> sample array
+val trajectory : ?collision:collision_rule -> ?maneuver:maneuver -> duration:float -> intervals:int -> max_step:float -> body array -> sample array
 val overlap : body array -> (body * body) option

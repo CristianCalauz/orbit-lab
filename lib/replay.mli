@@ -10,8 +10,8 @@ type event =
 val remnant : event -> Physics.body option
 val buffer : int -> buffer
 val width : int -> int
-val create : duration:float -> intervals:int -> recipes:(int * Materials.recipe) list -> Physics.sample -> t
-val append : t -> start:int -> impacts:(int * Physics.impact) list -> buffer -> bool
+val create : ?maneuver:Physics.maneuver -> duration:float -> intervals:int -> recipes:(int * Materials.recipe) list -> Physics.sample -> t
+val append : ?maneuver:Physics.maneuver_event -> t -> start:int -> impacts:(int * Physics.impact) list -> buffer -> bool
 val available : t -> int
 val intervals : t -> int
 (** Simulation time in years at a frame index. *)
@@ -24,8 +24,9 @@ val sample : t -> int -> Physics.sample
 val events : t -> event list
 val event_count : t -> int
 val recent_events : t -> int -> event list
+val maneuver_event : t -> Physics.maneuver_event option
 val energy_change : t -> int -> float
-(** Percent change relative to the initial energy magnitude, accounting for impact events. *)
+(** Percent change relative to the initial energy magnitude, accounting for impacts and the maneuver. *)
 val energy_drift : t -> frame:int -> float option
 val resolve : t -> frame:int -> int -> int option
 val remnant_inventory : t -> int -> Materials.inventory option

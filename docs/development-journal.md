@@ -6,6 +6,16 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Scheduled maneuvers
+
+In `v1.7.0`, the velocity planner can schedule one change at a paused frame. The replay starts from the same initial conditions and applies the vector after that interval’s contacts. The saved position stays fixed at the maneuver frame, and subsequent frames use the changed velocity. The timeline and speed chart mark the change. Removing the maneuver restores the original run at the same playhead position.
+
+The solver reports the actual kinetic energy change with the result. The replay subtracts this contribution when calculating energy drift. The version 3 setup format stores the command and the playhead separately, and older snapshots still open. Changing the starting setup clears the command because the selected body and its velocity may differ in the rebuilt system.
+
+Native checks compared the original and modified prefix frame for frame, verified the kinetic energy calculation, and checked collision ordering for a retiring body and its remnant. In Edge, adding 3 km/s to Earth at frame 240 preserved the position at 2 years and changed the rest of the orbit. Both browser solver modes agreed, including reopening the modified replay from a link and a file, and restoring the original after removal.
+
+In the 532-body belt benchmark, a scheduled change at frame 240 became available in 0.40 seconds. All frames finished in 1.27 seconds. Playback with the orbit inspector visible measured a 16.7 ms 95th-percentile frame interval.
+
 ## 2026-11-30 Starting velocity planner
 
 In `v1.6.0`, **Plan a velocity change** overlays a proposed orbit on the current estimate while editing initial conditions. The user chooses a positive speed change and a direction relative to the selected reference body. The proposal shows the new relative speed, orbital classification, periapsis, apoapsis, and period where defined.

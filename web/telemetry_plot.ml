@@ -70,7 +70,7 @@ let encounter_bands ctx view (threshold, passes) =
       column := !column +. 9.
     done)
 
-let background ctx view labels series impacts encounters =
+let background ctx view labels series impacts encounters maneuver =
   Option.iter (encounter_bands ctx view) encounters;
   ctx##.font := Js.string Plot.label_font;
   ctx##.fillStyle := Js.string "#a6b6c6";
@@ -95,6 +95,9 @@ let background ctx view labels series impacts encounters =
     if event.frame <> !last_frame then (
       last_frame := event.frame;
       dashed_column ctx view (x view event.frame))) impacts;
+  Option.iter (fun frame ->
+    ctx##.strokeStyle := Js.string "#f2a9cc";
+    dashed_column ctx view (x view frame)) maneuver;
   ctx##.strokeStyle := Js.string "#79f2c1";
   ctx##.lineWidth := n 1.75;
   ctx##beginPath;
@@ -118,7 +121,7 @@ let bounds ~include_zero (points : Telemetry.bounds) =
   let half = if low = 0. && high = 0. then 0.001 else half in
   (if include_zero then midpoint -. half else max 0. (midpoint -. half)), midpoint +. half
 
-let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~include_zero ~impacts ~points ~series ~frame ~pinned ~encounters =
+let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~include_zero ~impacts ~points ~series ~frame ~pinned ~encounters ~maneuver =
   let trace = canvas "telemetry-trace" and cursor = canvas "telemetry-cursor" in
   let width = float_of_int cursor##.clientWidth and height = float_of_int cursor##.clientHeight in
   let low, high = bounds ~include_zero points in
@@ -131,13 +134,13 @@ let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~incl
     let ready = Telemetry.available series in
     let unchanged =
       match !cache with
-      | Some (previous, frames, viewport, overlay) ->
-        previous == series && frames = ready && viewport = view && overlay == encounters
+      | Some (previous, frames, viewport, overlay, marker) ->
+        previous == series && frames = ready && viewport = view && overlay == encounters && marker = maneuver
       | None -> false
     in
     if not unchanged then (
-      cache := Some (series, ready, view, encounters);
-      background (prepare trace view) view labels series impacts encounters);
+      cache := Some (series, ready, view, encounters, maneuver);
+      background (prepare trace view) view labels series impacts encounters maneuver);
     let ctx = prepare cursor view in
     let column = x view frame in
     ctx##.lineWidth := n 1.;
@@ -158,7 +161,7 @@ let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~incl
 let frame_at (event : Dom_html.mouseEvent Js.t) =
   match !cache with
   | None -> None
-  | Some (_, ready, view, _) ->
+  | Some (_, ready, view, _, _) ->
     let rect = (canvas "telemetry-cursor")##getBoundingClientRect in
     let column = Js.float_of_number event##.clientX -. Js.float_of_number rect##.left in
     let progress = max 0. (min 1. ((column -. view.left) /. (right view -. view.left))) in

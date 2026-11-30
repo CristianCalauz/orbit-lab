@@ -28,6 +28,8 @@ type t =
   ; intervals : int
   ; width : int
   ; occupants : (int, occupant) Hashtbl.t
+  ; maneuver_frame : int option
+  ; mutable maneuver_event : Physics.maneuver_event option
   ; mutable layouts : layout list
   ; mutable events : event list
   ; mutable event_count : int
@@ -37,7 +39,7 @@ type t =
 let buffer length = Bigarray.Array1.create Bigarray.float64 Bigarray.c_layout length
 let width bodies = 1 + (4 * bodies)
 
-let create ~duration ~intervals ~recipes (initial : sample) =
+let create ?maneuver ~duration ~intervals ~recipes (initial : sample) =
   let width = width (Array.length initial.bodies) in
   let data = buffer ((intervals + 1) * width) in
   let occupants = Hashtbl.create (Array.length initial.bodies) in
@@ -53,7 +55,9 @@ let create ~duration ~intervals ~recipes (initial : sample) =
       Hashtbl.add occupants body.id { slot = i; first_frame = 0; parent = None; inventory; successor = None })
     initial.bodies;
   let layout = { frame = 0; slots = Array.map Option.some initial.bodies; energy_change = 0. } in
-  { initial; data; duration; intervals; width; occupants; layouts = [ layout ]; events = []
+  let maneuver_frame = Option.map (fun (plan : Physics.maneuver) -> plan.frame) maneuver in
+  { initial; data; duration; intervals; width; occupants; maneuver_frame; maneuver_event = None
+  ; layouts = [ layout ]; events = []
   ; event_count = 0; available = 0
   }
 
@@ -104,14 +108,25 @@ let register track event =
       ; inventory; successor = None
       }) (remnant event)
 
-let append track ~start ~impacts incoming =
+let append ?maneuver track ~start ~impacts incoming =
   let length = Bigarray.Array1.dim incoming in
   let count = length / track.width in
+  let finish = track.available + count in
+  let expected =
+    match track.maneuver_frame with Some frame when start <= frame && frame <= finish -> Some frame | _ -> None
+  in
+  let valid_maneuver =
+    match expected, maneuver with
+    | None, None -> true
+    | Some frame, Some (event : Physics.maneuver_event) when frame = event.frame ->
+      (match event.outcome with Applied energy -> Float.is_finite energy | _ -> true)
+    | _ -> false
+  in
   if start <> track.available + 1 || count = 0 || length mod track.width <> 0
-     || count > track.intervals - track.available
+     || count > track.intervals - track.available || not valid_maneuver
   then false
   else
-    match apply_impacts track ~start ~finish:(track.available + count) impacts with
+    match apply_impacts track ~start ~finish impacts with
     | None -> false
     | Some (layouts, events) ->
       Bigarray.Array1.blit incoming (Bigarray.Array1.sub track.data (start * track.width) length);
@@ -119,7 +134,8 @@ let append track ~start ~impacts incoming =
       track.events <- events @ track.events;
       track.event_count <- track.event_count + List.length events;
       track.layouts <- layouts;
-      track.available <- track.available + count;
+      Option.iter (fun event -> track.maneuver_event <- Some event) maneuver;
+      track.available <- finish;
       true
 
 let available track = track.available
@@ -155,7 +171,13 @@ let recent_events track count =
     | _ -> chronological
   in
   collect count [] track.events
-let energy_change track frame = (layout track frame).energy_change
+let maneuver_event track = track.maneuver_event
+
+let energy_change track frame =
+  let collisions = (layout track frame).energy_change in
+  match track.maneuver_event with
+  | Some { frame = applied; outcome = Applied energy } when applied <= frame -> collisions +. energy
+  | _ -> collisions
 
 let energy_drift track ~frame =
   let initial = track.initial.energy in

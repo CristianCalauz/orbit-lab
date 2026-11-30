@@ -131,7 +131,7 @@ let bind ~model dispatch =
       let metric, scope, unit =
         match !measurement with
         | Speed -> Some (Telemetry.Speed model.selected), body_name ^ " · Orbital speed", "AU/yr"
-        | Energy -> Some Telemetry.Energy_drift, "System · Energy drift after accounting for impacts", "%"
+        | Energy -> Some Telemetry.Energy_drift, "System · Energy drift after accounting for impacts and maneuvers", "%"
         | Separation ->
           targets model remnants;
           let menu = select "telemetry-target" in
@@ -161,15 +161,21 @@ let bind ~model dispatch =
       hide "telemetry-graph" (Option.is_none bounds);
       hide "telemetry-help" (Option.is_none bounds);
       hide "telemetry-empty" (Option.is_some bounds);
+      let maneuver =
+        match Replay.maneuver_event replay.track with
+        | Some { frame; outcome = Physics.Applied _ } -> Some frame
+        | _ -> None
+      in
       set "telemetry-help"
-        (if events = [] then "Click the chart or use the timeline slider to seek."
-         else "Click the chart to seek. Dashed lines in amber mark the first saved frame after each impact.");
+        ("Click the chart or use the timeline slider to seek."
+         ^ (if events = [] then "" else " Amber lines mark the first saved frame after each impact.")
+         ^ (if Option.is_none maneuver then "" else " The pink line marks the velocity change."));
       match trace, bounds with
       | Some series, Some points ->
         attribute (get "telemetry-cursor") "aria-label"
           (scope ^ " over time. Use the timeline slider to seek.");
         Telemetry_plot.draw ~timeline:model.timeline ~time_unit:(time_unit model)
-          ~include_zero:(!measurement = Energy) ~impacts:events ~points ~series ~frame:replay.index ~pinned ~encounters
+          ~include_zero:(!measurement = Energy) ~impacts:events ~points ~series ~frame:replay.index ~pinned ~encounters ~maneuver
       | _ ->
         Telemetry_plot.reset ();
         set "telemetry-empty"

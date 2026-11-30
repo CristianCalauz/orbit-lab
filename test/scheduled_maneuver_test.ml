@@ -1,0 +1,107 @@
+open Orbit
+open Physics
+
+let require condition message = if not condition then failwith message
+let near expected actual = abs_float (actual -. expected) < 1e-10
+let track (model : Session.t) = match model.mode with Replay replay -> replay.track | Setup -> assert false
+
+let solve (model : Session.t) =
+  let { Scenario.duration; intervals; max_step } = model.timeline in
+  let width = Replay.width (Array.length model.initial.bodies) in
+  let data = Replay.buffer (width * intervals) in
+  let run = prepare ~collision:model.collision ?maneuver:model.maneuver ~duration ~intervals ~max_step model.initial.bodies in
+  let impacts = ref [] in
+  for frame = 1 to intervals do
+    next_frame run;
+    List.iter (fun impact -> impacts := (frame, impact) :: !impacts) (take_impacts run);
+    write_frame run (fun offset value -> data.{((frame - 1) * width) + offset} <- value)
+  done;
+  data, List.rev !impacts, take_maneuver run
+
+let receive model (data, impacts, maneuver) = Session.update model (Receive (1, data, impacts, maneuver))
+
+let test_schedule () =
+  let setup = Session.make Scenario.Solar in
+  let baseline_data = solve setup in
+  let original = receive (Session.update setup Start) baseline_data in
+  let frame = 240 in
+  let original = Session.update original (Seek frame) in
+  let original_track = track original in
+  let planned = Session.update original (Change_velocity (0, Along_velocity, 3.)) in
+  let plan = Option.get planned.maneuver in
+  require (plan.frame = frame && plan.body_id = original.selected && planned.initial == original.initial
+           && near 3. (Maneuver.speed_km_s plan.delta))
+    "the command uses the paused state and preserves the original initial conditions";
+  require (track planned != original_track && (Session.current planned).time = 0.)
+    "changing the timeline starts a fresh calculation";
+  let data, impacts, maneuver = solve planned in
+  require (receive planned (data, impacts, None) == planned && Replay.available (track planned) = 0)
+    "a missing event cannot publish a partial scheduled result";
+  let ready = receive planned (data, impacts, maneuver) in
+  let result = track ready in
+  require ((Session.shared_setup ready).frame = Some frame && ready.selected = original.selected
+           && Session.update ready Tick == ready)
+    "the new run resumes at the scheduled frame and stays paused";
+  for index = 0 to frame - 1 do
+    require (Replay.sample result index = Replay.sample original_track index)
+      "frames before the maneuver must match the original replay"
+  done;
+  let before = Replay.sample original_track frame and after = Replay.sample result frame in
+  let selected = before.bodies.(1) and edited = after.bodies.(1) in
+  require (before.bodies.(0) = after.bodies.(0) && { edited with velocity = selected.velocity } = selected
+           && edited.velocity = add selected.velocity plan.delta)
+    "at the maneuver frame only the target velocity changes";
+  require (Replay.position result ~frame:(frame + 1) ~body:edited.id <>
+           Replay.position original_track ~frame:(frame + 1) ~body:edited.id)
+    "the next frame integrates the edited motion";
+  (match Replay.maneuver_event result with
+   | Some { frame = at; outcome = Applied change } ->
+     require (at = frame && near (after.energy -. before.energy) change
+              && near change (Replay.energy_change result frame) && Replay.energy_change result (frame - 1) = 0.)
+       "energy correction starts with the maneuver and equals the actual kinetic change"
+   | _ -> failwith "expected a recorded maneuver");
+  require (near (Option.get (Replay.energy_drift original_track ~frame)) (Option.get (Replay.energy_drift result ~frame)))
+    "applying the maneuver does not look like integration drift";
+  let removed = receive (Session.update ready Remove_maneuver) baseline_data in
+  require (removed.maneuver = None && (Session.shared_setup removed).frame = Some frame
+           && Session.current removed = Session.current original)
+    "removing the maneuver restores the original paused replay";
+  let editing = Session.update ready Edit in
+  require (editing.maneuver = Some plan && (Session.update editing (Set_collision Elastic)).maneuver = None)
+    "editing the collision rule clears a plan made against the old setup";
+  let snapshot = Session.shared_setup (Session.update ready (Seek (frame + 7))) in
+  List.iter (fun collision ->
+    let saved = { snapshot with collision } in
+    List.iter (fun compact ->
+      match Shared_setup.decode (Shared_setup.encode ~compact saved) with
+      | Error reason -> failwith reason
+      | Ok restored ->
+        let session = Session.update setup (Load_shared restored) in
+        require (restored.frame = saved.frame && restored.maneuver = saved.maneuver
+                 && restored.system.bodies = saved.system.bodies && session.collision = collision && session.maneuver = Some plan)
+          "version 3 links and files preserve the schedule and both collision rules")
+      [ true; false ])
+    [ Merge; Elastic ]
+
+let test_contact_order () =
+  let setup = Session.make Scenario.Impact_demo in
+  let _, impacts, _ = solve setup in
+  match impacts with
+  | [ frame, { outcome = Merger remnant; first_slot; _ } ] ->
+    let original = setup.initial.bodies.(first_slot) in
+    let attempt body_id delta =
+      let _, _, event = solve { setup with maneuver = Some { frame; body_id; delta } } in
+      match event with Some event -> event.outcome | None -> failwith "missing maneuver result"
+    in
+    require (attempt original.id { x = 0.01; y = 0. } = Body_missing)
+      "the maneuver must not be redirected to a remnant when its original target retires";
+    (match attempt remnant.id { x = 0.01; y = 0. } with
+     | Applied _ -> ()
+     | _ -> failwith "a newly formed remnant can be the explicit target");
+    require (attempt remnant.id { x = 1e8; y = 0. } = Velocity_out_of_range)
+      "an unreadable resulting velocity is skipped without changing the frame"
+  | _ -> failwith "expected the impact fixture to produce one merger"
+
+let () =
+  test_schedule ();
+  test_contact_order ()

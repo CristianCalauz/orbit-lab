@@ -37,6 +37,7 @@ type t =
   { preset : Scenario.preset
   ; system : Scenario.system
   ; collision : collision_rule
+  ; maneuver : maneuver option
   ; timeline : Scenario.timeline
   ; initial : sample
   ; selected : int
@@ -63,9 +64,10 @@ type action =
   | Remove of int
   | Change_velocity of int * Maneuver.direction * float
   | Undo_velocity
+  | Remove_maneuver
   | Set_collision of collision_rule
   | Start
-  | Receive of int * Replay.buffer * (int * Physics.impact) list
+  | Receive of int * Replay.buffer * (int * Physics.impact) list * Physics.maneuver_event option
   | Calculation_failed
   | Toggle_play
   | Tick
@@ -119,6 +121,7 @@ let make_system preset (system : Scenario.system) =
   { preset
   ; system
   ; collision = Merge
+  ; maneuver = None
   ; timeline = Scenario.timeline preset system
   ; initial = initial_sample bodies
   ; selected
@@ -140,7 +143,8 @@ let current model =
 
 let shared_setup model : Shared_setup.t =
   let frame = match model.mode with Setup -> None | Replay replay -> Some replay.index in
-  { preset = model.preset; system = model.system; collision = model.collision; selected = model.selected; frame }
+  { preset = model.preset; system = model.system; collision = model.collision; maneuver = model.maneuver
+  ; selected = model.selected; frame }
 
 let edit_draft draft field value =
   match field with
@@ -252,7 +256,7 @@ let draft_magnetism draft =
 
 let set_system model (system : Scenario.system) =
   { model with system; timeline = Scenario.timeline model.preset system
-  ; initial = initial_sample system.bodies; undo_velocity = None }
+  ; initial = initial_sample system.bodies; undo_velocity = None; maneuver = None }
 
 let set_velocity model ~id velocity =
   let bodies =
@@ -260,14 +264,17 @@ let set_velocity model ~id velocity =
   in
   set_system model { model.system with bodies }
 
+let pair (sample : sample) first second =
+  let find id = Array.find_opt (fun body -> body.id = id) sample.bodies in
+  match find first, find second with Some first, Some second -> Some (first, second) | _ -> None
+
 let change_velocity model reference direction delta_km_s =
-  let find id = Array.find_opt (fun body -> body.id = id) model.initial.bodies in
-  match find model.selected, find reference with
-  | Some body, Some reference ->
+  match pair model.initial model.selected reference with
+  | Some (body, reference) ->
     (match Maneuver.change ~reference body ~direction ~delta_km_s with
      | Ok velocity -> { (set_velocity model ~id:body.id velocity) with undo_velocity = Some (body.id, body.velocity) }
      | Error _ -> model)
-  | _ -> model
+  | None -> model
 
 let change_kind model kind =
   let draft = model.draft in
@@ -344,19 +351,35 @@ let select_frame value index =
 
 let seek value index = { (select_frame value index) with playing = false; requested = None }
 
+let can_schedule_maneuver model =
+  match model.mode, model.maneuver with
+  | Replay value, None -> value.index > 0 && not value.playing && value.requested = None
+  | _ -> false
+
 let start_run ?requested model =
   let { Scenario.duration; intervals; _ } = model.timeline in
-  let track = Replay.create ~duration ~intervals ~recipes:model.system.recipes model.initial in
+  let track = Replay.create ?maneuver:model.maneuver ~duration ~intervals ~recipes:model.system.recipes model.initial in
   let playing = Option.is_none requested in
   let requested = match requested with Some (0, _) -> None | _ -> requested in
   replay { model with form_open = false; error = None }
     { track; index = 0; sample = model.initial; playing; requested }
 
+let schedule_maneuver model run reference direction delta_km_s =
+  match pair run.sample model.selected reference with
+  | None -> model
+  | Some (body, reference) ->
+    match Maneuver.increment ~reference body ~direction ~delta_km_s with
+    | Error _ -> model
+    | Ok delta ->
+      let maneuver : Physics.maneuver = { frame = run.index; body_id = body.id; delta } in
+      start_run ~requested:(run.index, body.id) { model with maneuver = Some maneuver }
+
 let load_shared model (setup : Shared_setup.t) =
   let fresh = make_system setup.preset setup.system in
   let selected = if Array.exists (fun body -> body.id = setup.selected) setup.system.bodies then setup.selected else fresh.selected in
   let followed = Option.map (fun _ -> selected) fresh.followed in
-  let fresh = { fresh with collision = setup.collision; selected; followed; speed = model.speed; trails = model.trails } in
+  let fresh = { fresh with collision = setup.collision; maneuver = setup.maneuver; selected; followed
+              ; speed = model.speed; trails = model.trails } in
   match setup.frame with None -> fresh | Some index -> start_run ~requested:(index, setup.selected) fresh
 
 let update model action =
@@ -371,11 +394,19 @@ let update model action =
   | Add, Setup -> submit model
   | Change_velocity (reference, direction, delta_km_s), Setup ->
     change_velocity model reference direction delta_km_s
+  | Change_velocity (reference, direction, delta_km_s), Replay run when can_schedule_maneuver model ->
+    schedule_maneuver model run reference direction delta_km_s
   | Undo_velocity, Setup ->
     (match model.undo_velocity with
      | Some (id, velocity) when id = model.selected -> set_velocity model ~id velocity
      | _ -> model)
-  | Set_collision collision, Setup -> { model with collision; error = None }
+  | Remove_maneuver, Setup when Option.is_some model.maneuver -> { model with maneuver = None }
+  | Remove_maneuver, Replay run when Option.is_some model.maneuver ->
+    let requested = Option.value run.requested ~default:(run.index, model.selected) in
+    start_run ~requested { model with maneuver = None }
+  | Set_collision collision, Setup when collision <> model.collision ->
+    { model with collision; maneuver = None; error = None }
+  | Set_collision _, Setup -> { model with error = None }
   | Remove id, Setup when Scenario.can_remove model.system ~id ->
     let system = Scenario.remove model.system ~id in
     let primary = Option.get (Array.find_opt (fun body -> not (is_tracer body)) system.bodies) in
@@ -388,8 +419,8 @@ let update model action =
     }
   | Start, Setup when Array.length model.initial.bodies >= 2 ->
     start_run model
-  | Receive (start, chunk, impacts), Replay value ->
-    if Replay.append value.track ~start ~impacts chunk then
+  | Receive (start, chunk, impacts, maneuver), Replay value ->
+    if Replay.append ?maneuver value.track ~start ~impacts chunk then
       match value.requested with
       | Some (index, selected) when index <= last value ->
         let selected = Option.value (Replay.resolve value.track ~frame:index selected) ~default:model.selected in

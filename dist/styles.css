@@ -78,6 +78,11 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .impact-mark { position: absolute; bottom: 0.08rem; width: 1.2rem; height: 1.15rem; padding: 0; transform: translateX(-50%); background: transparent; border: 0; pointer-events: auto; }
 .impact-mark::before { content: ""; position: absolute; left: 50%; bottom: 0.38rem; width: 0.48rem; height: 0.48rem; background: #ffd27f; border: 1px solid #111a25; border-radius: 1px; transform: translateX(-50%) rotate(45deg); }
 .impact-mark.rebound::before { background: #82c2ff; border-radius: 50%; transform: translateX(-50%); }
+.maneuver-mark { position: absolute; top: 0; width: 1.2rem; height: 1.1rem; padding: 0; border: 0; transform: translateX(-50%); background: transparent; pointer-events: auto; }
+.maneuver-mark::before { content: ""; display: block; width: 0.72rem; height: 0.57rem; margin: auto; background: #f2a9cc; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.maneuver-mark:disabled { opacity: 0.48; pointer-events: none; }
+.scheduled-maneuver { display: grid; gap: 0.5rem; min-width: 0; margin-top: 0.6rem; padding: 0.65rem; border: 1px solid #5d3e55; border-radius: 0.5rem; background: #221b2b; }
+.scheduled-maneuver h3 { margin-bottom: 0.22rem; font-size: 0.875rem; color: #f2a9cc; }
 .impact-section { border-top: 1px solid var(--border); margin-top: 0.9rem; padding-top: 0.8rem; }
 .impact-section h3 { font-size: 0.9rem; }
 .impact-list { list-style: none; padding: 0; display: grid; gap: 0.55rem; margin: 0.55rem 0 0; max-height: 19rem; overflow-y: auto; }

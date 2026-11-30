@@ -35,13 +35,20 @@ let read_body data offset =
   ; phase = data.{offset + 8}
   }
 
-let input_width = 4
-let encode ~collision (timeline : Scenario.timeline) bodies =
+let input_width = 8
+let encode ~collision ~maneuver (timeline : Scenario.timeline) bodies =
   let data = Replay.buffer (input_width + (body_width * Array.length bodies)) in
   data.{0} <- timeline.duration;
   data.{1} <- float_of_int timeline.intervals;
   data.{2} <- timeline.max_step;
   data.{3} <- (match collision with Merge -> 0. | Elastic -> 1.);
+  (match maneuver with
+   | None -> for i = 4 to input_width - 1 do data.{i} <- 0. done
+   | Some (plan : Physics.maneuver) ->
+     data.{4} <- float_of_int plan.frame;
+     data.{5} <- float_of_int plan.body_id;
+     data.{6} <- plan.delta.x;
+     data.{7} <- plan.delta.y);
   Array.iteri (fun i body -> write_body data (input_width + (body_width * i)) body) bodies;
   to_js data
 
@@ -89,6 +96,37 @@ let decode_impacts values =
       ; energy_change = data.{offset + event_width - 1}
       } ))
 
+let encode_maneuver_event (event : Physics.maneuver_event option) =
+  let values =
+    match event with
+    | None -> [||]
+    | Some { frame; outcome } ->
+      let code, energy =
+        match outcome with
+        | Applied energy -> 1., energy
+        | Body_missing -> 2., 0.
+        | Velocity_out_of_range -> 3., 0.
+      in
+      [| float_of_int frame; code; energy |]
+  in
+  Js.array (Array.map Js.number_of_float values)
+
+let decode_maneuver_event values : Physics.maneuver_event option =
+  match Array.map Js.float_of_number (Js.to_array values) with
+  | [||] -> None
+  | [| frame; 1.; energy |] -> Some { frame = int_of_float frame; outcome = Applied energy }
+  | [| frame; 2.; _ |] -> Some { frame = int_of_float frame; outcome = Body_missing }
+  | [| frame; 3.; _ |] -> Some { frame = int_of_float frame; outcome = Velocity_out_of_range }
+  | _ -> invalid_arg "Invalid maneuver result"
+
+type batch =
+  { start : int
+  ; data : Replay.buffer
+  ; impacts : (int * Physics.impact) list
+  ; maneuver_event : Physics.maneuver_event option
+  ; elapsed : float
+  }
+
 type job =
   { run : Physics.run
   ; width : int
@@ -97,10 +135,10 @@ type job =
   ; mutable elapsed_ms : float
   }
 
-let create ~collision (timeline : Scenario.timeline) bodies =
+let create ~collision ~maneuver (timeline : Scenario.timeline) bodies =
   let { Scenario.duration; intervals; max_step } = timeline in
   let started = now () in
-  let run = Physics.prepare ~collision ~duration ~intervals ~max_step bodies in
+  let run = Physics.prepare ~collision ?maneuver ~duration ~intervals ~max_step bodies in
   { run; width = Replay.width (Array.length bodies); intervals; next = 1; elapsed_ms = now () -. started }
 
 let decode values =
@@ -116,7 +154,11 @@ let decode values =
   let collision =
     match data.{3} with 0. -> Merge | 1. -> Elastic | _ -> invalid_arg "Invalid collision rule"
   in
-  create ~collision timeline bodies
+  let maneuver : Physics.maneuver option =
+    if data.{4} = 0. then None
+    else Some { frame = int_of_float data.{4}; body_id = int_of_float data.{5}; delta = { x = data.{6}; y = data.{7} } }
+  in
+  create ~collision ~maneuver timeline bodies
 
 let complete job = job.next > job.intervals
 
@@ -138,4 +180,4 @@ let pump ~budget_ms job =
   job.next <- job.next + !frames;
   job.elapsed_ms <- job.elapsed_ms +. (now () -. started);
   let data = if !frames = capacity then data else Bigarray.Array1.sub data 0 (!frames * job.width) in
-  start, data, List.rev !impacts, job.elapsed_ms
+  { start; data; impacts = List.rev !impacts; maneuver_event = Physics.take_maneuver job.run; elapsed = job.elapsed_ms }

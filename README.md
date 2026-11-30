@@ -18,6 +18,8 @@ Open **Orbit estimate** in the Inspector to read the selected body’s instantan
 
 In setup, expand **Plan a velocity change** under **Orbit estimate**. Enter a speed change in km/s and choose a direction to see the proposed orbit alongside the current one. In **Sun & Earth**, try adding 3 km/s along Earth’s velocity relative to the Sun. **Apply change** updates the starting setup, which you can run or share. **Undo change** restores the latest edit to the selected body’s velocity.
 
+To change a velocity during a run, pause on a saved frame after the start and open the same planner. **Schedule maneuver** rebuilds the replay and pauses at the change. Use **Previous frame** and **Maneuver frame** to inspect the transition, or **Remove maneuver** to restore the original trajectory at the same playhead position.
+
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
 To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
@@ -82,13 +84,13 @@ The share link records the experiment version, mass multiplier, and saved frame 
 
 The link encodes the same setup in the URL fragment. An unmodified preset can use its preset key in place of a body list. Files allow up to 512 KiB, enough for the sandbox’s 32 massive bodies and 500 tracers. After opening a replay frame, the browser recomputes the trajectory and pauses at that frame. Invalid input is reported before replacing the current run.
 
-Merger setups use the original version 1 snapshot. Elastic replays and setups use version 2 and record `"collision": "elastic"` so a shared frame is recomputed with the chosen rule.
+Setups without a maneuver use version 1 for mergers and version 2 for elastic rebounds. Version 3 records the collision rule and the scheduled frame, target body ID, and velocity increment in AU/year. The playhead frame is stored separately, so a link can open at any saved point in the changed replay.
 
 ## Replay telemetry
 
 The telemetry reads directly from the replay buffer as frames become available. **Orbital speed** is the magnitude of the selected body’s velocity in the simulation frame. **Body separation** is the distance between the selected body and its chosen reference. Each trace uses saved values for the named bodies, with gaps when either body is absent. Dashed lines mark the first saved frame after an impact. A merger remnant has its own trace.
 
-**Energy drift** is the signed percent change from the initial system energy after subtracting the recorded energy changes at impacts. It uses the same calculation as the inspector and is undefined when the initial energy is zero. Extrema and chart jumps refer to saved frames. The chart fits its vertical scale to the data.
+**Energy drift** is the signed percent change from the initial system energy after subtracting recorded changes at impacts and the scheduled maneuver. It uses the same calculation as the inspector and is undefined when the initial energy is zero. Extrema and chart jumps refer to saved frames. The chart fits its vertical scale to the data.
 
 A pin marks a saved frame in violet and displays the playhead value minus the pinned value. Changing the measurement keeps the reference time. Energy drift changes are shown in percentage points. When either reading is missing, the comparison shows a gap.
 
@@ -109,6 +111,12 @@ The inspector subtracts the reference body's position and velocity from the sele
 Each estimate describes one frame and one choice of reference. The simulation continues to integrate all bodies with softened forces. Open paths display a finite arc around the encounter. Period and apoapsis are available for closed orbits. [JPL Horizons on osculating elements](https://ssd.jpl.nasa.gov/horizons/manual.html)
 
 The planner uses an instantaneous velocity increment. Its direction follows the relative velocity vector or the line between the two bodies. It converts the requested magnitude from km/s to AU/year and adds the increment to the selected body’s starting velocity at its original position. The forecast reuses the two-body estimate. Shared setups store the resulting velocity and can be opened using the existing setup format. [NASA on velocity changes during navigation](https://science.nasa.gov/learn/basics-of-space-flight/chapter13-1/)
+
+### Scheduled maneuvers
+
+Each replay can contain one maneuver. The solver advances to its saved frame, resolves that interval’s contacts, and adds the planned vector to the target body’s velocity before writing the frame. Earlier frames match the original run. The target keeps its position at the scheduled frame. If the target is unavailable, the timeline shows why the change was skipped.
+
+The maneuver changes kinetic energy at a fixed position. The solver records that signed change separately so the energy chart tracks numerical drift. A change to the starting conditions or collision rule clears the plan. The simulator keeps a fixed origin even when an impulse changes the system’s momentum.
 
 ## Impact outcomes
 
@@ -194,6 +202,10 @@ Inspect the instantaneous two-body orbit around a chosen reference. Read its cla
 
 Find every interval where a pair of bodies is within a chosen distance in the saved replay. The separation chart marks each pass and links to its closest frame, with the relative speed at that moment.
 
-### v1.6 · Starting velocity planner (current)
+### v1.6 · Starting velocity planner
 
 Preview a velocity change along or against a body’s motion relative to its reference, or toward or away from the reference. Apply the change to the starting setup, undo the latest edit, or run and share the modified system.
+
+### v1.7 · Scheduled maneuvers (current)
+
+Schedule a velocity change from a paused replay, navigate to the frames around it, and remove or share the planned run. The timeline and telemetry mark the change, and corrected energy drift accounts for it.

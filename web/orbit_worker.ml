@@ -4,15 +4,16 @@ let () =
   Worker.set_onmessage (fun input ->
     let job = Solver_wire.decode input in
     while not (Solver_wire.complete job) do
-      let start, data, impacts, elapsed = Solver_wire.pump ~budget_ms:infinity job in
-      let values = Solver_wire.to_js data in
-      let events = Solver_wire.encode_impacts impacts in
+      let batch = Solver_wire.pump ~budget_ms:infinity job in
+      let values = Solver_wire.to_js batch.data in
+      let events = Solver_wire.encode_impacts batch.impacts in
       let packet =
         object%js
-          val start = start
+          val start = batch.start
           val values = values
           val events = events
-          val solverMs = Js.number_of_float elapsed
+          val maneuverEvent = Solver_wire.encode_maneuver_event batch.maneuver_event
+          val solverMs = Js.number_of_float batch.elapsed
         end
       in
       (* The buffer has one owner at a time. The client copies it into the replay. *)
