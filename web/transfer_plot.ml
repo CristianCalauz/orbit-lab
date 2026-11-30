@@ -15,7 +15,7 @@ let draw (plan : Transfer.plan) track ~draw_forecast ~frame =
     let apoapsis = Option.bind plan.forecast (fun orbit -> orbit.apoapsis) in
     let extent = max (max Transfer.parking_radius plan.radius) (Option.value apoapsis ~default:0.) in
     let view : Plot.viewport =
-      { width; height; scale = 0.41 *. min width height /. extent; center = origin; followed = None }
+      { width; height; scale = 0.41 *. min width height /. extent; center = origin; followed = None; rotation = None }
     in
     let ctx = canvas##getContext Dom_html._2d_ in
     ctx##setTransform (n ratio) (n 0.) (n 0.) (n ratio) (n 0.) (n 0.);

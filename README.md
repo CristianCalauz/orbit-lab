@@ -8,6 +8,8 @@ Open **Compare runs** to change the outer planet’s mass and overlay Earth’s 
 
 Open **Transfer lab** to send a probe from 1 AU toward a circular orbit at 0.72, 1.52, or 2 AU. Adjust **Arrival burn strength** from 0% to 150% and compare the predicted periapsis, apoapsis, and eccentricity with the replay. Try **Skip burn** and jump to **Later** to see the probe return to 1 AU. **Share this frame** saves the target orbit, burn strength, and playhead position in a link.
 
+Choose **Lagrange points** in the sandbox and start the simulation. Both probes begin 0.01 AU from equilibrium. Use **End of run** to compare their distances after four years. Toggle **Rotating view** to watch the same saved motion from the usual simulation frame.
+
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
@@ -89,6 +91,12 @@ The probe starts on a 1 AU circular orbit around a one-solar-mass Sun. For radii
 [`lib/transfer.ml`](lib/transfer.ml) places both burns on saved frames with the calculated coast time between them. The experiment uses the sandbox solver and replay buffer. For the 1.52 AU target, the plan gives burns of 2.929 and 2.636 km/s and a 258.3-day coast. The browser replay reached within 37.5 km of the target radius and measured an arrival eccentricity of about 1.53 × 10⁻⁷.
 
 The slider scales the signed arrival velocity increment and keeps the departure burn and coast time fixed. The prediction estimates the orbit from the ideal tangential velocity and target position. The replay column estimates the orbit from the saved position and velocity at arrival. The same instantaneous change in velocity leaves the arrival radius fixed while changing the shape of the next orbit. The link format still accepts `arrival=on` and `arrival=off`. Intermediate and extra burns use an integer percentage in the same field. [NASA on orbital transfers](https://science.nasa.gov/learn/basics-of-space-flight/chapter5-1/)
+
+## Lagrange points
+
+A one-solar-mass Sun and a 0.01-solar-mass Giant start on circular orbits about their barycenter, 1 AU apart. L1 lies between the Sun and Giant. L4 forms an equilateral triangle with the two bodies. The secondary's low mass puts this circular system in the range where small disturbances near L4 can produce bounded motion. [NASA on Lagrange points](https://science.nasa.gov/solar-system/resources/faq/what-are-lagrange-points/) · [JPL on the circular restricted three-body problem](https://ssd.jpl.nasa.gov/tools/periodic_orbits.html)
+
+[`lib/lagrange.ml`](lib/lagrange.ml) finds L1 by bisecting the horizontal acceleration balance with the solver's softened gravity. Both probes receive the same diagonal position offset and start at rest relative to the rotating frame. Their subsequent motion uses the normal solver. The rotating view projects each saved position and each point on the trail using that frame's barycenter and Sun–Giant axis. The readings are distances from the original equilibrium points. The built-in initial conditions enable the overlay. Edited systems open in the standard sandbox view.
 
 ## Sandbox setup files
 
@@ -236,6 +244,10 @@ Add velocity changes at successive saved frames and navigate their individual re
 
 Calculate and simulate a Hohmann transfer between circular orbits. Compare the analytical burn plan with the replay, switch off the arrival burn, and share the chosen experiment and frame.
 
-### v1.11 · Arrival burn sensitivity (current)
+### v1.11 · Arrival burn sensitivity
 
 Adjust the arrival burn from 0% to 150%. Compare the ideal and simulated orbit at the arrival frame, follow the resulting trajectory, and share a custom burn and timeline position. Check that the arrival radius stays fixed as the opposite turning point moves.
+
+### v1.12 · Lagrange points (current)
+
+Compare a massless probe near L1 with one near L4. Use a rotating camera to hold the massive bodies on the same axis and verify the difference in the two probes' distances from equilibrium. Share a saved frame using the sandbox's existing setup links.

@@ -49,6 +49,7 @@ type t =
   ; speed : int
   ; trails : bool
   ; followed : int option
+  ; rotating : bool
   ; zoom : float
   }
 
@@ -79,6 +80,7 @@ type action =
   | Speed of int
   | Toggle_trails
   | Toggle_follow
+  | Toggle_rotation
   | Zoom of float
   | Fit
 
@@ -117,7 +119,11 @@ let default_draft ~kind bodies =
 let make_system preset (system : Scenario.system) =
   let bodies = system.bodies in
   let lunar = preset = Scenario.Moon_demo in
-  let selected = bodies.(if lunar then 0 else min 1 (Array.length bodies - 1)).id in
+  let lagrange = preset = Scenario.Lagrange_demo && Scenario.lagrange_baseline system in
+  let selected =
+    if lagrange then Lagrange.l4_probe_id
+    else bodies.(if lunar then 0 else min 1 (Array.length bodies - 1)).id
+  in
   { preset
   ; system
   ; collision = Merge
@@ -133,6 +139,7 @@ let make_system preset (system : Scenario.system) =
   ; speed = 1
   ; trails = true
   ; followed = (if lunar then Some selected else None)
+  ; rotating = lagrange
   ; zoom = 1.
   }
 
@@ -140,6 +147,12 @@ let make preset = make_system preset (Scenario.initial preset)
 
 let current model =
   match model.mode with Setup -> model.initial | Replay replay -> replay.sample
+
+let lagrange_active model =
+  model.preset = Scenario.Lagrange_demo && model.maneuvers = [] && Scenario.lagrange_baseline model.system
+
+let body_position (sample : sample) id =
+  Option.map (fun body -> body.position) (Array.find_opt (fun body -> body.id = id) sample.bodies)
 
 let shared_setup model : Shared_setup.t =
   let frame = match model.mode with Setup -> None | Replay replay -> Some replay.index in
@@ -453,7 +466,10 @@ let update model action =
   | Speed speed, _ when List.mem speed [ 1; 2; 4 ] -> { model with speed }
   | Toggle_trails, _ -> { model with trails = not model.trails }
   | Toggle_follow, _ ->
-    { model with followed = (if Option.is_some model.followed then None else Some model.selected); zoom = 1. }
+    { model with followed = (if Option.is_some model.followed then None else Some model.selected)
+    ; rotating = false; zoom = 1. }
+  | Toggle_rotation, _ when lagrange_active model ->
+    { model with followed = None; rotating = not model.rotating; zoom = 1. }
   | Zoom amount, _ -> { model with zoom = max 0.15 (min 32. (model.zoom *. amount)) }
   | Fit, _ -> { model with zoom = 1. }
   | _ -> model

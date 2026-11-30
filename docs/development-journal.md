@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-11-30 Lagrange points
+
+In `v1.12.0`, the **Lagrange points** scenario compares two massless probes in a circular Sun–Giant system. The rotating view keeps the massive bodies on the same axis, marks L1 and L4, and shows each probe's distance from its equilibrium point at the playhead. A saved replay on the Project page opens at 2.67 years. [NASA on Lagrange points](https://science.nasa.gov/solar-system/resources/faq/what-are-lagrange-points/)
+
+We found L1 by solving the force balance with the same softening as the integrator. A first trial nudged both probes toward the Giant along the horizontal axis and produced a modest difference in their excursions. The released experiment uses the same 0.01 AU diagonal nudge for both probes. It gives a clearer view of L1's departure within the four-year window. The camera transforms each historical point with its own saved frame, so the trails agree with the rotating positions.
+
+At four years, the L1 probe was 1.14837 AU from equilibrium and the L4 probe was 0.03689 AU away. The native checks covered bounded L4 motion across the whole run, convergence in the first half year, and setup-file restoration. The browser checks covered both solver modes, the rotating and inertial views, canvas selection, shared frames, and layouts down to 320 pixels.
+
 ## 2026-11-30 Arrival burn sensitivity
 
 In `v1.11.0`, Transfer Lab accepts 0% to 150% of the circularizing burn in one-percent increments. The flight plot overlays the predicted orbit, and the arrival panel shows its eccentricity and turning radii alongside the estimates from the saved arrival state. The Project page opens a replay of the 65% example.

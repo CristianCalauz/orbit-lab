@@ -25,7 +25,9 @@ let draw ~reference ~variant ~extent ~frame =
     if canvas##.width <> size width then canvas##.width := size width;
     if canvas##.height <> size height then canvas##.height := size height;
     let center : Physics.vector = { x = 0.; y = 0. } in
-    let view : Plot.viewport = { width; height; scale = 0.41 *. min width height /. extent; center; followed = None } in
+    let view : Plot.viewport =
+      { width; height; scale = 0.41 *. min width height /. extent; center; followed = None; rotation = None }
+    in
     let ctx = canvas##getContext Dom_html._2d_ in
     ctx##setTransform (n pixel_ratio) (n 0.) (n 0.) (n pixel_ratio) (n 0.) (n 0.);
     ctx##clearRect (n 0.) (n 0.) (n width) (n height);

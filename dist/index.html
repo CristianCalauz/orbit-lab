@@ -35,6 +35,7 @@
                 <span id="plot-status" class="status">Setup</span>
               </div>
               <div class="view-actions">
+                <button id="rotate-frame" type="button" class="button small" aria-pressed="false" hidden>Rotating view</button>
                 <button id="follow" type="button" class="button small" aria-pressed="false" title="Center the view on the selected body">Follow</button>
                 <button id="trails" type="button" class="button small" aria-pressed="true">Trails</button>
                 <button id="zoom-out" type="button" class="button small zoom" aria-label="Zoom out">−</button>
@@ -48,6 +49,17 @@
               </canvas>
               <span id="reference-frame" class="reference-frame">Simulation frame</span>
             </div>
+          </section>
+          <section id="lagrange-panel" class="panel lagrange-panel" aria-labelledby="lagrange-heading" hidden>
+            <div class="timeline-heading">
+              <h2 id="lagrange-heading">Distance from equilibrium</h2>
+              <button id="lagrange-end" type="button" class="button small" disabled>End of run</button>
+            </div>
+            <dl class="stats-grid lagrange-readings">
+              <div class="stat"><dt><i class="lagrange-l1" aria-hidden="true"></i>L1 probe</dt><dd id="lagrange-l1">—</dd></div>
+              <div class="stat"><dt><i class="lagrange-l4" aria-hidden="true"></i>L4 probe</dt><dd id="lagrange-l4">—</dd></div>
+            </dl>
+            <p class="field-note">The rotating view keeps Sun and Giant on the same axis. The rings mark the unperturbed points.</p>
           </section>
           <section class="panel timeline" aria-labelledby="timeline-heading">
             <div class="timeline-heading">
@@ -199,6 +211,7 @@
               <option value="impact">Glancing impact</option>
               <option value="interior">Layered world</option>
               <option value="eccentric">Eccentric orbits</option>
+              <option value="lagrange">Lagrange points</option>
             </select>
             <p class="scenario-description" id="scenario-description"></p>
             <label class="field collision-field">Impact outcome

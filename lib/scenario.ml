@@ -1,6 +1,6 @@
 open Physics
 
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo | Eccentric_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo | Eccentric_demo | Lagrange_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -25,7 +25,9 @@ type planet =
   ; spin_hours : float
   }
 
-let presets = [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt; Impact_demo; Interior_demo; Eccentric_demo ]
+let presets =
+  [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt; Impact_demo
+  ; Interior_demo; Eccentric_demo; Lagrange_demo ]
 
 let key = function
   | Solar -> "solar"
@@ -38,6 +40,7 @@ let key = function
   | Impact_demo -> "impact"
   | Interior_demo -> "interior"
   | Eccentric_demo -> "eccentric"
+  | Lagrange_demo -> "lagrange"
 
 let of_key value = List.find_opt (fun preset -> key preset = value) presets
 
@@ -52,6 +55,7 @@ let label = function
   | Impact_demo -> "Glancing impact"
   | Interior_demo -> "Layered world"
   | Eccentric_demo -> "Eccentric orbits"
+  | Lagrange_demo -> "Lagrange points"
 
 let description = function
   | Solar -> "A nearly circular Earth orbit. Add another planet to see how it changes the system."
@@ -64,6 +68,7 @@ let description = function
   | Impact_demo -> "Two worlds collide off center. Choose an impact outcome and use the timeline to inspect the contact."
   | Interior_demo -> "Inspect a planet with an iron core, forsterite mantle, and an illustrative dipole field."
   | Eccentric_demo -> "An elliptical orbit runs clockwise inside a counterclockwise circle. Plot either body’s separation from the Sun."
+  | Lagrange_demo -> "Two probes start 0.01 AU from L1 and L4. Run the simulation to see which probe stays near its equilibrium point."
 
 let kind_label = function
   | Star -> "Star"
@@ -112,7 +117,15 @@ let belt ~large =
   let kinds = (0, Star) :: with_kind Asteroid asteroids @ with_kind Tracer tracers in
   system ~kinds (Array.concat [ [| sun; giant |]; asteroids; tracers ])
 
+let lagrange =
+  { bodies = Lagrange.initial_bodies (); recipes = []; magnetism = []
+  ; kinds = [ Lagrange.primary_id, Star; Lagrange.secondary_id, Planet
+            ; Lagrange.l1_probe_id, Tracer; Lagrange.l4_probe_id, Tracer ] }
+
+let lagrange_baseline system = system = lagrange
+
 let initial = function
+  | Lagrange_demo -> { lagrange with bodies = Array.copy lagrange.bodies }
   | Solar ->
     let sun = body 0 "Sun" 1. 0.00465 in
     let earth = { (body 1 "Earth" 0.000003003 0.0000426) with spin = spin_from_hours 24. } in
@@ -195,9 +208,15 @@ let timeline preset system =
     match preset with
     | Moon_demo -> 180. /. 365.25
     | Impact_demo -> 8. /. 365.25
+    | Lagrange_demo -> 4.
     | _ -> 8.
   in
-  let step_limit = if preset = Impact_demo then 1. /. (365.25 *. 24. *. 60.) else 1. /. 960. in
+  let step_limit =
+    match preset with
+    | Impact_demo -> 1. /. (365.25 *. 24. *. 60.)
+    | Lagrange_demo -> 1. /. 8192.
+    | _ -> 1. /. 960.
+  in
   { duration = min normal_duration (32. *. period)
   ; intervals = 960
   ; max_step = min step_limit (period /. 160.)

@@ -25,7 +25,7 @@ let draw comparison ~frame =
     let dx = maximum.x -. minimum.x and dy = maximum.y -. minimum.y in
     let scale = min ((width -. 52.) /. max 1e-6 dx) ((height -. 52.) /. max 1e-6 dy) in
     let center : Physics.vector = { x = minimum.x +. (dx /. 2.); y = minimum.y +. (dy /. 2.) } in
-    let view : Plot.viewport = { width; height; center; scale; followed = None } in
+    let view : Plot.viewport = { width; height; center; scale; followed = None; rotation = None } in
     let ratio = min 2. (max 1. (Js.float_of_number Dom_html.window##.devicePixelRatio)) in
     let last = Maneuver_comparison.available comparison in
     let unchanged =

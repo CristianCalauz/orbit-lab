@@ -252,6 +252,14 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .data-panel > .field-note { margin-top: 0.7rem; }
 .footer { padding: 1.15rem 0 1.35rem; color: var(--muted); font-size: 0.85rem; }
 
+.lagrange-panel { padding: 0.9rem 1rem; }
+.lagrange-panel .timeline-heading { flex-wrap: wrap; gap: 0.4rem 0.75rem; }
+.lagrange-readings { margin: 0.6rem 0 0.45rem; }
+.lagrange-readings dt { display: flex; align-items: center; gap: 0.45rem; }
+.lagrange-readings i { width: 0.8rem; border-top: 2px solid; }
+.lagrange-l1 { color: #ff9d9d; }
+.lagrange-l4 { color: #79e6ef; }
+
 .comparison-workspace { display: grid; gap: 1rem; }
 .compare-intro { display: grid; grid-template-columns: minmax(0, 1fr) 11rem; align-items: center; gap: 0.9rem 2rem; padding: 1rem 1.15rem; }
 .compare-intro h2 { font-size: clamp(1.2rem, 3vw, 1.65rem); letter-spacing: -0.035em; }
@@ -320,9 +328,9 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .project-experiment > div { display: grid; grid-template-rows: auto 1fr auto; gap: 0.6rem; padding: 1rem; }
 .project-experiment h3, .project-source h3 { font-size: 1.03rem; }
 .project-experiment p, .project-source p { color: var(--muted); font-size: 0.9rem; line-height: 1.5; }
-.project-transfer { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto; margin-bottom: 1rem; }
-.project-transfer img { height: 100%; object-fit: contain; border-bottom: 0; border-right: 1px solid var(--border); background: radial-gradient(ellipse at center, #182b40, #0b121c 70%); }
-.project-transfer > div { align-self: center; grid-template-rows: auto; padding: clamp(1rem, 3vw, 1.8rem); }
+.project-feature { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto; margin-bottom: 1rem; }
+.project-feature img { height: 100%; object-fit: contain; border-bottom: 0; border-right: 1px solid var(--border); background: radial-gradient(ellipse at center, #182b40, #0b121c 70%); }
+.project-feature > div { align-self: center; grid-template-rows: auto; padding: clamp(1rem, 3vw, 1.8rem); }
 .experiment-action { color: var(--accent); font-size: 0.87rem; font-weight: 600; }
 .experiment-action span { margin-inline-start: 0.2rem; }
 .project-engineering { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.7fr); gap: 1rem 3rem; align-items: start; }
@@ -360,10 +368,11 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
   .telemetry-controls { width: 100%; }
   .telemetry-controls .field { flex: 1 1 9.25rem; }
   .space-toolbar { flex-wrap: wrap; }
+  .view-actions { flex-wrap: wrap; }
   .masthead { flex-wrap: wrap; }
   .project-experiments { grid-template-columns: minmax(0, 1fr); }
-  .project-transfer { grid-template-columns: minmax(0, 1fr); }
-  .project-transfer img { border-right: 0; border-bottom: 1px solid var(--border); }
+  .project-feature { grid-template-columns: minmax(0, 1fr); }
+  .project-feature img { border-right: 0; border-bottom: 1px solid var(--border); }
   .project-page { gap: 1.8rem; }
   .project-pipeline > div { grid-template-columns: 5.1rem minmax(0, 1fr); gap: 0.5rem; }
   .compare-intro { grid-template-columns: 1fr; }

@@ -188,7 +188,7 @@ let render_form model setup =
 let followed_body model (sample : sample) =
   Option.bind model.followed (fun id -> Array.find_opt (fun body -> body.id = id) sample.bodies)
 
-let render_timeline model (sample : sample) setup =
+let render_timeline model (sample : sample) ~lagrange setup =
   let planned = model.timeline.intervals in
   let index, last, playing, calculating, restoring =
     match model.mode with
@@ -223,7 +223,12 @@ let render_timeline model (sample : sample) setup =
   attribute follow "aria-pressed" (string_of_bool (Option.is_some followed));
   attribute follow "title"
     (if Option.is_some followed then "Return to the center of mass view" else "Center the view on the selected body");
-  set "reference-frame" (match followed with None -> "Simulation frame" | Some body -> "Following " ^ body.name);
+  let rotating = lagrange && model.rotating in
+  hide "rotate-frame" (not lagrange);
+  attribute (get "rotate-frame") "aria-pressed" (string_of_bool rotating);
+  set "reference-frame"
+    (if rotating then "Rotating with Sun and Giant"
+     else match followed with None -> "Simulation frame" | Some body -> "Following " ^ body.name);
   disable "zoom-out" (model.zoom <= 0.15);
   disable "zoom-in" (model.zoom >= 32.)
 
@@ -260,7 +265,7 @@ let render_interior model body recipe =
     Option.iter (fun value -> set "selected-field-two" (numeric value ^ " µT"))
       (Magnetism.equatorial_at ~radius_ratio:2. settings.field))
 
-let render_inspector model (sample : sample) setup =
+let render_inspector model (sample : sample) ~lagrange setup =
   let energy_change = energy_drift model in
   let drift =
     match energy_change with
@@ -280,9 +285,12 @@ let render_inspector model (sample : sample) setup =
       let remnant =
         match model.mode with Setup -> None | Replay replay -> Replay.remnant_inventory replay.track body.id
       in
-      attribute (get "selected-swatch") "style" ("--swatch:" ^ Plot.body_color body);
+      attribute (get "selected-swatch") "style" ("--swatch:" ^ Plot.body_color ~lagrange body);
       set "selected-name" body.name;
-      set "selected-kind" (if Option.is_some remnant then "Merger remnant" else Scenario.kind_label (Scenario.kind model.system body.id));
+      set "selected-kind"
+        (if Option.is_some remnant then "Merger remnant"
+         else if lagrange && tracer then "Massless probe"
+         else Scenario.kind_label (Scenario.kind model.system body.id));
       set "selected-speed" (numeric (norm body.velocity) ^ " AU/yr");
       let distance_label, separation =
         match followed_body model sample with
@@ -339,13 +347,13 @@ let render_inspector model (sample : sample) setup =
   hide "overlap" (Option.is_none overlap_text);
   set "overlap" (Option.value overlap_text ~default:"")
 
-let build_body_list dispatch bodies =
+let build_body_list dispatch ~lagrange bodies =
   let list = get "body-list" in
   let tracer_list = get "tracer-list" in
   let menu = select "orbit-parent" in
   let tracer_count = Array.fold_left (fun count body -> if is_tracer body then count + 1 else count) 0 bodies in
   hide "tracer-details" (tracer_count = 0);
-  set "tracer-summary" (Printf.sprintf "Asteroid tracers (%d)" tracer_count);
+  set "tracer-summary" (Printf.sprintf "%s (%d)" (if lagrange then "Probes" else "Asteroid tracers") tracer_count);
   text list "";
   text tracer_list "";
   text menu "";
@@ -361,7 +369,7 @@ let build_body_list dispatch bodies =
          attribute button "class" "body-entry";
          attribute button "type" "button";
          attribute dot "class" "swatch";
-         attribute dot "style" ("--swatch:" ^ Plot.body_color body);
+         attribute dot "style" ("--swatch:" ^ Plot.body_color ~lagrange body);
          attribute name "class" "body-name";
          attribute mass "class" "body-mass";
          text name body.name;
@@ -381,6 +389,7 @@ let build_body_list dispatch bodies =
 let handler = ref (fun (_ : Session.action) -> ())
 let last_bodies = ref [||]
 let last_body_count = ref 0
+let last_lagrange = ref false
 let body_buttons = ref []
 let last_selected = ref None
 let last_impacts = ref (None, 0)
@@ -587,6 +596,21 @@ let render_comparison model =
     List.iter draw [ first; second ]
   | _ -> hide "radius-comparison" true
 
+let render_lagrange model sample active =
+  hide "lagrange-panel" (not active);
+  if active then (
+    let position = Session.body_position sample in
+    let frame = Lagrange.frame_at position in
+    let show id probe equilibrium =
+      let drift =
+        Option.bind frame (fun frame -> Option.map (Lagrange.displacement frame ~equilibrium) (position probe))
+      in
+      set id (Option.fold ~none:"—" ~some:(Printf.sprintf "%.5f AU") drift)
+    in
+    show "lagrange-l1" Lagrange.l1_probe_id Lagrange.l1;
+    show "lagrange-l4" Lagrange.l4_probe_id Lagrange.l4;
+    disable "lagrange-end" (match model.mode with Setup -> true | Replay replay -> not (Replay.complete replay.track)))
+
 let render model =
   let sample = current model in
   let setup = model.mode = Setup in
@@ -595,14 +619,18 @@ let render model =
   disable "collision-rule" (not setup);
   let bodies = sample.bodies in
   let count = Array.length bodies in
-  let rebuilt = model.initial.bodies != !last_bodies || count <> !last_body_count in
+  let lagrange = Session.lagrange_active model in
+  let rebuilt = model.initial.bodies != !last_bodies || count <> !last_body_count || lagrange <> !last_lagrange in
   if rebuilt then (
     last_bodies := model.initial.bodies;
     last_body_count := count;
-    body_buttons := build_body_list !handler bodies;
+    last_lagrange := lagrange;
+    body_buttons := build_body_list !handler ~lagrange bodies;
     set "body-count" (Printf.sprintf "%d %s" (Array.length bodies) (if Array.length bodies = 1 then "body" else "bodies"));
     set_select "scenario" (Scenario.key model.preset);
-    set "scenario-description" (Scenario.description model.preset);
+    set "scenario-description"
+      (if model.preset = Scenario.Lagrange_demo && not lagrange then "Custom system based on the Lagrange points preset."
+       else Scenario.description model.preset);
     let scale, unit = time_unit model in
     for tick = 0 to 4 do
       let value = model.timeline.duration *. scale *. float_of_int tick /. 4. in
@@ -613,8 +641,9 @@ let render model =
     last_selected := Some model.selected;
     List.iter (fun (id, button) -> attribute button "aria-pressed" (string_of_bool (id = model.selected))) !body_buttons);
   render_form model setup;
-  render_timeline model sample setup;
-  render_inspector model sample setup;
+  render_timeline model sample ~lagrange setup;
+  render_inspector model sample ~lagrange setup;
+  render_lagrange model sample lagrange;
   render_maneuvers model;
   render_impacts model;
   Plot.draw model
@@ -661,6 +690,8 @@ let bind ~model dispatch =
   click "step" (fun () -> dispatch Step);
   click "trails" (fun () -> dispatch Toggle_trails);
   click "follow" (fun () -> dispatch Toggle_follow);
+  click "rotate-frame" (fun () -> dispatch Toggle_rotation);
+  click "lagrange-end" (fun () -> dispatch (Seek (model ()).timeline.intervals));
   click "zoom-out" (fun () -> dispatch (Zoom 0.8));
   click "zoom-in" (fun () -> dispatch (Zoom 1.25));
   click "fit" (fun () -> dispatch Fit);
