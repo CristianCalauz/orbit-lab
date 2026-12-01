@@ -72,7 +72,7 @@ type action =
   | Receive of int * Replay.buffer * (int * Physics.impact) list * Physics.maneuver_event list
   | Calculation_failed
   | Toggle_play
-  | Tick
+  | Tick of int
   | Seek of int
   | Jump of int * int
   | Step
@@ -483,12 +483,15 @@ let update model action =
     let at_end = Replay.complete value.track && value.index = last value in
     let next = if at_end then select_frame value 0 else value in
     replay model { next with playing = not value.playing; requested = None }
-  | Tick, Replay value when value.playing ->
-    let index = min (last value) (value.index + model.speed) in
+  | Tick periods, Replay value when value.playing && periods > 0 ->
+    let ready = last value in
+    let index =
+      if periods > (ready - value.index) / model.speed then ready
+      else value.index + (periods * model.speed) in
     if index = value.index then model
     else
       let next = select_frame value index in
-      replay model { next with playing = index < last value || not (Replay.complete value.track) }
+      replay model { next with playing = index < ready || not (Replay.complete value.track) }
   | Seek index, Replay value -> replay model (seek value index)
   | Jump (index, selected), Replay value -> replay { model with selected } (seek value index)
   | Step, Replay value -> replay model (seek value (value.index + 1))

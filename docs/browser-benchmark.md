@@ -40,6 +40,19 @@ The comparison used the same 532-body belt in headless Edge 158 at 390 × 844 CS
 
 The size reads moved out of steady playback. Both builds reported a median display frame interval p95 around 33 ms. These measurements describe the emulated device profile on the reference desktop.
 
+## Playback under main-thread stalls
+
+Orbit Lab v1.110.0 uses animation frame timestamps to advance the sandbox playhead. A late display frame can advance several saved samples at once. The clock starts fresh after pausing, changing speed, returning to the tab, or reaching the last ready sample while more data is still being calculated.
+
+The comparison used the 532-body belt at 1× in headless Edge 158 at 390 × 844 CSS pixels without CPU throttling. A benchmark variant blocked the main thread for 175 ms every 380 ms during the three-second playback sample. All six runs experienced seven stalls. Each row reports medians from three fresh sessions, with the run order reversed in the middle pair.
+
+| Build | Playback frame interval p95 | Saved frames advanced per second | Playhead changes observed during the sample |
+| --- | ---: | ---: | ---: |
+| v1.109.0 | 149.9 ms | 19.6 | 59 |
+| v1.110.0 | 149.9 ms | 30.5 | 65 |
+
+The saved-frame advance rate measures how far the playhead moved per second. Each observed playhead change can advance several saved frames during catch-up. The equivalent pace without stalls is about 30.3 saved frames per second at 1×.
+
 ## Run on a phone
 
 Open **Run the browser benchmark** from the site's Project page, or open `index.html?benchmark=1` in a local build. Press **Run benchmark** to start a fresh 532-body Large asteroid belt replay at 1× speed with trails enabled. Keep the tab visible and leave the replay controls alone until the run finishes.

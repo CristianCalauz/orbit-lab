@@ -40,7 +40,7 @@ let test_schedule () =
   let ready = receive planned (data, impacts, maneuver) in
   let result = track ready in
   require ((Session.shared_setup ready).frame = Some frame && ready.selected = original.selected
-           && Session.update ready Tick == ready)
+           && Session.update ready (Tick 8) == ready)
     "the new run resumes at the scheduled frame and stays paused";
   for index = 0 to frame - 1 do
     require (Replay.sample result index = Replay.sample original_track index)
@@ -202,8 +202,40 @@ let test_sequence () =
   require (cleared.maneuvers = [] && Session.current cleared = Replay.sample (track original) 241)
     "removing an earlier maneuver also removes its successors"
 
+let test_playback_ticks () =
+  let setup = Session.make Scenario.Solar in
+  let data, impacts, maneuvers = solve setup in
+  let width = Replay.width (Array.length setup.initial.bodies) in
+  let split = 13 in
+  let partial = Bigarray.Array1.sub data 0 (split * width) in
+  let remaining = Bigarray.Array1.sub data (split * width) ((setup.timeline.intervals - split) * width) in
+  let early, later = List.partition (fun (frame, _) -> frame <= split) impacts in
+  let check (model : Session.t) index playing message =
+    match model.mode with
+    | Replay replay -> require (replay.index = index && replay.playing = playing) message
+    | Setup -> failwith message
+  in
+  let started = Session.update setup Start in
+  require (Session.update started (Tick 3) == started) "elapsed ticks wait for the first solver batch";
+  let ready = Session.update started (Receive (1, partial, early, [])) in
+  List.iter (fun speed ->
+    let next = Session.update (Session.update ready (Speed speed)) (Tick 3) in
+    check next (3 * speed) true "elapsed ticks advance at the selected rate";
+    require (Session.update next (Tick 0) == next) "zero elapsed ticks preserve the model")
+    [ 1; 2; 4 ];
+  let waiting = Session.update (Session.update ready (Speed 4)) (Tick max_int) in
+  check waiting split true "catch-up stops at the available frontier and keeps playback active";
+  require (Session.update waiting (Tick 3) == waiting) "elapsed ticks cannot outrun a solver batch";
+  let resumed = Session.update waiting (Receive (split + 1, remaining, later, maneuvers)) in
+  check (Session.update resumed (Tick 2)) (split + 8) true "playback advances when the remaining frames arrive";
+  let finished = Session.update resumed (Tick max_int) in
+  check finished setup.timeline.intervals false "catch-up pauses at the last saved frame";
+  require (Session.update finished (Tick 3) == finished) "elapsed ticks leave a paused replay unchanged";
+  check (Session.update finished Toggle_play) 0 true "playing from the last saved frame restarts the replay"
+
 let () =
   test_schedule ();
   test_contact_order ();
   test_comparison ();
-  test_sequence ()
+  test_sequence ();
+  test_playback_ticks ()

@@ -4,6 +4,11 @@ open Orbit
 let sandbox ~benchmark preset =
   let model = ref (Session.make preset) in
   let stop_work = ref (fun () -> ()) in
+  let window = Dom_html.window in
+  let hidden () = Js.to_bool Dom_html.document##.hidden in
+  let frame_ms = 33. in
+  let clock = ref None in
+  let frame_request = ref None in
   let render_pending = ref false in
   let reconcile_share = ref (fun _ -> ()) in
   let render_telemetry = ref (fun _ -> ()) in
@@ -18,14 +23,30 @@ let sandbox ~benchmark preset =
     !render_maneuver_comparison !model;
     !render_flyby ()
   in
-  let schedule_render () =
-    if not !render_pending then (
-      render_pending := true;
-      ignore (Dom_html.window##requestAnimationFrame (Js.wrap_callback (fun _ ->
-        render_pending := false;
-        render ()))))
+  let sync_clock ~reset =
+    match (!model).mode with
+    | Session.Replay run when run.playing && run.index < Session.last run && not (hidden ()) ->
+      if reset || Option.is_none !clock then clock := Some (Solver_wire.now ())
+    | _ -> clock := None
   in
-  let rec dispatch action =
+  let rec schedule_frame () =
+    if Option.is_none !frame_request && not (hidden ()) && (!render_pending || Option.is_some !clock)
+    then frame_request := Some (window##requestAnimationFrame (Js.wrap_callback frame))
+  and frame stamp =
+    frame_request := None;
+    if not (hidden ()) then (
+      let stamp = Js.float_of_number stamp in
+      Option.iter (fun previous ->
+        let periods = Float.floor ((stamp -. previous) /. frame_ms) in
+        if periods >= 1. then (
+          clock := Some (previous +. (frame_ms *. periods));
+          let ticks = int_of_float (min periods (float_of_int (!model).timeline.intervals)) in
+          dispatch (Session.Tick ticks))) !clock;
+      if !render_pending then (
+        render_pending := false;
+        render ());
+      schedule_frame ())
+  and dispatch action =
     let previous = !model in
     let next = Session.update !model action in
     if next != previous then (
@@ -39,7 +60,11 @@ let sandbox ~benchmark preset =
       if run_changed then (
         !stop_work ();
         stop_work := (fun () -> ()));
-      (match action with Session.Receive _ -> schedule_render () | _ -> render ());
+      sync_clock ~reset:(run_changed || next.speed <> previous.speed);
+      (match action with
+       | Session.Tick _ -> render_pending := true
+       | Session.Receive _ -> render_pending := true; schedule_frame ()
+       | _ -> render_pending := false; render (); schedule_frame ());
       match next.mode with
       | Session.Replay run when run_changed ->
         stop_work := Driver.start ~collision:next.collision ~maneuvers:next.maneuvers
@@ -50,6 +75,16 @@ let sandbox ~benchmark preset =
         stop_work := (fun () -> ())
       | _ -> ())
   in
+  let schedule_render () =
+    render_pending := true;
+    schedule_frame ()
+  in
+  Browser.on Dom_html.document (Dom_html.Event.make "visibilitychange") (fun _ ->
+    sync_clock ~reset:true;
+    if hidden () then (
+      Option.iter (fun request -> window##cancelAnimationFrame request) !frame_request;
+      frame_request := None)
+    else schedule_frame ());
   Browser.bind ~model:(fun () -> !model) dispatch;
   render_orbit := Orbit_inspector.bind ~model:(fun () -> !model) dispatch;
   render_telemetry := Telemetry_view.bind ~model:(fun () -> !model) dispatch;
@@ -57,8 +92,7 @@ let sandbox ~benchmark preset =
   render_flyby := Flyby_view.bind ~model:(fun () -> !model) dispatch;
   render ();
   reconcile_share := Share_setup.bind ~model:(fun () -> !model) dispatch;
-  if benchmark then Benchmark_view.bind ~model:(fun () -> !model) dispatch;
-  ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () -> dispatch Session.Tick)) (Js.number_of_float 33.))
+  if benchmark then Benchmark_view.bind ~model:(fun () -> !model) dispatch
 
 let () =
   let query = Js.to_string Dom_html.window##.location##.search in

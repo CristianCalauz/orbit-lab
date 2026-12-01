@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Keep replay time under browser load
+
+In `v1.110.0`, the sandbox advances its timeline using elapsed foreground time in 33 ms steps. The playhead can catch up in one display frame after a brief stall. Waiting for solver data, pausing, and leaving the tab reset the clock so the timeline starts fresh when playback can resume.
+
+With seven injected 175 ms main-thread stalls during each 532-body replay sample, median advance rose from 19.6 to 30.5 saved frames per second. The median display interval p95 stayed at 149.9 ms. Native checks covered all three speeds, the available frame limit, and the final frame. Edge checked catch-up, pause, tab visibility, and offline replay. [Playback benchmark](browser-benchmark.md#playback-under-main-thread-stalls)
+
 ## 2026-12-01 Reduce browser layout work during replay
 
 In `v1.109.0`, playback uses the orbit and telemetry canvas dimensions supplied by resize notifications. When the CSS size changes, both plots redraw even with playback paused. The view also skips setting attributes, visibility flags, and select values that already match the current state.

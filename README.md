@@ -894,6 +894,10 @@ Show both-within, disagreement, and both-above shares together for each toleranc
 
 Run the 532-body benchmark from the Project page and download the result as a CSV. Verify repeat runs, interrupted runs, mobile layout, and offline replay. Use the [benchmark guide](docs/browser-benchmark.md#run-on-a-phone) to collect physical phone measurements.
 
-### v1.109 · Reduce browser layout work during replay (current)
+### v1.109 · Reduce browser layout work during replay
 
 Redraw the orbit and telemetry canvases when their sizes change and skip redundant DOM updates during playback. Compare the 532-body benchmark with v1.108. Verify resizing while paused, selecting a body on the resized canvas, and seeking from the resized telemetry chart.
+
+### v1.110 · Keep replay time under browser load (current)
+
+Advance the sandbox playhead from elapsed foreground time at 1×, 2×, or 4×. Verify catch-up after stalls, waiting at the last ready frame, pause and resume, and playback at the end of the timeline. [Playback benchmark](docs/browser-benchmark.md#playback-under-main-thread-stalls)

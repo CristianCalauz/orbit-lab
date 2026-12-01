@@ -143,7 +143,7 @@ let test_restore_replay () =
   let restored = Session.update (Session.make Scenario.Solar) (Load_shared setup) in
   require ((Session.current restored).time = 0.) "loading should wait for available data";
   let restored = Session.update restored (Receive (1, buffer, List.rev !impacts, [])) in
-  let after = Session.update restored Tick in
+  let after = Session.update restored (Tick 8) in
   require (after == restored && after.selected = remnant
            && (Session.shared_setup after).frame = Some intervals
            && Array.length (Session.current after).bodies = 1)
