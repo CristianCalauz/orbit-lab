@@ -40,7 +40,7 @@ The body CSV also records density in g/cm³ and its basis, spin period in hours 
 
 The final eight columns give the composition basis, the known shares of iron, nickel, silicon, carbon, magnesium, and oxygen, and the unknown share. Each share is a fraction of the body's total mass from 0 to 1. The basis is `recipe` for saved composition, `merger_inventory` for the combined record of the colliding bodies, or `unspecified` when the full mass is unknown. Massless tracers and probes leave the physical property and composition fields blank.
 
-Quartz (SiO₂) and forsterite (Mg₂SiO₄) contribute elemental mass shares based on their ideal formulas and abridged standard atomic weights. A zero in a known element column means the recorded composition accounts for none of that element. [Quartz formula](https://pubchem.ncbi.nlm.nih.gov/compound/Quartz) · [Forsterite formula](https://rruff.info/rruff_1.0/uploads/MINERALlist.pdf#page=81) · [CIAAW atomic weights](https://ciaaw.org/abridged-atomic-weights.htm)
+Quartz (SiO₂) and forsterite (Mg₂SiO₄) contribute elemental mass shares based on their ideal formulas and abridged standard atomic weights. A zero in a known element column means the recorded composition accounts for none of that element. [Quartz formula](https://pubchem.ncbi.nlm.nih.gov/compound/Quartz) · [Forsterite formula](https://handbookofmineralogy.org/pdfs/forsterite.pdf) · [CIAAW atomic weights](https://ciaaw.org/abridged-atomic-weights.htm)
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
 
