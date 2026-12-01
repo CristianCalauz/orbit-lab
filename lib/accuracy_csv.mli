@@ -83,6 +83,7 @@ val share_cost_fragment : string
 val share_cost_sweep_fragment : string
 val share_cost_length_fragment : string
 val share_cost_cap_curve_fragment : string
+val share_cost_cap_changes_fragment : string
 val share_cost_compare_tolerance_key : string
 val share_cost_compare_tolerance_suffix : float option -> string
 
@@ -116,3 +117,8 @@ val render_visible_share_work_costs :
 val render_share_cost_cap_thresholds :
   ?compare_tolerance:float -> Accuracy.setup -> limit:float -> case_count:int ->
   Accuracy.share_target_pair -> Accuracy.share_cost_cap_step array -> string
+
+(** Export changed cases with the fitted work at each tolerance and their comparison setup links. *)
+val render_share_cost_cap_changes :
+  Accuracy.setup -> limit:float -> compare_tolerance:float -> force_cap:int64 ->
+  Accuracy.share_target_pair -> Accuracy.share_cost_cap_change list -> string

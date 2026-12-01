@@ -420,6 +420,7 @@ let share_cost_fragment = "#accuracy-share-cost"
 let share_cost_sweep_fragment = "#accuracy-share-cost-sweep"
 let share_cost_length_fragment = "#accuracy-share-cost-by-length"
 let share_cost_cap_curve_fragment = "#accuracy-share-cost-cap-curve"
+let share_cost_cap_changes_fragment = "#accuracy-share-cost-cap-changes"
 let share_cost_compare_tolerance_key = "capCompareTolKm"
 
 let share_cost_compare_tolerance_suffix = function
@@ -522,4 +523,29 @@ let render_share_cost_cap_thresholds ?compare_tolerance (setup : Accuracy.setup)
       step.cap_evaluations step.leapfrog_within step.rk4_within within (available - within) (case_count - available)
       case_count component limit targets.baseline_target targets.stricter_target comparison_cap
       (Accuracy.query at_threshold) suffix) steps;
+  Buffer.contents output
+
+let render_share_cost_cap_changes (setup : Accuracy.setup) ~limit ~compare_tolerance ~force_cap
+    (targets : Accuracy.share_target_pair) changes =
+  let output = Buffer.create 2048 in
+  Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,baseline_target_percent,stricter_target_percent,comparison_force_cap,primary_tolerance_km,primary_cap_status,primary_force_evaluations,comparison_tolerance_km,comparison_cap_status,comparison_force_evaluations,setup_query\r\n";
+  let component = Accuracy.position_component_key setup.kepler_component in
+  let suffix = share_cost_compare_tolerance_suffix (Some compare_tolerance) ^ share_cost_cap_changes_fragment in
+  let status_fields = function
+    | Accuracy.Within_cap work -> "within_cap", string_of_int work
+    | Accuracy.Over_cap work -> "over_cap", string_of_int work
+    | Accuracy.No_tested_fit -> "no_tested_fit", "" in
+  List.iter (fun (change : Accuracy.share_cost_cap_change) ->
+    let horizon = change.change_horizon in
+    let primary_status, primary_work = status_fields change.primary_status in
+    let comparison_status, comparison_work = status_fields change.comparison_status in
+    let selected_case =
+      { setup with horizon; shape = change.change_shape; solver = change.change_solver
+      ; metric = Accuracy.Kepler_phase; round_trip = false; component_tolerance_km = Some limit
+      ; share_targets = Some targets; force_budget = Some force_cap
+      ; frame = Option.map (min (Accuracy.intervals horizon)) setup.frame } in
+    Printf.bprintf output "%s,%d,%s,%s,%.17g,%.17g,%Ld,%.17g,%s,%s,%.17g,%s,%s,\"%s%s\"\r\n"
+      (Accuracy.shape_key change.change_shape) (Accuracy.orbits horizon) (Accuracy.solver_key change.change_solver)
+      component targets.baseline_target targets.stricter_target force_cap limit primary_status primary_work
+      compare_tolerance comparison_status comparison_work (Accuracy.query selected_case) suffix) changes;
   Buffer.contents output

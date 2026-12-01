@@ -419,7 +419,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-share-cost-cap-curve-table tr[data-current] { background: #182a38; }
 .accuracy-share-cost-cap-curve-table [aria-current="true"] { border-color: var(--accent); }
 #accuracy-share-cost-cap-changes { margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px solid var(--border); }
-#accuracy-share-cost-cap-changes h4 { margin: 0 0 0.35rem; font-size: 0.95rem; }
+#accuracy-share-cost-cap-changes .side-heading { flex-wrap: wrap; margin-bottom: 0.35rem; }
+#accuracy-share-cost-cap-changes h4 { margin: 0; font-size: 0.95rem; }
 .accuracy-share-cost-cap-changes-table { table-layout: fixed; }
 .accuracy-share-cost-cap-changes-table th:first-child { width: 36%; }
 .accuracy-share-cost-cap-changes-table th:nth-child(2) { width: 30%; }

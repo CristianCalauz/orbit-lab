@@ -166,6 +166,8 @@ Enter a **Comparison tolerance** to overlay a second curve for the same error co
 
 With both tolerances and a work cap set, **Cases that change cap status** lists the solver runs that move between within cap, over cap, and no tested fit. Each row shows the required work on both sides where a tested fit exists. Select the solver to inspect that case at the primary tolerance.
 
+**Download changed cases CSV** exports the displayed rows with both tolerances, statuses, work counts, the shared cap, and the share targets. Missing fits leave their work cells blank. Append the row's `setup_query` to `index.html` to reopen the comparison at that case. A shorter run opens at its last frame when the saved playhead falls beyond it.
+
 Use **Stricter fit** to focus either overview on solver results within the cap, over the cap, or with no tested fit. Equality counts as within the cap. The missing-fit filter works without a cap. A row stays visible when either solver matches, and the other solver's cell is blank. Saved setup links retain the filter, while CSV downloads cover the scopes named on their buttons.
 
 **Share-cost highlights** shows each solver's largest increase across all four eccentricities and three run lengths, including ties at a positive maximum. The missing-fit list shows which cases have a baseline fit only and which miss both targets. Select a case to open its detailed comparison and keep the target pair and current cap.
@@ -800,6 +802,10 @@ Export each chart threshold with its counts and comparison settings. Verify adja
 
 Overlay two tolerances for the same error component and share target. Verify exact thresholds, a common work cap, saved comparisons, and cases where either tolerance has no tested fit.
 
-### v1.92 · Identify cases that change cap status (current)
+### v1.92 · Identify cases that change cap status
 
 Match results by solver, eccentricity, and run length. Show cap-status changes and both fitted work counts, and verify equality, missing fits, swapped tolerances, and saved comparisons.
+
+### v1.93 · Export cases that change cap status (current)
+
+Export the displayed changes with both tolerances, exact work, and links to the selected cases. Verify empty comparisons, full-range caps, shorter replay lengths, and offline round trips.

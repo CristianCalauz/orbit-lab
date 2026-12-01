@@ -278,7 +278,7 @@ let start (setup : Accuracy.setup) =
   let share_cost_cap_summary_fragment = "#accuracy-share-cost-cap-summary" in
   let share_cost_cap_cases_fragment = "#accuracy-share-cost-cap-cases" in
   let share_cost_cap_curve_fragment = Accuracy_csv.share_cost_cap_curve_fragment in
-  let share_cost_cap_changes_fragment = "#accuracy-share-cost-cap-changes" in
+  let share_cost_cap_changes_fragment = Accuracy_csv.share_cost_cap_changes_fragment in
   let cap_compare_tolerance_id = "accuracy-share-cost-cap-compare-tolerance" in
   let cap_compare_tolerance = ref (
     Query.parse (Js.to_string Dom_html.window##.location##.search)
@@ -1004,6 +1004,11 @@ let start (setup : Accuracy.setup) =
              Some result)
       | _ -> None in
   let has_cap_steps steps = Array.length steps > 0 in
+  let share_cost_cap_changes force_budget comparison =
+    match force_budget, comparison with
+    | Some force_cap, Some comparison ->
+      Accuracy.compare_share_cost_cap_changes ~force_cap ~primary:!share_cost_results ~comparison
+    | _ -> [] in
   let draw_share_cost_cap_steps steps comparison =
     if kepler_phase () && (has_cap_steps steps || Option.fold ~none:false ~some:has_cap_steps comparison) then
       Accuracy_plot.share_cost_cap_curve steps ~comparison ~cases:(share_cost_case_total ())
@@ -1942,10 +1947,7 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-share-cost-cap-changes" (Option.is_none comparison);
     set "accuracy-share-cost-cap-changes-primary-limit" (tolerance_label limit);
     set "accuracy-share-cost-cap-changes-comparison-limit" (Option.fold ~none:"" ~some:tolerance_label !cap_compare_tolerance);
-    let changes = match force_budget, comparison with
-      | Some force_cap, Some comparison ->
-        Accuracy.compare_share_cost_cap_changes ~force_cap ~primary:!share_cost_results ~comparison
-      | _ -> [] in
+    let changes = share_cost_cap_changes force_budget comparison in
     let count = List.length changes in
     let status = match force_budget with
       | None -> "Set a work cap to compare case statuses."
@@ -1953,6 +1955,7 @@ let start (setup : Accuracy.setup) =
       | Some cap -> Printf.sprintf "%d %s at %Ld evals" count (if count = 1 then "case" else "cases") cap in
     set "accuracy-share-cost-cap-changes-status" status;
     hide "accuracy-share-cost-cap-changes-table" (count = 0);
+    disable "accuracy-share-cost-cap-changes-export" (count = 0);
     let rows = get "accuracy-share-cost-cap-changes-rows" in
     text rows "";
     List.iter (fun (change : Accuracy.share_cost_cap_change) ->
@@ -2681,6 +2684,18 @@ let start (setup : Accuracy.setup) =
         download_csv ~link_id:"accuracy-share-cost-cap-curve-download" ~filename
           (Accuracy_csv.render_share_cost_cap_thresholds ?compare_tolerance:!cap_compare_tolerance setup
             ~limit ~case_count:(share_cost_case_total ()) targets steps))
+    | _ -> ());
+  click "accuracy-share-cost-cap-changes-export" (fun () ->
+    let setup = snapshot () in
+    match setup.component_tolerance_km, !cap_compare_tolerance, setup.share_targets, setup.force_budget with
+    | Some limit, Some compare_tolerance, Some targets, Some force_cap when kepler_phase () ->
+      let steps = Accuracy.share_cost_cap_steps !share_cost_results in
+      let changes = share_cost_cap_changes setup.force_budget (Option.map fst (cap_comparison steps)) in
+      if changes <> [] then (
+        let component = Accuracy.position_component_key setup.kepler_component in
+        let filename = Printf.sprintf "orbit-lab-share-cost-cap-changes-%Ld-%s.csv" force_cap component in
+        download_csv ~link_id:"accuracy-share-cost-cap-changes-download" ~filename
+          (Accuracy_csv.render_share_cost_cap_changes setup ~limit ~compare_tolerance ~force_cap targets changes))
     | _ -> ());
   click "accuracy-eccentricity-requirements-export" (fun () ->
     let setup = !selection in

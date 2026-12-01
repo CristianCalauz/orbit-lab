@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export cases that change cap status
+
+In `v1.93.0`, **Download changed cases CSV** records the rows visible at the shared work cap. Each row includes both tolerances, their cap statuses, and the exact evaluations for available fits. Its setup query selects the case and preserves the comparison. For shorter runs, the query clips the current playhead to the last frame.
+
+The saved radial example downloads three rows at 3,840 evaluations. The case that loses its fit has a blank comparison work cell. At the largest supported cap, that is the only remaining change. Native tests checked both work counts and setup queries against the standalone comparisons. Edge verified swapped tolerances, fractional limits, offline downloads, empty states, and mobile layout. A follow-up could show both tolerance crossings on the selected case's replay.
+
 ## 2026-12-01 Identify cases that change cap status
 
 In `v1.92.0`, **Cases that change cap status** pairs results by solver, eccentricity, and run length. It lists the cases that move between within cap, over cap, and no tested fit when the tolerance changes. The list updates with the common cap. Selecting a solver opens that case at the primary tolerance and retains the comparison settings.

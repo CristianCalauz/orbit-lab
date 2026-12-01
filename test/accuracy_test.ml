@@ -1913,28 +1913,49 @@ let () =
     Accuracy_csv.render_share_work_cost_grid ~force_cap setup ~limit targets grid |> rows |> List.tl in
   let exported_status row =
     match row.(25) with
-    | "at_cap" | "spare" -> "within", row.(17)
-    | "short" -> "over", row.(17)
-    | _ -> "missing", "" in
+    | "at_cap" | "spare" -> "within_cap", row.(17)
+    | "short" -> "over_cap", row.(17)
+    | _ -> "no_tested_fit", "" in
   let model_status = function
-    | Accuracy.Within_cap work -> "within", string_of_int work
-    | Accuracy.Over_cap work -> "over", string_of_int work
-    | Accuracy.No_tested_fit -> "missing", "" in
+    | Accuracy.Within_cap work -> "within_cap", string_of_int work
+    | Accuracy.Over_cap work -> "over_cap", string_of_int work
+    | Accuracy.No_tested_fit -> "no_tested_fit", "" in
   List.iter (fun force_cap ->
     let primary = exported_cases force_cap limit data and comparison = exported_cases force_cap 1e6 comparison_grid in
     let expected = List.combine primary comparison |> List.filter_map (fun (left, right) ->
       let primary = exported_status left and comparison = exported_status right in
       if fst primary = fst comparison then None
       else Some (left.(0), left.(1), left.(2), primary, comparison)) in
-    let actual = Accuracy.compare_share_cost_cap_changes ~force_cap ~primary:data ~comparison:reordered
-      |> List.map (fun (row : Accuracy.share_cost_cap_change) ->
+    let changes = Accuracy.compare_share_cost_cap_changes ~force_cap ~primary:data ~comparison:reordered in
+    let actual = List.map (fun (row : Accuracy.share_cost_cap_change) ->
         Accuracy.shape_key row.change_shape, string_of_int (Accuracy.orbits row.change_horizon),
-        Accuracy.solver_key row.change_solver, model_status row.primary_status, model_status row.comparison_status) in
+        Accuracy.solver_key row.change_solver, model_status row.primary_status, model_status row.comparison_status) changes in
     require (actual = expected)
-      "individual changes should match the exact statuses and costs in both standalone reports")
+      "individual changes should match the exact statuses and costs in both standalone reports";
+    let snapshot = { setup with horizon = Accuracy.Eight_orbits; frame = Some 500 } in
+    let export = Accuracy_csv.render_share_cost_cap_changes snapshot ~limit ~compare_tolerance:1e6 ~force_cap targets changes |> rows in
+    require (Array.length (List.hd export) = 14 && (List.hd export).(13) = "setup_query"
+             && List.length export = List.length expected + 1)
+      "the changed cases export should write one row for each displayed difference";
+    List.iter2 (fun (shape, orbits, solver, (primary, primary_work), (comparison, comparison_work)) row ->
+      require (Array.length row = 14 && Array.sub row 0 13 =
+        [| shape; orbits; solver; "radial"; "100"; "50"; Int64.to_string force_cap; "2000000";
+           primary; primary_work; "1000000"; comparison; comparison_work |])
+        "changed case rows should record exact work and settings, with blank missing work";
+      let query = Scanf.sscanf row.(13) "%S" Fun.id in
+      let replay = read_replay row.(13) in
+      require (String.ends_with ~suffix:("&capCompareTolKm=1000000" ^ Accuracy_csv.share_cost_cap_changes_fragment) query
+               && Accuracy.shape_key replay.shape = shape && string_of_int (Accuracy.orbits replay.horizon) = orbits
+               && Accuracy.solver_key replay.solver = solver && replay.force_budget = Some force_cap
+               && replay.component_tolerance_km = Some limit && replay.share_targets = Some targets
+               && replay.frame = Some (min 500 (Accuracy.intervals replay.horizon)))
+        "changed case links should reopen the exact comparison at a frame the case supports")
+      expected (List.tl export))
     [ 1L; 3840L; 3841L; 15360L; Int64.max_int ];
   require (Accuracy.compare_share_cost_cap_changes ~force_cap:3840L ~primary:data ~comparison:data = [])
     "equal tolerances should produce no cap status changes";
+  require (List.length (Accuracy_csv.render_share_cost_cap_changes setup ~limit ~compare_tolerance:limit ~force_cap:3840L targets [] |> rows) = 1)
+    "an empty change report should contain only the header";
   let missing_only = Array.map (fun (horizon, samples) ->
     let without_fit (comparison : Accuracy.share_work_comparison) = { comparison with stricter_run = None } in
     horizon, Array.map (fun (sample : Accuracy.eccentricity_share_cost) ->
