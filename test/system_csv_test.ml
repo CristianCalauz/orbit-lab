@@ -79,14 +79,14 @@ let () =
     System_csv.field_profile ~system ~preset ~frame:80 ~time:0.125
       ~probe_radius_ratio:2.95 ~latitude_degrees body
   in
-  let records (csv : System_csv.t) =
+  let records ~count (csv : System_csv.t) =
     match String.split_on_char '\n' csv.contents with
     | header :: rows ->
       require (header =
         "scenario,frame,time_years,body_id,body_name,magnetic_latitude_degrees,distance_body_radii,distance_km,field_strength_microtesla,inclination_degrees,selected_probe\r")
         "the field profile identifies sample units and the active probe";
       let rows = List.filter (fun line -> line <> "") rows in
-      require (List.length rows = 61) "the profile includes all slider distances";
+      require (List.length rows = count) "the profile includes all slider positions";
       require (List.for_all (fun line -> String.ends_with ~suffix:"\r" line) rows)
         "the profile uses CRLF records";
       List.map (fun line -> String.split_on_char ',' (String.trim line)) rows
@@ -109,7 +109,7 @@ let () =
         "strength and signed inclination match the dipole at the chosen latitude";
       require (selected = string_of_bool (i = 39)) "only the 2.95-radius sample is marked"
     | _ -> failwith "unexpected field profile record")
-    (records csv);
+    (records ~count:61 csv);
   let unsafe_name = { body with name = " =1+1, \"Glacé\"" } in
   let csv = Option.get (profile ~system ~latitude_degrees:0. unsafe_name) in
   let first = List.nth (String.split_on_char '\n' csv.contents) 1 in
@@ -118,13 +118,46 @@ let () =
     "the profile quotes and protects body names like the bodies export";
   require (profile ~system ~latitude_degrees:0. system.bodies.(0) = None)
     "an unspecified field has no profile";
+  let sweep ~system ~probe_radius_ratio ~latitude_degrees body =
+    System_csv.field_latitude_profile ~system ~preset ~frame:80 ~time:0.125
+      ~probe_radius_ratio ~latitude_degrees body
+  in
+  let sweep_csv = Option.get (sweep ~system ~probe_radius_ratio:2.95 ~latitude_degrees:(-44.) body) in
+  require (sweep_csv.filename =
+    Printf.sprintf "orbit-lab-interior-frame-80-body-%d-radius-2.95-latitude-sweep.csv" body.id)
+    "the sweep filename identifies the fixed distance";
+  List.iteri (fun step -> function
+    | [ "interior"; "80"; "0.125"; id; "\"Strata\""; latitude; "2.95"; km; strength; inclination; selected ] ->
+      let degrees = float_of_int (step - 90) in
+      let theta = degrees *. Float.pi /. 180. in
+      let expected_strength = 25. *. sqrt (1. +. 3. *. sin theta ** 2.) /. 2.95 ** 3. in
+      let expected_inclination = atan2 (2. *. sin theta) (cos theta) *. 180. /. Float.pi in
+      require (int_of_string id = body.id && float_of_string latitude = degrees
+        && float_of_string km = Materials.kilometers (body.radius *. 2.95))
+        "the sweep covers every latitude once at the same physical distance";
+      require (abs_float (float_of_string strength -. expected_strength) < 1e-12
+        && abs_float (float_of_string inclination -. expected_inclination) < 1e-12)
+        "the sweep gives the modeled strength and inclination in both hemispheres";
+      require (selected = string_of_bool (degrees = -44.)) "the exact probe latitude is marked"
+    | _ -> failwith "unexpected latitude sweep record")
+    (records ~count:181 sweep_csv);
+  require (sweep ~system ~probe_radius_ratio:2.95 ~latitude_degrees:0. system.bodies.(0) = None)
+    "an unspecified field has no latitude sweep";
   let field = Option.get (Magnetism.dipole 1e308) in
   let system = { system with magnetism = [ body.id, { Magnetism.none with field } ] } in
-  let rows = records (Option.get (profile ~system ~latitude_degrees:90. body)) in
+  let rows = records ~count:61 (Option.get (profile ~system ~latitude_degrees:90. body)) in
   require (List.filteri (fun i _ -> i >= 8) (List.hd rows) = [ ""; ""; "false" ])
     "an unavailable surface sample keeps its row with blank readings";
-  match List.filteri (fun i _ -> i >= 8) (List.nth rows 60) with
-  | [ strength; inclination; "false" ] ->
-    require (float_of_string strength = 3.125e306 && float_of_string inclination = 90.)
-      "a valid distant sample stays in the file after a surface overflow"
-  | _ -> failwith "missing outer sample after a surface overflow"
+  (match List.filteri (fun i _ -> i >= 8) (List.nth rows 60) with
+   | [ strength; inclination; "false" ] ->
+     require (float_of_string strength = 3.125e306 && float_of_string inclination = 90.)
+       "a valid distant sample stays in the file after a surface overflow"
+   | _ -> failwith "missing outer sample after a surface overflow");
+  let rows = records ~count:181 (Option.get (sweep ~system ~probe_radius_ratio:1. ~latitude_degrees:90. body)) in
+  let reading step = List.filteri (fun i _ -> i >= 8) (List.nth rows step) in
+  require (reading 0 = [ ""; ""; "false" ] && reading 180 = [ ""; ""; "true" ])
+    "the sweep retains both unavailable poles and the probe marker";
+  match reading 90 with
+  | [ strength; "0"; "false" ] ->
+    require (float_of_string strength = 1e308) "the equatorial sample survives polar overflow"
+  | _ -> failwith "missing equatorial sample after polar overflow"

@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export the magnetic latitude sweep
+
+In `v1.138.0`, **Download latitude sweep CSV** saves 181 readings from 90° S to 90° N at the current probe distance. The two magnetic exports share a CSV writer, so their units, precision, and handling of unavailable readings match. The filename records the fixed distance and the file marks the current probe latitude.
+
+Native tests checked every degree and both signs of the inclination. Edge downloaded a sweep by keyboard at 320 px and after a touch adjustment in replay. It verified that both exports produce the same row where they intersect and that an extreme surface field still exports the finite latitudes. An inclination chart would make the direction reversal at the equator visible across the same sweep.
+
 ## 2026-12-01 Chart the magnetic field by latitude
 
 In `v1.137.0`, **Field strength by latitude** holds the probe distance fixed and plots strength from 90° S to 90° N. It uses a linear strength axis across the equator-to-pole range. The probe marker shows the exact selected latitude, and the chart gives the equatorial and polar strengths in text.

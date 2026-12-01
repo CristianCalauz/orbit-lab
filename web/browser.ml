@@ -451,15 +451,15 @@ let probe_coordinates () =
 let inspected_body model (sample : sample) =
   Array.find_opt (fun body -> body.id = model.selected) sample.bodies
 
-let export_field_profile model =
+let export_field_profile ~link_id export model =
   let sample = current model in
   Option.iter (fun body ->
     let frame = match model.mode with Setup -> 0 | Replay replay -> replay.index in
     let probe_radius_ratio, latitude_degrees = probe_coordinates () in
-    System_csv.field_profile ~system:model.system ~preset:model.preset ~frame ~time:sample.time
+    export ~system:model.system ~preset:model.preset ~frame ~time:sample.time
       ~probe_radius_ratio ~latitude_degrees body
     |> Option.iter (fun (csv : System_csv.t) ->
-      download_csv ~link_id:"field-profile-download" ~filename:csv.filename csv.contents))
+      download_csv ~link_id ~filename:csv.filename csv.contents))
     (inspected_body model sample)
 
 let render_field_profile ~radius_ratio ~latitude_degrees field =
@@ -1117,7 +1117,10 @@ let bind ~model dispatch =
     on (get id) (Dom_html.Event.make "toggle")
       (fun _ -> if details_open id then refresh_probe ()))
     [ "field-profile"; "field-latitude-profile" ];
-  click "field-profile-export" (fun () -> export_field_profile (model ()));
+  click "field-profile-export" (fun () ->
+    export_field_profile ~link_id:"field-profile-download" System_csv.field_profile (model ()));
+  click "field-latitude-export" (fun () ->
+    export_field_profile ~link_id:"field-latitude-download" System_csv.field_latitude_profile (model ()));
   let cutaway = Interior_plot.canvas () in
   let active_pointer = ref None in
   let has_probe () = Js.to_bool (cutaway##hasAttribute (string "data-probe")) in

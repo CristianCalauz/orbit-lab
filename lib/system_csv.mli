@@ -16,3 +16,9 @@ val snapshot : system:Scenario.system -> preset:Scenario.preset -> frame:int -> 
 val field_profile :
   system:Scenario.system -> preset:Scenario.preset -> frame:int -> time:float ->
   probe_radius_ratio:float -> latitude_degrees:float -> Physics.body -> t option
+
+(** Export the same columns at each integer latitude from -90 to 90, using
+    the probe's distance and marking its latitude. *)
+val field_latitude_profile :
+  system:Scenario.system -> preset:Scenario.preset -> frame:int -> time:float ->
+  probe_radius_ratio:float -> latitude_degrees:float -> Physics.body -> t option
