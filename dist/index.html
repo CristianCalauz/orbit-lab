@@ -556,7 +556,12 @@
                     <canvas id="field-latitude-canvas" width="280" height="138" aria-hidden="true"></canvas>
                     <figcaption>Magnetic latitude</figcaption>
                   </figure>
-                  <p id="field-latitude-range" class="field-note"></p>
+                  <p id="field-latitude-range" class="field-note field-latitude-key"></p>
+                  <p id="field-latitude-reference" class="field-note field-latitude-key pinned" hidden></p>
+                  <div class="field-latitude-actions">
+                    <button id="field-latitude-pin" class="button small" type="button">Pin current distance</button>
+                    <button id="field-latitude-clear-pin" class="button small" type="button" hidden>Clear pin</button>
+                  </div>
                   <figure class="field-profile-plot">
                     <div>Inclination from horizontal</div>
                     <canvas id="field-inclination-canvas" width="280" height="138" role="img"

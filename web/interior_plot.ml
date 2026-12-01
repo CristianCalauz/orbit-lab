@@ -1,6 +1,8 @@
 open Js_of_ocaml
 open Orbit
 
+type latitude_sweep = { radius_ratio : float; equator : float; pole : float; magnitude : float }
+
 let last_view = ref None
 let last_profile = ref None
 let last_latitude_profile = ref None
@@ -102,7 +104,7 @@ let draw ~layers ~probe ~left ~direction =
         ctx##lineTo (n (head_x +. 3. *. dy)) (n (head_y -. 3. *. dx));
         ctx##stroke) direction) probe)
 
-let draw_field_chart ~canvas_id ~x_ticks ~y_ticks ~points ~marker =
+let draw_field_chart ~canvas_id ~x_ticks ~y_ticks ~points ~marker ~reference =
   let canvas = Dom_html.getElementById_coerce canvas_id Dom_html.CoerceTo.canvas |> Option.get in
   let ctx = canvas##getContext Dom_html._2d_ in
   let width = float_of_int canvas##.width and height = float_of_int canvas##.height in
@@ -128,23 +130,28 @@ let draw_field_chart ~canvas_id ~x_ticks ~y_ticks ~points ~marker =
     Plot.line ctx column top column bottom;
     label caption column (height -. 6.))
     x_ticks;
-  (match points with
-  | [] -> ()
-  | (first_x, first_y) :: rest ->
-    ctx##.strokeStyle := Js.string "#93d0ff";
+  let draw_curve color points =
+    ctx##.strokeStyle := Js.string color;
     ctx##.lineWidth := n 2.;
-    ctx##beginPath;
-    ctx##moveTo (n (x first_x)) (n (y first_y));
-    List.iter (fun (column, row) -> ctx##lineTo (n (x column)) (n (y row))) rest;
-    ctx##stroke);
-  Option.iter (fun (probe_x, probe_y) ->
-    ctx##.fillStyle := Js.string "#79f2c1";
+    Plot.stroke_points ctx (fun add ->
+      List.iter (fun (column, row) -> add (Some (x column, y row))) points)
+  in
+  let draw_marker color (probe_x, probe_y) =
+    ctx##.fillStyle := Js.string color;
     ctx##.strokeStyle := Js.string "#0d1722";
     ctx##.lineWidth := n 1.3;
     Plot.circle ctx (x probe_x) (y probe_y) 4.5;
     ctx##fill;
-    ctx##stroke)
-    marker
+    ctx##stroke
+  in
+  Option.iter (fun (points, marker) ->
+    Plot.set_dash ctx [| 4.; 3. |];
+    draw_curve "#ffd27f" points;
+    Plot.set_dash ctx [||];
+    draw_marker "#ffd27f" marker)
+    reference;
+  draw_curve "#93d0ff" points;
+  Option.iter (draw_marker "#79f2c1") marker
 
 let strength_labels ticks =
   List.map (fun (fraction, value) -> fraction, Printf.sprintf "%.4g" value) ticks
@@ -161,30 +168,53 @@ let draw_profile ~radius_ratio ~surface ~middle ~outer =
     let strength_ticks = [ y 1., surface; y 2., middle; y 4., outer ] in
     let points = List.init 61 (fun step -> point (1. +. float_of_int step /. 20.)) in
     draw_field_chart ~canvas_id:"field-profile-canvas" ~x_ticks ~y_ticks:(strength_labels strength_ticks)
-      ~points ~marker:(Some (point radius_ratio)))
+      ~points ~marker:(Some (point radius_ratio)) ~reference:None)
 
 let latitude_x latitude = (latitude +. 90.) /. 180.
 let latitude_ticks = [ 0., "90°S"; 0.25, "45°S"; 0.5, "0°"; 0.75, "45°N"; 1., "90°N" ]
 let sampled_latitudes = List.init 61 (fun step -> float_of_int (step * 3 - 90))
 
-let draw_latitude_profile ~field ~radius_ratio ~latitude_degrees ~magnitude ~equator ~pole =
-  let view = Some (field, radius_ratio, latitude_degrees, magnitude, equator, pole) in
+let latitude_sweep ~radius_ratio ~magnitude field =
+  let equator = Magnetism.equatorial_at ~radius_ratio field in
+  let pole = Magnetism.strength_at ~radius_ratio ~latitude_degrees:90. field in
+  match equator, pole, magnitude with
+  | Some equator, Some pole, Some magnitude when pole > equator ->
+    Some { radius_ratio; equator; pole; magnitude }
+  | _ -> None
+
+let draw_latitude_profile ~field ~latitude_degrees ~current ~reference =
+  let view = Some (field, latitude_degrees, current, reference) in
   if !last_latitude_profile <> view then (
     last_latitude_profile := view;
-    let y strength = (pole -. strength) /. (pole -. equator) in
-    let point latitude strength = latitude_x latitude, y strength in
-    let midpoint = equator +. (pole -. equator) /. 2. in
-    let strength_ticks =
-      if midpoint > equator && midpoint < pole then [ 0., pole; y midpoint, midpoint; 1., equator ]
-      else [ 0., pole; 1., equator ]
-    in
-    let points = sampled_latitudes
-      |> List.filter_map (fun latitude_degrees ->
-        Magnetism.strength_at ~radius_ratio ~latitude_degrees field
-        |> Option.map (point latitude_degrees))
-    in
-    draw_field_chart ~canvas_id:"field-latitude-canvas" ~x_ticks:latitude_ticks
-      ~y_ticks:(strength_labels strength_ticks) ~points ~marker:(Some (point latitude_degrees magnitude)))
+    match List.filter_map Fun.id [ current; reference ] with
+    | [] -> ()
+    | first :: rest ->
+      let low, high = List.fold_left (fun (low, high) sweep ->
+        min low sweep.equator, max high sweep.pole)
+        (first.equator, first.pole) rest
+      in
+      let y strength = (high -. strength) /. (high -. low) in
+      let point latitude strength = latitude_x latitude, y strength in
+      let midpoint = low +. (high -. low) /. 2. in
+      let strength_ticks =
+        if midpoint > low && midpoint < high then [ 0., high; y midpoint, midpoint; 1., low ]
+        else [ 0., high; 1., low ]
+      in
+      let curve sweep =
+        let points = sampled_latitudes
+          |> List.filter_map (fun latitude_degrees ->
+            Magnetism.strength_at ~radius_ratio:sweep.radius_ratio ~latitude_degrees field
+            |> Option.map (point latitude_degrees))
+        in
+        points, point latitude_degrees sweep.magnitude
+      in
+      let points, marker =
+        match Option.map curve current with
+        | Some (points, marker) -> points, Some marker
+        | None -> [], None
+      in
+      draw_field_chart ~canvas_id:"field-latitude-canvas" ~x_ticks:latitude_ticks
+        ~y_ticks:(strength_labels strength_ticks) ~points ~marker ~reference:(Option.map curve reference))
 
 let inclination_point latitude angle = latitude_x latitude, (90. -. angle) /. 180.
 
@@ -198,4 +228,4 @@ let draw_inclination_profile ~latitude_degrees ~inclination =
   if !last_inclination_marker <> Some marker then (
     last_inclination_marker := Some marker;
     draw_field_chart ~canvas_id:"field-inclination-canvas" ~x_ticks:latitude_ticks
-      ~y_ticks:[ 0., "+90°"; 0.5, "0°"; 1., "−90°" ] ~points:(Lazy.force inclination_points) ~marker)
+      ~y_ticks:[ 0., "+90°"; 0.5, "0°"; 1., "−90°" ] ~points:(Lazy.force inclination_points) ~marker ~reference:None)

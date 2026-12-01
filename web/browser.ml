@@ -441,6 +441,10 @@ let render_timeline model (sample : sample) setup =
   disable "zoom-in" (model.zoom >= 32.)
 
 let probe_left = ref false
+let pinned_field_distance = ref None
+
+let probe_distance_label ratio =
+  numeric ratio ^ (if ratio = 1. then " radius" else " radii")
 
 let probe_coordinates () =
   let read_slider id default =
@@ -474,20 +478,33 @@ let render_field_profile ~radius_ratio ~latitude_degrees field =
     hide "field-profile-plot" true;
     set "field-profile-range" "The strength range is out of bounds at this latitude."
 
-let render_latitude_profile ~radius_ratio ~latitude_degrees ~distance_label field sample =
+let render_latitude_profile ~radius_ratio ~latitude_degrees field (sample : Magnetism.sample option) =
   Interior_plot.draw_inclination_profile ~latitude_degrees
-    ~inclination:(Option.map (fun (sample : Magnetism.sample) -> sample.inclination_degrees) sample);
-  let equator = Magnetism.equatorial_at ~radius_ratio field in
-  let pole = Magnetism.strength_at ~radius_ratio ~latitude_degrees:90. field in
-  match equator, pole, sample with
-  | Some equator, Some pole, Some (sample : Magnetism.sample) when pole > equator ->
-    hide "field-latitude-plot" false;
-    Interior_plot.draw_latitude_profile ~field ~radius_ratio ~latitude_degrees ~magnitude:sample.magnitude ~equator ~pole;
-    set "field-latitude-range"
-      (Printf.sprintf "At %s · Equator %s µT · Poles %s µT" distance_label (numeric equator) (numeric pole))
-  | _ ->
-    hide "field-latitude-plot" true;
-    set "field-latitude-range" "The strength range at this distance cannot be plotted."
+    ~inclination:(Option.map (fun sample -> sample.Magnetism.inclination_degrees) sample);
+  let current = Interior_plot.latitude_sweep ~radius_ratio
+    ~magnitude:(Option.map (fun sample -> sample.Magnetism.magnitude) sample) field in
+  let pinned = !pinned_field_distance in
+  let reference = Option.bind pinned (fun radius_ratio ->
+    let magnitude = Magnetism.strength_at ~radius_ratio ~latitude_degrees field in
+    Interior_plot.latitude_sweep ~radius_ratio ~magnitude field)
+  in
+  let no_sweep = Option.is_none current && Option.is_none reference in
+  hide "field-latitude-plot" no_sweep;
+  if not no_sweep then Interior_plot.draw_latitude_profile ~field ~latitude_degrees ~current ~reference;
+  set "field-latitude-range"
+    (match current with
+     | Some sweep -> Printf.sprintf "At %s · Equator %s µT · Poles %s µT"
+         (probe_distance_label radius_ratio) (numeric sweep.equator) (numeric sweep.pole)
+     | None -> "The strength range at this distance cannot be plotted.");
+  hide "field-latitude-reference" (Option.is_none pinned);
+  hide "field-latitude-clear-pin" (Option.is_none pinned);
+  Option.iter (fun radius_ratio ->
+    let strength = match reference with
+      | Some sweep -> numeric sweep.magnitude ^ " µT at the probe latitude"
+      | None -> "Strength range unavailable"
+    in
+    set "field-latitude-reference" (Printf.sprintf "Pinned at %s · %s" (probe_distance_label radius_ratio) strength))
+    pinned
 
 let render_interior model body recipe =
   let settings = Body_properties.magnetism model.system body.id in
@@ -524,7 +541,7 @@ let render_interior model body recipe =
         set "dynamo-status" (dynamo_status ~rotating:(body.spin <> 0.) settings.core))
       layers;
     Option.iter (fun (radius_ratio, latitude_degrees) ->
-      let ratio = numeric radius_ratio ^ (if radius_ratio = 1. then " radius" else " radii") in
+      let ratio = probe_distance_label radius_ratio in
       let latitude, announcement =
         if latitude_degrees = 0. then "0°", "At the magnetic equator"
         else
@@ -550,7 +567,7 @@ let render_interior model body recipe =
       (if details_open "field-profile" then
         render_field_profile ~radius_ratio ~latitude_degrees settings.field);
       if details_open "field-latitude-profile" then
-        render_latitude_profile ~radius_ratio ~latitude_degrees ~distance_label:ratio settings.field field_sample)
+        render_latitude_profile ~radius_ratio ~latitude_degrees settings.field field_sample)
       probe)
 
 type body_type = Body_kind of Scenario.kind | Massless_probe | Merger_remnant
@@ -1119,6 +1136,14 @@ let bind ~model dispatch =
     on (get id) (Dom_html.Event.make "toggle")
       (fun _ -> if details_open id then refresh_probe ()))
     [ "field-profile"; "field-latitude-profile" ];
+  click "field-latitude-pin" (fun () ->
+    let radius_ratio, _ = probe_coordinates () in
+    pinned_field_distance := Some radius_ratio;
+    refresh_probe ());
+  click "field-latitude-clear-pin" (fun () ->
+    pinned_field_distance := None;
+    refresh_probe ();
+    (get "field-latitude-pin")##focus);
   click "field-profile-export" (fun () ->
     export_field_profile ~link_id:"field-profile-download" System_csv.field_profile (model ()));
   click "field-latitude-export" (fun () ->

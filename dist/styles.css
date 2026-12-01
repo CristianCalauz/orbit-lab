@@ -274,6 +274,10 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .field-profile-plot figcaption { text-align: center; }
 .field-profile-plot canvas { display: block; width: 100%; height: auto; }
 .field-profile-export { justify-self: start; max-width: 100%; white-space: normal; }
+.field-latitude-key { display: flex; gap: 0.4rem; }
+.field-latitude-key::before { content: ""; flex: none; width: 0.85rem; margin-top: 0.65em; border-top: 2px solid #93d0ff; }
+.field-latitude-key.pinned::before { border-top: 2px dashed #ffd27f; }
+.field-latitude-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 #field-stat, #layer-stats .stat:last-child { grid-column: 1 / -1; }
 .body-recipe { margin-top: 0.75rem; }
 .recipe-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
