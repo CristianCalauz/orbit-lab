@@ -41,10 +41,12 @@ val can_remove : system -> id:int -> bool
 val valid_name : string -> bool
 val valid_mass : float -> bool
 val valid_radius : float -> bool
+val valid_spin_hours : float -> bool
+val spin_hours_error : string
 val radius_of_size : mass:float -> size -> float
 val orbit_primary : system -> parent:int -> radius:float -> distance:float -> phase:float -> (Physics.body, string) result
 val add : ?shape:Orbit_shape.t -> ?magnetism:Magnetism.settings -> system -> planet -> (system, string) result
 
-(** Edit a starting massive body's mass and sizing while preserving its position and velocity. *)
-val set_mass_and_size : system -> id:int -> mass:float -> size -> (system, string) result
+(** Edit a starting massive body's mass, sizing, and spin in radians per year. *)
+val set_body_properties : system -> id:int -> mass:float -> spin:float -> size -> (system, string) result
 val remove : system -> id:int -> system

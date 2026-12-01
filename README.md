@@ -64,9 +64,11 @@ To build a planet from elements and minerals, open **Add body**, select **Compos
 
 To build a variant of an existing recipe, select a composed body in setup and choose **Use recipe in Add body** in the Inspector. A mixed recipe fills the ingredient percentages. A layered recipe fills the core, mantle, and core mass share. Use the draft to set the new body's mass, orbit, rotation, and field, then choose **Place body**.
 
-To change an existing massive body's mass or size, choose **Edit sizing** in the Inspector during setup. The mass field starts at the body's saved mass. Changing mass updates the mean density at a manual radius or the estimated radius for a recipe. The editor flags a radius that would overlap another body.
+To change an existing massive body's mass or size, choose **Edit body** in the Inspector during setup. The mass field starts at the body's saved mass. Changing mass updates the mean density at a manual radius or the estimated radius for a recipe. The editor flags a radius that would overlap another body.
 
-**Save sizing** applies the draft to the same body at its saved starting position and velocity. The next run uses the new mass for gravity and the timeline is recalculated. Scheduled maneuvers keep their frame numbers, so their elapsed time can change if the timeline duration changes.
+**Save changes** applies the draft to the same body at its saved starting position and velocity. The next run uses the new mass for gravity and the timeline is recalculated. Scheduled maneuvers keep their frame numbers, so their elapsed time can change if the timeline duration changes.
+
+Under **Rotation** in **Edit body**, change the spin period or direction before starting a run. Use a period of zero to stop rotation. The edit uses the body's saved starting orientation, and the merger model uses the revised spin to calculate a remnant's rotation.
 
 Choose **Set radius** to enter an explicit radius in AU and preview the mean density. The input starts at the current radius. Saving this mode clears the composition recipe and any core dynamo assumptions while retaining the configured illustrative field. In **Sun & Earth**, choose **Mixed recipe** or **Core + mantle** to give Earth its first composition and compare the resulting radius with its current size.
 
@@ -988,6 +990,10 @@ Set an initial recipe on an existing massive body and compare its current radius
 
 Select manual sizing in the Inspector and preview the corresponding mean density. Verify the exact starting radius, validation, draft retention, and setup-file reload after clearing composition.
 
-### v1.127 · Edit an existing body's mass (current)
+### v1.127 · Edit an existing body's mass
 
 Preview density for a manual radius and radius for a recipe as mass changes. Verify bounds, starting overlap checks, timeline recalculation, saved maneuver frames, and replay after a setup-file reload.
+
+### v1.128 · Edit an existing body's rotation (current)
+
+Set the spin period and direction in setup. Verify cancellation, bounds, stationary bodies, setup-file reload, and the effect on a merger remnant.

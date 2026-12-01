@@ -34,6 +34,7 @@ type replay =
 type recipe_edit =
   { target : int
   ; starting_radius : float
+  ; starting_spin : float
   ; recipe_draft : draft
   ; prepared_formats : sizing list
   ; recipe_error : string option
@@ -268,6 +269,27 @@ let draft_body draft =
     let* size = draft_size draft in
     Ok (mass, size)
 
+let draft_spin_hours draft =
+  let* hours = if draft.kind = Scenario.Tracer then Ok 0. else parse_number "spin period" draft.spin_hours in
+  if hours < 0. then Error "Spin period must be zero or positive."
+  else Ok (if draft.clockwise then -.hours else hours)
+
+let edited_spin edit =
+  let draft = edit.recipe_draft in
+  let value = String.trim draft.spin_hours in
+  let old_period = spin_hours edit.starting_spin in
+  let unchanged_period =
+    if Float.is_finite old_period then float_of_string_opt value = Some old_period
+    else value = ""
+  in
+  (* Preserve the exact rate, including imported periods beyond the editor's input range. *)
+  if unchanged_period then
+    Ok (if (edit.starting_spin < 0.) = draft.clockwise || edit.starting_spin = 0.
+      then edit.starting_spin else -.edit.starting_spin)
+  else
+    let* hours = draft_spin_hours draft in
+    if Scenario.valid_spin_hours hours then Ok (spin_from_hours hours) else Error Scenario.spin_hours_error
+
 let draft_path draft =
   let* distance = parse_number "starting distance" draft.distance in
   let* angle = parse_number "starting angle" draft.angle in
@@ -417,11 +439,17 @@ let open_recipe_editor model =
         let percentages = List.map (fun material -> material, "") Materials.catalog in
         { draft with percentages; core_share = "" }
     in
-    let recipe_draft = { draft with name = body.name; mass = Printf.sprintf "%.17g" body.mass
-      ; radius = Printf.sprintf "%.17g" body.radius } in
+    let period = spin_hours body.spin in
+    let recipe_draft =
+      { draft with name = body.name; mass = Printf.sprintf "%.17g" body.mass
+      ; radius = Printf.sprintf "%.17g" body.radius
+      ; spin_hours = if Float.is_finite period then Printf.sprintf "%.17g" period else ""
+      ; clockwise = body.spin < 0.
+      }
+    in
     let prepared_formats = if draft.sizing = Manual then [] else [ draft.sizing ] in
     { model with recipe_edit = Some
-        { target = body.id; starting_radius = body.radius; recipe_draft
+        { target = body.id; starting_radius = body.radius; starting_spin = body.spin; recipe_draft
         ; prepared_formats; recipe_error = None
         } }
   | _ -> model
@@ -453,7 +481,8 @@ let set_recipe_sizing model edit sizing =
 let save_recipe model edit =
   let result =
     let* mass, size = draft_body edit.recipe_draft in
-    Scenario.set_mass_and_size model.system ~id:edit.target ~mass size
+    let* spin = edited_spin edit in
+    Scenario.set_body_properties model.system ~id:edit.target ~mass ~spin size
   in
   match result with
   | Ok system ->
@@ -472,11 +501,7 @@ let submit model =
   let result =
     let* mass, size = draft_body draft in
     let* distance, phase, shape = draft_path draft in
-    let* hours = if draft.kind = Scenario.Tracer then Ok 0. else parse_number "spin period" draft.spin_hours in
-    let* spin_hours =
-      if hours < 0. then Error "Spin period must be zero or positive."
-      else Ok (if draft.clockwise then -.hours else hours)
-    in
+    let* spin_hours = draft_spin_hours draft in
     let planet : Scenario.planet =
       { name; kind = draft.kind; mass; size; parent = draft.parent; distance; phase; spin_hours }
     in
@@ -566,7 +591,7 @@ let update model action =
   | Open_recipe_editor, Setup when Option.is_none model.recipe_edit -> open_recipe_editor model
   | Set_recipe_sizing sizing, Setup ->
     Option.fold ~none:model ~some:(fun edit -> set_recipe_sizing model edit sizing) model.recipe_edit
-  | Change_recipe ((Mass | Radius | Percentage _ | Core | Mantle | Core_share) as field, value), Setup ->
+  | Change_recipe ((Mass | Radius | Spin_hours | Spin_direction | Percentage _ | Core | Mantle | Core_share) as field, value), Setup ->
     (match model.recipe_edit with
      | Some edit ->
        let recipe_draft = edit_draft edit.recipe_draft field value in

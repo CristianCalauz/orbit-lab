@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Edit an existing body's rotation
+
+In `v1.128.0`, **Edit body** includes spin period and direction in setup. A period of zero stops the spin. The editor preserves the exact stored angular speed when reversing a saved period and keeps the starting orientation as the initial phase.
+
+Native tests covered invalid periods, saved slow rates, cancellation, and merger dynamics. Edge verified clockwise rotation and stopping, the 320 px layout, and a setup-file round trip. Editing Ferrum's starting spin changed the remnant's rotation at the same merger frame.
+
 ## 2026-12-01 Edit an existing body's mass
 
 In `v1.127.0`, **Edit sizing** accepts a new mass for a body in setup. The manual mode previews mean density at the entered radius. Mixed and layered recipes use the new mass to estimate radius. The solver starts from the saved positions and velocities with an updated timeline. Planned maneuvers keep their frame indices.

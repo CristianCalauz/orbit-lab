@@ -185,6 +185,61 @@ let test_recipe_mass_edit () =
   require (restored.system.bodies.(1) = after && restored.system.recipes = saved.system.recipes)
     "mass and the derived radius should round-trip through a setup file"
 
+let test_spin_edit () =
+  let open Session in
+  let apply action model = update model action in
+  let source = make Scenario.Interior_demo |> apply (Select 1) in
+  let before = source.initial.bodies.(1) in
+  let edit = update source Open_recipe_editor in
+  let draft = (Option.get edit.recipe_edit).recipe_draft in
+  require (float_of_string draft.spin_hours = Physics.spin_hours before.spin && not draft.clockwise)
+    "the editor should prefill the saved period and direction";
+  let invalid = edit |> apply (Change_recipe (Spin_hours, "0.001")) |> apply Save_recipe in
+  require (invalid.system == source.system
+    && (Option.get invalid.recipe_edit).recipe_error = Some Scenario.spin_hours_error)
+    "an out-of-range spin edit should leave the source intact";
+  let draft = edit |> apply (Change_recipe (Spin_hours, "12")) |> apply (Change_recipe (Spin_direction, "clockwise")) in
+  require ((update draft Close_recipe_editor).system == source.system) "cancel should discard spin edits";
+  let saved = update draft Save_recipe in
+  let after = saved.initial.bodies.(1) in
+  require (after.spin = Physics.spin_from_hours (-12.) && { after with spin = before.spin } = before)
+    "spin should update on the same body and retain its starting orientation and orbit";
+  let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact:false (shared_setup saved))) in
+  require (restored.system.bodies.(1) = after && restored.system.magnetism = source.system.magnetism)
+    "the edited spin and field should round-trip through a setup file";
+  let stopped = saved |> apply Open_recipe_editor |> apply (Change_recipe (Spin_hours, "0")) |> apply Save_recipe in
+  require (stopped.initial.bodies.(1).spin = 0.) "a zero period should stop the spin";
+  List.iter (fun spin ->
+    let bodies = Array.copy source.initial.bodies in
+    bodies.(1) <- { before with spin };
+    let imported = make_system source.preset { source.system with bodies } |> apply (Select 1) in
+    let opened = update imported Open_recipe_editor in
+    let no_change = update opened Save_recipe in
+    require (no_change.initial.bodies.(1).spin = spin)
+      "saving an imported slow spin should preserve its original rate";
+    let reversed = opened |> apply (Change_recipe (Spin_direction, "clockwise")) |> apply Save_recipe in
+    require (reversed.initial.bodies.(1).spin = -.spin)
+      "reversing a saved period should preserve the exact speed")
+    [ Physics.spin_from_hours 2e8; 1e-320 ]
+
+let test_merger_spin_edit () =
+  let open Session in
+  let apply action model = update model action in
+  let source = make Scenario.Impact_demo |> apply (Select 0) in
+  let changed = source |> apply Open_recipe_editor |> apply (Change_recipe (Spin_hours, "6"))
+    |> apply (Change_recipe (Spin_direction, "clockwise")) |> apply Save_recipe in
+  let remnant model =
+    let timeline = model.timeline in
+    let frames = Physics.trajectory ~last_frame:130 ~duration:timeline.duration
+      ~intervals:timeline.intervals ~max_step:timeline.max_step model.initial.bodies in
+    let bodies = frames.(130).bodies in
+    require (Array.length bodies = 1) "the glancing impact should result in one remnant";
+    bodies.(0)
+  in
+  let before = remnant source and after = remnant changed in
+  require (before.mass = after.mass && before.position = after.position && before.spin <> after.spin)
+    "a precursor spin edit should change the remnant spin at the same merger"
+
 let () =
   test_layers ();
   test_field ();
@@ -193,4 +248,6 @@ let () =
   test_edit_layers ();
   test_convert_layers ();
   test_manual_sizing ();
-  test_recipe_mass_edit ()
+  test_recipe_mass_edit ();
+  test_spin_edit ();
+  test_merger_spin_edit ()

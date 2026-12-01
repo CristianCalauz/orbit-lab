@@ -182,7 +182,7 @@ let render_recipe_editor model =
   | None -> if open_ then dialog##close
   | Some edit ->
     let draft = edit.recipe_draft in
-    set "recipe-editor-title" ("Edit sizing for " ^ draft.name);
+    set "recipe-editor-title" ("Edit body " ^ draft.name);
     set "recipe-editor-radius" (length edit.starting_radius);
     set_input "edit-mass" draft.mass;
     let mass = match float_of_string_opt (String.trim draft.mass) with
@@ -223,7 +223,14 @@ let render_recipe_editor model =
         Option.iter (fun value -> set "edit-radius-density" (density value)) estimate;
         Option.is_some radius
     in
-    disable "recipe-editor-save" (not valid || Option.is_none mass);
+    set_input "edit-spin-hours" draft.spin_hours;
+    set_select "edit-spin-direction" (if draft.clockwise then "clockwise" else "counterclockwise");
+    let legacy_period = not (Float.is_finite (spin_hours edit.starting_spin)) in
+    attribute (input "edit-spin-hours") "placeholder" (if legacy_period then "Existing period" else "");
+    let spin = edited_spin edit in
+    hide "edit-spin-error" (Result.is_ok spin);
+    (match spin with Error message -> set "edit-spin-error" message | Ok _ -> ());
+    disable "recipe-editor-save" (not valid || Option.is_none mass || Result.is_error spin);
     hide "recipe-editor-error" (Option.is_none edit.recipe_error);
     Option.iter (set "recipe-editor-error") edit.recipe_error;
     if not open_ then dialog##showModal
@@ -985,6 +992,10 @@ let bind ~model dispatch =
   on radius Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Radius, Js.to_string radius##.value)));
   let mass = input "edit-mass" in
   on mass Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Mass, Js.to_string mass##.value)));
+  let spin = input "edit-spin-hours" in
+  on spin Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Spin_hours, Js.to_string spin##.value)));
+  on (select "edit-spin-direction") Dom_html.Event.change (fun _ ->
+    dispatch (Change_recipe (Spin_direction, get_select "edit-spin-direction")));
   on (select "edit-sizing") Dom_html.Event.change (fun _ ->
     match get_select "edit-sizing" with
     | "manual" -> dispatch (Set_recipe_sizing Manual)

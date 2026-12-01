@@ -254,6 +254,8 @@ let within low high value = Float.is_finite value && value >= low && value <= hi
 let valid_name name = String.trim name <> "" && String.length name <= 40
 let valid_mass = within 1e-15 5.
 let valid_radius = within 1e-10 0.05
+let valid_spin_hours hours = hours = 0. || within 0.01 1e8 (abs_float hours)
+let spin_hours_error = "Enter 0 for no spin, or a period between 0.01 and 100,000,000 hours."
 
 let radius_of_size ~mass = function
   | Radius radius -> radius
@@ -284,8 +286,7 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
   else if not (valid_name name) then Error "Enter a name between 1 and 40 bytes."
   else if not tracer && not (valid_mass mass) then Error "Mass must be between 1e-15 and 5 M☉."
   else if not tracer && not (valid_radius radius) then Error "Body radius must be between 1e-10 and 0.05 AU."
-  else if not tracer && planet.spin_hours <> 0. && not (within 0.01 1e8 (abs_float planet.spin_hours))
-  then Error "Enter 0 for no spin, or a period between 0.01 and 100,000,000 hours."
+  else if not tracer && not (valid_spin_hours planet.spin_hours) then Error spin_hours_error
   else
     match orbit_primary current ~parent:planet.parent ~radius ~distance:planet.distance ~phase:planet.phase with
     | Error message -> Error message
@@ -313,10 +314,12 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
         in
         Ok (system ~recipes ~magnetism ~kinds:((id, planet.kind) :: current.kinds) updated)
 
-let set_mass_and_size current ~id ~mass size =
+let set_body_properties current ~id ~mass ~spin size =
   match Array.find_opt (fun body -> body.id = id) current.bodies with
   | Some body when not (is_tracer body) && not (valid_mass mass) ->
     Error "Mass must be between 1e-15 and 5 M☉."
+  | Some body when not (is_tracer body) && (not (Float.is_finite spin) || abs_float spin > spin_from_hours 0.01) ->
+    Error spin_hours_error
   | Some body when not (is_tracer body) ->
     let radius = radius_of_size ~mass size in
     if not (valid_radius radius) then
@@ -328,7 +331,7 @@ let set_mass_and_size current ~id ~mass size =
       match neighbor with
       | Some other -> Error ("The new radius would overlap " ^ other.name ^ " at the starting frame.")
       | None ->
-        let bodies = Array.map (fun other -> if other.id = id then { body with mass; radius } else other) current.bodies in
+        let bodies = Array.map (fun other -> if other.id = id then { body with mass; radius; spin } else other) current.bodies in
         let recipes =
           match size with
           | Radius _ -> List.remove_assoc id current.recipes
@@ -351,7 +354,7 @@ let set_mass_and_size current ~id ~mass size =
             current.magnetism
         in
         Ok { current with bodies; recipes; magnetism })
-  | _ -> Error "Only a massive body in the starting system can have its size edited."
+  | _ -> Error "Only a massive body in the starting system can be edited."
 
 let remove current ~id =
   if not (can_remove current ~id) then current

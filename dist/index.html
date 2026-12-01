@@ -489,7 +489,7 @@
               <div class="stat"><dt>Composition by mass</dt><dd id="selected-ingredients"></dd></div>
             </dl>
             <div id="recipe-actions" class="recipe-actions" hidden>
-              <button id="edit-recipe" type="button" class="button small" aria-haspopup="dialog" aria-controls="recipe-editor">Edit sizing</button>
+              <button id="edit-recipe" type="button" class="button small" aria-haspopup="dialog" aria-controls="recipe-editor">Edit body</button>
               <button id="reuse-recipe" type="button" class="button small" aria-controls="planet-form" hidden>Use recipe in Add body</button>
             </div>
             <details id="elemental-composition" class="elemental-composition" hidden>
@@ -588,7 +588,7 @@
             <p id="overlap" class="field-note" hidden></p>
             <dialog id="recipe-editor" class="recipe-editor" aria-labelledby="recipe-editor-title">
               <form id="recipe-editor-form" class="recipe-editor-form" novalidate>
-                <h3 id="recipe-editor-title" tabindex="-1" autofocus>Edit sizing</h3>
+                <h3 id="recipe-editor-title" tabindex="-1" autofocus>Edit body</h3>
                 <dl class="stats-grid">
                   <div class="stat"><dt>Current radius</dt><dd id="recipe-editor-radius"></dd></div>
                 </dl>
@@ -633,10 +633,24 @@
                     <div class="stat"><dt>Core radius</dt><dd id="edit-layer-core-radius"></dd></div>
                   </dl>
                 </fieldset>
+                <fieldset class="recipe-fields recipe-editor-rotation">
+                  <legend>Rotation</legend>
+                  <div class="field-pair">
+                    <label class="field">Period (hours)<input id="edit-spin-hours" type="number" step="any" inputmode="decimal" aria-describedby="edit-spin-hint"></label>
+                    <label class="field">Direction
+                      <select id="edit-spin-direction">
+                        <option value="counterclockwise">Counterclockwise</option>
+                        <option value="clockwise">Clockwise</option>
+                      </select>
+                    </label>
+                  </div>
+                  <p id="edit-spin-hint" class="field-note">Use 0 hours for no spin.</p>
+                  <p id="edit-spin-error" class="recipe-total" aria-live="polite" hidden></p>
+                </fieldset>
                 <p id="recipe-editor-error" class="error" role="alert" hidden></p>
                 <div class="recipe-editor-buttons">
                   <button id="recipe-editor-cancel" type="button" class="button">Cancel</button>
-                  <button id="recipe-editor-save" type="submit" class="button primary">Save sizing</button>
+                  <button id="recipe-editor-save" type="submit" class="button primary">Save changes</button>
                 </div>
               </form>
             </dialog>
