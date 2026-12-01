@@ -407,11 +407,33 @@ type body_row =
   { body_id : int
   ; search_name : Js.js_string Js.t
   ; tracer : bool
-  ; item : Dom_html.liElement Js.t
-  ; button : Dom_html.buttonElement Js.t
+  ; elements : (Dom_html.liElement Js.t * Dom_html.buttonElement Js.t) Lazy.t
   }
 
 let searchable_name value = (value##normalize)##toLowerCase
+let last_selected = ref None
+
+let make_body_entry dispatch ~experiment ~tracer body =
+  let item = Dom_html.createLi document in
+  let button = Dom_html.createButton document in
+  let dot = Dom_html.createSpan document in
+  let name = Dom_html.createSpan document in
+  let mass = Dom_html.createSpan document in
+  attribute button "class" "body-entry";
+  attribute button "type" "button";
+  attribute button "aria-pressed" (string_of_bool (!last_selected = Some body.id));
+  attribute dot "class" "swatch";
+  attribute dot "style" ("--swatch:" ^ Plot.body_color ~experiment body);
+  attribute name "class" "body-name";
+  attribute mass "class" "body-mass";
+  text name body.name;
+  text mass (if tracer then "" else numeric body.mass ^ " M☉");
+  on button Dom_html.Event.click (fun _ -> dispatch (Select body.id));
+  add button dot;
+  add button name;
+  add button mass;
+  add item button;
+  item, button
 
 let build_body_list dispatch ~experiment bodies =
   let list = get "body-list" in
@@ -423,33 +445,15 @@ let build_body_list dispatch ~experiment bodies =
   Array.to_list
     (Array.map
        (fun body ->
-         let item = Dom_html.createLi document in
-         let button = Dom_html.createButton document in
-         let dot = Dom_html.createSpan document in
-         let name = Dom_html.createSpan document in
-         let mass = Dom_html.createSpan document in
          let tracer = is_tracer body in
-         attribute button "class" "body-entry";
-         attribute button "type" "button";
-         attribute dot "class" "swatch";
-         attribute dot "style" ("--swatch:" ^ Plot.body_color ~experiment body);
-         attribute name "class" "body-name";
-         attribute mass "class" "body-mass";
-         text name body.name;
-         text mass (if tracer then "" else numeric body.mass ^ " M☉");
-         on button Dom_html.Event.click (fun _ -> dispatch (Select body.id));
-         add button dot;
-         add button name;
-         add button mass;
-         add item button;
-         if tracer then add tracer_list item
-         else (
+         let elements = lazy (make_body_entry dispatch ~experiment ~tracer body) in
+         if not tracer then (
            let option = Dom_html.createOption document in
            option##.value := string (string_of_int body.id);
            text option body.name;
-           add list item;
+           add list (fst (Lazy.force elements));
            add menu option);
-         { body_id = body.id; search_name = searchable_name (string body.name); tracer; item; button })
+         { body_id = body.id; search_name = searchable_name (string body.name); tracer; elements })
        bodies)
 
 let handler = ref (fun (_ : Session.action) -> ())
@@ -458,26 +462,36 @@ let last_body_count = ref 0
 let last_experiment = ref Sandbox
 let body_rows = ref []
 let tracer_open_before_search = ref None
-let last_selected = ref None
 let last_impacts = ref (None, 0)
 
-let render_body_search () =
+let render_body_search ?(reveal_matches = true) () =
   let value = (input "body-search")##.value in
   let query = searchable_name (value##trim) in
   let filtering = query##.length > 0 in
+  let details = get "tracer-details" in
+  let is_open () = Js.to_bool (details##hasAttribute (string "open")) in
   if filtering then (
     if Option.is_none !tracer_open_before_search then
-      tracer_open_before_search := Some (Js.to_bool ((get "tracer-details")##hasAttribute (string "open"))))
+      tracer_open_before_search := Some (is_open ()))
   else (
-    Option.iter (flag "tracer-details" "open") !tracer_open_before_search;
+    Option.iter (flag_node details "open") !tracer_open_before_search;
     tracer_open_before_search := None);
-  let count, tracers = List.fold_left (fun (count, tracers) row ->
+  let reveal = filtering && reveal_matches in
+  let expanded = reveal || is_open () in
+  let tracer_list = get "tracer-list" and next_tracer = ref Js.null in
+  let count, tracers = List.fold_right (fun row (count, tracers) ->
     let matches = not filtering || row.search_name##indexOf query >= 0 in
-    flag_node row.item "hidden" (not matches);
+    let mounted = Lazy.is_val row.elements in
+    if mounted || (row.tracer && matches && expanded) then (
+      let item, _ = Lazy.force row.elements in
+      if row.tracer then (
+        if not mounted then Dom.insertBefore tracer_list item !next_tracer;
+        next_tracer := Js.some item);
+      flag_node item "hidden" (not matches));
     if matches then count + 1, tracers + Bool.to_int row.tracer else count, tracers)
-    (0, 0) !body_rows in
-  if filtering then flag "tracer-details" "open" (tracers > 0);
-  hide "tracer-details" (tracers = 0);
+    !body_rows (0, 0) in
+  if reveal then flag_node details "open" (tracers > 0);
+  flag_node details "hidden" (tracers = 0);
   set "tracer-summary" (Printf.sprintf "%s (%d)" (if !last_experiment = Sandbox then "Asteroid tracers" else "Probes") tracers);
   hide "clear-body-search" (value##.length = 0);
   let status =
@@ -712,6 +726,8 @@ let render model =
   let bodies = sample.bodies in
   let count = Array.length bodies in
   let experiment = Session.experiment model in
+  let previous_selected = !last_selected in
+  last_selected := Some model.selected;
   let rebuilt = model.initial.bodies != !last_bodies || count <> !last_body_count || experiment <> !last_experiment in
   if rebuilt then (
     last_bodies := model.initial.bodies;
@@ -732,9 +748,12 @@ let render model =
       set (Printf.sprintf "timeline-tick-%d" tick) (Printf.sprintf "%.4g %s" value unit)
     done;
     render_comparison model);
-  if rebuilt || !last_selected <> Some model.selected then (
-    last_selected := Some model.selected;
-    List.iter (fun row -> attribute row.button "aria-pressed" (string_of_bool (row.body_id = model.selected))) !body_rows);
+  if not rebuilt && previous_selected <> !last_selected then
+    List.iter (fun row ->
+      let selected = row.body_id = model.selected in
+      if (selected || previous_selected = Some row.body_id) && Lazy.is_val row.elements then
+        attribute (snd (Lazy.force row.elements)) "aria-pressed" (string_of_bool selected))
+      !body_rows;
   render_form model setup;
   render_timeline model sample setup;
   render_inspector model sample ~experiment setup;
@@ -782,6 +801,7 @@ let bind ~model dispatch =
   bind_material_inputs dispatch;
   let search = input "body-search" in
   on search Dom_html.Event.input (fun _ -> render_body_search ());
+  on (get "tracer-details") (Dom_html.Event.make "toggle") (fun _ -> render_body_search ~reveal_matches:false ());
   click "clear-body-search" (fun () ->
     search##.value := string "";
     render_body_search ();

@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Build tracer rows on demand
+
+In `v1.115.0`, the System panel indexes tracer names at setup and creates their buttons as they match a search or the group is expanded. The list reuses these buttons and maintains body order. Selecting a body updates the previous and current rows. A restored tracer selection highlights when its row first appears.
+
+Across five Edge sessions per build at 4× page CPU throttling, switching to the 532-body belt with tracers collapsed took a median 78.8 ms, down from 118.3 ms. The new build starts with zero tracer rows and creates one for **Belt 500**. Edge checked full expansion, cached rows, shared selection, keyboard use, and offline search. [Body-list benchmark](browser-benchmark.md#tracer-list-setup-and-search)
+
 ## 2026-12-01 Find a body by name in the sandbox
 
 In `v1.114.0`, **Find body by name** filters the System list as you type. It matches partial names with case ignored and opens the tracer group when it contains matches. Clearing the field restores the group's previous expansion.

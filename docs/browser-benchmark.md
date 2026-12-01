@@ -94,6 +94,19 @@ Per-run p95 values ranged from 16.8 to 83.3 ms in v1.112.0 and 16.7 to 33.4 ms i
 
 At frame 600, the following view issued 600 trail line segments in v1.112.0 and 300 in v1.113.0. The composed orbit canvas pixels matched across 17 checked views, covering fixed, following, and rotating cameras, a merger, the full flyby trail, and phone-sized resizes.
 
+## Tracer list setup and search
+
+Orbit Lab v1.115.0 indexes every name and creates tracer rows when the group opens or a search matches them. Mounted rows are reused until the set of bodies is rebuilt. Opening the whole group for the first time creates any remaining rows.
+
+The comparison used headless Edge 158 at 390 × 844 CSS pixels with 4× page CPU throttling. Each row reports medians from five fresh sessions, with alternating order within each pair. The test switched from Sun & Earth to the 532-body Large asteroid belt with the tracer group collapsed. It measured the synchronous preset change and then the input handler for **Belt 500**.
+
+| Build | Preset change | Tracer rows after setup | Search input | Tracer rows after search |
+| --- | ---: | ---: | ---: | ---: |
+| v1.114.0 | 118.3 ms | 500 | 6.5 ms | 500 |
+| v1.115.0 | 78.8 ms | 0 | 1.6 ms | 1 |
+
+These timings cover the handlers on an emulated phone viewport. The preset change also updates the editor and draws the starting orbits.
+
 ## Run on a phone
 
 Open **Run the browser benchmark** from the site's Project page, or open `index.html?benchmark=1` in a local build. Press **Run benchmark** to start a fresh 532-body Large asteroid belt replay at 1× speed with trails enabled. Keep the tab visible and leave the replay controls alone until the run finishes.

@@ -916,6 +916,10 @@ Defer chart drawing outside the viewport while updating telemetry readings and e
 
 Read each trail's saved positions in order and share the following camera's history across trails. Check trail pixels across camera modes, resizing, and mergers. [Late-replay benchmark](docs/browser-benchmark.md#late-replay-with-the-following-camera)
 
-### v1.114 · Find a body by name in the sandbox (current)
+### v1.114 · Find a body by name in the sandbox
 
 Filter the current system by a full or partial name and select matching bodies, including tracers. Verify keyboard selection, Unicode names, preset changes, and results before and after mergers.
+
+### v1.115 · Build tracer rows on demand (current)
+
+Create tracer rows when a name matches or the group opens. Reuse those rows through searches and verify the full list order, restored selections, and keyboard controls. [Body-list benchmark](docs/browser-benchmark.md#tracer-list-setup-and-search)
