@@ -401,7 +401,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-share-cost-cap-margin[data-cap-balance="short"] { color: #ffb186; }
 .accuracy-share-cost-sweep-table .accuracy-share-cost-cap-margin { margin-top: 0.2rem; }
 #accuracy-share-cost-cap-curve { margin-top: 1rem; }
-#accuracy-share-cost-cap-curve h3 { margin-bottom: 0.4rem; font-size: 0.95rem; }
+#accuracy-share-cost-cap-curve .side-heading { flex-wrap: wrap; gap: 0.4rem 0.75rem; margin-bottom: 0.45rem; }
+#accuracy-share-cost-cap-curve h3 { font-size: 0.95rem; }
 #accuracy-share-cost-cap-curve-chart { display: block; width: 100%; height: clamp(11rem, 23vw, 15rem); background: #0d1620; }
 #accuracy-share-cost-cap-curve .compare-legend { margin-top: 0.5rem; gap: 0.35rem 0.75rem; }
 #accuracy-share-cost-cap-curve summary { cursor: pointer; margin-top: 0.75rem; font-size: 0.875rem; font-weight: 600; }

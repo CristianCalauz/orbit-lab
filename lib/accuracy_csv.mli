@@ -82,6 +82,7 @@ val render_share_requirements_by_eccentricity :
 val share_cost_fragment : string
 val share_cost_sweep_fragment : string
 val share_cost_length_fragment : string
+val share_cost_cap_curve_fragment : string
 
 (** Export both comparisons, measured intervals and feasible replay links. *)
 val render_share_work_comparison :
@@ -108,3 +109,7 @@ val render_visible_share_work_costs :
   Accuracy.setup -> limit:float -> view_suffix:string -> Accuracy.share_target_pair ->
   (Accuracy.horizon * Accuracy.shape * Accuracy.share_work_comparison option * Accuracy.share_work_comparison option) array ->
   string
+
+(** Export the ordered cap thresholds and counts, with links that apply each threshold to the current comparison. *)
+val render_share_cost_cap_thresholds :
+  Accuracy.setup -> limit:float -> case_count:int -> Accuracy.share_target_pair -> Accuracy.share_cost_cap_step array -> string

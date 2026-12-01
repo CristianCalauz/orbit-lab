@@ -277,7 +277,7 @@ let start (setup : Accuracy.setup) =
   let share_cost_summary_fragment = "#accuracy-share-cost-summary" in
   let share_cost_cap_summary_fragment = "#accuracy-share-cost-cap-summary" in
   let share_cost_cap_cases_fragment = "#accuracy-share-cost-cap-cases" in
-  let share_cost_cap_curve_fragment = "#accuracy-share-cost-cap-curve" in
+  let share_cost_cap_curve_fragment = Accuracy_csv.share_cost_cap_curve_fragment in
   let share_cost_relative_fragment = "#accuracy-share-cost-relative" in
   let share_cost_rank_id = "accuracy-share-cost-ranking" in
   let share_cost_sweep_measure_id = "accuracy-share-cost-sweep-measure" in
@@ -1826,6 +1826,7 @@ let start (setup : Accuracy.setup) =
     let step_total (step : Accuracy.share_cost_cap_step) = step.leapfrog_within + step.rk4_within in
     let available = if empty then 0 else step_total steps.(Array.length steps - 1) in
     hide "accuracy-share-cost-cap-curve-results" empty;
+    disable "accuracy-share-cost-cap-curve-export" empty;
     let rows = get "accuracy-share-cost-cap-curve-rows" in
     text rows "";
     set "accuracy-share-cost-cap-curve-context" (Printf.sprintf "Stricter target %s%% · %s · %s tolerance"
@@ -2550,6 +2551,17 @@ let start (setup : Accuracy.setup) =
         (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-share-cost-cap-download" ~filename
         (Accuracy_csv.render_share_work_cost_grid ~force_cap setup ~limit targets !share_cost_results)
+    | _ -> ());
+  click "accuracy-share-cost-cap-curve-export" (fun () ->
+    let setup = snapshot () in
+    match setup.component_tolerance_km, setup.share_targets with
+    | Some limit, Some targets when kepler_phase () ->
+      let steps = Accuracy.share_cost_cap_steps !share_cost_results in
+      if Array.length steps > 0 then (
+        let component = Accuracy.position_component_key setup.kepler_component in
+        let filename = "orbit-lab-share-cost-cap-thresholds-" ^ component ^ ".csv" in
+        download_csv ~link_id:"accuracy-share-cost-cap-curve-download" ~filename
+          (Accuracy_csv.render_share_cost_cap_thresholds setup ~limit ~case_count:(share_cost_case_total ()) targets steps))
     | _ -> ());
   click "accuracy-eccentricity-requirements-export" (fun () ->
     let setup = !selection in

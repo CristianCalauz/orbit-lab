@@ -160,6 +160,8 @@ Select a count to see its matching cases with their run lengths, eccentricities,
 
 **Fits within each work cap** plots the cumulative count of stricter fits across the full grid. A step includes every fit that costs exactly that many evaluations. Open **Exact caps** to compare the solver counts and apply a cap to all planners. The table keeps one-evaluation differences visible, and the curve remains available when the cap is cleared.
 
+**Download thresholds CSV** records the exact caps, cumulative solver counts, and cases still over the cap or without a tested fit. Each row includes the tolerance, both share targets, and the comparison cap at export. Append its `setup_query` to the app's `index.html` to open the same experiment and frame at that row's threshold, including offline.
+
 Use **Stricter fit** to focus either overview on solver results within the cap, over the cap, or with no tested fit. Equality counts as within the cap. The missing-fit filter works without a cap. A row stays visible when either solver matches, and the other solver's cell is blank. Saved setup links retain the filter, while CSV downloads cover the scopes named on their buttons.
 
 **Share-cost highlights** shows each solver's largest increase across all four eccentricities and three run lengths, including ties at a positive maximum. The missing-fit list shows which cases have a baseline fit only and which miss both targets. Select a case to open its detailed comparison and keep the target pair and current cap.
@@ -782,6 +784,10 @@ Open a count to inspect matching solver cases across every eccentricity and run 
 
 Download the matching cases in the open list. Verify each solver and status scope against the full report, exact cap margins, replay links, and exports with a blank cap.
 
-### v1.89 · Chart how fits accumulate across work caps (current)
+### v1.89 · Chart how fits accumulate across work caps
 
 Plot the exact caps at which stricter fits come within budget across all tested runs. Verify ties, one-evaluation differences, linked planners, and the empty and out-of-range states.
+
+### v1.90 · Export the exact cap thresholds (current)
+
+Export each chart threshold with its counts and comparison settings. Verify adjacent caps, blank and full-range comparison caps, and links that restore the selected frame and apply the exact threshold.

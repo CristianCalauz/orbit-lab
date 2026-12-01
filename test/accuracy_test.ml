@@ -1899,6 +1899,33 @@ let () =
       { sample with leapfrog_cost = without_fit sample.leapfrog_cost; rk4_cost = without_fit sample.rk4_cost }) samples) data in
   require (Accuracy.share_cost_cap_steps missing_only = [||] && Accuracy.share_cost_cap_steps [||] = [||])
     "the cap curve should be empty when there are no stricter fits";
+  let case_count = List.length regular - 1 in
+  let threshold_setup = Option.get (Accuracy.from_query
+    "?accuracy=orbit-v1&eccentricity=0.8&steps=120&orbits=8&solver=rk4&axis=force&objective=energy&diagnostic=kepler-phase&component=radial&maxAbovePct=43.125&frame=25") in
+  List.iter (fun comparison_cap ->
+    let selected = { threshold_setup with force_budget = comparison_cap } in
+    let report = Accuracy_csv.render_share_cost_cap_thresholds selected ~limit ~case_count targets steps |> rows in
+    let header = List.hd report in
+    require (Array.length header = 13 && header.(0) = "cap_force_evaluations"
+             && header.(11) = "comparison_force_cap" && header.(12) = "setup_query"
+             && List.length report = Array.length steps + 1)
+      "the threshold export should record one row per exact cap";
+    List.iter2 (fun (step : Accuracy.share_cost_cap_step) row ->
+      let cap = Int64.of_int step.cap_evaluations in
+      let leapfrog, rk4 = Accuracy.summarize_share_cost_caps ~force_cap:(Some cap) data in
+      let counts = [| step.cap_evaluations; leapfrog.within_cap; rk4.within_cap; leapfrog.within_cap + rk4.within_cap
+                    ; leapfrog.over_cap + rk4.over_cap; leapfrog.missing_fits + rk4.missing_fits; case_count |] in
+      require (Array.length row = 13 && Array.sub row 0 7 = Array.map string_of_int counts
+               && Array.sub row 7 5 = [| "radial"; "2000000"; "100"; "50"; Option.fold ~none:"" ~some:Int64.to_string comparison_cap |])
+        "the threshold CSV should hold exact counts, comparison settings, and the original cap";
+      let query = Scanf.sscanf row.(12) "%S" Fun.id in
+      require (String.ends_with ~suffix:Accuracy_csv.share_cost_cap_curve_fragment query
+               && read_replay row.(12) = { selected with component_tolerance_km = Some limit; share_targets = Some targets
+                                                       ; force_budget = Some cap })
+        "links should restore the comparison and current replay frame at the exact threshold")
+      (Array.to_list steps) (List.tl report)) [ None; Some 3840L; Some Int64.max_int ];
+  require (List.length (Accuracy_csv.render_share_cost_cap_thresholds threshold_setup ~limit ~case_count targets [||] |> rows) = 1)
+    "the empty threshold export should contain only the header";
   List.iter (fun force_cap ->
     let exported = Accuracy_csv.render_share_work_cost_grid ~force_cap setup ~limit targets data |> rows in
     let header = List.hd exported in

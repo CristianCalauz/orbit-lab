@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export the exact cap thresholds
+
+In `v1.90.0`, **Download thresholds CSV** writes one row per step in **Fits within each work cap**. The row records the per-solver counts, cases over the cap, and cases without a tested fit, together with the comparison settings. The `comparison_force_cap` column keeps the cap at export. The `setup_query` applies the row's threshold while retaining the experiment and replay frame.
+
+The radial example exports 11 thresholds, with separate rows at 3,840 and 3,841 evaluations. Native tests compared each row and setup query against the model, including blank and full-range caps. Edge checked the visible table and complete report, fractional inputs, offline setup links, and the disabled download when no tested fit exists. A follow-up could compare how the thresholds shift across two error tolerances.
+
 ## 2026-12-01 Chart how fits accumulate across work caps
 
 In `v1.89.0`, **Fits within each work cap** steps up at each distinct minimum cost for the stricter target. A single step includes all fits at the same cost. **Exact caps** shows each solver's cumulative count and the number of fits still over the cap. Selecting a cap updates the linked planners and preserves the replay frame.
