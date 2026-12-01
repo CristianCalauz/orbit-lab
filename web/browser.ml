@@ -83,7 +83,7 @@ let estimated_radius draft recipe =
 
 let core_radius layers = Printf.sprintf "%.1f%% of body radius" (100. *. Materials.core_radius_fraction layers)
 
-let elemental_open id = Js.to_bool ((get id)##hasAttribute (string "open"))
+let details_open id = Js.to_bool ((get id)##hasAttribute (string "open"))
 
 let render_elemental_shares ~bar ~shares ~mass (inventory : Materials.inventory) =
   let element_name = function
@@ -118,7 +118,7 @@ let render_elemental_shares ~bar ~shares ~mass (inventory : Materials.inventory)
 let last_elemental_preview = ref None
 
 let render_elemental_preview recipe =
-  if elemental_open "draft-elemental-composition" then (
+  if details_open "draft-elemental-composition" then (
     let valid = Option.is_some recipe in
     hide "draft-elemental-empty" valid;
     hide "draft-elemental-bar" (not valid);
@@ -442,6 +442,18 @@ let render_timeline model (sample : sample) setup =
 
 let probe_left = ref false
 
+let render_field_profile ~radius_ratio ~latitude_degrees field =
+  let at radius_ratio = Magnetism.strength_at ~radius_ratio ~latitude_degrees field in
+  match at 1., at 2., at 4. with
+  | Some surface, Some middle, Some outer when outer > 0. ->
+    hide "field-profile-plot" false;
+    Interior_plot.draw_profile ~radius_ratio ~surface ~middle ~outer;
+    set "field-profile-range"
+      (Printf.sprintf "%s µT at the surface · %s µT at 4 radii" (numeric surface) (numeric outer))
+  | _ ->
+    hide "field-profile-plot" true;
+    set "field-profile-range" "The strength range is out of bounds at this latitude."
+
 let render_interior model body recipe =
   let settings = Body_properties.magnetism model.system body.id in
   let layers = Option.bind recipe Materials.layers in
@@ -458,6 +470,7 @@ let render_interior model body recipe =
     (match strength with None -> "Unspecified" | Some value -> numeric value ^ " µT · illustrative");
   hide "interior-panel" (not (layered || dipole));
   flag "interior-canvas" "data-probe" dipole;
+  hide "field-profile" (not dipole);
   if layered || dipole then (
     hide "mantle-key" (not layered);
     hide "core-key" (not layered);
@@ -500,7 +513,9 @@ let render_interior model body recipe =
           numeric sample.magnitude ^ " µT", Printf.sprintf "%.1f° %s" (abs_float inward) slope
       in
       set "field-probe-strength" reading;
-      set "field-probe-inclination" inclination)
+      set "field-probe-inclination" inclination;
+      if details_open "field-profile" then
+        render_field_profile ~radius_ratio ~latitude_degrees settings.field)
       probe)
 
 type body_type = Body_kind of Scenario.kind | Massless_probe | Merger_remnant
@@ -534,7 +549,7 @@ let body_type_at model ~experiment body =
 let last_elemental_composition = ref None
 
 let render_elemental_composition (body : body) recipe remnant =
-  if elemental_open "elemental-composition" then (
+  if details_open "elemental-composition" then (
     let mass = if Option.is_some remnant then body.mass else 1. in
     let key = Some (mass, recipe, remnant) in
     if !last_elemental_composition <> key then (
@@ -1065,6 +1080,8 @@ let bind ~model dispatch =
   in
   let distance = input "field-probe-distance" and latitude = input "field-probe-latitude" in
   List.iter (fun slider -> on slider Dom_html.Event.input (fun _ -> refresh_probe ())) [ distance; latitude ];
+  on (get "field-profile") (Dom_html.Event.make "toggle")
+    (fun _ -> if details_open "field-profile" then refresh_probe ());
   let cutaway = Interior_plot.canvas () in
   let active_pointer = ref None in
   let has_probe () = Js.to_bool (cutaway##hasAttribute (string "data-probe")) in
@@ -1133,7 +1150,7 @@ let bind ~model dispatch =
   on (get "tracer-details") (Dom_html.Event.make "toggle") (fun _ -> render_body_filters ~reveal_matches:false ());
   on (get "draft-elemental-composition") (Dom_html.Event.make "toggle") (fun _ ->
     let state = model () in
-    if elemental_open "draft-elemental-composition" then render_form state (state.mode = Setup));
+    if details_open "draft-elemental-composition" then render_form state (state.mode = Setup));
   on (get "elemental-composition") (Dom_html.Event.make "toggle") (fun _ ->
     let state = model () in
     render_inspector state (current state) ~experiment:(Session.experiment state) (state.mode = Setup));

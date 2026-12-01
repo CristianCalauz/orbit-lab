@@ -92,6 +92,8 @@ Tap, click, or drag on either side of the cutaway to set both sliders together. 
 
 The arrow at the probe shows the local field direction. The **Inclination** readout gives the angle from the local horizontal and labels it as inward or outward. At 45° N, Strata's dipole points about 63.4° inward. [NOAA magnetic inclination convention](https://www.ncei.noaa.gov/products/geomagnetism-frequently-asked-questions)
 
+Open **Field strength by distance** to see the curve at the selected magnetic latitude. The strength axis uses a logarithmic scale in microteslas. The mint dot follows the probe, and the caption gives the surface and four-radius readings. At Strata's equator, those readings are 25 µT and 0.3906 µT.
+
 ## Build
 
 The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static site, and all calculations run on the device. The [opam manifest](orbit-lab.opam) pins the compiler and direct build dependencies used for the release.
@@ -1032,6 +1034,10 @@ Move the probe from pole to pole at any supported distance. Verify the ideal mag
 
 Draw a direction arrow at the probe and report its inclination from the local horizontal. Verify polarity at both poles, the equator and intermediate angles, and arrow bounds at the largest distance.
 
-### v1.134 · Move the magnetic probe on the cutaway (current)
+### v1.134 · Move the magnetic probe on the cutaway
 
 Set the probe's distance and latitude together by pointing at the cutaway. Verify mouse and touch dragging, field direction on both sides, slider range limits, and keyboard access during replay.
+
+### v1.135 · Chart magnetic field strength by distance (current)
+
+Graph strength across the probe's range at a fixed latitude, with microtesla labels and a marker at the selected distance. Verify the equator and poles, slider and cutaway controls, narrow layouts, body selection, and replay updates.

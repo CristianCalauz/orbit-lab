@@ -535,6 +535,17 @@
                   <div class="stat field-probe-inclination"><dt title="Angle from the local horizontal">Inclination</dt><dd id="field-probe-inclination"></dd></div>
                 </dl>
               </div>
+              <details id="field-profile" class="field-profile" hidden>
+                <summary>Field strength by distance</summary>
+                <div class="field-profile-content">
+                  <figure id="field-profile-plot">
+                    <div>µT · log scale</div>
+                    <canvas id="field-profile-canvas" width="280" height="138" aria-hidden="true"></canvas>
+                    <figcaption>Distance from center (body radii)</figcaption>
+                  </figure>
+                  <p id="field-profile-range" class="field-note"></p>
+                </div>
+              </details>
               <p id="dynamo-status" class="field-note"></p>
             </section>
             <details id="orbit-inspector" class="orbit-inspector">

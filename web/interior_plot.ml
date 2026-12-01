@@ -2,6 +2,7 @@ open Js_of_ocaml
 open Orbit
 
 let last_view = ref None
+let last_profile = ref None
 let n = Js.number_of_float
 let probe_radius = 30.
 let canvas () = Dom_html.getElementById_coerce "interior-canvas" Dom_html.CoerceTo.canvas |> Option.get
@@ -98,3 +99,52 @@ let draw ~layers ~probe ~left ~direction =
         ctx##lineTo (n tip_x) (n tip_y);
         ctx##lineTo (n (head_x +. 3. *. dy)) (n (head_y -. 3. *. dx));
         ctx##stroke) direction) probe)
+
+let draw_profile ~radius_ratio ~surface ~middle ~outer =
+  let view = Some (radius_ratio, surface, middle, outer) in
+  if !last_profile <> view then (
+    last_profile := view;
+    let canvas =
+      Dom_html.getElementById_coerce "field-profile-canvas" Dom_html.CoerceTo.canvas |> Option.get
+    in
+    let ctx = canvas##getContext Dom_html._2d_ in
+    let width = float_of_int canvas##.width and height = float_of_int canvas##.height in
+    let left = 86. and top = 14. in
+    let right = width -. 17. and bottom = height -. 25. in
+    let x ratio = left +. (right -. left) *. (ratio -. 1.) /. 3. in
+    (* On the logarithmic strength axis, the dipole's r^-3 falloff makes
+       the vertical position proportional to log radius at fixed latitude. *)
+    let y ratio = top +. (bottom -. top) *. log ratio /. log 4. in
+    let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+    ctx##clearRect (n 0.) (n 0.) (n width) (n height);
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.fillStyle := Js.string "#afc0ce";
+    ctx##.strokeStyle := Js.string "#31485b";
+    ctx##.lineWidth := n 1.;
+    ctx##.textAlign := Js.string "right";
+    List.iter (fun (ratio, value) ->
+      let row = y ratio in
+      Plot.line ctx left row right row;
+      label (Printf.sprintf "%.4g" value) (left -. 8.) (row +. 4.))
+      [ 1., surface; 2., middle; 4., outer ];
+    ctx##.textAlign := Js.string "center";
+    for tick = 1 to 4 do
+      let column = x (float_of_int tick) in
+      Plot.line ctx column top column bottom;
+      label (string_of_int tick) column (height -. 6.)
+    done;
+    ctx##.strokeStyle := Js.string "#93d0ff";
+    ctx##.lineWidth := n 2.;
+    ctx##beginPath;
+    ctx##moveTo (n left) (n top);
+    for step = 1 to 60 do
+      let ratio = 1. +. float_of_int step /. 20. in
+      ctx##lineTo (n (x ratio)) (n (y ratio))
+    done;
+    ctx##stroke;
+    ctx##.fillStyle := Js.string "#79f2c1";
+    ctx##.strokeStyle := Js.string "#0d1722";
+    ctx##.lineWidth := n 1.3;
+    Plot.circle ctx (x radius_ratio) (y radius_ratio) 4.5;
+    ctx##fill;
+    ctx##stroke)

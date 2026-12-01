@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Chart the magnetic field by distance
+
+In `v1.135.0`, **Field strength by distance** graphs the dipole at the selected magnetic latitude. The logarithmic strength axis keeps the full 64-fold change readable while the labels show microteslas. The mint dot follows the probe from one to four body radii. The caption lists both endpoints in text, and the browser reuses the chart drawing when replay leaves its inputs unchanged. [MIT OpenCourseWare dipole model](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25)
+
+Edge checked the curve, axis labels, and marker at 320 px with keyboard and touch input. The chart showed Strata's equatorial endpoints of 25 µT and 0.3906 µT, updated at both poles and 45° N, and handled an input whose surface field overflowed at the pole. A profile CSV would let users compare those readings outside the browser.
+
 ## 2026-12-01 Move the magnetic probe on the cutaway
 
 In `v1.134.0`, pointing at either side of the cutaway sets the probe's distance and latitude. The range inputs keep their existing increments and limits. The drawing mirrors the field arrow on the left, and the keyboard sliders keep the chosen side. Pointer capture keeps a drag active when it leaves the canvas. [W3C Pointer Events](https://www.w3.org/TR/pointerevents3/#pointer-capture)

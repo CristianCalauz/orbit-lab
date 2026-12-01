@@ -220,10 +220,10 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .orbit-preview figcaption #maneuver-path-key::before { width: 0.85rem; height: 0; border-top: 2px dashed #c7b9ff; border-radius: 0; }
 .orbit-inspector, .elemental-composition { margin-top: 0.8rem; border: 1px solid var(--border); border-radius: 0.58rem; background: #0d1620; }
 .physical-fields > .elemental-composition { margin-top: 0; }
-:is(.orbit-inspector, .elemental-composition) summary { padding: 0.6rem 0.7rem; cursor: pointer; color: #e0eaf3; font-size: 0.875rem; }
-:is(.orbit-inspector, .elemental-composition) summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.orbit-inspector-content, .orbit-elements, .elemental-content { display: grid; gap: 0.65rem; min-width: 0; }
-.orbit-inspector-content, .elemental-content { padding: 0.65rem; border-top: 1px solid var(--border); }
+:is(.orbit-inspector, .elemental-composition, .field-profile) summary { padding: 0.6rem 0.7rem; cursor: pointer; color: #e0eaf3; font-size: 0.875rem; }
+:is(.orbit-inspector, .elemental-composition, .field-profile) summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.orbit-inspector-content, .orbit-elements, .elemental-content, .field-profile-content { display: grid; gap: 0.65rem; min-width: 0; }
+.orbit-inspector-content, .elemental-content, .field-profile-content { padding: 0.65rem; border-top: 1px solid var(--border); }
 .elemental-bar { display: flex; height: 0.7rem; overflow: hidden; border-radius: 0.25rem; background: var(--border); }
 .elemental-bar span { flex: none; background: var(--element-color); }
 .elemental-shares { display: grid; gap: 0.3rem; }
@@ -269,6 +269,10 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .field-probe input { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
 .field-probe input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .field-probe-inclination { grid-column: 1 / -1; }
+.field-profile { min-width: 0; border: 1px solid var(--border); border-radius: 0.58rem; background: #0d1620; }
+#field-profile-plot { margin: 0; color: var(--muted); font-size: 0.75rem; }
+#field-profile-plot figcaption { text-align: center; }
+#field-profile-canvas { display: block; width: 100%; height: auto; }
 #field-stat, #layer-stats .stat:last-child { grid-column: 1 / -1; }
 .body-recipe { margin-top: 0.75rem; }
 .recipe-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
