@@ -85,7 +85,7 @@ let sandbox ~benchmark preset =
       Option.iter (fun request -> window##cancelAnimationFrame request) !frame_request;
       frame_request := None)
     else schedule_frame ());
-  Browser.bind ~model:(fun () -> !model) dispatch;
+  Browser.bind ~model:(fun () -> !model) ~probe_changed:(fun () -> !reconcile_share !model) dispatch;
   render_orbit := Orbit_inspector.bind ~model:(fun () -> !model) dispatch;
   render_telemetry := Telemetry_view.bind ~model:(fun () -> !model) dispatch;
   render_maneuver_comparison := Maneuver_comparison_view.bind ~model:(fun () -> !model) ~refresh:schedule_render dispatch;

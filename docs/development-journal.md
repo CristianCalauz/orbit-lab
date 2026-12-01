@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Share the magnetic probe and comparison
+
+In `v1.142.0`, setup links and files capture the probe distance, latitude, cutaway side, pinned distance, and open latitude panel. The optional metadata leaves default links compact and supplies defaults for earlier setups. Changing the probe or pin closes an already captured share panel so opening it again captures the new comparison.
+
+Native tests covered both formats, legacy defaults, and invalid distances and latitudes. Edge restored the left-side probe, pin, ratio, and open panel at replay frame 417 from a file and a link. It checked worker and offline replay, malformed pins, and the large-system file fallback.
+
 ## 2026-12-01 Quantify the pinned field comparison
 
 In `v1.141.0`, **Current ÷ pinned strength** uses the two local samples before display rounding. It shows 1× at equal distances and 0.2963× when the pin is at two radii and the probe is at three. Both samples use the selected latitude. A valid local reading can still contribute when its full sweep exceeds the numeric range.

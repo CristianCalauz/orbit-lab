@@ -2,6 +2,18 @@ open Physics
 
 type rotation = Default | Off | Pair of int * int
 
+type magnetic_probe =
+  { distance_radii : float
+  ; latitude_degrees : int
+  ; left : bool
+  ; pinned_distance_radii : float option
+  ; latitude_profile_open : bool
+  }
+
+let default_magnetic_probe =
+  { distance_radii = 2.; latitude_degrees = 0; left = false
+  ; pinned_distance_radii = None; latitude_profile_open = false }
+
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
@@ -10,6 +22,7 @@ type t =
   ; selected : int
   ; frame : int option
   ; rotation : rotation
+  ; magnetic_probe : magnetic_probe
   }
 
 let max_bytes = 512 * 1024
@@ -28,6 +41,15 @@ let nullable encode = function None -> `Null | Some value -> encode value
 let vector { x; y } = `List [ `Float x; `Float y ]
 
 let collision_key = function Merge -> "merge" | Elastic -> "elastic"
+
+let encode_magnetic_probe probe =
+  [ "magnetic_probe", `Assoc
+      [ "distance_radii", `Float probe.distance_radii
+      ; "latitude_degrees", `Int probe.latitude_degrees
+      ; "left", `Bool probe.left
+      ; "pinned_distance_radii", nullable (fun value -> `Float value) probe.pinned_distance_radii
+      ; "latitude_profile_open", `Bool probe.latitude_profile_open
+      ] ]
 
 let encode_maneuver (maneuver : Physics.maneuver) =
   `Assoc [ "frame", `Int maneuver.frame; "body", `Int maneuver.body_id; "delta_velocity", vector maneuver.delta ]
@@ -91,7 +113,7 @@ let encode ~compact setup =
       [ "preset", `String (Scenario.key setup.preset)
       ; "selected", `Int setup.selected; "frame", nullable (fun value -> `Int value) setup.frame
       ; "bodies", bodies
-      ])
+      ] @ (if setup.magnetic_probe = default_magnetic_probe then [] else encode_magnetic_probe setup.magnetic_probe))
   in
   if compact then Yojson.Safe.to_string json else Yojson.Safe.pretty_to_string json
 
@@ -110,6 +132,24 @@ let float = function
   | _ -> invalid "Expected a finite number."
 
 let option read = function `Null -> None | value -> Some (read value)
+
+let read_probe_distance value =
+  let ratio = float value in
+  let step = Float.round (ratio *. 20.) /. 20. in
+  require (ratio >= 1. && ratio <= 4. && abs_float (ratio -. step) <= 1e-12)
+    "Magnetic probe distances must be between 1 and 4 body radii in steps of 0.05.";
+  step
+
+let read_magnetic_probe value =
+  let fields = object_fields value in
+  let latitude_degrees = int (read fields "latitude_degrees") in
+  require (latitude_degrees >= -90 && latitude_degrees <= 90) "Magnetic probe latitude must be between −90 and 90 degrees.";
+  { distance_radii = read_probe_distance (read fields "distance_radii"); latitude_degrees
+  ; left = bool (read fields "left")
+  ; pinned_distance_radii = option read_probe_distance (read fields "pinned_distance_radii")
+  ; latitude_profile_open = bool (read fields "latitude_profile_open")
+  }
+
 let find key value items message =
   match List.find_opt (fun item -> key item = value) items with Some item -> item | None -> invalid message
 
@@ -268,7 +308,12 @@ let decode input =
             "Choose distinct massive bodies for the rotating view.";
           Pair (primary, secondary)
       in
-      Ok { preset; system; collision; maneuvers; selected; frame; rotation }
+      let magnetic_probe =
+        match List.assoc_opt "magnetic_probe" fields with
+        | None -> default_magnetic_probe
+        | Some value -> read_magnetic_probe value
+      in
+      Ok { preset; system; collision; maneuvers; selected; frame; rotation; magnetic_probe }
     with
     | Invalid message -> Error message
     | Yojson.Json_error _ | Stack_overflow -> Error "This file does not contain a valid Orbit Lab setup."

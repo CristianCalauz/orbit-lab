@@ -1,5 +1,13 @@
 type rotation = Default | Off | Pair of int * int
 
+type magnetic_probe =
+  { distance_radii : float
+  ; latitude_degrees : int
+  ; left : bool
+  ; pinned_distance_radii : float option
+  ; latitude_profile_open : bool
+  }
+
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
@@ -8,8 +16,10 @@ type t =
   ; selected : int
   ; frame : int option
   ; rotation : rotation
+  ; magnetic_probe : magnetic_probe
   }
 
+val default_magnetic_probe : magnetic_probe
 val max_bytes : int
 val encode : compact:bool -> t -> string
 val decode : string -> (t, string) result

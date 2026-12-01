@@ -46,6 +46,8 @@ Quartz (SiO₂) and forsterite (Mg₂SiO₄) contribute elemental mass shares ba
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
 
+Shared setups also remember the magnetic probe distance, latitude, cutaway side, pinned distance, and whether **Field by latitude** is open. Loading an older setup starts the probe at two radii on the equator with the comparison closed.
+
 After starting a simulation, use **Replay telemetry** below the timeline. Plot the selected body’s speed, its separation from a reference body, or the system’s energy drift. Click the chart or either extreme value to jump to its saved frame. Use **Pin current frame** to compare another point on the timeline, or **Download CSV** to export the selected series.
 
 With **Body separation** selected, open **Find close approaches** and enter a distance in AU. Each highlighted pass shows the closest saved distance and relative speed, with a button to jump there. Try **Close encounter** with Kepler selected, Tess as the reference, and a threshold of 0.7 AU.
@@ -411,6 +413,8 @@ The coverage gap has its own 95% paired confidence interval. It uses Newcombe’
 ## Sandbox setup files
 
 [`lib/shared_setup.ml`](lib/shared_setup.ml) writes and validates a versioned JSON snapshot. Downloaded files store every starting body in order, with its ID, type, mass, radius, position, velocity, spin, composition, and magnetic settings. `frame` is the saved interval index, or `null` for initial conditions. `selected` identifies the body to inspect. Units match the solver, with spin in radians per year, phase in radians, and dipole strength in microteslas.
+
+The optional `magnetic_probe` object records the Inspector's probe view. Distance and pinned distance are measured in body radii on the 0.05-radius slider grid. Latitude is a whole number of degrees. Default views omit the object to keep preset links short.
 
 The link encodes the same setup in the URL fragment. An unmodified preset can use its preset key in place of a body list. Files allow up to 512 KiB, enough for the sandbox’s 32 massive bodies and 500 tracers. After opening a replay frame, the browser recomputes the trajectory and pauses at that frame. Invalid input is reported before replacing the current run.
 
@@ -1074,6 +1078,10 @@ Add the signed inclination curve below the strength sweep. Verify the equatorial
 
 Compare live and pinned distances on a shared strength axis. Verify both markers, pin replacement and clearing, setup and replay controls at phone widths, and plot availability when one sweep exceeds the numeric range.
 
-### v1.141 · Show the current-to-pinned field strength ratio (current)
+### v1.141 · Show the current-to-pinned field strength ratio
 
 Divide the live field strength by the pinned strength at the same latitude. Verify equal distances, stronger and weaker readings, pin replacement and replay, and comparisons when a sweep or local reading exceeds the numeric range.
+
+### v1.142 · Share the magnetic probe and comparison (current)
+
+Restore the probe, pin, and latitude panel from setup files and links. Verify saved replay frames, legacy defaults, malformed probe data, and share-panel refresh after changes.

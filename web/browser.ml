@@ -452,6 +452,20 @@ let probe_coordinates () =
   in
   read_slider "field-probe-distance" 2., read_slider "field-probe-latitude" 0.
 
+let magnetic_probe_view () : Shared_setup.magnetic_probe =
+  let distance_radii, latitude = probe_coordinates () in
+  { distance_radii; latitude_degrees = int_of_float latitude; left = !probe_left
+  ; pinned_distance_radii = !pinned_field_distance
+  ; latitude_profile_open = details_open "field-latitude-profile"
+  }
+
+let restore_magnetic_probe (view : Shared_setup.magnetic_probe) =
+  (input "field-probe-distance")##.valueAsNumber := Js.number_of_float view.distance_radii;
+  (input "field-probe-latitude")##.valueAsNumber := Js.number_of_float (float_of_int view.latitude_degrees);
+  probe_left := view.left;
+  pinned_field_distance := view.pinned_distance_radii;
+  flag "field-latitude-profile" "open" view.latitude_profile_open
+
 let inspected_body model (sample : sample) =
   Array.find_opt (fun body -> body.id = model.selected) sample.bodies
 
@@ -1132,19 +1146,20 @@ let bind_material_inputs ?(prefix = "") change =
       on menu Dom_html.Event.change (fun _ -> change (field, get_select id)))
     [ "core-material", Core; "mantle-material", Mantle ]
 
-let bind ~model dispatch =
+let bind ~model ~probe_changed dispatch =
   handler := dispatch;
   let refresh_probe () =
     let state = model () in
     Option.iter (fun body ->
       render_interior state body (List.assoc_opt body.id state.system.recipes))
-      (inspected_body state (current state))
+      (inspected_body state (current state));
+    probe_changed ()
   in
   let distance = input "field-probe-distance" and latitude = input "field-probe-latitude" in
   List.iter (fun slider -> on slider Dom_html.Event.input (fun _ -> refresh_probe ())) [ distance; latitude ];
   List.iter (fun id ->
     on (get id) (Dom_html.Event.make "toggle")
-      (fun _ -> if details_open id then refresh_probe ()))
+      (fun _ -> if details_open id then refresh_probe () else probe_changed ()))
     [ "field-profile"; "field-latitude-profile" ];
   click "field-latitude-pin" (fun () ->
     let radius_ratio, _ = probe_coordinates () in

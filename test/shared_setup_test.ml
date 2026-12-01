@@ -7,7 +7,8 @@ let valid = function Ok setup -> setup | Error message -> failwith message
 let compare (original : Shared_setup.t) (restored : Shared_setup.t) =
   require (original.preset = restored.preset && original.selected = restored.selected
            && original.collision = restored.collision && original.maneuvers = restored.maneuvers
-           && original.frame = restored.frame && original.rotation = restored.rotation)
+           && original.frame = restored.frame && original.rotation = restored.rotation
+           && original.magnetic_probe = restored.magnetic_probe)
     "setup metadata changed on restore";
   require (original.system.bodies = restored.system.bodies) "starting conditions changed on restore";
   Array.iter (fun body ->
@@ -46,7 +47,8 @@ let test_roundtrip () =
   in
   let system = Scenario.remove (valid (Scenario.add ~magnetism:field base planet)) ~id:1 in
   let setup : Shared_setup.t =
-    { preset = Solar; system; collision = Merge; maneuvers = []; selected = 2; frame = None; rotation = Default }
+    { preset = Solar; system; collision = Merge; maneuvers = []; selected = 2; frame = None
+    ; rotation = Default; magnetic_probe = Shared_setup.default_magnetic_probe }
   in
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:true setup)));
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:false setup)));
@@ -61,6 +63,35 @@ let test_roundtrip () =
 let replace key value = function
   | `Assoc fields -> `Assoc ((key, value) :: List.remove_assoc key fields)
   | _ -> failwith "expected object"
+
+let test_magnetic_probe_archive () =
+  let model = Session.make Scenario.Interior_demo in
+  let original = Session.shared_setup model in
+  let encoded = Shared_setup.encode ~compact:true original |> Yojson.Safe.from_string in
+  require (Yojson.Safe.Util.member "magnetic_probe" encoded = `Null)
+    "the default probe adds no field to a compact setup";
+  require ((valid (Shared_setup.decode (Yojson.Safe.to_string encoded))).magnetic_probe = Shared_setup.default_magnetic_probe)
+    "a legacy setup restores the default probe";
+  let magnetic_probe : Shared_setup.magnetic_probe =
+    { distance_radii = 2.95; latitude_degrees = -44; left = true
+    ; pinned_distance_radii = Some 1.05; latitude_profile_open = true }
+  in
+  let setup = { (Session.shared_setup ~magnetic_probe model) with frame = Some 207 } in
+  List.iter (fun compact ->
+    compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact setup)));
+    let cleared = { setup with magnetic_probe = { magnetic_probe with pinned_distance_radii = None } } in
+    compare cleared (valid (Shared_setup.decode (Shared_setup.encode ~compact cleared))))
+    [ true; false ];
+  let encoded = Shared_setup.encode ~compact:true setup |> Yojson.Safe.from_string in
+  let probe = Yojson.Safe.Util.member "magnetic_probe" encoded in
+  List.iter (fun (key, value) ->
+    let input = replace "magnetic_probe" (replace key value probe) encoded |> Yojson.Safe.to_string in
+    require (Result.is_error (Shared_setup.decode input)) ("invalid magnetic probe " ^ key))
+    [ "distance_radii", `Float 4.05; "distance_radii", `Float 2.01
+    ; "pinned_distance_radii", `Float 0.95; "pinned_distance_radii", `Float 2.001
+    ; "latitude_degrees", `Int (-91); "latitude_degrees", `Float 1.5
+    ; "left", `Int 1; "latitude_profile_open", `String "true"
+    ]
 
 let test_rotation_archive () =
   let model = Session.make Scenario.Belt_demo in
@@ -156,6 +187,7 @@ let test_restore_replay () =
 
 let () =
   test_roundtrip ();
+  test_magnetic_probe_archive ();
   test_rotation_archive ();
   test_rejection ();
   test_restore_replay ()

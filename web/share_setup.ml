@@ -28,6 +28,7 @@ let bind ~model dispatch =
   let captured : Shared_setup.t option ref = ref None in
   let download = ref None in
   let incoming = ref 0 in
+  let snapshot model = Session.shared_setup ~magnetic_probe:(magnetic_probe_view ()) model in
   let show_error message =
     set "setup-error" message;
     hide "setup-error" (message = "")
@@ -42,6 +43,7 @@ let bind ~model dispatch =
     | Ok setup ->
       show_error "";
       panel false;
+      restore_magnetic_probe setup.Shared_setup.magnetic_probe;
       dispatch (Session.Load_shared setup);
       set "setup-import-status" "Setup opened."
   in
@@ -51,7 +53,7 @@ let bind ~model dispatch =
      | Replay replay when replay.playing -> dispatch (Session.Seek replay.index)
      | _ -> ());
     let current = model () in
-    let setup = Session.shared_setup current in
+    let setup = snapshot current in
     let caption =
       match setup.frame with
       | None -> "Initial conditions"
@@ -111,8 +113,9 @@ let bind ~model dispatch =
   read_hash ();
   fun model ->
     Option.iter (fun (previous : Shared_setup.t) ->
-      let current = Session.shared_setup model in
+      let current = snapshot model in
       if previous.preset <> current.preset || previous.system != current.system
          || previous.collision <> current.collision || previous.maneuvers <> current.maneuvers || previous.selected <> current.selected
-         || previous.frame <> current.frame || previous.rotation <> current.rotation then panel false)
+         || previous.frame <> current.frame || previous.rotation <> current.rotation
+         || previous.magnetic_probe <> current.magnetic_probe then panel false)
       !captured
