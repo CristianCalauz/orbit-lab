@@ -254,6 +254,10 @@ type share_horizon_requirement = { required_length : horizon; leapfrog_required 
 (** Find the minimum required work at each tested length, or the closest tested share. *)
 val share_horizon_requirements : share_horizon_study -> maximum:float -> share_horizon_requirement array
 
+(** Compute the required work at every eccentricity and run length. *)
+val share_requirements_by_eccentricity :
+  (shape * share_horizon_study) array -> maximum:float -> (shape * share_horizon_requirement array) array
+
 (** Choose the least affordable work meeting the share at each tested length.
     If none fits, use the smallest affordable share or the cheapest run above the cap. *)
 val share_horizon_plan : share_horizon_study -> maximum:float -> force_limit:int64 -> share_horizon_sample array

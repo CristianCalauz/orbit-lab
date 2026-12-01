@@ -237,6 +237,8 @@ let start (setup : Accuracy.setup) =
   let tolerance_shape_id = "accuracy-tolerance-shape" in
   let share_curve_shape_id = "accuracy-share-curve-shape" in
   let share_cap_horizon_id = "accuracy-share-cap-horizon" in
+  let requirements_horizon_id = "accuracy-eccentricity-requirements-horizon" in
+  let linked_horizon_ids = [ share_cap_horizon_id; requirements_horizon_id ] in
   let horizon_tolerance_id = "accuracy-horizon-tolerance" in
   let horizon_force_id = "accuracy-horizon-force" in
   let max_above_id = "accuracy-max-above" in
@@ -323,8 +325,10 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-share-horizon-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
       || Option.is_none (!selection).force_budget);
     hide "accuracy-share-cap-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
-    hide "accuracy-share-requirements" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
-      || Option.is_none (!selection).max_above_percent);
+    let hide_requirements = not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
+      || Option.is_none (!selection).max_above_percent in
+    hide "accuracy-share-requirements" hide_requirements;
+    hide "accuracy-eccentricity-requirements" hide_requirements;
     hide "accuracy-tolerance-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
     attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
   in
@@ -566,7 +570,7 @@ let start (setup : Accuracy.setup) =
     selection := { !selection with shape; resolution; horizon; solver; turnaround };
     set_select tolerance_shape_id (Accuracy.shape_key shape);
     set_select share_curve_shape_id (Accuracy.shape_key shape);
-    set_select share_cap_horizon_id (string_of_int (Accuracy.orbits horizon));
+    List.iter (fun id -> set_select id (string_of_int (Accuracy.orbits horizon))) linked_horizon_ids;
     result := Accuracy.comparison (fst (study_pair ())) resolution;
     retrace_cache := None;
     turnaround_cache := None;
@@ -820,10 +824,20 @@ let start (setup : Accuracy.setup) =
       Accuracy_plot.share_cap_curve_chart curves ~horizon:setup.horizon ~force_budget:setup.force_budget ~target:setup.max_above_percent
     | _ -> ()
   in
+  let requirements_for_shape shape =
+    Array.find_opt (fun (candidate, _) -> candidate = shape) !share_requirements_results
+    |> Option.fold ~none:[||] ~some:snd in
+  let requirements_for_length horizon =
+    Array.map (fun (shape, samples) ->
+      shape, (Array.find_opt (fun (sample : Accuracy.share_horizon_requirement) ->
+        sample.required_length = horizon) samples |> Option.get)) !share_requirements_results in
   let draw_share_requirements () =
-    if kepler_phase () && Array.length !share_requirements_results > 0 then
-      Accuracy_plot.share_horizon_requirements_chart !share_requirements_results ~active:(!selection).horizon
-        ~force_budget:(!selection).force_budget
+    if kepler_phase () && Array.length !share_requirements_results > 0 then (
+      let setup = !selection in
+      Accuracy_plot.share_horizon_requirements_chart (requirements_for_shape setup.shape)
+        ~active:setup.horizon ~force_budget:setup.force_budget;
+      Accuracy_plot.share_eccentricity_requirements_chart (requirements_for_length setup.horizon)
+        ~active:setup.shape ~horizon:setup.horizon ~force_budget:setup.force_budget)
   in
   let share_horizon_studies ~component ~limit =
     let key = component, limit in
@@ -1507,26 +1521,32 @@ let start (setup : Accuracy.setup) =
   and render_share_requirements () =
     let setup = !selection in
     let table = get "accuracy-share-requirements-rows" in
+    let sweep_table = get "accuracy-eccentricity-requirements-rows" in
     text table "";
+    text sweep_table "";
     share_requirements_results := [||];
     match setup.component_tolerance_km, setup.max_above_percent with
     | Some limit, Some maximum ->
       hide "accuracy-share-requirements" false;
-      let shape = setup.shape and component = setup.kepler_component in
-      let eccentricity = Accuracy.shape_key shape in
-      let study = share_horizon_study ~shape ~component ~limit in
-      let results = Accuracy.share_horizon_requirements study ~maximum in
-      share_requirements_results := results;
+      hide "accuracy-eccentricity-requirements" false;
+      let component = setup.kepler_component in
+      let studies = share_horizon_studies ~component ~limit in
+      share_requirements_results := Accuracy.share_requirements_by_eccentricity studies ~maximum;
       let cap = Option.fold ~none:"" ~some:(Printf.sprintf " · Current cap %Ld evals") setup.force_budget in
-      set "accuracy-share-requirements-context" (Printf.sprintf "Eccentricity %s · %s · %s tolerance · %s%% target%s"
-        eccentricity (component_error_label component) (tolerance_label limit) (Accuracy.budget_key maximum) cap);
-      Array.iter (fun (sample : Accuracy.share_horizon_requirement) ->
+      let limits = Printf.sprintf "%s · %s tolerance · %s%% target%s"
+        (component_error_label component) (tolerance_label limit) (Accuracy.budget_key maximum) cap in
+      let length_label horizon =
+        let count = Accuracy.orbits horizon in
+        Printf.sprintf "%d %s" count (if count = 1 then "orbit" else "orbits") in
+      set "accuracy-share-requirements-context" (Printf.sprintf "Eccentricity %s · %s" (Accuracy.shape_key setup.shape) limits);
+      set "accuracy-eccentricity-requirements-context" (Printf.sprintf "%s · %s" (length_label setup.horizon) limits);
+      let append_result table shape ~label ~active (sample : Accuracy.share_horizon_requirement) =
         let row = Dom_html.createTr document and heading = Dom_html.createTh document in
         let horizon = sample.required_length in
-        let count = Accuracy.orbits horizon in
+        let eccentricity = Accuracy.shape_key shape in
         attribute heading "scope" "row";
-        text heading (string_of_int count);
-        if horizon = setup.horizon then attribute row "data-current" "";
+        text heading label;
+        if active then attribute row "data-current" "";
         add row heading;
         let add_result solver (fit : Accuracy.share_fit) =
           let required = Int64.of_int fit.chosen.work_run.evaluations in
@@ -1534,7 +1554,7 @@ let start (setup : Accuracy.setup) =
               let above_cap = Option.fold ~none:false ~some:(fun cap -> required > cap) setup.force_budget in
               "meets_share", (if above_cap then [ "Above current cap" ] else [])
             else "closest_tested", [ "Closest tested" ] in
-          let context = Printf.sprintf "eccentricity %s over %d %s" eccentricity count (if count = 1 then "orbit" else "orbits") in
+          let context = Printf.sprintf "eccentricity %s over %s" eccentricity (length_label horizon) in
           let open_replay resolution frame =
             if fit.meets_share then (
               selection := { !selection with force_budget = Some required };
@@ -1547,9 +1567,17 @@ let start (setup : Accuracy.setup) =
           append_share_result row ~horizon ~component ~solver ~context ~status ~notes ~action fit.chosen ~open_replay in
         add_result Accuracy.Leapfrog sample.leapfrog_required;
         add_result Accuracy.Rk4 sample.rk4_required;
-        add table row) results;
+        add table row in
+      Array.iter (fun (sample : Accuracy.share_horizon_requirement) ->
+        append_result table setup.shape ~label:(string_of_int (Accuracy.orbits sample.required_length))
+          ~active:(sample.required_length = setup.horizon) sample) (requirements_for_shape setup.shape);
+      Array.iter (fun (shape, sample) ->
+        append_result sweep_table shape ~label:(Accuracy.shape_key shape) ~active:(shape = setup.shape) sample)
+        (requirements_for_length setup.horizon);
       draw_share_requirements ()
-    | _ -> hide "accuracy-share-requirements" true
+    | _ ->
+      hide "accuracy-share-requirements" true;
+      hide "accuracy-eccentricity-requirements" true
   in
   let recalculate () =
     match Accuracy.shape_of_key (get_select "accuracy-shape"),
@@ -1574,7 +1602,7 @@ let start (setup : Accuracy.setup) =
   set_select share_curve_shape_id (Accuracy.shape_key setup.shape);
   set_select "accuracy-steps" (string_of_int (Accuracy.steps setup.resolution));
   set_select "accuracy-horizon" (string_of_int (Accuracy.orbits setup.horizon));
-  set_select share_cap_horizon_id (string_of_int (Accuracy.orbits setup.horizon));
+  List.iter (fun id -> set_select id (string_of_int (Accuracy.orbits setup.horizon))) linked_horizon_ids;
   set_select "accuracy-solver" (Accuracy.solver_key setup.solver);
   set_select "accuracy-metric" (if setup.round_trip then Accuracy.return_view_key setup.return_view else Accuracy.metric_key setup.metric);
   set_select "accuracy-axis" (Accuracy.axis_key setup.axis);
@@ -1630,9 +1658,9 @@ let start (setup : Accuracy.setup) =
       show_replay sample.solver (Accuracy.resolution_to_show sample.steps)) !force_choice);
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> recalculate ()))
     [ "accuracy-shape"; "accuracy-steps"; "accuracy-horizon"; "accuracy-solver" ];
-  on (get share_cap_horizon_id) Dom_html.Event.change (fun _ ->
-    set_select "accuracy-horizon" (get_select share_cap_horizon_id);
-    recalculate ());
+  List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ ->
+    set_select "accuracy-horizon" (get_select id);
+    recalculate ())) linked_horizon_ids;
   on (get "accuracy-metric") Dom_html.Event.change (fun _ ->
     let key = get_select "accuracy-metric" in
     let return_view = Accuracy.return_view_of_key key in
@@ -1856,7 +1884,16 @@ let start (setup : Accuracy.setup) =
       let filename = Printf.sprintf "orbit-lab-required-caps-e%s-%s.csv" (Accuracy.shape_key setup.shape)
         (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-share-requirements-download" ~filename
-        (Accuracy_csv.render_share_horizon_requirements setup ~limit ~maximum !share_requirements_results)
+        (Accuracy_csv.render_share_horizon_requirements setup ~limit ~maximum (requirements_for_shape setup.shape))
+    | _ -> ());
+  click "accuracy-eccentricity-requirements-export" (fun () ->
+    let setup = !selection in
+    match setup.component_tolerance_km, setup.max_above_percent with
+    | Some limit, Some maximum when kepler_phase () ->
+      let filename = Printf.sprintf "orbit-lab-required-caps-by-eccentricity-%s.csv"
+        (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-eccentricity-requirements-download" ~filename
+        (Accuracy_csv.render_share_requirements_by_eccentricity setup ~limit ~maximum !share_requirements_results)
     | _ -> ());
   click "accuracy-turnaround-export" (fun () ->
     Option.iter (fun (samples, _) ->

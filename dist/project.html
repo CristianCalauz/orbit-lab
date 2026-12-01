@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=8&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;budgetForce=3840&amp;frame=25#accuracy-share-requirements">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="561" loading="lazy"
-              alt="RK4 meets the selected error target at 960 evaluations for one orbit, 3,840 for four, and 15,360 for eight. Leapfrog has a tested fit at one orbit.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=8&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;budgetForce=3840&amp;frame=25#accuracy-eccentricity-requirements">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="648" loading="lazy"
+              alt="Over eight orbits, RK4 needs 3,840 evaluations at eccentricity 0.6 and 15,360 at 0.8. Leapfrog needs 3,841 at 0.6 and has no tested fit at 0.8.">
             <div>
-              <h3>Find the work needed to simulate more orbits</h3>
-              <p>Compare how many force evaluations each solver needs to meet the same error target over one, four, and eight orbits. Pick a result to replay it.</p>
+              <h3>Compare the work needed for eccentric orbits</h3>
+              <p>Compare the force evaluations each solver needs for four orbit shapes under one error target. Change the run length or open any result in the replay.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

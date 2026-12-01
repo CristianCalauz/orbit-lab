@@ -772,6 +772,9 @@ let share_horizon_requirements study ~maximum =
     let fit = select_share ~horizon ~maximum in
     { required_length = horizon; leapfrog_required = fit leapfrog; rk4_required = fit rk4 }) study
 
+let share_requirements_by_eccentricity studies ~maximum =
+  Array.map (fun (shape, study) -> shape, share_horizon_requirements study ~maximum) studies
+
 let share_horizon_plan study ~maximum ~force_limit =
   if not (valid_share maximum) || force_limit <= 0L then invalid_arg "The share and work cap must be valid";
   let fit horizon runs =

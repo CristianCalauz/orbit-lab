@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare required caps across eccentricities
+
+In `v1.72.0`, the Kepler planner shows how eccentricity changes the minimum tested work for the same share target and error tolerance. The run-length selector updates the replay and both work charts together. Both charts reuse the same measured runs and required-cap decisions. The CSV includes all 24 results and restores each row's eccentricity, run length, cap, and replay frame.
+
+Over eight orbits with a 2 million km radial tolerance and a 50% share target, RK4 needs 3,840 evaluations for eccentricities 0, 0.3, and 0.6. At 0.8 it needs 15,360. Leapfrog needs 3,841 evaluations at 0.6, one more than the example cap, and has no tested fit at 0.8. Native tests matched the new comparison to the single-length planner at four share targets. Edge opened all 24 replays and verified the offline export and narrow layout. A follow-up could trace the exact share thresholds where required work changes for each solver.
+
 ## 2026-12-01 Find required caps across run lengths
 
 In `v1.71.0`, the Kepler planner finds the minimum tested force cap that meets the selected share target at one, four, and eight orbits. The chart marks the current cap when it is in range. Each qualifying result applies its required cap and opens its first crossing or peak error. When all tested resolutions miss the target, the diagnostic uses the smallest measured share, with ties favoring less work, and keeps the current cap. The CSV preserves the exact interval counts and replay settings.

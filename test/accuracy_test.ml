@@ -1490,3 +1490,47 @@ let () =
              Some { setup with resolution = Steps_480; frame = Some 836; force_budget = Some 15360L })
       "a fit should apply the required cap to the exact replay"
   | _ -> failwith "invalid required cap row"
+
+let () =
+  let limit = 2e6 and maximum = 50. and component = Accuracy.Radial_component in
+  let cache = Accuracy.create_kepler_work_cache () in
+  let studies = Accuracy.share_horizon_studies cache ~component ~limit in
+  let lengths = [| Accuracy.One_orbit; Four_orbits; Eight_orbits |] in
+  let plan maximum = Accuracy.share_requirements_by_eccentricity studies ~maximum in
+  List.iter (fun maximum ->
+    let results = plan maximum in
+    require (Array.to_list (Array.map fst results) = [ Accuracy.Circle; Mild_ellipse; Eccentric; High_eccentricity ])
+      "the required-cap comparison should include each eccentricity in order";
+    Array.iteri (fun index horizon ->
+      let reference = Accuracy.share_work_study cache ~horizon ~component ~limit |> Accuracy.share_target_plan ~maximum in
+      Array.iteri (fun shape_index (shape, samples) ->
+        let row : Accuracy.share_horizon_requirement = samples.(index) in
+        let expected : Accuracy.eccentricity_share_sample = reference.(shape_index) in
+        require (shape = expected.shape && row.required_length = horizon
+                 && row.leapfrog_required = expected.leapfrog_share && row.rk4_required = expected.rk4_share)
+          "each required cap and diagnostic should match the single-length planner") results) lengths)
+    [ 0.; 100. *. 11. /. 960.; maximum; 100. ];
+  let results = plan maximum in
+  let setup = { Accuracy.default with metric = Kepler_phase; kepler_component = component
+    ; component_tolerance_km = Some limit; max_above_percent = Some maximum } in
+  let split csv = String.trim csv |> String.split_on_char '\n' |> List.map String.trim in
+  List.iter (fun force_budget ->
+    let setup = { setup with force_budget } in
+    let rows = Accuracy_csv.render_share_requirements_by_eccentricity setup ~limit ~maximum results |> split |> List.tl in
+    let single_shape_rows = Array.to_list results |> List.concat_map (fun (shape, samples) ->
+      Accuracy_csv.render_share_horizon_requirements { setup with shape } ~limit ~maximum samples |> split |> List.tl) in
+    require (List.length rows = 24 && rows = single_shape_rows)
+      "the complete export should include every shape and length and match the single-shape export";
+    List.iter (fun line ->
+      match String.split_on_char ',' line with
+      | [ shape; length; solver; steps; work; "radial"; "2000000"; "50"; status; _; _; _; cap; _; _; frame; column; query ] ->
+        let shown = Accuracy.resolution_to_show (int_of_string steps) in
+        let expected_cap = if status = "meets_share" then Some (Int64.of_string work) else force_budget in
+        require (cap = Option.fold ~none:"" ~some:Int64.to_string expected_cap
+                 && column = (if Accuracy.steps shown = int_of_string steps then "selected_step" else "half_step")
+                 && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) =
+                    Some { setup with shape = Option.get (Accuracy.shape_of_key shape)
+                      ; horizon = Option.get (Accuracy.horizon_of_key length); solver = Accuracy.solver_of_key solver
+                      ; resolution = shown; force_budget = expected_cap; frame = Some (int_of_string frame) })
+          "every exported row should restore its shape, length, work cap, and frame"
+      | _ -> failwith "invalid required cap comparison row") rows) [ None; Some 3840L ]

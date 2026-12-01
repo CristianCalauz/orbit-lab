@@ -621,6 +621,12 @@ let share_horizon_requirements_chart samples ~active ~force_budget =
   draw_required_work_bars "accuracy-share-requirements-chart" rows ~active:(label active)
     ~fallback_maximum:(Accuracy.force_evaluations Accuracy.Rk4 Accuracy.Eight_orbits 960) ~force_budget
 
+let share_eccentricity_requirements_chart samples ~active ~horizon ~force_budget =
+  let rows = Array.map (fun (shape, (row : Accuracy.share_horizon_requirement)) ->
+    Accuracy.shape_key shape, required_work row.leapfrog_required, required_work row.rk4_required) samples in
+  draw_required_work_bars "accuracy-eccentricity-requirements-chart" rows ~active:(Accuracy.shape_key active)
+    ~fallback_maximum:(Accuracy.force_evaluations Accuracy.Rk4 horizon 960) ~force_budget
+
 let share_horizon_curve_chart (leapfrog, rk4) ~target =
   Plot.draw_on "accuracy-share-horizon-curve-chart" (fun ctx width height ->
     let left = 42. and right = width -. 22. and top = 21. and bottom = height -. 33. in

@@ -362,8 +362,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 #accuracy-share-cap-curve-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
 #accuracy-share-cap-curve { align-items: start; }
 #accuracy-share-cap-curve-current { color: #efb477; }
-#accuracy-share-requirements-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
-#accuracy-share-requirements { align-items: start; }
+#accuracy-share-requirements-chart, #accuracy-eccentricity-requirements-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
+#accuracy-share-requirements, #accuracy-eccentricity-requirements { align-items: start; }
 #accuracy-share-target-results { margin-top: 1rem; align-items: start; }
 #accuracy-share-target-results h3 { margin: 0; font-size: 0.95rem; }
 #accuracy-share-target-results button, .accuracy-share-horizon-table button, .accuracy-horizon-sweep-table button { max-width: 100%; white-space: normal; }
@@ -371,6 +371,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-share-horizon-table [data-result="within_limits"] [data-share-status] { color: var(--accent); }
 .accuracy-share-horizon-table { table-layout: fixed; }
 .accuracy-share-horizon-table th:first-child { width: 15%; }
+#accuracy-eccentricity-requirements th:first-child { width: 26%; }
 .accuracy-share-horizon-table .accuracy-component-plan-run { grid-template-columns: minmax(0, 1fr); }
 #accuracy-share-target-status:empty { display: none; }
 .accuracy-excursion-note { margin: 0.8rem 0; }
