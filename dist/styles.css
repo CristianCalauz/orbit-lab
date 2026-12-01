@@ -277,6 +277,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .field-latitude-key { display: flex; gap: 0.4rem; }
 .field-latitude-key::before { content: ""; flex: none; width: 0.85rem; margin-top: 0.65em; border-top: 2px solid #93d0ff; }
 .field-latitude-key.pinned::before { border-top: 2px dashed #ffd27f; }
+.field-latitude-ratio { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.4rem; }
+.field-latitude-ratio strong { color: #edf2f7; font-family: var(--mono); }
 .field-latitude-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 #field-stat, #layer-stats .stat:last-child { grid-column: 1 / -1; }
 .body-recipe { margin-top: 0.75rem; }

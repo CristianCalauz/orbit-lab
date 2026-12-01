@@ -481,12 +481,14 @@ let render_field_profile ~radius_ratio ~latitude_degrees field =
 let render_latitude_profile ~radius_ratio ~latitude_degrees field (sample : Magnetism.sample option) =
   Interior_plot.draw_inclination_profile ~latitude_degrees
     ~inclination:(Option.map (fun sample -> sample.Magnetism.inclination_degrees) sample);
-  let current = Interior_plot.latitude_sweep ~radius_ratio
-    ~magnitude:(Option.map (fun sample -> sample.Magnetism.magnitude) sample) field in
+  let magnitude = Option.map (fun sample -> sample.Magnetism.magnitude) sample in
+  let current = Interior_plot.latitude_sweep ~radius_ratio ~magnitude field in
   let pinned = !pinned_field_distance in
+  let pinned_magnitude = Option.bind pinned (fun radius_ratio ->
+    Magnetism.strength_at ~radius_ratio ~latitude_degrees field)
+  in
   let reference = Option.bind pinned (fun radius_ratio ->
-    let magnitude = Magnetism.strength_at ~radius_ratio ~latitude_degrees field in
-    Interior_plot.latitude_sweep ~radius_ratio ~magnitude field)
+    Interior_plot.latitude_sweep ~radius_ratio ~magnitude:pinned_magnitude field)
   in
   let no_sweep = Option.is_none current && Option.is_none reference in
   hide "field-latitude-plot" no_sweep;
@@ -497,13 +499,21 @@ let render_latitude_profile ~radius_ratio ~latitude_degrees field (sample : Magn
          (probe_distance_label radius_ratio) (numeric sweep.equator) (numeric sweep.pole)
      | None -> "The strength range at this distance cannot be plotted.");
   hide "field-latitude-reference" (Option.is_none pinned);
+  hide "field-latitude-ratio" (Option.is_none pinned);
   hide "field-latitude-clear-pin" (Option.is_none pinned);
   Option.iter (fun radius_ratio ->
-    let strength = match reference with
-      | Some sweep -> numeric sweep.magnitude ^ " µT at the probe latitude"
+    let strength = match pinned_magnitude with
+      | Some value ->
+        let range_note = if Option.is_none reference then " · Strength range unavailable" else "" in
+        numeric value ^ " µT at the probe latitude" ^ range_note
       | None -> "Strength range unavailable"
     in
-    set "field-latitude-reference" (Printf.sprintf "Pinned at %s · %s" (probe_distance_label radius_ratio) strength))
+    set "field-latitude-reference" (Printf.sprintf "Pinned at %s · %s" (probe_distance_label radius_ratio) strength);
+    let ratio = match magnitude, pinned_magnitude with
+      | Some live, Some reference when live > 0. && reference > 0. -> numeric (live /. reference) ^ "×"
+      | _ -> "Unavailable"
+    in
+    set "field-latitude-strength-ratio" ratio)
     pinned
 
 let render_interior model body recipe =

@@ -100,6 +100,8 @@ Open **Field by latitude** to compare the equator and poles at the current probe
 
 Choose **Pin current distance**, then move the probe to compare the dashed gold reference with the live sweep on a shared microtesla scale. Both markers follow the current latitude, and the pin readout gives the reference strength there. The pin stores a distance in body radii and uses the selected body's field. Pin again to replace it or choose **Clear pin** to remove it.
 
+**Current ÷ pinned strength** compares the two local readings at the probe latitude. Pinning two radii and moving to three gives 0.2963×. The ratio uses the samples before display rounding and remains available whenever both local readings are positive and finite.
+
 The inclination chart below it shows the angle from the local horizontal. It runs from −90° at the south pole through 0° at the equator to +90° at the north pole. The ideal curve depends only on latitude. Its marker follows the current probe when that reading is available. [MIT OpenCourseWare dipole model](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25) · [NOAA inclination convention](https://www.ncei.noaa.gov/products/geomagnetism-frequently-asked-questions)
 
 Choose **Download latitude sweep CSV** for 181 one-degree samples at the fixed probe distance. It uses the same columns as the distance profile. The filename includes the distance in body radii and the `selected_probe` column marks the current latitude.
@@ -1068,6 +1070,10 @@ Download all 181 slider latitudes at the selected distance and frame. Verify the
 
 Add the signed inclination curve below the strength sweep. Verify the equatorial crossing, both poles, exact probe markers, unchanged angles across distances, and the phone layout during replay.
 
-### v1.140 · Pin a magnetic strength sweep (current)
+### v1.140 · Pin a magnetic strength sweep
 
 Compare live and pinned distances on a shared strength axis. Verify both markers, pin replacement and clearing, setup and replay controls at phone widths, and plot availability when one sweep exceeds the numeric range.
+
+### v1.141 · Show the current-to-pinned field strength ratio (current)
+
+Divide the live field strength by the pinned strength at the same latitude. Verify equal distances, stronger and weaker readings, pin replacement and replay, and comparisons when a sweep or local reading exceeds the numeric range.

@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Quantify the pinned field comparison
+
+In `v1.141.0`, **Current ÷ pinned strength** uses the two local samples before display rounding. It shows 1× at equal distances and 0.2963× when the pin is at two radii and the probe is at three. Both samples use the selected latitude. A valid local reading can still contribute when its full sweep exceeds the numeric range.
+
+Edge checked the ratio at 320 px during pin replacement, keyboard and touch input, and replay. It also verified both directions of polar overflow and readings that rounded to zero. Saving the probe coordinates and pin in a shared setup would let users reopen the same comparison.
+
 ## 2026-12-01 Pin a magnetic strength sweep
 
 In `v1.140.0`, **Pin current distance** adds a dashed gold sweep to the latitude chart. The pin is a distance in body radii, so both curves use the selected body's field. A shared linear microtesla axis spans both sweeps, and the gold marker and readout follow the probe latitude. A sweep with finite readings stays visible if the other one exceeds the numeric range.
