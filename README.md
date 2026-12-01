@@ -216,6 +216,8 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 
 **Download run length comparison CSV** exports the six solver and orbit-count decisions for the selected eccentricity. Each replay link restores the target pair, applicable cap, and run-length view.
 
+**Download full 24-row CSV** on either added-work view exports all four eccentricities, all three run lengths, and both solvers for the current target pair. Rows are ordered by run length, eccentricity, and solver. Each available replay opens its detailed comparison with the original tolerance and target pair.
+
 **Download required caps CSV** records all six solver and run-length results, with the tested resolution, exact interval counts, target status, and replay link. For a fit, the link applies the recorded required cap. For a closest-tested result, it opens the measured run with the existing cap or with the cap field empty.
 
 **Download all 24 results as CSV** in the eccentricity comparison covers all four shapes, three lengths, and two solvers. Each link restores its shape and length along with the cap, share target, and replay frame.
@@ -704,6 +706,10 @@ Compare two share targets at the same tolerance and run length. Verify exact wor
 
 Apply the same pair to all four shapes at each tested run length. Verify the cost differences, zero and missing outcomes, shape selection, and every available replay link in the sweep.
 
-### v1.76 · Compare the added work across run lengths (current)
+### v1.76 · Compare the added work across run lengths
 
 Hold eccentricity fixed and compare how the cost of tightening a target changes over one, four, and eight orbits. Verify the shared decisions, both comparison views, linked controls, and exact run lengths in the CSV replays.
+
+### v1.77 · Export the complete share-cost comparison (current)
+
+Export all 24 decisions from the same target pair. Verify exact agreement with the smaller exports, stable ordering, and replay links for every tested fit.

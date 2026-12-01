@@ -463,3 +463,9 @@ let render_share_work_comparison (setup : Accuracy.setup) ~limit targets (leapfr
 
 let render_share_work_cost_lengths setup ~limit targets rows =
   render_share_cost_rows setup ~limit ~fragment:share_cost_length_fragment targets rows
+
+let render_share_work_cost_grid setup ~limit targets comparisons =
+  let rows = Array.to_list comparisons
+    |> List.map (fun (horizon, samples) -> Array.map (fun sample -> horizon, sample) samples)
+    |> Array.concat in
+  render_share_cost_rows setup ~limit ~fragment:share_cost_fragment targets rows

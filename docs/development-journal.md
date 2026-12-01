@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export the complete share-cost comparison
+
+In `v1.77.0`, either added-work view can export all 24 eccentricity, run-length, and solver decisions for the same target pair. The export uses the measured decisions already shown in the tables and orders them by orbit count, eccentricity, and solver. Selecting an orbit count, shape, or replay leaves the complete export unchanged. Available fits retain the sampled interval counts and link directly to their detailed comparison.
+
+With a 2 million km radial tolerance and targets of 100% and 50%, 22 of the 24 rows have both fits. Leapfrog at eccentricity 0.8 over four and eight orbits has a baseline fit only. Native tests matched the complete export to the individual run-length groups, including at the exact 11-of-960 threshold. Edge checked all 46 available replay links, repeated the export offline, and verified the mobile layout. A follow-up could surface the largest work increases and the missing fits for a chosen pair.
+
 ## 2026-12-01 Compare the added work across run lengths
 
 In `v1.76.0`, **Compare by** switches the added-work chart and table between eccentricity and run length. Both views and the detailed comparison use the same measured decisions. Selecting an orbit count opens its detail and clamps the playhead if the shorter run ends before the current frame. The run-length CSV captures both solvers at all three lengths and keeps the selected eccentricity and target pair.

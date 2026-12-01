@@ -96,3 +96,8 @@ val render_share_work_cost_sweep :
 val render_share_work_cost_lengths :
   Accuracy.setup -> limit:float -> Accuracy.share_target_pair ->
   (Accuracy.horizon * Accuracy.eccentricity_share_cost) array -> string
+
+(** Export every measured comparison and replay, ordered by run length, eccentricity and solver. *)
+val render_share_work_cost_grid :
+  Accuracy.setup -> limit:float -> Accuracy.share_target_pair ->
+  (Accuracy.horizon * Accuracy.eccentricity_share_cost array) array -> string

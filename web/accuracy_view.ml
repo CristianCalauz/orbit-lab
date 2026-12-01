@@ -2136,6 +2136,14 @@ let start (setup : Accuracy.setup) =
           Accuracy_csv.render_share_work_cost_sweep setup ~limit targets (share_cost_for_length setup.horizon) in
       download_csv ~link_id:"accuracy-share-cost-sweep-download" ~filename csv
     | _ -> ());
+  click "accuracy-share-cost-grid-export" (fun () ->
+    let setup = !selection in
+    match setup.component_tolerance_km, setup.share_targets with
+    | Some limit, Some targets when kepler_phase () ->
+      let filename = Printf.sprintf "orbit-lab-share-cost-all-%s.csv" (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-share-cost-grid-download" ~filename
+        (Accuracy_csv.render_share_work_cost_grid setup ~limit targets !share_cost_results)
+    | _ -> ());
   click "accuracy-eccentricity-requirements-export" (fun () ->
     let setup = !selection in
     match setup.component_tolerance_km, setup.max_above_percent with

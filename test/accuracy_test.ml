@@ -1745,3 +1745,29 @@ let () =
          "the export should restore the four-orbit replay and preserve both targets"
      | _ -> failwith "missing run-length comparison fragment")
   | _ -> failwith "invalid run-length cost comparison CSV row"
+
+let () =
+  let component = Accuracy.Radial_component and limit = 2e6 in
+  let studies = Accuracy.share_horizon_studies (Accuracy.create_kepler_work_cache ()) ~component ~limit in
+  let setup = { Accuracy.default with metric = Kepler_phase; kepler_component = component } in
+  let lines csv = csv |> String.trim |> String.split_on_char '\n' |> List.map String.trim in
+  List.iter (fun (baseline, stricter) ->
+    let targets = Option.get (Accuracy.share_target_pair ~baseline ~stricter) in
+    let comparisons = Accuracy.compare_share_work_by_length studies targets in
+    let export setup = Accuracy_csv.render_share_work_cost_grid setup ~limit targets comparisons in
+    let csv = export setup in
+    let records = lines csv in
+    let expected = Array.to_list comparisons |> List.concat_map (fun (horizon, samples) ->
+      Accuracy_csv.render_share_work_cost_sweep { setup with horizon } ~limit targets samples |> lines |> List.tl) in
+    require (List.length records = 25 && List.tl records = expected)
+      "the full export should preserve exactly eight decisions at each of the three lengths";
+    require (export { setup with shape = High_eccentricity; horizon = Eight_orbits; solver = Rk4; resolution = Steps_480
+                    ; force_budget = Some 3840L; max_above_percent = Some 50.; frame = Some 836 } = csv)
+      "selecting a comparison row or replay should leave the complete export unchanged";
+    let keys = List.tl records |> List.map (fun line ->
+      match String.split_on_char ',' line with
+      | shape :: horizon :: solver :: _ ->
+        shape, horizon, solver
+      | _ -> failwith "invalid share-cost grid row") in
+    require (List.length (List.sort_uniq compare keys) = 24) "each shape, length, and solver should occur once")
+    [ 100., 50.; 50., 1.; 50., 100. *. 11. /. 960. ]
