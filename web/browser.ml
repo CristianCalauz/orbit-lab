@@ -440,6 +440,8 @@ let render_timeline model (sample : sample) setup =
   disable "zoom-out" (model.zoom <= 0.15);
   disable "zoom-in" (model.zoom >= 32.)
 
+let probe_left = ref false
+
 let render_interior model body recipe =
   let settings = Body_properties.magnetism model.system body.id in
   let layers = Option.bind recipe Materials.layers in
@@ -455,6 +457,7 @@ let render_interior model body recipe =
   set "selected-field"
     (match strength with None -> "Unspecified" | Some value -> numeric value ^ " µT · illustrative");
   hide "interior-panel" (not (layered || dipole));
+  flag "interior-canvas" "data-probe" dipole;
   if layered || dipole then (
     hide "mantle-key" (not layered);
     hide "core-key" (not layered);
@@ -464,7 +467,8 @@ let render_interior model body recipe =
     hide "layer-stats" (not layered);
     hide "dynamo-status" (not layered);
     hide "dipole-stats" (not dipole);
-    Interior_plot.draw ~layers ~probe ~direction:(Option.map (fun sample -> sample.Magnetism.direction) field_sample);
+    Interior_plot.draw ~layers ~probe ~left:!probe_left
+      ~direction:(Option.map (fun sample -> sample.Magnetism.direction) field_sample);
     Option.iter
       (fun (layers : Materials.layers) ->
         let layer ingredient share = (Materials.describe ingredient).name ^ " · " ^ percent share ^ " by mass" in
@@ -1053,14 +1057,41 @@ let bind_material_inputs ?(prefix = "") change =
 
 let bind ~model dispatch =
   handler := dispatch;
-  let refresh_probe _ =
+  let refresh_probe () =
     let state = model () in
     Option.iter (fun body ->
       render_interior state body (List.assoc_opt body.id state.system.recipes))
       (Array.find_opt (fun body -> body.id = state.selected) (current state).bodies)
   in
-  List.iter (fun id -> on (input id) Dom_html.Event.input refresh_probe)
-    [ "field-probe-distance"; "field-probe-latitude" ];
+  let distance = input "field-probe-distance" and latitude = input "field-probe-latitude" in
+  List.iter (fun slider -> on slider Dom_html.Event.input (fun _ -> refresh_probe ())) [ distance; latitude ];
+  let cutaway = Interior_plot.canvas () in
+  let active_pointer = ref None in
+  let has_probe () = Js.to_bool (cutaway##hasAttribute (string "data-probe")) in
+  let move_probe event =
+    if has_probe () then
+      Interior_plot.probe_at cutaway
+        ~client_x:(Js.float_of_number event##.clientX) ~client_y:(Js.float_of_number event##.clientY)
+      |> Option.iter (fun (radius_ratio, latitude_degrees, left) ->
+        distance##.valueAsNumber := Js.number_of_float radius_ratio;
+        latitude##.valueAsNumber := Js.number_of_float latitude_degrees;
+        probe_left := left;
+        refresh_probe ())
+  in
+  let controls_probe event = !active_pointer = Some event##.pointerId in
+  let finish_probe event = if controls_probe event then active_pointer := None in
+  on cutaway Dom_html.Event.pointerdown (fun event ->
+    if event##.button = 0 && Option.is_none !active_pointer && has_probe () then (
+      cutaway##setPointerCapture event##.pointerId;
+      active_pointer := Some event##.pointerId;
+      move_probe event));
+  on cutaway Dom_html.Event.pointermove (fun event -> if controls_probe event then move_probe event);
+  on cutaway Dom_html.Event.pointerup (fun event ->
+    if controls_probe event then (
+      move_probe event;
+      finish_probe event));
+  on cutaway Dom_html.Event.pointercancel finish_probe;
+  on cutaway Dom_html.Event.lostpointercapture finish_probe;
   bind_material_inputs (fun (field, value) -> dispatch (Change (field, value)));
   bind_material_inputs ~prefix:"edit-" (fun (field, value) -> dispatch (Change_recipe (field, value)));
   let core_share = input "edit-core-share" in

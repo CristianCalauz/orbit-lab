@@ -254,6 +254,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .interior-panel h4 { margin: 0; font-size: 0.9rem; }
 .interior-figure { margin: 0; border: 1px solid var(--border); border-radius: 0.6rem; overflow: hidden; background: #0d1722; }
 #interior-canvas { display: block; width: 100%; height: auto; }
+#interior-canvas[data-probe] { cursor: crosshair; touch-action: pinch-zoom; }
+#interior-canvas[data-probe]:active { cursor: grabbing; }
 .interior-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4rem 0.85rem; padding: 0.45rem; color: var(--muted); font-size: 0.73rem; }
 .interior-key span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .interior-key i { width: 0.62rem; height: 0.62rem; border-radius: 50%; }

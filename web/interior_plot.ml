@@ -3,18 +3,33 @@ open Orbit
 
 let last_view = ref None
 let n = Js.number_of_float
+let probe_radius = 30.
+let canvas () = Dom_html.getElementById_coerce "interior-canvas" Dom_html.CoerceTo.canvas |> Option.get
 
-let draw ~layers ~probe ~direction =
-  let view = Some (layers, probe, direction) in
+let probe_at canvas ~client_x ~client_y =
+  let rect = canvas##getBoundingClientRect in
+  let width = Js.float_of_number rect##.width and height = Js.float_of_number rect##.height in
+  if width <= 0. || height <= 0. then None
+  else
+    let x = ((client_x -. Js.float_of_number rect##.left) /. width -. 0.5) *. float_of_int canvas##.width in
+    let y = (0.5 -. (client_y -. Js.float_of_number rect##.top) /. height) *. float_of_int canvas##.height in
+    if x = 0. && y = 0. then None
+    else
+      let radius_ratio = Float.hypot x y /. probe_radius in
+      let latitude_degrees = atan2 y (abs_float x) *. 180. /. Float.pi in
+      Some (radius_ratio, latitude_degrees, x < 0.)
+
+let draw ~layers ~probe ~left ~direction =
+  let view = Some (layers, probe, left, direction) in
   if !last_view <> view then (
     last_view := view;
-    let canvas = Dom_html.getElementById_coerce "interior-canvas" Dom_html.CoerceTo.canvas |> Option.get in
+    let canvas = canvas () in
     let height = if Option.is_some probe then 264 else 160 in
     if canvas##.height <> height then canvas##.height := height;
     let ctx = canvas##getContext Dom_html._2d_ in
     let width = float_of_int canvas##.width and height = float_of_int canvas##.height in
     let cx = width /. 2. and cy = height /. 2. in
-    let radius = if Option.is_some probe then 30. else 57. in
+    let radius = if Option.is_some probe then probe_radius else 57. in
     let disc size color edge =
       ctx##beginPath;
       ctx##arc (n cx) (n cy) (n size) (n 0.) (n (2. *. Float.pi)) Js._false;
@@ -54,7 +69,8 @@ let draw ~layers ~probe ~direction =
       ctx##.strokeStyle := Js.string "#93d0ff";
       List.iter (fun scale -> trace 1. scale; trace (-1.) scale) [ 1.45; 2.1; 2.8; 3.6 ];
       let angle = latitude_degrees *. Float.pi /. 180. in
-      let dx = radius *. cos angle and dy = -.radius *. sin angle in
+      let side = if left then -1. else 1. in
+      let dx = side *. radius *. cos angle and dy = -.radius *. sin angle in
       let x = cx +. dx *. ratio and y = cy +. dy *. ratio in
       ctx##.strokeStyle := Js.string "#79f2c1";
       ctx##.globalAlpha := n 0.5;
@@ -70,7 +86,7 @@ let draw ~layers ~probe ~direction =
       ctx##fill;
       ctx##stroke;
       Option.iter (fun (dx, up) ->
-        let dy = -.up in
+        let dx = side *. dx and dy = -.up in
         let tip_x = x +. 10. *. dx and tip_y = y +. 10. *. dy in
         let head_x = tip_x -. 5. *. dx and head_y = tip_y -. 5. *. dy in
         ctx##.strokeStyle := Js.string "#edf2f7";

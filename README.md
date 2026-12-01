@@ -88,6 +88,8 @@ In setup, open **Edit body → Magnetic field** to adjust a body's illustrative 
 
 In the Inspector's **Interior & field** panel, use **Probe distance** and **Magnetic latitude** to sample the field from one to four body radii and from pole to pole. The marker follows both sliders. The readout gives the physical distance and field strength during setup or replay. In **Layered world**, hold the probe at two radii and move it from the equator to a pole to compare 3.125 µT with 6.25 µT.
 
+Tap, click, or drag on either side of the cutaway to set both sliders together. A point inside the body samples the surface at that latitude. A point past the outer limit samples at four radii.
+
 The arrow at the probe shows the local field direction. The **Inclination** readout gives the angle from the local horizontal and labels it as inward or outward. At 45° N, Strata's dipole points about 63.4° inward. [NOAA magnetic inclination convention](https://www.ncei.noaa.gov/products/geomagnetism-frequently-asked-questions)
 
 ## Build
@@ -1026,6 +1028,10 @@ Sample the illustrative dipole at one to four body radii in the Inspector. Verif
 
 Move the probe from pole to pole at any supported distance. Verify the ideal magnitudes, markers at the outer poles, keyboard controls, body selection, and replay.
 
-### v1.133 · Show the local magnetic field direction (current)
+### v1.133 · Show the local magnetic field direction
 
 Draw a direction arrow at the probe and report its inclination from the local horizontal. Verify polarity at both poles, the equator and intermediate angles, and arrow bounds at the largest distance.
+
+### v1.134 · Move the magnetic probe on the cutaway (current)
+
+Set the probe's distance and latitude together by pointing at the cutaway. Verify mouse and touch dragging, field direction on both sides, slider range limits, and keyboard access during replay.
