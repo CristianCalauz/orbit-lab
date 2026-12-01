@@ -420,6 +420,11 @@ let share_cost_fragment = "#accuracy-share-cost"
 let share_cost_sweep_fragment = "#accuracy-share-cost-sweep"
 let share_cost_length_fragment = "#accuracy-share-cost-by-length"
 let share_cost_cap_curve_fragment = "#accuracy-share-cost-cap-curve"
+let share_cost_compare_tolerance_key = "capCompareTolKm"
+
+let share_cost_compare_tolerance_suffix = function
+  | Some limit -> "&" ^ share_cost_compare_tolerance_key ^ "=" ^ Accuracy.budget_key limit
+  | None -> ""
 
 type share_cost_caps = Replay_caps | Comparison_cap of int64 option
 
@@ -500,15 +505,14 @@ let render_share_work_cost_grid ?force_cap setup ~limit targets comparisons =
 let render_visible_share_work_costs (setup : Accuracy.setup) ~limit ~view_suffix targets rows =
   render_share_cost_rows setup ~limit ~suffix:view_suffix ~caps:(Comparison_cap setup.force_budget) targets rows
 
-let render_share_cost_cap_thresholds (setup : Accuracy.setup) ~limit ~case_count
+let render_share_cost_cap_thresholds ?compare_tolerance (setup : Accuracy.setup) ~limit ~case_count
     (targets : Accuracy.share_target_pair) steps =
   let output = Buffer.create 2048 in
   Buffer.add_string output "cap_force_evaluations,leapfrog_within_cap,rk4_within_cap,total_within_cap,total_over_cap,total_no_tested_fit,total_solver_cases,error_component,tolerance_km,baseline_target_percent,stricter_target_percent,comparison_force_cap,setup_query\r\n";
-  let available = if Array.length steps = 0 then 0 else
-    let last : Accuracy.share_cost_cap_step = steps.(Array.length steps - 1) in
-    last.leapfrog_within + last.rk4_within in
+  let available = Accuracy.share_cost_cap_total_at ~force_cap:Int64.max_int steps in
   let component = Accuracy.position_component_key setup.kepler_component in
   let comparison_cap = Option.fold ~none:"" ~some:Int64.to_string setup.force_budget in
+  let suffix = share_cost_compare_tolerance_suffix compare_tolerance ^ share_cost_cap_curve_fragment in
   Array.iter (fun (step : Accuracy.share_cost_cap_step) ->
     let within = step.leapfrog_within + step.rk4_within in
     let at_threshold =
@@ -517,5 +521,5 @@ let render_share_cost_cap_thresholds (setup : Accuracy.setup) ~limit ~case_count
     Printf.bprintf output "%d,%d,%d,%d,%d,%d,%d,%s,%.17g,%.17g,%.17g,%s,\"%s%s\"\r\n"
       step.cap_evaluations step.leapfrog_within step.rk4_within within (available - within) (case_count - available)
       case_count component limit targets.baseline_target targets.stricter_target comparison_cap
-      (Accuracy.query at_threshold) share_cost_cap_curve_fragment) steps;
+      (Accuracy.query at_threshold) suffix) steps;
   Buffer.contents output

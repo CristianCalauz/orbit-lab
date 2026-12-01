@@ -558,11 +558,13 @@ let force_exposure_chart curves ~horizon ~force_budget =
 let share_cap_curve_chart curves ~horizon ~force_budget ~target ~by_target =
   draw_work_curves "accuracy-share-cap-curve-chart" curves ~horizon ~force_budget ~target ~by_target
 
-let share_cost_cap_curve steps ~cases ~force_budget =
+let share_cost_cap_curve steps ~comparison ~cases ~force_budget =
   Plot.draw_on "accuracy-share-cost-cap-curve-chart" (fun ctx width height ->
     let left = 40. and right = width -. 24. and top = 16. and bottom = height -. 31. in
-    let last : Accuracy.share_cost_cap_step = steps.(Array.length steps - 1) in
-    let spacing = float_of_int last.cap_evaluations /. 4. in
+    let last_cap steps =
+      if Array.length steps = 0 then 0 else (steps.(Array.length steps - 1) : Accuracy.share_cost_cap_step).cap_evaluations in
+    let largest_cap = max (last_cap steps) (Option.fold ~none:0 ~some:last_cap comparison) in
+    let spacing = float_of_int largest_cap /. 4. in
     let unit = 10. ** floor (log10 spacing) in
     let work_tick = max 1. (ceil (spacing /. unit) *. unit) in
     let count_tick = max 1 ((cases + 3) / 4) in
@@ -584,22 +586,27 @@ let share_cost_cap_curve steps ~cases ~force_budget =
       ctx##.textAlign := Js.string "right";
       label (string_of_int count) (left -. 8.) (py +. 4.)
     done;
-    let previous = ref 0 in
-    let points = Array.to_list steps |> List.concat_map (fun (step : Accuracy.share_cost_cap_step) ->
-      let work = float_of_int step.cap_evaluations and total = step.leapfrog_within + step.rk4_within in
-      let count = !previous in
-      previous := total;
-      [ x work, y count; x work, y total ]) in
-    let points = Array.of_list ((left, bottom) :: points @ [ right, y !previous ]) in
-    path ctx ~last:(Array.length points - 1) fine_color [||] (fun index -> Some points.(index));
+    let draw_steps color dash steps =
+      let previous = ref 0 in
+      let points = Array.to_list steps |> List.concat_map (fun (step : Accuracy.share_cost_cap_step) ->
+        let work = float_of_int step.cap_evaluations and total = step.leapfrog_within + step.rk4_within in
+        let count = !previous in
+        previous := total;
+        [ x work, y count; x work, y total ]) in
+      let points = Array.of_list ((left, bottom) :: points @ [ right, y !previous ]) in
+      path ctx ~last:(Array.length points - 1) color dash (fun index -> Some points.(index)) in
+    draw_steps fine_color [||] steps;
+    Option.iter (draw_steps sweep_color [| 6.; 4. |]) comparison;
     Option.iter (fun cap ->
       let work = Int64.to_float cap in
       if work <= max_work then (
-        let selected = Array.fold_left (fun count (step : Accuracy.share_cost_cap_step) ->
-          if Int64.of_int step.cap_evaluations <= cap then step.leapfrog_within + step.rk4_within else count) 0 steps in
         let px = x work in
         path ctx ~last:1 "#efb477" [| 4.; 4. |] (fun index -> Some (px, if index = 0 then top else bottom));
-        marker ctx "#efb477" 4. (px, y selected))) force_budget)
+        let mark color points =
+          let count = Accuracy.share_cost_cap_total_at ~force_cap:cap points in
+          marker ctx color 4. (px, y count) in
+        mark "#efb477" steps;
+        Option.iter (mark sweep_color) comparison)) force_budget)
 
 type work_bar = Measured of float | Missing | Filtered
 

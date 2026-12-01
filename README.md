@@ -162,6 +162,8 @@ Select a count to see its matching cases with their run lengths, eccentricities,
 
 **Download thresholds CSV** records the exact caps, cumulative solver counts, and cases still over the cap or without a tested fit. Each row includes the tolerance, both share targets, and the comparison cap at export. Append its `setup_query` to the app's `index.html` to open the same experiment and frame at that row's threshold, including offline.
 
+Enter a **Comparison tolerance** to overlay a second curve for the same error component and share target. Both curves use the same work cap. Either exact-cap table can apply it, and saved setup links include both tolerances. The threshold CSV contains the primary counts, and its setup queries restore the comparison curve.
+
 Use **Stricter fit** to focus either overview on solver results within the cap, over the cap, or with no tested fit. Equality counts as within the cap. The missing-fit filter works without a cap. A row stays visible when either solver matches, and the other solver's cell is blank. Saved setup links retain the filter, while CSV downloads cover the scopes named on their buttons.
 
 **Share-cost highlights** shows each solver's largest increase across all four eccentricities and three run lengths, including ties at a positive maximum. The missing-fit list shows which cases have a baseline fit only and which miss both targets. Select a case to open its detailed comparison and keep the target pair and current cap.
@@ -788,6 +790,10 @@ Download the matching cases in the open list. Verify each solver and status scop
 
 Plot the exact caps at which stricter fits come within budget across all tested runs. Verify ties, one-evaluation differences, linked planners, and the empty and out-of-range states.
 
-### v1.90 · Export the exact cap thresholds (current)
+### v1.90 · Export the exact cap thresholds
 
 Export each chart threshold with its counts and comparison settings. Verify adjacent caps, blank and full-range comparison caps, and links that restore the selected frame and apply the exact threshold.
+
+### v1.91 · Compare work-cap curves across two tolerances (current)
+
+Overlay two tolerances for the same error component and share target. Verify exact thresholds, a common work cap, saved comparisons, and cases where either tolerance has no tested fit.

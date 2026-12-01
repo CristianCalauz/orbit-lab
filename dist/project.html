@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=8&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;baselineAbovePct=100&amp;stricterAbovePct=50&amp;budgetForce=3840&amp;frame=25#accuracy-share-cost-cap-curve">
-            <img src="assets/orbit-accuracy.webp" width="1224" height="421" loading="lazy"
-              alt="A step chart shows 20 of 24 solver cases within cap at 3,840 force evaluations and a maximum of 22 fits.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=8&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;baselineAbovePct=100&amp;stricterAbovePct=50&amp;budgetForce=3840&amp;frame=25&amp;capCompareTolKm=1000000#accuracy-share-cost-cap-curve">
+            <img src="assets/orbit-accuracy.webp" width="1224" height="535" loading="lazy"
+              alt="At 3,840 force evaluations, 20 cases fit at a 2 million kilometer radial tolerance and 17 fit at 1 million kilometers.">
             <div>
-              <h3>Find which caps admit more solver fits</h3>
-              <p>See when raising the cap admits another fit across the tested eccentricities and run lengths. Export each threshold with its counts and a setup link.</p>
+              <h3>Compare the work needed at two error tolerances</h3>
+              <p>Keep the same share target and see which caps admit more solver fits as the radial error tolerance changes.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

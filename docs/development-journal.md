@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare work-cap curves across two tolerances
+
+In `v1.91.0`, **Comparison tolerance** adds a second curve to **Fits within each work cap**. Both curves use the same component, share targets, and work cap. Either exact-cap table can update the linked planners. Setup links and primary threshold CSV queries preserve both tolerances.
+
+In the radial example at 3,840 evaluations, 20 of 24 cases are within cap at a 2 million km tolerance and 17 are within cap at 1 million km. At 15,360 the totals reach 22 and 21 respectively. Native tests checked inclusive thresholds and the tighter tolerance's counts. Edge compared both tables with standalone CSV exports and checked keyboard controls, offline replays, empty curves, and mobile layout. A follow-up could identify the individual cases that change cap status between tolerances.
+
 ## 2026-12-01 Export the exact cap thresholds
 
 In `v1.90.0`, **Download thresholds CSV** writes one row per step in **Fits within each work cap**. The row records the per-solver counts, cases over the cap, and cases without a tested fit, together with the comparison settings. The `comparison_force_cap` column keeps the cap at export. The `setup_query` applies the row's threshold while retaining the experiment and replay frame.

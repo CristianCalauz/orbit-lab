@@ -865,6 +865,10 @@ let share_cost_cap_steps comparisons =
     thresholds (0, 0, []) in
   Array.of_list (List.rev reversed)
 
+let share_cost_cap_total_at ~force_cap steps =
+  Array.fold_left (fun count step ->
+    if Int64.of_int step.cap_evaluations <= force_cap then step.leapfrog_within + step.rk4_within else count) 0 steps
+
 type share_cost_ranking = Added_evaluations | Percentage_increase
 type share_cost_increase = { extra_evaluations : int; baseline_evaluations : int }
 

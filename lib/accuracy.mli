@@ -295,6 +295,9 @@ type share_cost_cap_step = { cap_evaluations : int; leapfrog_within : int; rk4_w
 (** Return the inclusive counts at each distinct stricter fit cost, in ascending cap order. *)
 val share_cost_cap_steps : (horizon * eccentricity_share_cost array) array -> share_cost_cap_step array
 
+(** Count available stricter fits at an inclusive work cap using the ordered steps. *)
+val share_cost_cap_total_at : force_cap:int64 -> share_cost_cap_step array -> int
+
 type share_cost_ranking = Added_evaluations | Percentage_increase
 type share_cost_increase = { extra_evaluations : int; baseline_evaluations : int }
 

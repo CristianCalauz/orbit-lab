@@ -278,6 +278,11 @@ let start (setup : Accuracy.setup) =
   let share_cost_cap_summary_fragment = "#accuracy-share-cost-cap-summary" in
   let share_cost_cap_cases_fragment = "#accuracy-share-cost-cap-cases" in
   let share_cost_cap_curve_fragment = Accuracy_csv.share_cost_cap_curve_fragment in
+  let cap_compare_tolerance_id = "accuracy-share-cost-cap-compare-tolerance" in
+  let cap_compare_tolerance = ref (
+    Query.parse (Js.to_string Dom_html.window##.location##.search)
+    |> List.assoc_opt Accuracy_csv.share_cost_compare_tolerance_key
+    |> fun value -> Option.bind value Accuracy.budget_of_key) in
   let share_cost_relative_fragment = "#accuracy-share-cost-relative" in
   let share_cost_rank_id = "accuracy-share-cost-ranking" in
   let share_cost_sweep_measure_id = "accuracy-share-cost-sweep-measure" in
@@ -552,12 +557,16 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-share-box" (not !sharing);
     attribute (get "accuracy-share") "aria-expanded" (string_of_bool !sharing);
     if !sharing then (
+      let compare_tolerance =
+        if kepler_phase () && Option.is_some (!selection).component_tolerance_km && Option.is_some (!selection).share_targets
+        then !cap_compare_tolerance else None in
       let fragment =
         if kepler_phase () && Option.is_some (!selection).component_tolerance_km then (
           match !cap_cases with
           | Some (filter, solver) when Option.is_some (!selection).share_targets ->
             cap_cases_suffix filter solver
-          | _ when location_fragment () = share_cost_cap_curve_fragment && Option.is_some (!selection).share_targets ->
+          | _ when (location_fragment () = share_cost_cap_curve_fragment || Option.is_some compare_tolerance)
+                   && Option.is_some (!selection).share_targets ->
             share_cost_cap_curve_fragment
           | _ when (location_fragment () = share_cost_cap_summary_fragment || location_fragment () = share_cost_cap_cases_fragment)
                    && Option.is_some (!selection).share_targets ->
@@ -579,7 +588,8 @@ let start (setup : Accuracy.setup) =
           else if location_fragment () = Accuracy_csv.share_cost_fragment then Accuracy_csv.share_cost_fragment
           else if !work_by_share then work_by_share_fragment else "")
         else "" in
-      let url = Share_link.absolute (Accuracy.query (snapshot ()) ^ fragment) in
+      let url = Share_link.absolute (Accuracy.query (snapshot ())
+        ^ Accuracy_csv.share_cost_compare_tolerance_suffix compare_tolerance ^ fragment) in
       if Js.to_string (input "accuracy-url")##.value <> url then set "accuracy-share-status" "";
       set_input "accuracy-url" url)
   in
@@ -973,9 +983,28 @@ let start (setup : Accuracy.setup) =
     |> filtered_share_cost_rows ?solver ~filter setup in
   let share_cost_case_total () =
     Array.fold_left (fun count (_, samples) -> count + 2 * Array.length samples) 0 !share_cost_results in
-  let draw_share_cost_cap_steps steps =
-    if kepler_phase () && Array.length steps > 0 then
-      Accuracy_plot.share_cost_cap_curve steps ~cases:(share_cost_case_total ()) ~force_budget:(!selection).force_budget in
+  let cap_comparison_steps =
+    let cache = ref None in
+    fun primary ->
+      let setup = !selection in
+      match !cap_compare_tolerance, setup.component_tolerance_km, setup.share_targets with
+      | Some comparison_limit, Some limit, Some targets when kepler_phase () ->
+        if comparison_limit = limit then Some primary else
+          let key = setup.kepler_component, comparison_limit, targets in
+          (match !cache with
+           | Some (cached, steps) when key = cached -> Some steps
+           | _ ->
+             let steps = Accuracy.share_horizon_studies work_cache ~component:setup.kepler_component ~limit:comparison_limit
+               |> fun studies -> Accuracy.compare_share_work_by_length studies targets
+               |> Accuracy.share_cost_cap_steps in
+             cache := Some (key, steps);
+             Some steps)
+      | _ -> None in
+  let has_cap_steps steps = Array.length steps > 0 in
+  let draw_share_cost_cap_steps steps comparison =
+    if kepler_phase () && (has_cap_steps steps || Option.fold ~none:false ~some:has_cap_steps comparison) then
+      Accuracy_plot.share_cost_cap_curve steps ~comparison ~cases:(share_cost_case_total ())
+        ~force_budget:(!selection).force_budget in
   let share_cost_label horizon shape =
     if !cost_by_length then string_of_int (Accuracy.orbits horizon) else Accuracy.shape_key shape in
   let draw_share_cost_sweep () =
@@ -1812,44 +1841,74 @@ let start (setup : Accuracy.setup) =
     render_row None total;
     hide "accuracy-share-cost-cap-cases" (Option.is_none !cap_cases);
     Option.iter (fun (filter, solver) -> render_share_cost_cap_cases setup filter solver) !cap_cases;
-    render_share_cost_cap_steps ~limit targets ~within_cap:total.within_cap
+    render_share_cost_cap_steps ~limit targets
   and apply_force_budget value =
     set_force_inputs value;
     selection := { !selection with force_budget = Accuracy.force_budget_of_key (String.trim value) };
     render_sweep ();
     render_horizon_planner ();
     render_share ()
-  and render_share_cost_cap_steps ~limit (targets : Accuracy.share_target_pair) ~within_cap =
+  and render_share_cost_cap_steps ~limit (targets : Accuracy.share_target_pair) =
     let setup = !selection in
     let steps = Accuracy.share_cost_cap_steps !share_cost_results in
-    let empty = Array.length steps = 0 in
-    let step_total (step : Accuracy.share_cost_cap_step) = step.leapfrog_within + step.rk4_within in
-    let available = if empty then 0 else step_total steps.(Array.length steps - 1) in
-    hide "accuracy-share-cost-cap-curve-results" empty;
-    disable "accuracy-share-cost-cap-curve-export" empty;
-    let rows = get "accuracy-share-cost-cap-curve-rows" in
-    text rows "";
+    let comparison = cap_comparison_steps steps in
+    let comparison_has_steps = Option.fold ~none:false ~some:has_cap_steps comparison in
+    let primary_has_steps = has_cap_steps steps in
+    let comparing = Option.is_some comparison in
+    hide "accuracy-share-cost-cap-curve-results" (not (primary_has_steps || comparison_has_steps));
+    hide "accuracy-share-cost-cap-curve-details" (not primary_has_steps);
+    hide "accuracy-share-cost-cap-compare-details" (not comparison_has_steps);
+    hide "accuracy-share-cost-cap-compare-legend" (not comparing);
+    disable "accuracy-share-cost-cap-curve-export" (not primary_has_steps);
+    set "accuracy-share-cost-cap-curve-legend" (if comparing then "Primary tolerance" else "Fits within cap");
+    set "accuracy-share-cost-cap-curve-exact" (if comparing then "Exact caps at primary tolerance" else "Exact caps");
+    set "accuracy-share-cost-cap-curve-export" (if comparing then "Download primary thresholds CSV" else "Download thresholds CSV");
     set "accuracy-share-cost-cap-curve-context" (Printf.sprintf "Stricter target %s%% · %s · %s tolerance"
       (Accuracy.budget_key targets.stricter_target) (component_error_label setup.kepler_component) (tolerance_label limit));
     let cases = share_cost_case_total () in
     let status =
-      if empty then "No tested fits for the stricter target."
+      if not primary_has_steps then "No tested fits for the stricter target."
       else match setup.force_budget with
       | None -> "No work cap selected"
-      | Some cap -> Printf.sprintf "%d of %d within the cap at %Ld evals" within_cap cases cap in
+      | Some cap ->
+        let within = Accuracy.share_cost_cap_total_at ~force_cap:cap steps in
+        Printf.sprintf "%d of %d within the cap at %Ld evals" within cases cap in
     set "accuracy-share-cost-cap-curve-status" status;
+    let invalid = Option.is_none !cap_compare_tolerance && budget_text cap_compare_tolerance_id <> "" in
+    attribute (get cap_compare_tolerance_id) "aria-invalid" (string_of_bool invalid);
+    let compare_status =
+      if invalid then "Enter a positive, finite tolerance."
+      else match comparison with
+      | None -> ""
+      | Some _ when not comparison_has_steps -> "Comparison tolerance has no tested fits."
+      | Some steps ->
+        let available = Accuracy.share_cost_cap_total_at ~force_cap:Int64.max_int steps in
+        (match setup.force_budget with
+         | None -> Printf.sprintf "Comparison · %d of %d cases have a tested fit" available cases
+         | Some cap ->
+           let within = Accuracy.share_cost_cap_total_at ~force_cap:cap steps in
+           Printf.sprintf "Comparison · %d of %d within cap at %Ld evals" within cases cap) in
+    set "accuracy-share-cost-cap-compare-status" compare_status;
+    render_share_cost_cap_step_table "accuracy-share-cost-cap-curve" setup.force_budget steps;
+    render_share_cost_cap_step_table "accuracy-share-cost-cap-compare" setup.force_budget
+      (Option.value comparison ~default:[||]);
+    draw_share_cost_cap_steps steps comparison
+  and render_share_cost_cap_step_table prefix force_budget steps =
+    let rows = get (prefix ^ "-rows") in
+    text rows "";
+    let available = Accuracy.share_cost_cap_total_at ~force_cap:Int64.max_int steps in
     Array.iter (fun (step : Accuracy.share_cost_cap_step) ->
       let row = Dom_html.createTr document and heading = Dom_html.createTh document in
       let button = Dom_html.createButton document in
       let cap = string_of_int step.cap_evaluations in
-      let id = "accuracy-share-cost-cap-curve-apply-" ^ cap in
-      let total = step_total step in
+      let id = prefix ^ "-apply-" ^ cap in
+      let total = step.leapfrog_within + step.rk4_within in
       attribute heading "scope" "row";
       attribute button "type" "button";
       attribute button "class" "button small";
       attribute button "id" id;
       attribute button "aria-label" (Printf.sprintf "Set work cap to %s force evaluations" cap);
-      if setup.force_budget = Some (Int64.of_int step.cap_evaluations) then (
+      if force_budget = Some (Int64.of_int step.cap_evaluations) then (
         attribute row "data-current" "";
         attribute button "aria-current" "true");
       text button cap;
@@ -1862,8 +1921,7 @@ let start (setup : Accuracy.setup) =
         let cell = Dom_html.createTd document in
         text cell (string_of_int count);
         add row cell) [ step.leapfrog_within; step.rk4_within; total; available - total ];
-      add rows row) steps;
-    draw_share_cost_cap_steps steps
+      add rows row) steps
   and render_share_cost_cap_cases (setup : Accuracy.setup) filter solver =
     let force_cap = setup.force_budget in
     let cases = share_cost_cap_case_rows setup filter solver in
@@ -2196,6 +2254,13 @@ let start (setup : Accuracy.setup) =
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
   set_force_inputs (Option.fold ~none:"" ~some:Int64.to_string setup.force_budget);
   set_tolerance_inputs (Option.fold ~none:"" ~some:Accuracy.budget_key setup.component_tolerance_km);
+  set_input cap_compare_tolerance_id (Option.fold ~none:"" ~some:Accuracy.budget_key !cap_compare_tolerance);
+  on (input cap_compare_tolerance_id) Dom_html.Event.input (fun _ ->
+    cap_compare_tolerance := Accuracy.budget_of_key (budget_text cap_compare_tolerance_id);
+    (match (!selection).component_tolerance_km, (!selection).share_targets with
+     | Some limit, Some targets when kepler_phase () -> render_share_cost_cap_steps ~limit targets
+     | _ -> ());
+    render_share ());
   let update_share_cost () =
     let baseline_text = budget_text share_cost_baseline_id and stricter_text = budget_text share_cost_stricter_id in
     let baseline = Accuracy.share_percent_of_key baseline_text and stricter = Accuracy.share_percent_of_key stricter_text in
@@ -2561,7 +2626,8 @@ let start (setup : Accuracy.setup) =
         let component = Accuracy.position_component_key setup.kepler_component in
         let filename = "orbit-lab-share-cost-cap-thresholds-" ^ component ^ ".csv" in
         download_csv ~link_id:"accuracy-share-cost-cap-curve-download" ~filename
-          (Accuracy_csv.render_share_cost_cap_thresholds setup ~limit ~case_count:(share_cost_case_total ()) targets steps))
+          (Accuracy_csv.render_share_cost_cap_thresholds ?compare_tolerance:!cap_compare_tolerance setup
+            ~limit ~case_count:(share_cost_case_total ()) targets steps))
     | _ -> ());
   click "accuracy-eccentricity-requirements-export" (fun () ->
     let setup = !selection in
@@ -2585,7 +2651,8 @@ let start (setup : Accuracy.setup) =
     draw_tolerance_curve (); draw_horizon_sweep (); draw_crossings (); draw_exposure_sweep ();
     draw_force_exposure (); draw_share_target (); draw_share_horizons (); draw_share_horizon_sweep ();
     draw_share_horizon_curve (); draw_share_cap_curve (); draw_share_requirements (); draw_share_cost_sweep ();
-    draw_share_cost_cap_steps (Accuracy.share_cost_cap_steps !share_cost_results));
+    let steps = Accuracy.share_cost_cap_steps !share_cost_results in
+    draw_share_cost_cap_steps steps (cap_comparison_steps steps));
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       let last = last_frame () and stride = Accuracy.intervals_per_orbit in

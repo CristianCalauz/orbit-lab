@@ -1751,18 +1751,33 @@
               </div>
               <p id="accuracy-share-cost-cap-curve-context" class="field-note"></p>
               <p id="accuracy-share-cost-cap-curve-status" class="field-note accuracy-eccentricity-work" role="status"></p>
+              <div class="accuracy-share-cost-cap-compare">
+                <label class="field">Comparison tolerance (km)
+                  <input id="accuracy-share-cost-cap-compare-tolerance" type="text" inputmode="decimal"
+                    placeholder="Optional" aria-describedby="accuracy-share-cost-cap-compare-status">
+                </label>
+                <p id="accuracy-share-cost-cap-compare-status" class="field-note" role="status"></p>
+              </div>
               <div id="accuracy-share-cost-cap-curve-results" hidden>
-                <canvas id="accuracy-share-cost-cap-curve-chart" role="img" aria-label="Cumulative solver fits within the cap across all run lengths and eccentricities" aria-describedby="accuracy-share-cost-cap-curve-status"></canvas>
+                <canvas id="accuracy-share-cost-cap-curve-chart" role="img" aria-label="Cumulative solver fits within the cap across all run lengths and eccentricities" aria-describedby="accuracy-share-cost-cap-curve-status accuracy-share-cost-cap-compare-status"></canvas>
                 <div class="compare-legend" aria-hidden="true">
                   <span>Cap (force evaluations)</span>
-                  <span><i></i> Fits within cap</span>
+                  <span><i></i> <span id="accuracy-share-cost-cap-curve-legend">Fits within cap</span></span>
+                  <span id="accuracy-share-cost-cap-compare-legend" hidden><i class="accuracy-cap-compare-line"></i> Comparison tolerance</span>
                   <span><i class="accuracy-force-line"></i> Current cap</span>
                 </div>
-                <details>
-                  <summary>Exact caps</summary>
+                <details id="accuracy-share-cost-cap-curve-details">
+                  <summary id="accuracy-share-cost-cap-curve-exact">Exact caps</summary>
                   <table class="accuracy-table accuracy-share-cost-cap-curve-table" aria-label="Counts at each tested work cap">
                     <thead><tr><th scope="col">Cap</th><th scope="col">Leapfrog</th><th scope="col">RK4</th><th scope="col">Within cap</th><th scope="col">Over cap</th></tr></thead>
                     <tbody id="accuracy-share-cost-cap-curve-rows"></tbody>
+                  </table>
+                </details>
+                <details id="accuracy-share-cost-cap-compare-details" hidden>
+                  <summary>Exact caps at comparison tolerance</summary>
+                  <table class="accuracy-table accuracy-share-cost-cap-curve-table" aria-label="Counts at each comparison work cap">
+                    <thead><tr><th scope="col">Cap</th><th scope="col">Leapfrog</th><th scope="col">RK4</th><th scope="col">Within cap</th><th scope="col">Over cap</th></tr></thead>
+                    <tbody id="accuracy-share-cost-cap-compare-rows"></tbody>
                   </table>
                 </details>
               </div>

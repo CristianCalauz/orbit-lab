@@ -1861,7 +1861,8 @@ let () =
 let () =
   let component = Accuracy.Radial_component and limit = 2e6 in
   let targets = Option.get (Accuracy.share_target_pair ~baseline:100. ~stricter:50.) in
-  let data = Accuracy.share_horizon_studies (Accuracy.create_kepler_work_cache ()) ~component ~limit
+  let cache = Accuracy.create_kepler_work_cache () in
+  let data = Accuracy.share_horizon_studies cache ~component ~limit
     |> fun studies -> Accuracy.compare_share_work_by_length studies targets in
   let setup = { Accuracy.default with metric = Kepler_phase; kepler_component = component } in
   let rows csv = String.trim csv |> String.split_on_char '\n'
@@ -1891,8 +1892,20 @@ let () =
     let previous_lf, previous_rk = if i = 0 then 0, 0 else steps.(i - 1).leapfrog_within, steps.(i - 1).rk4_within in
     let below_lf, below_rk = Accuracy.summarize_share_cost_caps ~force_cap:(Some (Int64.pred cap)) data in
     require (step.leapfrog_within = leapfrog.within_cap && step.rk4_within = rk4.within_cap
-             && previous_lf = below_lf.within_cap && previous_rk = below_rk.within_cap)
+             && previous_lf = below_lf.within_cap && previous_rk = below_rk.within_cap
+             && Accuracy.share_cost_cap_total_at ~force_cap:cap steps = leapfrog.within_cap + rk4.within_cap
+             && Accuracy.share_cost_cap_total_at ~force_cap:(Int64.pred cap) steps = previous_lf + previous_rk)
       "the step should count all tied fits at the exact cap and exclude them one evaluation below") steps;
+  let comparison = Accuracy.share_horizon_studies cache ~component ~limit:1e6
+    |> fun studies -> Accuracy.compare_share_work_by_length studies targets |> Accuracy.share_cost_cap_steps in
+  let count steps force_cap = Accuracy.share_cost_cap_total_at ~force_cap steps in
+  Array.iter (fun (step : Accuracy.share_cost_cap_step) ->
+    let cap = Int64.of_int step.cap_evaluations in
+    require (count comparison cap <= count steps cap)
+      "a smaller tolerance should never admit more fits at the same cap")
+    (Array.append steps comparison);
+  require (count comparison 3840L < count steps 3840L)
+    "the tighter radial tolerance should change the affordable counts in the example";
   let missing_only = Array.map (fun (horizon, samples) ->
     let without_fit (comparison : Accuracy.share_work_comparison) = { comparison with stricter_run = None } in
     horizon, Array.map (fun (sample : Accuracy.eccentricity_share_cost) ->
@@ -1926,6 +1939,12 @@ let () =
       (Array.to_list steps) (List.tl report)) [ None; Some 3840L; Some Int64.max_int ];
   require (List.length (Accuracy_csv.render_share_cost_cap_thresholds threshold_setup ~limit ~case_count targets [||] |> rows) = 1)
     "the empty threshold export should contain only the header";
+  let compared = Accuracy_csv.render_share_cost_cap_thresholds ~compare_tolerance:1000000.25 threshold_setup
+    ~limit ~case_count targets steps |> rows in
+  List.iter (fun row ->
+    let query = Scanf.sscanf row.(12) "%S" Fun.id in
+    require (String.ends_with ~suffix:("&capCompareTolKm=1000000.25" ^ Accuracy_csv.share_cost_cap_curve_fragment) query)
+      "primary threshold replay links should preserve the comparison tolerance") (List.tl compared);
   List.iter (fun force_cap ->
     let exported = Accuracy_csv.render_share_work_cost_grid ~force_cap setup ~limit targets data |> rows in
     let header = List.hd exported in
