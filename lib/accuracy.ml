@@ -815,25 +815,37 @@ let compare_share_work_by_eccentricity studies ~horizon targets =
 let compare_share_work_by_length studies targets =
   Array.map (fun horizon -> horizon, compare_share_work_by_eccentricity studies ~horizon targets) kepler_horizons
 
+type share_cost_ranking = Added_evaluations | Percentage_increase
+type share_cost_increase = { extra_evaluations : int; baseline_evaluations : int }
 type share_cost_summary =
-  { paired_fits : int; largest_increase : int; largest_cases : (horizon * shape) list
+  { largest_increase : share_cost_increase option
+  ; largest_cases : ((horizon * shape) * share_cost_increase) list
   ; baseline_only : (horizon * shape) list; neither_fits : (horizon * shape) list }
 
-let summarize_share_costs comparisons =
+let summarize_share_costs ?(rank_by = Added_evaluations) comparisons =
   let cases = Array.to_list comparisons |> List.concat_map (fun (horizon, samples) ->
     Array.to_list samples |> List.map (fun sample -> (horizon, sample.shape), sample)) in
+  let compare left right = match rank_by with
+    | Added_evaluations -> Int.compare left.extra_evaluations right.extra_evaluations
+    | Percentage_increase ->
+      let product increase baseline = Int64.mul (Int64.of_int increase) (Int64.of_int baseline) in
+      Int64.compare (product left.extra_evaluations right.baseline_evaluations)
+        (product right.extra_evaluations left.baseline_evaluations) in
   let summarize pick =
     let paired, missing = List.partition_map (fun (location, sample) ->
       let cost = pick sample in
-      match cost.additional_evaluations with
-      | Some work -> Either.Left (location, work)
-      | None -> Either.Right (location, Option.is_some cost.baseline_run)) cases in
-    let largest_increase = List.fold_left (fun largest (_, work) -> max largest work) 0 paired in
-    let largest_cases = List.filter_map (fun (location, work) ->
-      if work > 0 && work = largest_increase then Some location else None) paired in
+      match cost.baseline_run, cost.additional_evaluations with
+      | Some baseline, Some extra_evaluations ->
+        Either.Left (location, { extra_evaluations; baseline_evaluations = baseline.work_run.evaluations })
+      | _ -> Either.Right (location, Option.is_some cost.baseline_run)) cases in
+    let largest_increase = List.fold_left (fun largest (_, work) ->
+      match largest with Some best when compare work best <= 0 -> largest | _ -> Some work) None paired in
+    let largest_cases = match largest_increase with
+      | Some best when best.extra_evaluations > 0 -> List.filter (fun (_, work) -> compare work best = 0) paired
+      | _ -> [] in
     let baseline_only, neither_fits = List.partition_map (fun (location, has_baseline) ->
       if has_baseline then Either.Left location else Either.Right location) missing in
-    { paired_fits = List.length paired; largest_increase; largest_cases; baseline_only; neither_fits } in
+    { largest_increase; largest_cases; baseline_only; neither_fits } in
   summarize (fun sample -> sample.leapfrog_cost), summarize (fun sample -> sample.rk4_cost)
 
 type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }

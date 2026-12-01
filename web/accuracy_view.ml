@@ -258,10 +258,14 @@ let start (setup : Accuracy.setup) =
   let share_cost_baseline_id = "accuracy-share-cost-baseline" in
   let share_cost_stricter_id = "accuracy-share-cost-stricter" in
   let share_cost_summary_fragment = "#accuracy-share-cost-summary" in
+  let share_cost_relative_fragment = "#accuracy-share-cost-relative" in
+  let share_cost_rank_id = "accuracy-share-cost-ranking" in
   let work_curve_view_id = "accuracy-work-curve-view" in
   let work_by_share_fragment = "#accuracy-work-by-share" in
   let location_fragment () = Js.to_string Dom_html.window##.location##.hash in
   let work_by_share = ref (location_fragment () = work_by_share_fragment) in
+  let share_cost_ranking = ref
+    (if location_fragment () = share_cost_relative_fragment then Accuracy.Percentage_increase else Accuracy.Added_evaluations) in
   let cost_sweep_view_id = "accuracy-share-cost-view" in
   let cost_by_length = ref (location_fragment () = Accuracy_csv.share_cost_length_fragment) in
   let snapshot () = { !selection with frame = Some !frame } in
@@ -482,7 +486,10 @@ let start (setup : Accuracy.setup) =
     if !sharing then (
       let fragment =
         if kepler_phase () && Option.is_some (!selection).component_tolerance_km then
-          if location_fragment () = share_cost_summary_fragment && Option.is_some (!selection).share_targets
+          if !share_cost_ranking = Accuracy.Percentage_increase && Option.is_some (!selection).share_targets
+          then share_cost_relative_fragment
+          else if (location_fragment () = share_cost_summary_fragment || location_fragment () = share_cost_relative_fragment)
+               && Option.is_some (!selection).share_targets
           then share_cost_summary_fragment
           else if !cost_by_length && Option.is_some (!selection).share_targets then Accuracy_csv.share_cost_length_fragment
           else if location_fragment () = Accuracy_csv.share_cost_sweep_fragment
@@ -1675,9 +1682,14 @@ let start (setup : Accuracy.setup) =
       add list item in
     let render_solver solver (summary : Accuracy.share_cost_summary) =
       let prefix = "accuracy-share-cost-summary-" ^ Accuracy.solver_key solver in
-      let peak = if summary.paired_fits = 0 then "No paired fits"
-        else if summary.largest_increase = 0 then "0 extra evals"
-        else Printf.sprintf "+%d evals" summary.largest_increase in
+      let relative = !share_cost_ranking = Accuracy.Percentage_increase in
+      let peak = match summary.largest_increase with
+        | None -> "No paired fits"
+        | Some work when relative ->
+          if work.extra_evaluations = 0 then "0%"
+          else Printf.sprintf "+%.2f%%" (100. *. float_of_int work.extra_evaluations /. float_of_int work.baseline_evaluations)
+        | Some work ->
+          if work.extra_evaluations = 0 then "0 extra evals" else Printf.sprintf "+%d evals" work.extra_evaluations in
       let paired = get (prefix ^ "-largest-cases") and misses = get (prefix ^ "-missing-cases") in
       let count = List.length summary.baseline_only + List.length summary.neither_fits in
       set (prefix ^ "-maximum") peak;
@@ -1686,10 +1698,13 @@ let start (setup : Accuracy.setup) =
       text misses "";
       hide (prefix ^ "-largest-cases") (summary.largest_cases = []);
       hide (prefix ^ "-missing-cases") (count = 0);
-      List.iter (fun location -> append_case paired solver location None) summary.largest_cases;
+      List.iter (fun (location, (work : Accuracy.share_cost_increase)) ->
+        let note = if relative then Some (Printf.sprintf "%d → %d evals" work.baseline_evaluations
+          (work.baseline_evaluations + work.extra_evaluations)) else None in
+        append_case paired solver location note) summary.largest_cases;
       List.iter (fun location -> append_case misses solver location (Some "Baseline fit only")) summary.baseline_only;
       List.iter (fun location -> append_case misses solver location (Some "Neither target fits")) summary.neither_fits in
-    let leapfrog, rk4 = Accuracy.summarize_share_costs !share_cost_results in
+    let leapfrog, rk4 = Accuracy.summarize_share_costs ~rank_by:!share_cost_ranking !share_cost_results in
     render_solver Leapfrog leapfrog;
     render_solver Rk4 rk4
   and render_share_cost_sweep ~limit (targets : Accuracy.share_target_pair) =
@@ -1834,6 +1849,16 @@ let start (setup : Accuracy.setup) =
     cost_by_length := by_length;
     set_select cost_sweep_view_id (if by_length then "length" else "shape") in
   set_cost_sweep_view !cost_by_length;
+  let set_share_cost_ranking ranking =
+    share_cost_ranking := ranking;
+    set_select share_cost_rank_id (if ranking = Accuracy.Percentage_increase then "relative" else "absolute") in
+  let refresh_share_cost_ranking ranking =
+    set_share_cost_ranking ranking;
+    (match (!selection).component_tolerance_km, (!selection).share_targets with
+     | Some limit, Some targets when kepler_phase () -> render_share_cost_summary ~limit targets
+     | _ -> ());
+    render_share () in
+  set_share_cost_ranking !share_cost_ranking;
   on (get work_curve_view_id) Dom_html.Event.change (fun _ ->
     set_work_curve_view (get_select work_curve_view_id = "target");
     render_share_cap_curve ();
@@ -1842,6 +1867,8 @@ let start (setup : Accuracy.setup) =
     set_cost_sweep_view (get_select cost_sweep_view_id = "length");
     if kepler_phase () then render_share_cost ();
     render_share ());
+  on (get share_cost_rank_id) Dom_html.Event.change (fun _ ->
+    refresh_share_cost_ranking (if get_select share_cost_rank_id = "relative" then Accuracy.Percentage_increase else Added_evaluations));
   on Dom_html.window Dom_html.Event.hashchange (fun _ ->
     let fragment = location_fragment () in
     if fragment = work_by_share_fragment || fragment = "#accuracy-share-cap-curve" then (
@@ -1851,7 +1878,9 @@ let start (setup : Accuracy.setup) =
     if fragment = Accuracy_csv.share_cost_length_fragment || fragment = Accuracy_csv.share_cost_sweep_fragment then (
       set_cost_sweep_view (fragment = Accuracy_csv.share_cost_length_fragment);
       if kepler_phase () then render_share_cost ();
-      render_share ()));
+      render_share ());
+    if fragment = share_cost_relative_fragment || fragment = share_cost_summary_fragment then
+      refresh_share_cost_ranking (if fragment = share_cost_relative_fragment then Accuracy.Percentage_increase else Added_evaluations));
   set_select "accuracy-solver" (Accuracy.solver_key setup.solver);
   set_select "accuracy-metric" (if setup.round_trip then Accuracy.return_view_key setup.return_view else Accuracy.metric_key setup.metric);
   set_select "accuracy-axis" (Accuracy.axis_key setup.axis);

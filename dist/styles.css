@@ -375,7 +375,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-share-cost-table [data-current] { background: #182a38; }
 #accuracy-share-cost input[aria-invalid="true"] { border-color: #ff9d9d; }
 #accuracy-share-cost-summary { margin-top: 1.25rem; }
-#accuracy-share-cost-summary .side-heading { margin-bottom: 0.4rem; }
+#accuracy-share-cost-summary .side-heading { margin-bottom: 0.4rem; flex-wrap: wrap; }
+.accuracy-share-cost-summary-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.45rem 0.75rem; }
 #accuracy-share-cost-summary h3, #accuracy-share-cost-summary h4 { margin: 0; font-size: 0.95rem; }
 #accuracy-share-cost-summary .accuracy-grid { margin-top: 0.65rem; }
 .accuracy-share-cost-summary-peak { margin: 0.55rem 0 0.35rem; }

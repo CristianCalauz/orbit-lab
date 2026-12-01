@@ -1780,22 +1780,24 @@ let () =
     Accuracy.compare_share_work_by_length studies targets in
   let data = compare ~baseline:100. ~stricter:50. in
   let leapfrog, rk4 = Accuracy.summarize_share_costs data in
-  require (leapfrog.paired_fits = 10 && leapfrog.largest_increase = 2880
-           && leapfrog.largest_cases = [ Accuracy.Eight_orbits, Eccentric ]
+  let work extra_evaluations baseline_evaluations = { Accuracy.extra_evaluations; baseline_evaluations } in
+  let locations (summary : Accuracy.share_cost_summary) = List.map fst summary.largest_cases in
+  require (leapfrog.largest_increase = Some (work 2880 961)
+           && locations leapfrog = [ Accuracy.Eight_orbits, Eccentric ]
            && leapfrog.baseline_only = [ Accuracy.Four_orbits, High_eccentricity; Eight_orbits, High_eccentricity ]
            && leapfrog.neither_fits = []
-           && rk4.paired_fits = 12 && rk4.largest_increase = 11520
-           && rk4.largest_cases = [ Accuracy.Eight_orbits, High_eccentricity ]
+           && rk4.largest_increase = Some (work 11520 3840)
+           && locations rk4 = [ Accuracy.Eight_orbits, High_eccentricity ]
            && rk4.baseline_only = [] && rk4.neither_fits = [])
     "highlights should find each solver's maximum and list all missing fits";
   let equal_lf, equal_rk4 = compare ~baseline:100. ~stricter:100. |> Accuracy.summarize_share_costs in
   List.iter (fun (summary : Accuracy.share_cost_summary) ->
-    require (summary.paired_fits = 12 && summary.largest_increase = 0 && summary.largest_cases = []
+    require (Option.map (fun (point : Accuracy.share_cost_increase) -> point.extra_evaluations) summary.largest_increase = Some 0
+             && summary.largest_cases = []
              && summary.baseline_only = [] && summary.neither_fits = [])
       "zero-cost paired fits should not be listed as positive increases") [ equal_lf; equal_rk4 ];
   let stricter_lf, _ = compare ~baseline:50. ~stricter:1. |> Accuracy.summarize_share_costs in
-  require (stricter_lf.neither_fits = [ Accuracy.Four_orbits, High_eccentricity; Eight_orbits, High_eccentricity ]
-           && List.length stricter_lf.baseline_only + List.length stricter_lf.neither_fits + stricter_lf.paired_fits = 12)
+  require (stricter_lf.neither_fits = [ Accuracy.Four_orbits, High_eccentricity; Eight_orbits, High_eccentricity ])
     "the summary should distinguish a missing baseline from a missing stricter fit";
   let _, samples = data.(2) in
   let example = samples.(3) in
@@ -1804,6 +1806,16 @@ let () =
   let tied = [| Accuracy.Eight_orbits,
     [| { example with shape = Eccentric; leapfrog_cost = missing }; { example with leapfrog_cost = missing } |] |] in
   let no_pairs, ties = Accuracy.summarize_share_costs tied in
-  require (no_pairs.paired_fits = 0 && no_pairs.largest_cases = [] && List.length no_pairs.neither_fits = 2
-           && ties.largest_cases = [ Accuracy.Eight_orbits, Eccentric; Eight_orbits, High_eccentricity ])
-    "all positive ties should be retained while a solver with no paired fits has no maximum case"
+  require (no_pairs.largest_increase = None && no_pairs.largest_cases = [] && List.length no_pairs.neither_fits = 2
+           && locations ties = [ Accuracy.Eight_orbits, Eccentric; Eight_orbits, High_eccentricity ])
+    "all positive ties should be retained while a solver with no paired fits has no maximum case";
+  let relative_lf, relative_rk4 = Accuracy.summarize_share_costs ~rank_by:Percentage_increase data in
+  require (relative_lf.largest_cases = [ (Accuracy.One_orbit, High_eccentricity), work 840 121 ]
+           && relative_rk4.largest_cases = [ (Accuracy.Eight_orbits, High_eccentricity), work 11520 3840 ]
+           && relative_lf.baseline_only = leapfrog.baseline_only && relative_lf.neither_fits = leapfrog.neither_fits)
+    "relative ranking should use the baseline evaluation count and preserve missing fits";
+  let short_runs = Array.sub data 0 2 in
+  let _, relative_ties = Accuracy.summarize_share_costs ~rank_by:Percentage_increase short_runs in
+  require (relative_ties.largest_cases =
+    [ (Accuracy.One_orbit, High_eccentricity), work 480 480; (Accuracy.Four_orbits, High_eccentricity), work 1920 1920 ])
+    "different work counts at the same exact ratio should tie"

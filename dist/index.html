@@ -1709,9 +1709,17 @@
               <a id="accuracy-share-cost-download" hidden download></a>
             </div>
             <section id="accuracy-share-cost-summary" aria-labelledby="accuracy-share-cost-summary-title">
-              <div class="side-heading">
+              <div id="accuracy-share-cost-relative" class="side-heading">
                 <h3 id="accuracy-share-cost-summary-title">Share-cost highlights</h3>
-                <a class="button small" href="#accuracy-share-cost">Edit targets</a>
+                <div class="accuracy-share-cost-summary-controls">
+                  <label class="field">Rank by
+                    <select id="accuracy-share-cost-ranking">
+                      <option value="absolute">Extra evaluations</option>
+                      <option value="relative">Percentage increase</option>
+                    </select>
+                  </label>
+                  <a class="button small" href="#accuracy-share-cost">Edit targets</a>
+                </div>
               </div>
               <p id="accuracy-share-cost-summary-context" class="field-note"></p>
               <div class="accuracy-grid">

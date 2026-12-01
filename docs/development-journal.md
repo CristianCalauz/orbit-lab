@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Rank work increases relative to baseline
+
+In `v1.79.0`, **Rank by** switches the highlights between added evaluations and percentage increase. The percentage uses the baseline work as its denominator. The ranking compares integer ratios before rounding the displayed percentage, so exact ties retain every case. Each relative result shows both evaluation counts, and the saved link restores the ranking.
+
+With a 2 million km radial tolerance and targets of 100% and 50%, Leapfrog's largest percentage increase is about 694.21% at eccentricity 0.8 over one orbit, from 121 to 961 evaluations. Its largest absolute increase is 2,880 evaluations at eccentricity 0.6 over eight orbits. RK4's relative maximum is 300%, from 3,840 to 15,360 evaluations at eccentricity 0.8 over eight orbits. Native tests covered equal ratios with different work counts. Edge checked both rankings against the CSV and verified saved links, detailed replays, offline behavior, and mobile layout. A follow-up could show the percentage increase for every row in the comparison chart.
+
 ## 2026-12-01 Highlight the largest increases and missing fits
 
 In `v1.78.0`, the Accuracy lab summarizes all 24 decisions for the current target pair. Each solver lists its largest positive increase and any ties. The summary also distinguishes a baseline-only fit from a case where both targets miss. Selecting a highlight opens its shape, run length, and solver in the detailed comparison, with the target pair and current cap preserved.

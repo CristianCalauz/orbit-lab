@@ -276,13 +276,16 @@ val compare_share_work_by_eccentricity :
 val compare_share_work_by_length :
   (shape * share_horizon_study) array -> share_target_pair -> (horizon * eccentricity_share_cost array) array
 
+type share_cost_ranking = Added_evaluations | Percentage_increase
+type share_cost_increase = { extra_evaluations : int; baseline_evaluations : int }
 type share_cost_summary =
-  { paired_fits : int; largest_increase : int; largest_cases : (horizon * shape) list
+  { largest_increase : share_cost_increase option
+  ; largest_cases : ((horizon * shape) * share_cost_increase) list
   ; baseline_only : (horizon * shape) list; neither_fits : (horizon * shape) list }
 
-(** Summarize Leapfrog and RK4 over the full grid, retaining ties at a positive maximum. *)
+(** Summarize both solvers, retaining positive ties under the chosen ranking. *)
 val summarize_share_costs :
-  (horizon * eccentricity_share_cost array) array -> share_cost_summary * share_cost_summary
+  ?rank_by:share_cost_ranking -> (horizon * eccentricity_share_cost array) array -> share_cost_summary * share_cost_summary
 
 type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }
 
