@@ -134,10 +134,45 @@ let test_convert_layers () =
   require (List.assoc 1 layered.system.recipes = original_recipe && List.assoc 1 layered.system.magnetism = settings)
     "restoring exact layers should preserve the saved field and leave dynamo assumptions unset"
 
+let test_manual_sizing () =
+  let open Session in
+  let apply action model = update model action in
+  let source = make Scenario.Interior_demo |> apply (Select 1) in
+  let before = source.initial.bodies.(1) in
+  let draft model = (Option.get model.recipe_edit).recipe_draft in
+  let manual = source |> apply Open_recipe_editor |> apply (Set_recipe_sizing Manual) in
+  require (float_of_string (draft manual).radius = before.radius)
+    "the manual draft should start with the exact body radius";
+  let same_radius = update manual Save_recipe in
+  require (same_radius.initial.bodies = source.initial.bodies && not (List.mem_assoc 1 same_radius.system.recipes))
+    "the user can keep the same radius while removing the recipe";
+  let edited = manual |> apply (Change_recipe (Radius, "0.000049")) |> apply (Set_recipe_sizing Layered)
+    |> apply (Change_recipe (Core_share, "44.25")) |> apply (Set_recipe_sizing Manual)
+    |> apply (Set_recipe_sizing Recipe) in
+  require (List.assoc Materials.Iron (draft edited).percentages = "44.25")
+    "the new mixed draft should seed from the edited layers through manual mode";
+  let manual = update edited (Set_recipe_sizing Manual) in
+  require ((draft manual).radius = "0.000049") "the manual radius should survive mode changes";
+  let canceled = update manual Close_recipe_editor in
+  require (canceled.system == source.system) "cancel should discard the manual draft";
+  let saved = update manual Save_recipe in
+  let body = saved.initial.bodies.(1) in
+  let settings = List.assoc 1 saved.system.magnetism in
+  require (body.radius = 0.000049 && { body with radius = before.radius } = before
+    && not (List.mem_assoc 1 saved.system.recipes))
+    "saving manual sizing should update the same body and clear its recipe";
+  require (settings.core = None && Magnetism.surface_strength settings.field = Some 25.)
+    "manual sizing should keep the illustrative field and clear the core assumptions";
+  let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact:false (shared_setup saved))) in
+  require (restored.system.bodies.(1) = body && not (List.mem_assoc 1 restored.system.recipes)
+    && List.assoc 1 restored.system.magnetism = settings)
+    "manual sizing should survive a setup file round trip"
+
 let () =
   test_layers ();
   test_field ();
   test_session ();
   test_reuse_layers ();
   test_edit_layers ();
-  test_convert_layers ()
+  test_convert_layers ();
+  test_manual_sizing ()

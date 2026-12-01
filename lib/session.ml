@@ -35,7 +35,7 @@ type recipe_edit =
   { target : int
   ; starting_radius : float
   ; recipe_draft : draft
-  ; other_mode_ready : bool
+  ; prepared_formats : sizing list
   ; recipe_error : string option
   }
 type mode = Setup | Replay of replay
@@ -415,38 +415,45 @@ let open_recipe_editor model =
       | Some recipe -> draft_with_recipe draft recipe
       | None ->
         let percentages = List.map (fun material -> material, "") Materials.catalog in
-        { draft with sizing = Recipe; percentages; core_share = "" }
+        { draft with percentages; core_share = "" }
     in
-    let recipe_draft = { draft with name = body.name; mass = Printf.sprintf "%.17g" body.mass } in
+    let recipe_draft = { draft with name = body.name; mass = Printf.sprintf "%.17g" body.mass
+      ; radius = Printf.sprintf "%.17g" body.radius } in
+    let prepared_formats = if draft.sizing = Manual then [] else [ draft.sizing ] in
     { model with recipe_edit = Some
         { target = body.id; starting_radius = body.radius; recipe_draft
-        ; other_mode_ready = false; recipe_error = None
+        ; prepared_formats; recipe_error = None
         } }
   | _ -> model
 
 let set_recipe_sizing model edit sizing =
   let draft = edit.recipe_draft in
-  if sizing = Manual || sizing = draft.sizing then model
+  if sizing = draft.sizing then model
   else
-    let recipe_draft =
-      if edit.other_mode_ready then { draft with sizing }
+    let recipe_draft, prepared_formats =
+      if sizing = Manual || List.mem sizing edit.prepared_formats then { draft with sizing }, edit.prepared_formats
       else
+        let other = if sizing = Layered then Recipe else Layered in
+        let saved = List.assoc_opt edit.target model.system.recipes in
         let recipe =
-          match draft_composition draft with
-          | Ok recipe -> Some recipe
-          | Error _ -> List.assoc_opt edit.target model.system.recipes
+          if List.mem other edit.prepared_formats then
+            match draft_composition { draft with sizing = other } with
+            | Ok recipe -> Some recipe
+            | Error _ -> saved
+          else saved
         in
-        match recipe with
-        | Some recipe ->
-          if sizing = Layered then layered_draft draft recipe else mixed_draft draft recipe
-        | None -> { draft with sizing }
+        let next = match recipe with
+          | Some recipe -> if sizing = Layered then layered_draft draft recipe else mixed_draft draft recipe
+          | None -> { draft with sizing }
+        in
+        next, sizing :: edit.prepared_formats
     in
-    { model with recipe_edit = Some { edit with recipe_draft; other_mode_ready = true; recipe_error = None } }
+    { model with recipe_edit = Some { edit with recipe_draft; prepared_formats; recipe_error = None } }
 
 let save_recipe model edit =
   let result =
-    let* recipe = draft_composition edit.recipe_draft in
-    Scenario.replace_recipe model.system ~id:edit.target recipe
+    let* size = draft_size edit.recipe_draft in
+    Scenario.set_size model.system ~id:edit.target size
   in
   match result with
   | Ok system ->
@@ -559,7 +566,7 @@ let update model action =
   | Open_recipe_editor, Setup when Option.is_none model.recipe_edit -> open_recipe_editor model
   | Set_recipe_sizing sizing, Setup ->
     Option.fold ~none:model ~some:(fun edit -> set_recipe_sizing model edit sizing) model.recipe_edit
-  | Change_recipe ((Percentage _ | Core | Mantle | Core_share) as field, value), Setup ->
+  | Change_recipe ((Radius | Percentage _ | Core | Mantle | Core_share) as field, value), Setup ->
     (match model.recipe_edit with
      | Some edit ->
        let recipe_draft = edit_draft edit.recipe_draft field value in

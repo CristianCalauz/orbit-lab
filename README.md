@@ -64,11 +64,11 @@ To build a planet from elements and minerals, open **Add body**, select **Compos
 
 To build a variant of an existing recipe, select a composed body in setup and choose **Use recipe in Add body** in the Inspector. A mixed recipe fills the ingredient percentages. A layered recipe fills the core, mantle, and core mass share. Use the draft to set the new body's mass, orbit, rotation, and field, then choose **Place body**.
 
-To revise that body directly, choose **Edit composition** in the Inspector during setup. Edit the ingredient percentages or the core and mantle and review the estimated radius and density. **Save composition** applies the recipe and radius to the selected body at its existing mass and starting orbit. The editor flags a radius that would overlap another body.
+To resize an existing massive body, choose **Edit sizing** in the Inspector during setup. **Save sizing** applies the selected radius or recipe to the same body at its existing mass and starting orbit. The editor flags a radius that would overlap another body.
 
-For a body with a manually set radius, choose **Set composition** in the Inspector to enter its first recipe. Compare the current radius with the estimate before saving. For example, select **Earth** in **Sun & Earth**, then enter a mixed or layered recipe to size the same planet from its composition.
+Choose **Set radius** to enter an explicit radius in AU and preview the mean density. The input starts at the current radius. Saving this mode clears the composition recipe and any core dynamo assumptions while retaining the configured illustrative field. In **Sun & Earth**, choose **Mixed recipe** or **Core + mantle** to give Earth its first composition and compare the resulting radius with its current size.
 
-Use **Recipe format** to switch between **Mixed recipe** and **Core + mantle**. The first switch starts from the current valid recipe. With two ingredients, the denser material starts in the core at its original mass share. With one ingredient, both layers start with that material and an equal split. With more than two, the editor suggests the two largest ingredients by mass and asks you to enter a core share. The dialog keeps your edits in both formats until you save or cancel. Saving a mixed recipe clears the core's dynamo assumptions while retaining any configured illustrative field.
+The first switch between **Mixed recipe** and **Core + mantle** starts from the valid recipe in the other format when available. With two ingredients, the denser material starts in the core at its original mass share. With one ingredient, both layers start with that material and an equal split. With more than two, the editor suggests the two largest ingredients by mass and asks you to enter a core share. The dialog keeps each sizing draft until you save or cancel. Saving a mixed recipe clears the core's dynamo assumptions while retaining any configured illustrative field.
 
 Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. **Large asteroid belt** demonstrates 32 massive bodies and 500 tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
 
@@ -978,6 +978,10 @@ Update a mixed or layered recipe in setup and recalculate the radius at the exis
 
 Convert exact one- and two-material mixtures or choose a core share when replacing a larger mix with two layers. Verify independent drafts, radius and CSV parity, and field settings in shared setups.
 
-### v1.125 · Assign composition to a manually sized body (current)
+### v1.125 · Assign composition to a manually sized body
 
 Set an initial recipe on an existing massive body and compare its current radius with the estimate. Verify opt-in ingredients, cancellation, capacity, body identity, and setup-file reload.
+
+### v1.126 · Set an existing body's radius (current)
+
+Select manual sizing in the Inspector and preview the corresponding mean density. Verify the exact starting radius, validation, draft retention, and setup-file reload after clearing composition.

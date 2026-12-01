@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Set an existing body's radius
+
+In `v1.126.0`, **Edit sizing** opens a body's current sizing mode and lets users switch among **Set radius**, **Mixed recipe**, and **Core + mantle**. The manual input starts with the exact current radius and previews the mean density. Saving a manual radius clears the recipe and layer-specific dynamo assumptions while retaining any configured illustrative field.
+
+Native tests checked exact radius prefill, draft switching, radius bounds, and starting overlaps. Edge verified the manual estimate and cancel workflow at 320 px, then resized Strata and reopened its saved setup. Its mass, starting coordinates, spin, and 25 µT field carried through the change. The CSV reported mean density and an unknown composition.
+
 ## 2026-12-01 Assign composition to a manually sized body
 
 In `v1.125.0`, **Set composition** opens the recipe editor for a massive body with a manually set radius. A new mix starts with blank ingredient shares, and a new layered recipe asks for a core mass share. The editor displays the current radius alongside the recipe estimate. Saving applies the new radius to the existing body and exposes the recipe in the Inspector and CSV.

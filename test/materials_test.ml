@@ -118,7 +118,16 @@ let test_edit_overlap () =
   let layered = repaired |> apply Open_recipe_editor |> apply (Set_recipe_sizing Layered) in
   let draft = (Option.get layered.recipe_edit).recipe_draft in
   require (draft.core = Nickel && draft.mantle = Nickel && draft.core_share = "50")
-    "a pure material should fill both layers with an initial equal split"
+    "a pure material should fill both layers with an initial equal split";
+  let manual = source |> apply (Select first.id) |> apply Open_recipe_editor |> apply (Set_recipe_sizing Manual) in
+  let too_large = manual |> apply (Change_recipe (Radius, "0.06")) |> apply Save_recipe in
+  require (too_large.system == source.system
+    && (Option.get too_large.recipe_edit).recipe_error = Some "Body radius must be between 1e-10 and 0.05 AU.")
+    "manual sizing should reject an out-of-range radius";
+  let overlapping = manual |> apply (Change_recipe (Radius, Printf.sprintf "%.17g" expanded)) |> apply Save_recipe in
+  require (overlapping.system == source.system
+    && (Option.get overlapping.recipe_edit).recipe_error = Some "The new radius would overlap Silica at the starting frame.")
+    "manual sizing should reject an overlapping radius"
 
 let test_convert_mix () =
   let open Session in
@@ -154,7 +163,7 @@ let test_assign_recipe () =
   let source = make Scenario.Solar |> apply (Select 1) |> apply Toggle_form
     |> apply (Set_sizing Recipe) |> apply (Change (Percentage Quartz, "50")) in
   let before = source.initial.bodies.(1) in
-  let edit = update source Open_recipe_editor in
+  let edit = source |> apply Open_recipe_editor |> apply (Set_recipe_sizing Recipe) in
   let editing = Option.get edit.recipe_edit in
   require (editing.starting_radius = before.radius && List.for_all (fun (_, value) -> value = "") editing.recipe_draft.percentages
     && Option.is_none (List.assoc_opt before.id source.system.recipes))
@@ -172,7 +181,8 @@ let test_assign_recipe () =
     && { after with radius = before.radius } = before && after.radius <> before.radius && saved.draft == source.draft)
     "the first recipe should update the radius on the same body and preserve the other draft";
   let capped = make Scenario.Large_belt |> apply (Select 1) in
-  let updated = capped |> apply Open_recipe_editor |> apply (Change_recipe (Percentage Iron, "100")) |> apply Save_recipe in
+  let updated = capped |> apply Open_recipe_editor |> apply (Set_recipe_sizing Recipe)
+    |> apply (Change_recipe (Percentage Iron, "100")) |> apply Save_recipe in
   require (List.mem_assoc 1 updated.system.recipes && Array.length updated.initial.bodies = Array.length capped.initial.bodies)
     "assigning composition should work at capacity because it edits an existing body";
   let tracer = Array.find_opt Physics.is_tracer capped.initial.bodies |> Option.get in

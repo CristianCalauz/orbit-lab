@@ -175,9 +175,6 @@ let render_layers ?(prefix = "") draft =
 
 let sizing_key = function Manual -> "manual" | Recipe -> "recipe" | Layered -> "layered"
 
-let composition_action (system : Scenario.system) id =
-  if List.mem_assoc id system.recipes then "Edit composition" else "Set composition"
-
 let render_recipe_editor model =
   let dialog : Dom_html.dialogElement Js.t = Js.Unsafe.coerce (get "recipe-editor") in
   let open_ = Js.to_bool dialog##.open_ in
@@ -185,18 +182,42 @@ let render_recipe_editor model =
   | None -> if open_ then dialog##close
   | Some edit ->
     let draft = edit.recipe_draft in
-    let layered = draft.sizing = Layered in
-    set "recipe-editor-title" (composition_action model.system edit.target ^ " for " ^ draft.name);
+    set "recipe-editor-title" ("Edit sizing for " ^ draft.name);
     set "recipe-editor-radius" (length edit.starting_radius);
     set_select "edit-sizing" (sizing_key draft.sizing);
     let settings = Body_properties.magnetism model.system edit.target in
-    hide "edit-core-note" (layered || Option.is_none settings.core);
-    hide "edit-recipe-fields" layered;
-    disable "edit-recipe-fields" layered;
-    hide "edit-layer-fields" (not layered);
-    disable "edit-layer-fields" (not layered);
-    let recipe = if layered then render_layers ~prefix:"edit-" draft else render_recipe ~prefix:"edit-" draft in
-    disable "recipe-editor-save" (Option.is_none recipe);
+    let core_assumptions = Option.is_some settings.core in
+    let note = match draft.sizing with
+      | Manual when List.mem_assoc edit.target model.system.recipes ->
+        Some (if core_assumptions then "Saving a manual radius clears the recipe and the core's dynamo assumptions."
+          else "Saving a manual radius clears the recipe.")
+      | Recipe when core_assumptions -> Some "Saving a mixed recipe clears the core's dynamo assumptions."
+      | _ -> None
+    in
+    hide "edit-sizing-note" (Option.is_none note);
+    Option.iter (set "edit-sizing-note") note;
+    List.iter (fun (id, sizing) ->
+      let inactive = sizing <> draft.sizing in
+      hide id inactive;
+      disable id inactive)
+      [ "edit-radius-fields", Manual; "edit-recipe-fields", Recipe; "edit-layer-fields", Layered ];
+    let valid = match draft.sizing with
+      | Recipe -> Option.is_some (render_recipe ~prefix:"edit-" draft)
+      | Layered -> Option.is_some (render_layers ~prefix:"edit-" draft)
+      | Manual ->
+        set_input "edit-radius" draft.radius;
+        let valid = match draft_size draft with
+          | Ok (Scenario.Radius radius) when Scenario.valid_radius radius ->
+            let mass = float_of_string draft.mass in
+            set "edit-radius-density" (density (Materials.bulk_density ~mass ~radius));
+            true
+          | _ -> false
+        in
+        hide "edit-radius-error" valid;
+        hide "edit-radius-estimate" (not valid);
+        valid
+    in
+    disable "recipe-editor-save" (not valid);
     hide "recipe-editor-error" (Option.is_none edit.recipe_error);
     Option.iter (set "recipe-editor-error") edit.recipe_error;
     if not open_ then dialog##showModal
@@ -459,7 +480,6 @@ let render_inspector model (sample : sample) ~experiment setup =
   let body = Array.find_opt (fun body -> body.id = model.selected) sample.bodies in
   hide "elemental-composition" (Option.fold ~none:true ~some:is_tracer body);
   hide "recipe-actions" (not setup || Option.fold ~none:true ~some:is_tracer body);
-  if setup then set "edit-recipe" (composition_action model.system model.selected);
   hide "reuse-recipe" (Option.is_none (Session.reusable_recipe model));
   Option.iter
     (fun body ->
@@ -955,8 +975,11 @@ let bind ~model dispatch =
   bind_material_inputs ~prefix:"edit-" (fun (field, value) -> dispatch (Change_recipe (field, value)));
   let core_share = input "edit-core-share" in
   on core_share Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Core_share, Js.to_string core_share##.value)));
+  let radius = input "edit-radius" in
+  on radius Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Radius, Js.to_string radius##.value)));
   on (select "edit-sizing") Dom_html.Event.change (fun _ ->
     match get_select "edit-sizing" with
+    | "manual" -> dispatch (Set_recipe_sizing Manual)
     | "layered" -> dispatch (Set_recipe_sizing Layered)
     | "recipe" -> dispatch (Set_recipe_sizing Recipe)
     | _ -> ());

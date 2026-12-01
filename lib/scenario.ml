@@ -313,10 +313,10 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
         in
         Ok (system ~recipes ~magnetism ~kinds:((id, planet.kind) :: current.kinds) updated)
 
-let replace_recipe current ~id recipe =
+let set_size current ~id size =
   match Array.find_opt (fun body -> body.id = id) current.bodies with
   | Some body when not (is_tracer body) ->
-    let radius = radius_of_size ~mass:body.mass (Composition recipe) in
+    let radius = radius_of_size ~mass:body.mass size in
     if not (valid_radius radius) then
       Error "Body radius must be between 1e-10 and 0.05 AU."
     else (
@@ -328,12 +328,19 @@ let replace_recipe current ~id recipe =
       | None ->
         let bodies = Array.map (fun other -> if other.id = id then { body with radius } else other) current.bodies in
         let recipes =
-          if List.mem_assoc id current.recipes then
-            List.map (fun (key, saved) -> key, if key = id then recipe else saved) current.recipes
-          else (id, recipe) :: current.recipes
+          match size with
+          | Radius _ -> List.remove_assoc id current.recipes
+          | Composition recipe ->
+            if List.mem_assoc id current.recipes then
+              List.map (fun (key, saved) -> key, if key = id then recipe else saved) current.recipes
+            else (id, recipe) :: current.recipes
+        in
+        let layered = match size with
+          | Composition recipe -> Option.is_some (Materials.layers recipe)
+          | Radius _ -> false
         in
         let magnetism =
-          if Option.is_some (Materials.layers recipe) then current.magnetism
+          if layered then current.magnetism
           else List.filter_map (fun (key, settings) ->
             if key <> id then Some (key, settings)
             else
@@ -342,7 +349,7 @@ let replace_recipe current ~id recipe =
             current.magnetism
         in
         Ok { current with bodies; recipes; magnetism })
-  | _ -> Error "Only a massive body in the starting system can have a composition recipe."
+  | _ -> Error "Only a massive body in the starting system can have its size edited."
 
 let remove current ~id =
   if not (can_remove current ~id) then current
