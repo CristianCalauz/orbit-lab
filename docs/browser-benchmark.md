@@ -66,6 +66,19 @@ The 532-body comparison used headless Edge 158 at 390 × 844 CSS pixels with 4×
 
 The cached grid uses one additional canvas sized to the orbit view. Per-run display p95 values ranged from 16.8 to 83.3 ms in v1.110.0 and 33.3 to 133.3 ms in v1.111.0. A physical phone run is still pending.
 
+## Offscreen telemetry drawing
+
+Orbit Lab v1.112.0 defers the telemetry canvas draws until the chart intersects the viewport. The sampled readings, pins, and CSV are available throughout playback. When you scroll to the chart, it draws the current metric and playhead. Browsers without intersection observation draw immediately.
+
+The 532-body comparison used headless Edge 158 at 390 × 844 CSS pixels and 4× page CPU throttling. Each row reports medians from five fresh sessions with alternating order within each pair. The chart was offscreen throughout the three-second sample. The test counted canvas clears for the chart's cursor and trace layers.
+
+| Build | Cursor paints | Trace paints | Playback frame interval p95 | Saved frames advanced per second |
+| --- | ---: | ---: | ---: | ---: |
+| v1.111.0 | 81 | 0 | 66.6 ms | 30.3 |
+| v1.112.0 | 0 | 0 | 33.3 ms | 30.5 |
+
+The trace was already cached by the time the old build started measuring. Individual display p95 values ranged from 16.8 to 100.0 ms in v1.111.0 and 16.7 to 83.4 ms in v1.112.0. These are emulated phone measurements.
+
 ## Run on a phone
 
 Open **Run the browser benchmark** from the site's Project page, or open `index.html?benchmark=1` in a local build. Press **Run benchmark** to start a fresh 532-body Large asteroid belt replay at 1× speed with trails enabled. Keep the tab visible and leave the replay controls alone until the run finishes.

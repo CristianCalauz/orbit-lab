@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Draw telemetry when the chart is in view
+
+In `v1.112.0`, viewport observation defers telemetry canvas drawing until the chart comes into view. Live values, pins, and CSV data continue to track the replay. The chart renders the current frame and metric when it appears, including during paused replay.
+
+Across five 532-body Edge runs per build at 4× page CPU throttling, median offscreen cursor paints during the three-second sample fell from 81 to zero. The median display frame interval p95 fell from 66.6 to 33.3 ms, with wide variation across runs. Edge verified scrolling in and out, offscreen metric updates and CSV, paused and resized charts, chart seeking, and the browser fallback. [Telemetry benchmark](browser-benchmark.md#offscreen-telemetry-drawing)
+
 ## 2026-12-01 Cache the orbit grid during replay
 
 In `v1.111.0`, the orbit renderer keeps the grid and scale bar on their own canvas until the dimensions, pixel ratio, or view scale change. An early version copied a cached bitmap into each playback frame. The separate layer lets the browser composite the grid, bodies, and trails directly.

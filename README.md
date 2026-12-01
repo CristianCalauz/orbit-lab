@@ -902,6 +902,10 @@ Redraw the orbit and telemetry canvases when their sizes change and skip redunda
 
 Advance the sandbox playhead from elapsed foreground time at 1×, 2×, or 4×. Verify catch-up after stalls, waiting at the last ready frame, pause and resume, and playback at the end of the timeline. [Playback benchmark](docs/browser-benchmark.md#playback-under-main-thread-stalls)
 
-### v1.111 · Cache the orbit grid during replay (current)
+### v1.111 · Cache the orbit grid during replay
 
 Reuse the grid and scale bar until the canvas size, pixel ratio, or view scale changes. Compare the 532-body replay with v1.110 and check the orbit canvas across camera modes, scrubbing, and resizing. [Grid benchmark](docs/browser-benchmark.md#orbit-grid-reuse)
+
+### v1.112 · Draw telemetry when the chart is in view (current)
+
+Defer chart drawing outside the viewport while updating telemetry readings and exports. Verify that scrolling to the chart shows the current frame and metric, including after resizing, pausing, or seeking. [Telemetry benchmark](docs/browser-benchmark.md#offscreen-telemetry-drawing)

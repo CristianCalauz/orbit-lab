@@ -20,6 +20,8 @@ let bind ~model dispatch =
   let active = ref None in
   let pinned = ref None in
   let extrema : Telemetry.bounds option ref = ref None in
+  let observe_visibility = IntersectionObserver.is_supported () in
+  let chart_visible = ref (not observe_visibility) in
   let encounter_overlay = Encounter_view.create ~seek:(fun frame -> dispatch (Session.Seek frame)) in
   let targets (model : Session.t) remnants =
     let initial = model.initial.bodies in
@@ -88,7 +90,7 @@ let bind ~model dispatch =
       hide "telemetry-pin-gap" (Option.is_some change)) frame;
     frame
   in
-  let render (model : Session.t) =
+  let render ~plot (model : Session.t) =
     match model.mode with
     | Setup ->
       hide "telemetry-panel" true;
@@ -165,8 +167,9 @@ let bind ~model dispatch =
       | Some series, Some points ->
         attribute (get "telemetry-cursor") "aria-label"
           (scope ^ " over time. Use the timeline slider to seek.");
-        Telemetry_plot.draw ~timeline:model.timeline ~time_unit:(time_unit model)
-          ~include_zero:(!measurement = Energy) ~impacts:events ~points ~series ~frame:replay.index ~pinned ~encounters ~maneuvers
+        if plot then
+          Telemetry_plot.draw ~timeline:model.timeline ~time_unit:(time_unit model)
+            ~include_zero:(!measurement = Energy) ~impacts:events ~points ~series ~frame:replay.index ~pinned ~encounters ~maneuvers
       | _ ->
         Telemetry_plot.reset ();
         set "telemetry-empty"
@@ -176,15 +179,18 @@ let bind ~model dispatch =
            | Separation -> "These bodies share no saved frames."
            | Speed -> "No speed samples are available for this body.")
   in
+  let update state = render ~plot:!chart_visible state in
+  let redraw_chart () = if !chart_visible then update (model ()) in
   on (select "telemetry-metric") Dom_html.Event.change (fun _ ->
     measurement := (match get_select "telemetry-metric" with "separation" -> Separation | "energy" -> Energy | _ -> Speed);
-    render (model ()));
+    update (model ()));
   on (select "telemetry-target") Dom_html.Event.change (fun _ ->
     target := int_of_string_opt (get_select "telemetry-target");
-    render (model ()));
-  on (get "telemetry-encounters") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
-  on (input "telemetry-encounter-distance") Dom_html.Event.input (fun _ -> render (model ()));
+    update (model ()));
+  on (get "telemetry-encounters") (Dom_html.Event.make "toggle") (fun _ -> update (model ()));
+  on (input "telemetry-encounter-distance") Dom_html.Event.input (fun _ -> update (model ()));
   on (get "telemetry-cursor") Dom_html.Event.click (fun event ->
+    if not !chart_visible then render ~plot:true (model ());
     Option.iter (fun index -> dispatch (Session.Seek index)) (Telemetry_plot.frame_at event));
   let jump choose () =
     Option.iter (fun bounds -> let point : Telemetry.point = choose bounds in dispatch (Session.Seek point.frame)) !extrema
@@ -197,16 +203,26 @@ let bind ~model dispatch =
     | Setup -> ()
     | Replay replay ->
       pinned := Some (replay.track, replay.index);
-      render state);
+      update state);
   click "telemetry-jump-pin" (fun () ->
     match (model () : Session.t).mode with
     | Setup -> ()
     | Replay replay -> Option.iter (fun frame -> dispatch (Session.Seek frame)) (pin_at replay.track));
-  click "telemetry-clear-pin" (fun () -> pinned := None; render (model ()));
+  click "telemetry-clear-pin" (fun () -> pinned := None; update (model ()));
   click "telemetry-export" (fun () ->
     Option.iter (fun (_, _, series) ->
       let csv = Telemetry.csv series in
       download_csv ~link_id:"telemetry-download" ~filename:csv.filename csv.contents) !active);
-  Telemetry_plot.observe_size (fun () -> render (model ()));
-  on Dom_html.window Dom_html.Event.resize (fun _ -> render (model ()));
-  render
+  Telemetry_plot.observe_size redraw_chart;
+  on Dom_html.window Dom_html.Event.resize (fun _ -> redraw_chart ());
+  if observe_visibility then (
+    let callback = Js.wrap_callback (fun entries _ ->
+      Js.Optdef.iter (Js.array_get entries (entries##.length - 1)) (fun entry ->
+        let visible = Js.to_bool entry##.isIntersecting in
+        if visible <> !chart_visible then (
+          chart_visible := visible;
+          redraw_chart ()))) in
+    let observer = new%js IntersectionObserver.intersectionObserver callback
+      (IntersectionObserver.empty_intersection_observer_options ()) in
+    observer##observe (get "telemetry-graph"));
+  update
