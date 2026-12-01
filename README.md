@@ -178,6 +178,8 @@ Purple bands mark intervals where only one trajectory is above a tolerance. **To
 
 The **Force evaluations** column lists the full-run cost for each replay in the same order as the step counts. RK4 uses four evaluations per step. Leapfrog uses one per step plus the initial evaluation.
 
+Use **Edit cap** to change the shared force budget. Each pair shows whether both replays fit, only the selected step fits, or both are over. A replay that uses exactly the cap fits. Changing the cap preserves the selected resolution and playhead.
+
 **Download disagreements CSV** records one row per window with both tolerances, both step counts, the replay above the limit, and the duration in intervals and days. Append `start_setup_query` or `end_setup_query` to `index.html` to open either boundary with the comparison active. The `end_frame_exclusive` can be the final saved frame. The download is available when the comparison has at least one window.
 
 **Download changed cases CSV** exports the displayed rows with both tolerances, statuses, work counts, the shared cap, and the share targets. Missing fits leave their work cells blank. Append the row's `setup_query` to `index.html` to reopen the comparison at that case. A shorter run opens at its last frame when the saved playhead falls beyond it.
@@ -848,6 +850,10 @@ Export each window with its tolerance, the replay above the limit, its duration,
 
 Measure both tolerances across the three adjacent step-size pairs in the existing solver sweep. Verify the interval counts against raw replays and keep the playhead when selecting a pair.
 
-### v1.100 · Show force evaluations for each resolution pair (current)
+### v1.100 · Show force evaluations for each resolution pair
 
 Show the full-run cost of both trajectories alongside their disagreement counts. Verify both solvers, changes in run length, and the layout with five-digit counts.
+
+### v1.101 · Mark resolution pairs against the force cap (current)
+
+Show which replays fit the shared cap and update the labels when the cap changes. Verify exact fits, missing caps, solver and run-length changes, and shared links.

@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Mark resolution pairs against the force cap
+
+In `v1.101.0`, the resolution table marks how many replays in each pair fit the current force cap. A replay that uses exactly the cap fits. Editing the cap updates the labels in place and keeps the current pair, playhead, and measured windows.
+
+At 3,840 evaluations in the four-orbit RK4 example, both 120/240 replays fit, only the 240-step replay fits in the 240/480 pair, and both 480/960 replays are over. Edge checked equality, cleared and invalid caps, the cap curve control, Leapfrog's initial evaluation, and an edited cap reopened offline. A follow-up could export the resolution table with its work and cap status.
+
 ## 2026-12-01 Show force evaluations for each resolution pair
 
 In `v1.100.0`, the resolution table lists the force evaluations for each trajectory alongside its disagreement totals. It uses the same counts as the replay readout for the selected solver and run length.

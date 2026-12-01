@@ -298,6 +298,7 @@ let start (setup : Accuracy.setup) =
     = Some "1") in
   let replay_crossings_cache = ref None in
   let disagreement_sweep_cache = ref None in
+  let disagreement_cap_cache = ref None in
   let work_by_share = ref (location_fragment () = work_by_share_fragment) in
   let relative_cost_query = "shareCostMetric" in
   let relative_cost_link =
@@ -644,6 +645,27 @@ let start (setup : Accuracy.setup) =
     replay_tolerance_key setup primary comparison, setup.resolution, !show_replay_half_step in
   let disagreement_resolution_id resolution =
     Printf.sprintf "accuracy-replay-resolution-%d" (Accuracy.steps resolution) in
+  let render_disagreement_cap (setup : Accuracy.setup) =
+    let key = setup.solver, setup.horizon, setup.force_budget in
+    if !disagreement_cap_cache <> Some key then (
+      let cap = setup.force_budget in
+      set "accuracy-replay-resolution-cap" (match cap with
+        | None -> "No force cap set"
+        | Some cap -> Printf.sprintf "Force cap · %Ld %s" cap (if cap = 1L then "evaluation" else "evaluations"));
+      List.iter (fun resolution ->
+        let id = disagreement_resolution_id resolution ^ "-fit" in
+        hide id (Option.is_none cap);
+        Option.iter (fun cap ->
+          let steps = Accuracy.steps resolution in
+          let within steps = Int64.of_int (Accuracy.force_evaluations setup.solver setup.horizon steps) <= cap in
+          let fit, label =
+            if within (2 * steps) then "both", "Both within cap"
+            else if within steps then "selected", "Selected step only"
+            else "neither", "Both over cap" in
+          attribute (get id) "data-cap-fit" fit;
+          set id label) cap) Accuracy.resolutions;
+      disagreement_cap_cache := Some key)
+  in
   let render_disagreement_sweep (setup : Accuracy.setup) ~primary ~comparison ~last =
     let key = replay_tolerance_key setup primary comparison in
     if !disagreement_sweep_cache <> Some key then (
@@ -840,6 +862,7 @@ let start (setup : Accuracy.setup) =
               true in
           disable "accuracy-replay-crossings-export" (selected_empty && half_empty);
           exposures, half_step, disagreements in
+      if Option.is_some disagreements then render_disagreement_cap setup;
       let draw id exposures = Accuracy_plot.replay_crossing_chart id exposures ~disagreements ~last ~frame:!frame in
       draw "accuracy-replay-crossings-chart" exposures;
       Option.iter (draw "accuracy-replay-crossings-half-chart") half_step
@@ -2015,6 +2038,7 @@ let start (setup : Accuracy.setup) =
   and apply_force_budget value =
     set_force_inputs value;
     selection := { !selection with force_budget = Accuracy.force_budget_of_key (String.trim value) };
+    render_disagreement_cap !selection;
     render_sweep ();
     render_horizon_planner ();
     render_share ()
