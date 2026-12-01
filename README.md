@@ -36,7 +36,11 @@ In **System**, use **Find body by name** and **Body type** to filter the bodies 
 
 Use **Download bodies CSV** to export every match at the current frame, including tracers in a collapsed group. Each row includes the preset, frame, time in years, body ID, name, type, mass in solar masses, radius and position in AU, and velocity in AU per year. Positions and velocities use the simulation frame. The download's filename includes the preset and frame number.
 
-Six columns at the end of the body CSV record density in g/cm³ and its basis, spin period in hours and direction, and surface field strength in microteslas and its model. A stationary body has direction `none` and a blank period. A configured surface field is an `illustrative_dipole`. Tracers leave all six fields blank.
+The body CSV also records density in g/cm³ and its basis, spin period in hours and direction, and surface field strength in microteslas and its model. A stationary body has direction `none` and a blank period. A configured surface field is an `illustrative_dipole`.
+
+The final eight columns give the composition basis, the known shares of iron, nickel, silicon, carbon, magnesium, and oxygen, and the unknown share. Each share is a fraction of the body's total mass from 0 to 1. The basis is `recipe` for saved composition, `merger_inventory` for the combined record of the colliding bodies, or `unspecified` when the full mass is unknown. Massless tracers and probes leave the physical property and composition fields blank.
+
+Quartz (SiO₂) and forsterite (Mg₂SiO₄) contribute elemental mass shares based on their ideal formulas and abridged standard atomic weights. A zero in a known element column means the recorded composition accounts for none of that element. [Quartz formula](https://pubchem.ncbi.nlm.nih.gov/compound/Quartz) · [Forsterite formula](https://rruff.info/rruff_1.0/uploads/MINERALlist.pdf#page=81) · [CIAAW atomic weights](https://ciaaw.org/abridged-atomic-weights.htm)
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
 
@@ -936,6 +940,10 @@ Combine name search with the body types shown in the Inspector. Include experime
 
 Download the current frame's matching bodies as CSV. Check collapsed tracers, coordinates, quoted names, live playback, and exported states before and after a merger.
 
-### v1.118 · Include body properties in the system CSV (current)
+### v1.118 · Include body properties in the system CSV
 
 Append density and its basis, rotation period and direction, and illustrative surface field data. Check layered worlds, stationary bodies, both spin directions, tracers, and merger remnants against the Inspector.
+
+### v1.119 · Export elemental composition at the playhead (current)
+
+Append known elemental mass fractions and the unknown share to the body CSV. Check ideal mineral formulas, layered recipes, bodies without a recipe, massless tracers, and mergers with complete or partial material inventories.

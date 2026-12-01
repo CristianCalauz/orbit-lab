@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export elemental composition at the playhead
+
+In `v1.119.0`, the body CSV exports known elemental fractions and the unknown share of each massive body. The conversion uses ideal mineral formulas and abridged atomic weights. Each share uses the full mass as its denominator, so a remnant preserves how much mass came from precursors with missing recipes. [CIAAW atomic weights](https://ciaaw.org/abridged-atomic-weights.htm)
+
+The native tests checked a layered iron and forsterite recipe and a quartz blend in a partly known remnant. Edge verified all 26 fields, the complete merger on both browser solvers, and a replay in which Silica had no recipe. The exported unknown fraction matched the Inspector's 39.02% display.
+
 ## 2026-12-01 Include body properties in the system CSV
 
 In `v1.118.0`, the body CSV appends density and its basis, spin period and direction, and illustrative surface field strength and model. These readings share the Inspector's physical property calculations. Composition recipes supply estimated density. Manual bodies and merger remnants use their saved mass and radius.

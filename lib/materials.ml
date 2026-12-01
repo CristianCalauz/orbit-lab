@@ -94,6 +94,31 @@ let combine a b =
   ; unknown = a.unknown +. b.unknown
   }
 
+type element = Fe | Ni | Si | C | Mg | O
+
+let elemental_masses inventory =
+  let mineral mass formula =
+    let formula_mass = List.fold_left (fun total (_, weight) -> total +. weight) 0. formula in
+    List.map (fun (element, weight) -> element, mass *. (weight /. formula_mass)) formula
+  in
+  (* The ideal formulas use the CIAAW 2024 abridged atomic weights. *)
+  let contributions = List.concat_map (fun (ingredient, mass) ->
+    match ingredient with
+    | Iron -> [ Fe, mass ]
+    | Nickel -> [ Ni, mass ]
+    | Silicon -> [ Si, mass ]
+    | Carbon -> [ C, mass ]
+    | Quartz -> mineral mass [ Si, 28.085; O, 2. *. 15.999 ]
+    | Forsterite -> mineral mass [ Mg, 2. *. 24.305; Si, 28.085; O, 4. *. 15.999 ])
+    inventory.known
+  in
+  List.map (fun element ->
+    let mass = List.fold_left (fun total (source, mass) ->
+      if source = element then total +. mass else total) 0. contributions
+    in
+    element, mass)
+    [ Fe; Ni; Si; C; Mg; O ]
+
 let density recipe =
   let volume_per_gram =
     List.fold_left

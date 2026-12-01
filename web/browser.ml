@@ -540,8 +540,12 @@ let export_bodies model =
   let matches, _, _ = body_filter () in
   let sample = current model and experiment = Session.experiment model in
   let rows = Array.fold_right (fun body rows ->
-    let kind = body_type_key (body_type_at model ~experiment body) in
-    if matches ~name:(searchable_name (string body.name)) ~kind then (kind, body) :: rows else rows)
+    let remnant_inventory = if is_tracer body then None else remnant_inventory model body.id in
+    let remnant = Option.is_some remnant_inventory in
+    let kind = body_type_key (body_type model.system ~experiment ~remnant body) in
+    if matches ~name:(searchable_name (string body.name)) ~kind
+    then { System_csv.kind; body; remnant_inventory } :: rows
+    else rows)
     sample.bodies [] in
   if rows <> [] then (
     let frame = match model.mode with Setup -> 0 | Replay replay -> replay.index in

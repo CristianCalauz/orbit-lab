@@ -28,6 +28,12 @@ type inventory = { known : (ingredient * float) list; unknown : float }
 val inventory : mass:float -> recipe option -> inventory
 val combine : inventory -> inventory -> inventory
 
+type element = Fe | Ni | Si | C | Mg | O
+
+(** Known masses of the catalog's elements in the inventory's units.
+    Minerals contribute their ideal stoichiometric shares. *)
+val elemental_masses : inventory -> (element * float) list
+
 val density : recipe -> float
 val radius_au : mass:float -> recipe -> float
 val bulk_density : mass:float -> radius:float -> float
