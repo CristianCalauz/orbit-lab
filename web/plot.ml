@@ -44,9 +44,14 @@ let draw_on id draw =
     ctx##clearRect (n 0.) (n 0.) (n width) (n height);
     draw ctx width height)
 
-let viewport (canvas : Dom_html.canvasElement Js.t) model (sample : sample) =
-  let width = float_of_int canvas##.clientWidth in
-  let height = float_of_int canvas##.clientHeight in
+let dimensions (canvas : Dom_html.canvasElement Js.t) =
+  float_of_int canvas##.clientWidth, float_of_int canvas##.clientHeight
+
+let observe_dimensions canvas resized =
+  if ResizeObserver.is_supported () then
+    ignore (ResizeObserver.observe ~node:canvas ~f:(fun _ _ -> resized (dimensions canvas)) ())
+
+let viewport (width, height) model (sample : sample) =
   let target =
     Option.bind model.Session.followed (fun id -> Array.find_opt (fun body -> body.id = id) sample.bodies)
   in
@@ -245,6 +250,7 @@ let flyby_guides ctx view bodies =
   | _ -> ()
 
 let last_draw = ref None
+let observed_size = ref None
 
 let draw model =
   Option.iter
@@ -253,7 +259,10 @@ let draw model =
       let sample = Session.current model in
       let experiment = Session.experiment model in
       let probes = experiment <> Session.Sandbox in
-      let view = viewport canvas model sample in
+      let size = match !observed_size with
+        | Some (observed, size) when canvas == observed -> size
+        | _ -> dimensions canvas in
+      let view = viewport size model sample in
       let previous = !last_draw in
       let same =
         match previous with
@@ -304,12 +313,19 @@ let draw model =
           sample.bodies))
     (canvas ())
 
+let observe_size ~model =
+  Option.iter (fun canvas ->
+    observe_dimensions canvas (fun size ->
+      observed_size := Some (canvas, size);
+      draw (model ())))
+    (canvas ())
+
 let pick model (event : Dom_html.mouseEvent Js.t) =
   match canvas () with
   | None -> None
   | Some canvas ->
     let sample = Session.current model in
-    let view = viewport canvas model sample in
+    let view = viewport (dimensions canvas) model sample in
     let bounds = canvas##getBoundingClientRect in
     let x = Js.float_of_number event##.clientX -. Js.float_of_number bounds##.left in
     let y = Js.float_of_number event##.clientY -. Js.float_of_number bounds##.top in

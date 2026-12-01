@@ -10,12 +10,15 @@ let text node value = node##.textContent := Js.some (string value)
 let set id value =
   let node = get id in
   if (Js.Opt.to_option node##.textContent |> Option.map Js.to_string) <> Some value then text node value
-let attribute node key value = node##setAttribute (string key) (string value)
+let attribute node key value =
+  let key = string key and value = string value in
+  if Js.Opt.to_option (node##getAttribute key) <> Some value then node##setAttribute key value
 let add parent child = Dom.appendChild parent child
 
 let flag id key value =
-  let node = get id in
-  if value then attribute node key "" else node##removeAttribute (string key)
+  let node = get id and key = string key in
+  if Js.to_bool (node##hasAttribute key) <> value then
+    if value then node##setAttribute key (string "") else node##removeAttribute key
 
 let hide id = flag id "hidden"
 let disable id = flag id "disabled"
@@ -64,8 +67,10 @@ let set_input id value =
   let node = input id in
   if Js.to_string node##.value <> value then node##.value := string value
 
-let set_select id value = (select id)##.value := string value
 let get_select id = Js.to_string (select id)##.value
+let set_select id value =
+  let node = select id in
+  if Js.to_string node##.value <> value then node##.value := string value
 let set_checked id checked = (input id)##.checked := Js.bool checked
 
 let recipe_input_id ingredient = "recipe-" ^ Materials.key ingredient
@@ -758,6 +763,7 @@ let bind ~model dispatch =
   click "remove-body" (fun () -> dispatch (Remove (model ()).selected));
   on (get Plot.element) Dom_html.Event.click
     (fun event -> Option.iter (fun id -> dispatch (Select id)) (Plot.pick (model ()) event));
+  Plot.observe_size ~model;
   on Dom_html.window Dom_html.Event.resize (fun _ -> Plot.draw (model ()));
   on (select "scenario") Dom_html.Event.change
     (fun _ ->

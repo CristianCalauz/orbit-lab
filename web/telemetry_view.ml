@@ -207,5 +207,6 @@ let bind ~model dispatch =
     Option.iter (fun (_, _, series) ->
       let csv = Telemetry.csv series in
       download_csv ~link_id:"telemetry-download" ~filename:csv.filename csv.contents) !active);
+  Telemetry_plot.observe_size (fun () -> render (model ()));
   on Dom_html.window Dom_html.Event.resize (fun _ -> render (model ()));
   render

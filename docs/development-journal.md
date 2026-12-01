@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Reduce browser layout work during replay
+
+In `v1.109.0`, playback uses the orbit and telemetry canvas dimensions supplied by resize notifications. When the CSS size changes, both plots redraw even with playback paused. The view also skips setting attributes, visibility flags, and select values that already match the current state.
+
+Across three 532-body runs per build with 4× page CPU throttling, the median number of canvas size reads during the three-second sample fell from 356 to zero. Median display frame interval p95 was about 33 ms on both builds. Edge checked body selection and telemetry seeking after CSS-only resizing, window resizing without `ResizeObserver`, and the offline benchmark. Physical phone measurements are still pending. [Layout benchmark results](browser-benchmark.md#canvas-layout-reads-during-playback)
+
 ## 2026-12-01 Run the browser benchmark on a device
 
 In `v1.108.0`, **Run the browser benchmark** opens the 532-body preset from the Project page. The panel measures startup and three seconds of playback after the replay is ready. Each CSV records the viewport, browser, solver timing when available, and replay buffer size with the measured results.

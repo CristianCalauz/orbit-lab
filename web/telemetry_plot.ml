@@ -20,6 +20,12 @@ let n = Js.number_of_float
 let canvas id = Dom_html.getElementById_coerce id Dom_html.CoerceTo.canvas |> Option.get
 let cache = ref None
 let reset () = cache := None
+let observed_size = ref None
+
+let observe_size refresh =
+  Plot.observe_dimensions (canvas "telemetry-cursor") (fun size ->
+    observed_size := Some size;
+    refresh ())
 
 let x view frame =
   view.left +. ((right view -. view.left) *. float_of_int frame /. float_of_int view.intervals)
@@ -122,7 +128,7 @@ let bounds ~include_zero (points : Telemetry.bounds) =
 
 let draw ~timeline:(timeline : Scenario.timeline) ~time_unit:(scale, unit) ~include_zero ~impacts ~points ~series ~frame ~pinned ~encounters ~maneuvers =
   let trace = canvas "telemetry-trace" and cursor = canvas "telemetry-cursor" in
-  let width = float_of_int cursor##.clientWidth and height = float_of_int cursor##.clientHeight in
+  let width, height = match !observed_size with Some size -> size | None -> Plot.dimensions cursor in
   let low, high = bounds ~include_zero points in
   let labels = axis_labels low high in
   let max_chars = Array.fold_left (fun count (_, caption) -> max count (String.length caption)) 0 labels in

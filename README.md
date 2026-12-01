@@ -890,6 +890,10 @@ Show and export the intervals where both replays are at or below each tolerance.
 
 Show both-within, disagreement, and both-above shares together for each tolerance. Verify the stacked segments against the raw replays at desktop and mobile widths.
 
-### v1.108 · Run the browser benchmark on a device (current)
+### v1.108 · Run the browser benchmark on a device
 
 Run the 532-body benchmark from the Project page and download the result as a CSV. Verify repeat runs, interrupted runs, mobile layout, and offline replay. Use the [benchmark guide](docs/browser-benchmark.md#run-on-a-phone) to collect physical phone measurements.
+
+### v1.109 · Reduce browser layout work during replay (current)
+
+Redraw the orbit and telemetry canvases when their sizes change and skip redundant DOM updates during playback. Compare the 532-body benchmark with v1.108. Verify resizing while paused, selecting a body on the resized canvas, and seeking from the resized telemetry chart.

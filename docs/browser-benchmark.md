@@ -27,6 +27,19 @@ The v1.107.0 measurements used headless Edge 158 on Windows on an AMD Ryzen 7 98
 
 All nine runs used the Web Worker and reported a 15.61 MiB replay buffer. Under 4× throttling, the three playback p95 values ranged from 133.3 to 216.6 ms. These are desktop browser emulation measurements. A physical phone run will capture device-specific rendering and CPU behavior.
 
+## Canvas layout reads during playback
+
+Orbit Lab v1.109.0 updates the orbit and telemetry canvas sizes through resize notifications. Playback uses those dimensions until a size changes. Browsers without resize notifications continue to read dimensions directly.
+
+The comparison used the same 532-body belt in headless Edge 158 at 390 × 844 CSS pixels with 4× page CPU throttling. Each row reports medians from three fresh sessions. The runs alternated across builds. The test counted `clientWidth` and `clientHeight` reads on the orbit and telemetry canvases and timed those reads during the three-second playback sample.
+
+| Build | Canvas size reads | Time inside size reads | Playback frame interval p95 | Saved frames advanced per second |
+| --- | ---: | ---: | ---: | ---: |
+| v1.108.0 | 356 | 369.2 ms | 33.3 ms | 29.2 |
+| v1.109.0 | 0 | 0 ms | 33.4 ms | 27.8 |
+
+The size reads moved out of steady playback. Both builds reported a median display frame interval p95 around 33 ms. These measurements describe the emulated device profile on the reference desktop.
+
 ## Run on a phone
 
 Open **Run the browser benchmark** from the site's Project page, or open `index.html?benchmark=1` in a local build. Press **Run benchmark** to start a fresh 532-body Large asteroid belt replay at 1× speed with trails enabled. Keep the tab visible and leave the replay controls alone until the run finishes.
