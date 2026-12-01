@@ -1438,6 +1438,60 @@ let () =
   | _ -> failwith "invalid work and share curve row"
 
 let () =
+  let component = Accuracy.Radial_component and limit = 2e6 in
+  let cache = Accuracy.create_kepler_work_cache () in
+  let studies = Accuracy.share_horizon_studies cache ~component ~limit in
+  let setup = { Accuracy.default with shape = High_eccentricity; horizon = Eight_orbits
+    ; metric = Kepler_phase; kepler_component = component; component_tolerance_km = Some limit } in
+  List.iter (fun horizon ->
+    let reference = Accuracy.share_work_study cache ~horizon ~component ~limit in
+    Array.iteri (fun shape_index (_, study) ->
+      let leapfrog, rk4 = Accuracy.share_cap_curve study ~horizon |> Accuracy.share_work_thresholds in
+      let verify points pick =
+        let check maximum =
+          let expected : Accuracy.share_fit = pick (Accuracy.share_target_plan reference ~maximum).(shape_index) in
+          let actual = Accuracy.required_work_at_target points ~horizon ~maximum in
+          require (actual = (if expected.meets_share then Some expected.chosen else None))
+            "each inverse threshold should match the planner at the selected target" in
+        List.iter check [ 0.; 50.; 100. ];
+        Array.iteri (fun index (point : Accuracy.exposure_breakpoint) ->
+          let minimum = Accuracy.exposure_percent ~horizon point.work_exposure in
+          require (Accuracy.required_work_at_target points ~horizon ~maximum:minimum = Some point)
+            "each threshold should include its exact sampled share";
+          if index > 0 then (
+            let previous = points.(index - 1) in
+            require (previous.work_exposure.above_intervals < point.work_exposure.above_intervals
+                     && previous.work_run.evaluations > point.work_run.evaluations)
+              "each threshold should allow less work as the share becomes more permissive");
+          if minimum > 0. then check (Float.next_after minimum neg_infinity);
+          if minimum < 100. then check (Float.next_after minimum infinity)) points in
+      verify leapfrog (fun (sample : Accuracy.eccentricity_share_sample) -> sample.leapfrog_share);
+      verify rk4 (fun (sample : Accuracy.eccentricity_share_sample) -> sample.rk4_share)) studies)
+    [ Accuracy.One_orbit; Four_orbits; Eight_orbits ];
+  let curves = Accuracy.share_cap_curve (snd studies.(3)) ~horizon:setup.horizon in
+  let leapfrog, rk4 = Accuracy.share_work_thresholds curves in
+  let csv = Accuracy_csv.render_share_cap_curve ~by_target:true setup ~limit curves in
+  let lines = String.split_on_char '\n' (String.trim csv) |> List.map String.trim |> List.tl in
+  require (List.length lines = Array.length leapfrog + Array.length rk4)
+    "the inverse CSV should include every strict improvement";
+  List.iter2 (fun line (point : Accuracy.exposure_breakpoint) ->
+    match String.split_on_char ',' line with
+    | [ "0.8"; "8"; _; _; work; "radial"; "2000000"; target; "within_limits"; count; "960"; _; cap; "true"; _; frame; _; quoted ] ->
+      let query = Scanf.sscanf quoted "%S" Fun.id |> String.split_on_char '#' in
+      require (int_of_string work = point.work_run.evaluations && work = cap
+               && int_of_string count = point.work_exposure.above_intervals
+               && float_of_string target = Accuracy.exposure_percent ~horizon:setup.horizon point.work_exposure)
+        "inverse rows should preserve exact cap and share in ascending target order";
+      (match query with
+       | [ query; "accuracy-work-by-share" ] ->
+         let replay = Option.get (Accuracy.from_query query) in
+         require (replay.max_above_percent = Some (float_of_string target)
+                  && replay.force_budget = Some (Int64.of_string cap) && replay.frame = Some (int_of_string frame))
+           "inverse export should restore both limits, frame, and view"
+       | _ -> failwith "inverse export should link directly to the inverse view")
+    | _ -> failwith "invalid required work threshold row") lines (Array.to_list leapfrog @ Array.to_list rk4)
+
+let () =
   let setup = { Accuracy.default with shape = High_eccentricity; resolution = Steps_120; horizon = Eight_orbits
     ; solver = Rk4; metric = Kepler_phase; kepler_component = Radial_component
     ; component_tolerance_km = Some 2e6; max_above_percent = Some 50.; force_budget = Some 3840L } in

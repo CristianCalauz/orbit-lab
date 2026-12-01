@@ -764,6 +764,16 @@ let share_cap_curve study ~horizon =
     Array.fold_left add [] runs |> List.rev |> Array.of_list in
   changes leapfrog, changes rk4
 
+let share_work_thresholds (leapfrog, rk4) =
+  let ascending_target points =
+    let length = Array.length points in
+    Array.init length (fun index -> points.(length - index - 1)) in
+  ascending_target leapfrog, ascending_target rk4
+
+let required_work_at_target points ~horizon ~maximum =
+  Array.fold_left (fun selected point ->
+    if exposure_percent ~horizon point.work_exposure <= maximum then Some point else selected) None points
+
 type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }
 
 let share_horizon_requirements study ~maximum =

@@ -317,7 +317,7 @@ let share_header_for target_column =
 
 let share_target_header = share_header_for "max_above_percent"
 
-let write_share_target output (setup : Accuracy.setup) ~limit ~maximum ~shape ~solver ~status (point : Accuracy.exposure_breakpoint) =
+let write_share_target ?(fragment = "") output (setup : Accuracy.setup) ~limit ~maximum ~shape ~solver ~status (point : Accuracy.exposure_breakpoint) =
   let component = setup.kepler_component and horizon = setup.horizon in
   let run = point.work_run and exposure = point.work_exposure in
   let resolution = Accuracy.resolution_to_show run.steps in
@@ -332,7 +332,7 @@ let write_share_target output (setup : Accuracy.setup) ~limit ~maximum ~shape ~s
     (Accuracy.shape_key shape) (Accuracy.orbits horizon) (Accuracy.solver_key solver)
     run.steps run.evaluations (Accuracy.position_component_key component) limit maximum status
     exposure.above_intervals (Accuracy.intervals horizon) (Accuracy.exposure_percent ~horizon exposure)
-    cap within target sample.frame column query
+    cap within target sample.frame column (query ^ fragment)
 
 let render_share_target setup ~limit ~maximum samples =
   let output = Buffer.create 4096 in
@@ -385,13 +385,15 @@ let render_share_horizon_curve (setup : Accuracy.setup) ~limit (leapfrog, rk4) =
   Array.iter (write Accuracy.Rk4) rk4;
   Buffer.contents output
 
-let render_share_cap_curve (setup : Accuracy.setup) ~limit (leapfrog, rk4) =
+let render_share_cap_curve ?(by_target = false) (setup : Accuracy.setup) ~limit curves =
   let output = Buffer.create 4096 in
   Buffer.add_string output (share_header_for "minimum_share_target_percent");
+  let leapfrog, rk4 = if by_target then Accuracy.share_work_thresholds curves else curves in
+  let fragment = if by_target then "#accuracy-work-by-share" else "" in
   let write solver (point : Accuracy.exposure_breakpoint) =
     let cap = Int64.of_int point.work_run.evaluations in
     let maximum = Accuracy.exposure_percent ~horizon:setup.horizon point.work_exposure in
-    write_share_target output { setup with force_budget = Some cap } ~limit ~maximum
+    write_share_target ~fragment output { setup with force_budget = Some cap } ~limit ~maximum
       ~shape:setup.shape ~solver ~status:"within_limits" point in
   Array.iter (write Accuracy.Leapfrog) leapfrog;
   Array.iter (write Accuracy.Rk4) rk4;

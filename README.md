@@ -146,6 +146,8 @@ Enter a **Maximum peak magnitude** in kilometers to find the least work each sol
 
 **Minimum share by work cap** compares the smallest measured share each solver can achieve as the cap increases. Choose 1, 4, or 8 orbits in the chart. Each solver's curve steps only when spending more evaluations lowers its best measured share. The markers follow the selected cap and share target. Select a table row to apply both exact values and open the corresponding replay.
 
+Switch **Compare by** to **Share target** to see the minimum work each solver needs at progressively stricter targets. Each curve begins at its strictest tested fit. The highlighted row shows the cheapest fit at the current target, and the summary reports when a solver has no tested fit. Choosing a threshold applies its exact sampled percentage and cap. The saved setup link opens the same view.
+
 **Required work by run length** compares the minimum tested evaluations that meet the same tolerance and share target at 1, 4, and 8 orbits. The optional work cap is marked on the chart when it falls within the plotted range. Select a fit to apply its required cap and open the replay. When all tested resolutions miss the target, **Closest tested** opens the run with the smallest measured share and keeps the current cap.
 
 **Required work by eccentricity** compares those caps across all four tested orbit shapes at a common run length. Choose 1, 4, or 8 orbits to change the comparison and replay together. Both solvers use the same error component, tolerance, and share target.
@@ -199,6 +201,8 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 **Download share thresholds CSV** records each change in the longest tested run, including its exact `minimum_share_target_percent`, work, saved interval counts, and replay link. A link applies that threshold to the shared planner.
 
 **Download work and share CSV** records each strict improvement in the minimum sampled share for the selected run length and eccentricity. Replay links apply the recorded share target and force cap together.
+
+**Download required work thresholds CSV** orders the same measurements by increasing share target for each solver. The exact target and cap are preserved, and each replay link opens the share-target view.
 
 **Download required caps CSV** records all six solver and run-length results, with the tested resolution, exact interval counts, target status, and replay link. For a fit, the link applies the recorded required cap. For a closest-tested result, it opens the measured run with the existing cap or with the cap field empty.
 
@@ -672,6 +676,10 @@ Compare each solver's strict improvements in time above tolerance across tested 
 
 Find the least tested work that meets a common share target at 1, 4, and 8 orbits. Verify exact target boundaries, closest-tested diagnostics, and replay links that apply each qualifying cap.
 
-### v1.72 · Compare required caps across eccentricities (current)
+### v1.72 · Compare required caps across eccentricities
 
 Compare all four orbit shapes at each tested run length. Verify the 24 solver decisions, linked run-length controls, and replay settings in the complete export.
+
+### v1.73 · Chart required work by share target (current)
+
+Show the exact share thresholds at which each solver can use less work. Verify inclusive boundaries, targets with no tested fit, and replay links that restore both limits and the chart view.

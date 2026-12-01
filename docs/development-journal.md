@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Chart required work by share target
+
+In `v1.73.0`, **Compare by** switches the work and share chart between a force cap and a share target. The share-target view orders the same strict improvements from the strictest tested target to the most permissive. Every step includes its exact sampled threshold. The current-target summary shows the required work or when no tested fit exists, and each table button applies the threshold and cap before opening the replay. Setup and CSV links retain the view.
+
+Over eight orbits at eccentricity 0.8 with a 2 million km radial tolerance, RK4 meets a 50% share target in 15,360 evaluations. That run spends 11 of 960 intervals above tolerance, so a target just below that fraction requires 30,720 evaluations. Leapfrog's strictest tested fit uses 7,681 evaluations and spends 817 of 960 intervals above tolerance. Native tests checked both sides of the thresholds at all tested shapes and lengths. Edge verified both chart views, exact replay links, offline CSV, and the narrow layout. A follow-up could compare the extra work between two chosen share targets.
+
 ## 2026-12-01 Compare required caps across eccentricities
 
 In `v1.72.0`, the Kepler planner shows how eccentricity changes the minimum tested work for the same share target and error tolerance. The run-length selector updates the replay and both work charts together. Both charts reuse the same measured runs and required-cap decisions. The CSV includes all 24 results and restores each row's eccentricity, run length, cap, and replay frame.

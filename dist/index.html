@@ -1636,9 +1636,15 @@
           </section>
         </div>
         <div id="accuracy-share-cap-curve" class="accuracy-grid" hidden>
-          <section class="panel space" aria-labelledby="accuracy-share-cap-curve-title">
+          <section id="accuracy-work-by-share" class="panel space" aria-labelledby="accuracy-share-cap-curve-title">
             <div class="space-toolbar">
               <h2 id="accuracy-share-cap-curve-title">Minimum share by work cap</h2>
+              <label class="field accuracy-sweep-control">Compare by
+                <select id="accuracy-work-curve-view">
+                  <option value="cap">Work cap</option>
+                  <option value="target">Share target</option>
+                </select>
+              </label>
               <label class="field accuracy-sweep-control">Run length
                 <select id="accuracy-share-cap-horizon">
                   <option value="1">1 orbit</option>
@@ -1654,7 +1660,7 @@
               </div>
             </div>
             <canvas id="accuracy-share-cap-curve-chart" role="img" aria-label="Smallest measured share above tolerance for each solver as the force cap increases. Each curve starts at the first tested run that fits the cap."></canvas>
-            <p class="field-note accuracy-sweep-axis">Force evaluation cap on a log scale · Smallest measured share above tolerance</p>
+            <p id="accuracy-share-cap-curve-axis" class="field-note accuracy-sweep-axis">Force evaluation cap on a log scale · Smallest measured share above tolerance</p>
           </section>
           <section class="panel inspector-panel" aria-labelledby="accuracy-share-cap-curve-results-title">
             <div class="side-heading">
@@ -1663,11 +1669,12 @@
             </div>
             <p id="accuracy-share-cap-curve-context" class="field-note accuracy-eccentricity-work"></p>
             <p id="accuracy-share-cap-curve-current" class="field-note accuracy-eccentricity-work" role="status"></p>
+            <p id="accuracy-share-cap-curve-fit" class="field-note accuracy-eccentricity-work" role="status"></p>
             <table class="accuracy-table accuracy-force-exposure-table">
-              <thead><tr><th scope="col">Solver</th><th scope="col">Work cap</th><th scope="col">Minimum share</th></tr></thead>
+              <thead><tr><th scope="col">Solver</th><th id="accuracy-share-cap-curve-threshold" scope="col">Work cap</th><th id="accuracy-share-cap-curve-result" scope="col">Minimum share</th></tr></thead>
               <tbody id="accuracy-share-cap-curve-rows"></tbody>
             </table>
-            <p class="field-note accuracy-excursion-note">Select a work cap to apply it and the exact share, then open the replay.</p>
+            <p id="accuracy-share-cap-curve-note" class="field-note accuracy-excursion-note">Select a work cap to apply it and the exact share, then open the replay.</p>
             <div class="accuracy-export">
               <button id="accuracy-share-cap-curve-export" class="button small" type="button">Download work and share CSV</button>
               <a id="accuracy-share-cap-curve-download" hidden download></a>

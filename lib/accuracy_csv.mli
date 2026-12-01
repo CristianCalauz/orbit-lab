@@ -69,7 +69,7 @@ val render_share_horizon_curve :
 
 (** Export the exact cap and share at each measurable improvement. *)
 val render_share_cap_curve :
-  Accuracy.setup -> limit:float -> Accuracy.exposure_breakpoint array * Accuracy.exposure_breakpoint array -> string
+  ?by_target:bool -> Accuracy.setup -> limit:float -> Accuracy.exposure_breakpoint array * Accuracy.exposure_breakpoint array -> string
 
 (** Export the required work and exact replay for each tested length and solver. *)
 val render_share_horizon_requirements :

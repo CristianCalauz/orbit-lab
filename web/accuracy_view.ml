@@ -141,20 +141,24 @@ let append_share_result row ~horizon ~component ~solver ~context ~status ~notes 
   add cell content;
   add row cell
 
-let render_work_curve_rows table (setup : Accuracy.setup) ~format_share ~action ~open_replay (leapfrog, rk4) =
+let render_work_curve_rows ?(by_target = false) table (setup : Accuracy.setup) ~format_share ~action ~open_replay (leapfrog, rk4) =
   text table "";
   let horizon = setup.horizon and component = setup.kepler_component in
   let add_series solver points =
     let name = if solver = Accuracy.Leapfrog then "Leapfrog" else "RK4" in
-    let active = Option.bind setup.force_budget (fun cap ->
-      Array.fold_left (fun active (point : Accuracy.exposure_breakpoint) ->
-        let work = point.work_run.evaluations in
-        if cap >= Int64.of_int work then Some work else active) None points) in
+    let active = if by_target then
+        Option.bind setup.max_above_percent (fun maximum ->
+          Accuracy.required_work_at_target points ~horizon ~maximum
+          |> Option.map (fun (point : Accuracy.exposure_breakpoint) -> point.work_run.evaluations))
+      else Option.bind setup.force_budget (fun cap ->
+        Array.fold_left (fun active (point : Accuracy.exposure_breakpoint) ->
+          let work = point.work_run.evaluations in
+          if cap >= Int64.of_int work then Some work else active) None points) in
     Array.iter (fun (point : Accuracy.exposure_breakpoint) ->
       let run = point.work_run and exposure = point.work_exposure in
       let row = Dom_html.createTr document and heading = Dom_html.createTh document in
       let threshold = Dom_html.createTd document and result = Dom_html.createTd document in
-      let details = Dom_html.createDiv document and share = Dom_html.createSpan document in
+      let details = Dom_html.createDiv document and measure = Dom_html.createSpan document in
       let steps = Dom_html.createSpan document and button = Dom_html.createButton document in
       let cap = Int64.of_int run.evaluations and percent = Accuracy.exposure_percent ~horizon exposure in
       let replay = Accuracy.exposure_replay ~component run exposure in
@@ -167,14 +171,21 @@ let render_work_curve_rows table (setup : Accuracy.setup) ~format_share ~action 
       attribute button "type" "button";
       attribute button "class" "button small";
       attribute button "aria-label" (Printf.sprintf "%s and open %s at %s%s" (action cap percent) name target column);
-      text button (Int64.to_string cap);
+      let work = Int64.to_string cap and share = format_share percent in
+      let interval_count = Printf.sprintf "%d of %d saved intervals" exposure.above_intervals (Accuracy.intervals horizon) in
+      if by_target then (
+        text button share;
+        attribute button "title" (Accuracy.budget_key percent ^ "% · " ^ interval_count);
+        text measure (work ^ " evals"))
+      else (
+        text button work;
+        attribute measure "title" interval_count;
+        text measure share);
       on button Dom_html.Event.click (fun _ -> open_replay solver resolution replay.frame cap percent);
       attribute details "class" "accuracy-component-plan-run";
-      attribute share "title" (Printf.sprintf "%d of %d saved intervals" exposure.above_intervals (Accuracy.intervals horizon));
-      text share (format_share percent);
       text steps (Printf.sprintf "%d steps/orbit" run.steps);
       add threshold button;
-      add details share;
+      add details measure;
       add details steps;
       add result details;
       add row heading;
@@ -242,6 +253,10 @@ let start (setup : Accuracy.setup) =
   let horizon_tolerance_id = "accuracy-horizon-tolerance" in
   let horizon_force_id = "accuracy-horizon-force" in
   let max_above_id = "accuracy-max-above" in
+  let work_curve_view_id = "accuracy-work-curve-view" in
+  let work_by_share_fragment = "#accuracy-work-by-share" in
+  let location_fragment () = Js.to_string Dom_html.window##.location##.hash in
+  let work_by_share = ref (location_fragment () = work_by_share_fragment) in
   let snapshot () = { !selection with frame = Some !frame } in
   let growth_view () = (!selection).round_trip && (!selection).return_view = Accuracy.Error_growth in
   let kepler_phase () = not (!selection).round_trip && (!selection).metric = Accuracy.Kepler_phase in
@@ -457,7 +472,9 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-share-box" (not !sharing);
     attribute (get "accuracy-share") "aria-expanded" (string_of_bool !sharing);
     if !sharing then (
-      let url = Share_link.absolute (Accuracy.query (snapshot ())) in
+      let fragment = if !work_by_share && kepler_phase () && Option.is_some (!selection).component_tolerance_km
+        then work_by_share_fragment else "" in
+      let url = Share_link.absolute (Accuracy.query (snapshot ()) ^ fragment) in
       if Js.to_string (input "accuracy-url")##.value <> url then set "accuracy-share-status" "";
       set_input "accuracy-url" url)
   in
@@ -821,7 +838,8 @@ let start (setup : Accuracy.setup) =
     let setup = !selection in
     match !share_cap_curve_cache with
     | Some (key, curves) when kepler_phase () && key = force_exposure_key setup ->
-      Accuracy_plot.share_cap_curve_chart curves ~horizon:setup.horizon ~force_budget:setup.force_budget ~target:setup.max_above_percent
+      Accuracy_plot.share_cap_curve_chart curves ~horizon:setup.horizon ~force_budget:setup.force_budget
+        ~target:setup.max_above_percent ~by_target:!work_by_share
     | _ -> ()
   in
   let requirements_for_shape shape =
@@ -1500,6 +1518,20 @@ let start (setup : Accuracy.setup) =
           let curves = Accuracy.share_cap_curve study ~horizon in
           share_cap_curve_cache := Some (key, curves);
           curves in
+      let by_target = !work_by_share in
+      let points = if by_target then Accuracy.share_work_thresholds curves else curves in
+      let set_label id by_share by_cap = set id (if by_target then by_share else by_cap) in
+      set_label "accuracy-share-cap-curve-title" "Required work by share target" "Minimum share by work cap";
+      set_label "accuracy-share-cap-curve-threshold" "Minimum target" "Work cap";
+      set_label "accuracy-share-cap-curve-result" "Required cap" "Minimum share";
+      set_label "accuracy-share-cap-curve-axis" "Maximum share above tolerance · Force evaluations on a log scale"
+        "Force evaluation cap on a log scale · Smallest measured share above tolerance";
+      set_label "accuracy-share-cap-curve-note" "Select a threshold to apply the exact sampled percentage and its required cap, then open the replay."
+        "Select a work cap to apply it and the exact share, then open the replay.";
+      set_label "accuracy-share-cap-curve-export" "Download required work thresholds CSV" "Download work and share CSV";
+      attribute (get "accuracy-share-cap-curve-chart") "aria-label"
+        (if by_target then "Minimum force evaluations for each share target. Each solver's curve starts at its strictest tested fit."
+         else "Smallest measured share above tolerance for each solver as the force cap increases. Each curve starts at the first tested run that fits the cap.");
       set "accuracy-share-cap-curve-context" (Printf.sprintf "Eccentricity %s · %s · %s tolerance"
         (Accuracy.shape_key shape) (component_error_label component) (tolerance_label limit));
       let cap = Option.map (Printf.sprintf "Current cap %Ld evals") setup.force_budget in
@@ -1507,6 +1539,15 @@ let start (setup : Accuracy.setup) =
       set "accuracy-share-cap-curve-current" (match List.filter_map Fun.id [ cap; target ] with
         | [] -> "No cap or share target selected"
         | labels -> String.concat " · " labels);
+      let current_fit = match by_target, setup.max_above_percent with
+        | true, Some maximum ->
+          let explain name points = match Accuracy.required_work_at_target points ~horizon ~maximum with
+            | None -> name ^ " no tested fit"
+            | Some point -> Printf.sprintf "%s %d evals" name point.work_run.evaluations in
+          let leapfrog, rk4 = points in
+          explain "Leapfrog" leapfrog ^ " · " ^ explain "RK4" rk4
+        | _ -> "" in
+      set "accuracy-share-cap-curve-fit" current_fit;
       let open_replay solver resolution frame cap maximum =
         selection := { !selection with force_budget = Some cap; max_above_percent = Some maximum };
         set_force_inputs (Int64.to_string cap);
@@ -1516,7 +1557,8 @@ let start (setup : Accuracy.setup) =
         render_component_planner ();
         (get "accuracy-playhead")##focus in
       let action cap percent = Printf.sprintf "Apply %Ld force evaluations and a %s percent target" cap (Accuracy.budget_key percent) in
-      render_work_curve_rows (get "accuracy-share-cap-curve-rows") setup ~format_share:(Printf.sprintf "%.3f%%") ~action ~open_replay curves;
+      render_work_curve_rows ~by_target (get "accuracy-share-cap-curve-rows") setup
+        ~format_share:(Printf.sprintf "%.3f%%") ~action ~open_replay points;
       draw_share_cap_curve ()) setup.component_tolerance_km
   and render_share_requirements () =
     let setup = !selection in
@@ -1603,6 +1645,20 @@ let start (setup : Accuracy.setup) =
   set_select "accuracy-steps" (string_of_int (Accuracy.steps setup.resolution));
   set_select "accuracy-horizon" (string_of_int (Accuracy.orbits setup.horizon));
   List.iter (fun id -> set_select id (string_of_int (Accuracy.orbits setup.horizon))) linked_horizon_ids;
+  let set_work_curve_view by_target =
+    work_by_share := by_target;
+    set_select work_curve_view_id (if by_target then "target" else "cap") in
+  set_work_curve_view !work_by_share;
+  on (get work_curve_view_id) Dom_html.Event.change (fun _ ->
+    set_work_curve_view (get_select work_curve_view_id = "target");
+    render_share_cap_curve ();
+    render_share ());
+  on Dom_html.window Dom_html.Event.hashchange (fun _ ->
+    let fragment = location_fragment () in
+    if fragment = work_by_share_fragment || fragment = "#accuracy-share-cap-curve" then (
+      set_work_curve_view (fragment = work_by_share_fragment);
+      if kepler_phase () then render_share_cap_curve ();
+      render_share ()));
   set_select "accuracy-solver" (Accuracy.solver_key setup.solver);
   set_select "accuracy-metric" (if setup.round_trip then Accuracy.return_view_key setup.return_view else Accuracy.metric_key setup.metric);
   set_select "accuracy-axis" (Accuracy.axis_key setup.axis);
@@ -1872,10 +1928,11 @@ let start (setup : Accuracy.setup) =
     let setup = !selection in
     match !share_cap_curve_cache, setup.component_tolerance_km with
     | Some (key, curves), Some limit when kepler_phase () && key = force_exposure_key setup ->
-      let filename = Printf.sprintf "orbit-lab-work-share-e%s-%d-orbits-%s.csv" (Accuracy.shape_key setup.shape)
+      let kind = if !work_by_share then "required-work-thresholds" else "work-share" in
+      let filename = Printf.sprintf "orbit-lab-%s-e%s-%d-orbits-%s.csv" kind (Accuracy.shape_key setup.shape)
         (Accuracy.orbits setup.horizon) (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-share-cap-curve-download" ~filename
-        (Accuracy_csv.render_share_cap_curve setup ~limit curves)
+        (Accuracy_csv.render_share_cap_curve ~by_target:!work_by_share setup ~limit curves)
     | _ -> ());
   click "accuracy-share-requirements-export" (fun () ->
     let setup = !selection in

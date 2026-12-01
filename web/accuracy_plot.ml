@@ -495,47 +495,53 @@ let share_horizon_chart samples ~active ~maximum =
     string_of_int (Accuracy.orbits horizon), share horizon row.leapfrog_share_horizon, share horizon row.rk4_share_horizon) samples in
   draw_share_bars "accuracy-share-horizon-chart" rows ~active:(string_of_int (Accuracy.orbits active)) ~maximum:(Some maximum)
 
-let draw_work_curves id (leapfrog, rk4) ~horizon ~force_budget ~target =
+let draw_work_curves id curves ~horizon ~force_budget ~target ~by_target =
   Plot.draw_on id (fun ctx width height ->
+    let leapfrog, rk4 = if by_target then Accuracy.share_work_thresholds curves else curves in
     let base = Accuracy.force_evaluations Accuracy.Rk4 horizon 120 / 4 in
     let left = 50. and right = width -. 26. and top = 17. and bottom = height -. 33. in
     let log_work work = log (work /. float_of_int base) /. log 2. in
-    let x logarithm = left +. (right -. left) *. (logarithm +. 0.15) /. 5.3 in
-    let y percent = bottom -. (bottom -. top) *. percent /. 100. in
+    let work_fraction logarithm = (logarithm +. 0.15) /. 5.3 in
+    let share_fraction percent = percent /. 100. in
+    let x fraction = left +. (right -. left) *. fraction in
+    let y fraction = bottom -. (bottom -. top) *. fraction in
     let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+    let tick horizontal fraction value =
+      if horizontal then (
+        let px = x fraction in
+        ctx##.textAlign := Js.string "center";
+        Plot.line ctx px top px bottom;
+        label value px (height -. 10.))
+      else (
+        let py = y fraction in
+        ctx##.textAlign := Js.string "right";
+        Plot.line ctx left py right py;
+        label value (left -. 7.) (py +. 4.)) in
     ctx##.font := Js.string Plot.label_font;
     ctx##.lineWidth := n 1.;
     ctx##.strokeStyle := Js.string "#2b3a49";
     ctx##.fillStyle := Js.string reference_color;
-    ctx##.textAlign := Js.string "right";
     List.iter (fun percent ->
-      let py = y (float_of_int percent) in
-      Plot.line ctx left py right py;
-      label (Printf.sprintf "%d%%" percent) (left -. 7.) (py +. 4.)) [ 0; 25; 50; 75; 100 ];
-    ctx##.textAlign := Js.string "center";
+      tick by_target (share_fraction (float_of_int percent)) (Printf.sprintf "%d%%" percent)) [ 0; 25; 50; 75; 100 ];
     for power = 0 to 5 do
-      let px = x (float_of_int power) in
-      Plot.line ctx px top px bottom;
-      label (distance_tick (float_of_int (base lsl power))) px (height -. 10.)
+      tick (not by_target) (work_fraction (float_of_int power)) (distance_tick (float_of_int (base lsl power)))
     done;
-    Option.iter (fun percent ->
-      let py = y percent in
-      ctx##.strokeStyle := Js.string "#c4a6ff";
+    let limit_line vertical color fraction =
+      ctx##.strokeStyle := Js.string color;
       Plot.set_dash ctx [| 3.; 3. |];
-      Plot.line ctx left py right py;
-      Plot.set_dash ctx [||]) target;
+      (if vertical then let px = x fraction in Plot.line ctx px top px bottom
+       else let py = y fraction in Plot.line ctx left py right py);
+      Plot.set_dash ctx [||] in
+    Option.iter (fun percent -> limit_line by_target "#c4a6ff" (share_fraction percent)) target;
     Option.iter (fun cap ->
-      let logarithm = log_work (Int64.to_float cap) in
-      if logarithm >= -0.15 && logarithm <= 5.15 then (
-        let px = x logarithm in
-        ctx##.strokeStyle := Js.string "#efb477";
-        Plot.set_dash ctx [| 3.; 3. |];
-        Plot.line ctx px top px bottom;
-        Plot.set_dash ctx [||])) force_budget;
+      let fraction = work_fraction (log_work (Int64.to_float cap)) in
+      if fraction >= 0. && fraction <= 1. then limit_line (not by_target) "#efb477" fraction) force_budget;
     let series color dash points =
       let length = Array.length points in
       let plot (point : Accuracy.exposure_breakpoint) =
-        x (log_work (float_of_int point.work_run.evaluations)), y (Accuracy.exposure_percent ~horizon point.work_exposure) in
+        let work = work_fraction (log_work (float_of_int point.work_run.evaluations)) in
+        let share = share_fraction (Accuracy.exposure_percent ~horizon point.work_exposure) in
+        if by_target then x share, y work else x work, y share in
       let step index =
         let point = index / 2 in
         let px, py = plot points.(point) in
@@ -547,10 +553,10 @@ let draw_work_curves id (leapfrog, rk4) ~horizon ~force_budget ~target =
     series rk4_color [| 6.; 4. |] rk4)
 
 let force_exposure_chart curves ~horizon ~force_budget =
-  draw_work_curves "accuracy-force-exposure-chart" curves ~horizon ~force_budget ~target:None
+  draw_work_curves "accuracy-force-exposure-chart" curves ~horizon ~force_budget ~target:None ~by_target:false
 
-let share_cap_curve_chart curves ~horizon ~force_budget ~target =
-  draw_work_curves "accuracy-share-cap-curve-chart" curves ~horizon ~force_budget ~target
+let share_cap_curve_chart curves ~horizon ~force_budget ~target ~by_target =
+  draw_work_curves "accuracy-share-cap-curve-chart" curves ~horizon ~force_budget ~target ~by_target
 
 let draw_required_work_bars id samples ~active ~fallback_maximum ~force_budget =
   Plot.draw_on id (fun ctx width height ->
