@@ -475,6 +475,8 @@ let render_field_profile ~radius_ratio ~latitude_degrees field =
     set "field-profile-range" "The strength range is out of bounds at this latitude."
 
 let render_latitude_profile ~radius_ratio ~latitude_degrees ~distance_label field sample =
+  Interior_plot.draw_inclination_profile ~latitude_degrees
+    ~inclination:(Option.map (fun (sample : Magnetism.sample) -> sample.inclination_degrees) sample);
   let equator = Magnetism.equatorial_at ~radius_ratio field in
   let pole = Magnetism.strength_at ~radius_ratio ~latitude_degrees:90. field in
   match equator, pole, sample with

@@ -549,14 +549,20 @@
                 </div>
               </details>
               <details id="field-latitude-profile" class="field-profile" hidden>
-                <summary>Field strength by latitude</summary>
+                <summary>Field by latitude</summary>
                 <div class="field-profile-content">
                   <figure id="field-latitude-plot" class="field-profile-plot">
-                    <div>µT · linear scale</div>
+                    <div>Field strength (µT · linear scale)</div>
                     <canvas id="field-latitude-canvas" width="280" height="138" aria-hidden="true"></canvas>
                     <figcaption>Magnetic latitude</figcaption>
                   </figure>
                   <p id="field-latitude-range" class="field-note"></p>
+                  <figure class="field-profile-plot">
+                    <div>Inclination from horizontal</div>
+                    <canvas id="field-inclination-canvas" width="280" height="138" role="img"
+                      aria-label="Ideal dipole inclination is 90 degrees outward at the south pole, horizontal at the equator, and 90 degrees inward at the north pole."></canvas>
+                    <figcaption>Magnetic latitude · positive angles point inward</figcaption>
+                  </figure>
                   <button id="field-latitude-export" class="button small field-profile-export" type="button">Download latitude sweep CSV</button>
                   <a id="field-latitude-download" hidden download></a>
                 </div>

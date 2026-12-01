@@ -96,7 +96,9 @@ Open **Field strength by distance** to see the curve at the selected magnetic la
 
 Choose **Download field profile CSV** to save the selected body's profile at the current frame and latitude. It contains 61 samples at 0.05-radius intervals with distances in body radii and kilometers, strength in microteslas, and inclination in degrees, positive inward. The `selected_probe` column marks the current slider position. Unavailable readings leave their strength and inclination cells blank.
 
-Open **Field strength by latitude** to compare the equator and poles at the current probe distance. The strength axis is linear across that range, and the mint dot follows the probe's latitude. At two radii, Strata's field is 3.125 µT at the equator and 6.25 µT at either pole.
+Open **Field by latitude** to compare the equator and poles at the current probe distance. The strength axis is linear across that range, and the mint dot follows the probe's latitude. At two radii, Strata's field is 3.125 µT at the equator and 6.25 µT at either pole.
+
+The inclination chart below it shows the angle from the local horizontal. It runs from −90° at the south pole through 0° at the equator to +90° at the north pole. The ideal curve depends only on latitude. Its marker follows the current probe when that reading is available. [MIT OpenCourseWare dipole model](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25) · [NOAA inclination convention](https://www.ncei.noaa.gov/products/geomagnetism-frequently-asked-questions)
 
 Choose **Download latitude sweep CSV** for 181 one-degree samples at the fixed probe distance. It uses the same columns as the distance profile. The filename includes the distance in body radii and the `selected_probe` column marks the current latitude.
 
@@ -1056,6 +1058,10 @@ Download a 61-sample CSV for the selected body's magnetic latitude at the playhe
 
 Plot the field from pole to pole at the probe's current distance. Verify both poles, the equatorial minimum, marker movement, distance changes, and replay at phone widths.
 
-### v1.138 · Export the magnetic latitude sweep (current)
+### v1.138 · Export the magnetic latitude sweep
 
 Download all 181 slider latitudes at the selected distance and frame. Verify the fixed distance, signed inclination, marker, agreement with the distance CSV, and available samples when a polar value exceeds the numeric range.
+
+### v1.139 · Chart magnetic inclination by latitude (current)
+
+Add the signed inclination curve below the strength sweep. Verify the equatorial crossing, both poles, exact probe markers, unchanged angles across distances, and the phone layout during replay.

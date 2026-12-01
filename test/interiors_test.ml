@@ -59,6 +59,19 @@ let test_field () =
   require (x < 0. && y < 0. && close (x *. x +. y *. y) 1.
     && close middle.inclination_degrees (atan 2. *. 180. /. Float.pi))
     "a midlatitude sample should give a unit direction at the expected inclination";
+  let expected_inclinations =
+    [ -90., -90.; -45., -.middle.inclination_degrees; 0., 0.
+    ; 45., middle.inclination_degrees; 90., 90. ]
+  in
+  List.iter (fun (latitude_degrees, expected) ->
+    let angle = Option.get (inclination_at ~latitude_degrees) in
+    let farther = Option.get (sample_at ~radius_ratio:4. ~latitude_degrees extreme) in
+    require (close angle expected && angle = farther.inclination_degrees)
+      "the inclination curve matches the sampled direction regardless of field strength or radius")
+    expected_inclinations;
+  List.iter (fun latitude_degrees ->
+    require (inclination_at ~latitude_degrees = None) "invalid inclination latitude accepted")
+    [ -91.; 91.; nan; infinity ];
   require (sample_at ~radius_ratio:2. ~latitude_degrees:0. unspecified = None)
     "an unspecified field should not have a direction"
 

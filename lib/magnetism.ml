@@ -12,12 +12,25 @@ let dipole strength =
 
 let surface_strength = function Unspecified -> None | Dipole strength -> Some strength
 
+let valid_latitude latitude_degrees =
+  Float.is_finite latitude_degrees && abs_float latitude_degrees <= 90.
+
+let latitude_trig latitude_degrees =
+  let latitude = latitude_degrees *. Float.pi /. 180. in
+  sin latitude, cos latitude
+
+let inclination sine cosine = atan2 (2. *. sine) cosine *. 180. /. Float.pi
+
+let inclination_at ~latitude_degrees =
+  if valid_latitude latitude_degrees then
+    let sine, cosine = latitude_trig latitude_degrees in
+    Some (inclination sine cosine)
+  else None
+
 let sample_at ~radius_ratio ~latitude_degrees field =
-  if Float.is_finite radius_ratio && radius_ratio >= 1.
-     && Float.is_finite latitude_degrees && abs_float latitude_degrees <= 90. then
+  if Float.is_finite radius_ratio && radius_ratio >= 1. && valid_latitude latitude_degrees then
     let inverse = 1. /. radius_ratio in
-    let latitude = latitude_degrees *. Float.pi /. 180. in
-    let sine = sin latitude and cosine = cos latitude in
+    let sine, cosine = latitude_trig latitude_degrees in
     let factor = sqrt (1. +. 3. *. sine *. sine) in
     let scale = inverse *. inverse *. inverse *. factor in
     Option.bind (surface_strength field) (fun strength ->
@@ -31,7 +44,7 @@ let sample_at ~radius_ratio ~latitude_degrees field =
           (radial *. cosine -. northward *. sine) /. factor,
           (radial *. sine +. northward *. cosine) /. factor
         in
-        let inclination_degrees = atan2 (-.radial) northward *. 180. /. Float.pi in
+        let inclination_degrees = inclination sine cosine in
         Some { magnitude; direction; inclination_degrees })
   else None
 

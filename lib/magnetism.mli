@@ -18,4 +18,9 @@ val strength_at : radius_ratio:float -> latitude_degrees:float -> field -> float
 
 (** Equatorial strength in microteslas. Distance is from the center, in body radii. *)
 val equatorial_at : radius_ratio:float -> field -> float option
+
+(** Ideal dipole inclination in degrees, positive inward. It depends only
+    on magnetic latitude for the illustrated polarity. *)
+val inclination_at : latitude_degrees:float -> float option
+
 val missing_conditions : rotating:bool -> conditions option -> string list

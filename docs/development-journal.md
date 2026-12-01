@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Chart magnetic inclination by latitude
+
+In `v1.139.0`, **Field by latitude** places the inclination curve below the strength sweep on the same latitude axis. The signed angle runs from −90° at the south pole through horizontal at the equator to +90° at the north pole. The ideal curve depends only on latitude. It remains visible when strength overflows, and the marker follows samples with an available reading. [MIT OpenCourseWare dipole model](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25) · [NOAA inclination convention](https://www.ncei.noaa.gov/products/geomagnetism-frequently-asked-questions)
+
+Native tests checked the sampled angles at both poles, the equator, and midlatitudes and rejected invalid latitudes. Edge verified exact marker positions, keyboard and touch at 320 px, drawing reuse across distance and replay changes, and marker recovery after a polar overflow. A pinned strength sweep on a common scale would let users compare two distances in the Inspector.
+
 ## 2026-12-01 Export the magnetic latitude sweep
 
 In `v1.138.0`, **Download latitude sweep CSV** saves 181 readings from 90° S to 90° N at the current probe distance. The two magnetic exports share a CSV writer, so their units, precision, and handling of unavailable readings match. The filename records the fixed distance and the file marks the current probe latitude.
