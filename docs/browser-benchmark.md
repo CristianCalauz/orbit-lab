@@ -79,6 +79,21 @@ The 532-body comparison used headless Edge 158 at 390 × 844 CSS pixels and 4× 
 
 The trace was already cached by the time the old build started measuring. Individual display p95 values ranged from 16.8 to 100.0 ms in v1.111.0 and 16.7 to 83.4 ms in v1.112.0. These are emulated phone measurements.
 
+## Late replay with the following camera
+
+Orbit Lab v1.113.0 reads each trail's saved positions across the body's lifetime in one pass. The following camera's saved positions serve as the shared origin for all visible trails. The followed body's trail collapses to a point at the center. Rotating views use their saved bases, and the trail restarts after a frame where the camera basis is unavailable.
+
+The 532-body comparison used headless Edge 158 at 390 × 844 CSS pixels and 4× page CPU throttling. After the replay was ready, the test sought to frame 600, followed Giant, and measured three seconds of playback with trails enabled. Each row reports medians from five fresh sessions, with alternating order within each pair.
+
+| Build | Playback frame interval p95 | Saved frames advanced per second | Median animation callback |
+| --- | ---: | ---: | ---: |
+| v1.112.0 | 33.4 ms | 30.2 | 6.0 ms |
+| v1.113.0 | 16.8 ms | 30.2 | 6.0 ms |
+
+Per-run p95 values ranged from 16.8 to 83.3 ms in v1.112.0 and 16.7 to 33.4 ms in v1.113.0. The callback measurement covers callbacks that moved the playhead. The timing comparison uses an emulated phone viewport.
+
+At frame 600, the following view issued 600 trail line segments in v1.112.0 and 300 in v1.113.0. The composed orbit canvas pixels matched across 17 checked views, covering fixed, following, and rotating cameras, a merger, the full flyby trail, and phone-sized resizes.
+
 ## Run on a phone
 
 Open **Run the browser benchmark** from the site's Project page, or open `index.html?benchmark=1` in a local build. Press **Run benchmark** to start a fresh 532-body Large asteroid belt replay at 1× speed with trails enabled. Keep the tab visible and leave the replay controls alone until the run finishes.

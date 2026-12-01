@@ -79,6 +79,16 @@ let test_replay () =
   require (Replay.position track ~frame:(event.frame - 1) ~body:remnant.id = None
            && Replay.position track ~frame:event.frame ~body:event.first.id = None)
     "replay must not draw historical positions under a different body id";
+  let check_positions ~first ~last body =
+    let visited = ref [] in
+    Replay.iter_positions track ~body ~first ~last (fun frame point -> visited := (frame, point) :: !visited);
+    let expected = List.init (max 0 (last - first + 1)) (fun offset -> first + offset)
+      |> List.filter_map (fun frame -> Option.map (fun point -> frame, point) (Replay.position track ~frame ~body)) in
+    require (List.rev !visited = expected) "trail positions must agree with individual reads over each body lifetime"
+  in
+  List.iter (check_positions ~first:(-1) ~last:(Replay.available track + 1))
+    [ event.first.id; event.second.id; remnant.id; -1 ];
+  check_positions ~first:event.frame ~last:(event.frame - 1) remnant.id;
   require (Replay.resolve track ~frame:(event.frame - 1) remnant.id = Some event.first.id
            && Replay.resolve track ~frame:event.frame event.second.id = Some remnant.id)
     "the inspector must follow the lineage across a merge";

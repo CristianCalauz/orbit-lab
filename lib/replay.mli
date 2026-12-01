@@ -20,6 +20,8 @@ val complete : t -> bool
 val bytes : t -> int
 val position : t -> frame:int -> body:int -> Physics.vector option
 val velocity : t -> frame:int -> body:int -> Physics.vector option
+(** Visits available positions in the requested inclusive range, in frame order. *)
+val iter_positions : t -> body:int -> first:int -> last:int -> (int -> Physics.vector -> unit) -> unit
 val sample : t -> int -> Physics.sample
 val events : t -> event list
 val event_count : t -> int

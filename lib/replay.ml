@@ -167,19 +167,29 @@ let bytes track = 8 * Bigarray.Array1.dim track.data
 
 let vector track offset = { x = track.data.{offset}; y = track.data.{offset + 1} }
 let has_frame track frame = frame >= 0 && frame <= track.available
+let last_occupied_frame track occupant =
+  match occupant.successor with Some (frame, _) -> frame - 1 | None -> track.available
 
 let body_vector offset track ~frame ~body =
   if not (has_frame track frame) then None
   else
     match Hashtbl.find_opt track.occupants body with
-    | Some occupant when occupant.first_frame <= frame ->
-      (match occupant.successor with
-       | Some (last, _) when last <= frame -> None
-       | _ -> Some (vector track ((frame * track.width) + 1 + (4 * occupant.slot) + offset)))
+    | Some occupant when occupant.first_frame <= frame && frame <= last_occupied_frame track occupant ->
+      Some (vector track ((frame * track.width) + 1 + (4 * occupant.slot) + offset))
     | _ -> None
 
 let position = body_vector 0
 let velocity = body_vector 2
+
+let iter_positions track ~body ~first ~last visit =
+  Option.iter (fun occupant ->
+    let first = max first occupant.first_frame in
+    let last = min last (last_occupied_frame track occupant) in
+    let offset = 1 + (4 * occupant.slot) in
+    for frame = first to last do
+      visit frame (vector track ((frame * track.width) + offset))
+    done)
+    (Hashtbl.find_opt track.occupants body)
 
 let layout track frame = List.find (fun (layout : layout) -> layout.frame <= frame) track.layouts
 

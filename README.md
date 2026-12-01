@@ -906,6 +906,10 @@ Advance the sandbox playhead from elapsed foreground time at 1×, 2×, or 4×. V
 
 Reuse the grid and scale bar until the canvas size, pixel ratio, or view scale changes. Compare the 532-body replay with v1.110 and check the orbit canvas across camera modes, scrubbing, and resizing. [Grid benchmark](docs/browser-benchmark.md#orbit-grid-reuse)
 
-### v1.112 · Draw telemetry when the chart is in view (current)
+### v1.112 · Draw telemetry when the chart is in view
 
 Defer chart drawing outside the viewport while updating telemetry readings and exports. Verify that scrolling to the chart shows the current frame and metric, including after resizing, pausing, or seeking. [Telemetry benchmark](docs/browser-benchmark.md#offscreen-telemetry-drawing)
+
+### v1.113 · Reduce trail work in the following camera (current)
+
+Read each trail's saved positions in order and share the following camera's history across trails. Check trail pixels across camera modes, resizing, and mergers. [Late-replay benchmark](docs/browser-benchmark.md#late-replay-with-the-following-camera)

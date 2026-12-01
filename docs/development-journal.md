@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Reduce trail work in the following camera
+
+In `v1.113.0`, trail drawing reads positions in frame order after resolving a body's saved slot and lifetime. The following camera shares one set of saved origins across trails and skips the followed body's collapsed trail. The path drawing code opens a fresh segment when a valid camera basis returns.
+
+Five 532-body Edge runs per build started from frame 600 with the camera following Giant. At 4× page CPU throttling, the median display frame interval p95 fell from 33.4 to 16.8 ms. The median playhead callback was 6.0 ms in both builds. At frame 600, the browser drew 300 trail segments, down from 600. Native tests checked lifetime bounds across a merger. Edge matched the pixels across 17 views and verified rotating camera links and offline replay. [Late-replay benchmark](browser-benchmark.md#late-replay-with-the-following-camera)
+
 ## 2026-12-01 Draw telemetry when the chart is in view
 
 In `v1.112.0`, viewport observation defers telemetry canvas drawing until the chart comes into view. Live values, pins, and CSV data continue to track the replay. The chart renders the current frame and metric when it appears, including during paused replay.

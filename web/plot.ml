@@ -93,17 +93,21 @@ let set_dash ctx pattern =
   let lengths = Js.array (Array.map n pattern) in
   ignore (Js.Unsafe.meth_call ctx "setLineDash" [| Js.Unsafe.inject lengths |])
 
-let stroke_path ctx ~first ~last position =
+let stroke_points ctx visit =
   ctx##beginPath;
   let connected = ref false in
-  for frame = first to last do
-    match position frame with
+  visit (function
     | None -> connected := false
     | Some (x, y) ->
       if !connected then ctx##lineTo (n x) (n y) else ctx##moveTo (n x) (n y);
-      connected := true
-  done;
+      connected := true);
   ctx##stroke
+
+let stroke_path ctx ~first ~last position =
+  stroke_points ctx (fun draw ->
+    for frame = first to last do
+      draw (position frame)
+    done)
 
 let grid ctx view =
   let cx = view.width *. 0.5 and cy = view.height *. 0.5 in
@@ -151,21 +155,26 @@ let draw_grid view ~pixel_ratio ~width ~height =
     grid ctx view;
     grid_key := Some key)
 
-let trail ctx view (replay : Session.replay) ~first ~bases ~experiment body selected =
-  let position frame =
-    let at body = Replay.position replay.track ~frame ~body in
-    match at body.id, bases, view.followed with
-    | None, _, _ -> None
-    | Some point, Some frames, _ ->
-      Option.map (fun basis -> screen_relative view (Camera.local basis point)) frames.(frame - first)
-    | Some point, None, None -> Some (screen view point)
-    | Some point, None, Some target ->
-      Option.map (fun origin -> screen_relative view (subtract point origin)) (at target)
-  in
+let trail_projection view track rotation ~first ~last =
+  let length = last - first + 1 in
+  match rotation, view.rotation, view.followed with
+  | Some pair, Some _, _ ->
+    let frames = Array.init length (fun index ->
+      Camera.frame_at pair (fun body -> Replay.position track ~frame:(first + index) ~body)) in
+    fun frame point -> Option.map (fun basis -> screen_relative view (Camera.local basis point)) frames.(frame - first)
+  | _, _, Some target ->
+    let origins = Array.make length None in
+    Replay.iter_positions track ~body:target ~first ~last
+      (fun frame point -> origins.(frame - first) <- Some point);
+    fun frame point -> Option.map (fun origin -> screen_relative view (subtract point origin)) origins.(frame - first)
+  | _ -> fun _ point -> Some (screen view point)
+
+let trail ctx track ~first ~last ~project ~experiment body selected =
   ctx##.strokeStyle := Js.string (body_color ~experiment body);
   ctx##.globalAlpha := n (if selected || (experiment <> Session.Sandbox && is_tracer body) then 0.8 else 0.33);
   ctx##.lineWidth := n (if selected then 1.65 else 1.2);
-  stroke_path ctx ~first ~last:replay.index position;
+  stroke_points ctx (fun draw ->
+    Replay.iter_positions track ~body:body.id ~first ~last (fun frame point -> draw (project frame point)));
   ctx##.globalAlpha := n 1.
 
 let tracer_points ctx view ~selected bodies =
@@ -303,18 +312,14 @@ let draw model =
         let notable body = not (is_tracer body) && (not crowded || body.mass >= 1e-8) in
         (match model.mode with
          | Replay replay when model.trails ->
-           let first = if experiment = Session.Flyby then 0 else max 0 (replay.index - 300) in
-           let bases =
-             match model.rotation, view.rotation with
-             | Some pair, Some _ ->
-               Some (Array.init (replay.index - first + 1) (fun index ->
-                 Camera.frame_at pair (fun body -> Replay.position replay.track ~frame:(first + index) ~body)))
-             | _ -> None
-           in
+           let last = replay.index in
+           let first = if experiment = Session.Flyby then 0 else max 0 (last - 300) in
+           let project = trail_projection view replay.track model.rotation ~first ~last in
            Array.iter
              (fun body ->
                let selected = body.id = model.selected in
-               if probes || notable body || selected then trail ctx view replay ~first ~bases ~experiment body selected)
+               if (probes || notable body || selected) && (view.followed <> Some body.id || Option.is_some view.rotation) then
+                 trail ctx replay.track ~first ~last ~project ~experiment body selected)
              sample.bodies
          | Setup | Replay _ -> ());
         if not probes then tracer_points ctx view ~selected:model.selected sample.bodies;
