@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Show elemental composition in the Inspector
+
+In `v1.120.0`, **Elemental breakdown** shows a proportional bar and labeled percentages for the selected massive body. The Inspector keeps the material recipe alongside the elemental view. Both the breakdown and the CSV use the same material inventory and elemental masses. The panel keeps its rendered rows while replay frames have the same composition.
+
+Edge opened the panel with the keyboard at 320 px and checked Strata's displayed shares against its CSV. Seeking across contact in both directions switched between the precursor and remnant. The unknown share appeared as 39.02% in the partial merger, a body with no recipe showed 100% unknown, and tracers hid the panel. The offline solver showed the same complete remnant breakdown.
+
 ## 2026-12-01 Export elemental composition at the playhead
 
 In `v1.119.0`, the body CSV exports known elemental fractions and the unknown share of each massive body. The conversion uses ideal mineral formulas and abridged atomic weights. Each share uses the full mass as its denominator, so a remnant preserves how much mass came from precursors with missing recipes. [CIAAW atomic weights](https://ciaaw.org/abridged-atomic-weights.htm)

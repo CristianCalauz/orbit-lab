@@ -349,6 +349,46 @@ let body_type_at model ~experiment body =
   let remnant = not (is_tracer body) && Option.is_some (remnant_inventory model body.id) in
   body_type model.system ~experiment ~remnant body
 
+let last_elemental_composition = ref None
+
+let render_elemental_composition (body : body) recipe remnant =
+  if Js.to_bool ((get "elemental-composition")##hasAttribute (string "open")) then (
+    let key = Some (body.mass, recipe, remnant) in
+    if !last_elemental_composition <> key then (
+      let inventory = match remnant with
+        | Some inventory -> inventory
+        | None -> Materials.inventory ~mass:body.mass recipe
+      in
+      let element_name = function
+        | Materials.Fe -> "Iron" | Ni -> "Nickel" | Si -> "Silicon"
+        | C -> "Carbon" | Mg -> "Magnesium" | O -> "Oxygen"
+      in
+      let known = List.map (fun (element, mass) -> element_name element, mass)
+        (Materials.elemental_masses inventory) in
+      let bar = get "elemental-bar" and shares = get "elemental-shares" in
+      text bar "";
+      text shares "";
+      List.iter (fun (name, mass) ->
+        if mass > 0. then (
+          let percent = 100. *. (mass /. body.mass) in
+          let element = String.lowercase_ascii name in
+          let segment = Dom_html.createSpan document in
+          attribute segment "data-element" element;
+          attribute segment "style" (Printf.sprintf "width: %.12g%%" percent);
+          add bar segment;
+          let row = Dom_html.createDiv document in
+          let label = document##createElement (string "dt") in
+          let value = document##createElement (string "dd") in
+          attribute row "class" "elemental-share";
+          attribute row "data-element" element;
+          text label name;
+          text value (if percent < 0.01 then "<0.01%" else Printf.sprintf "%.2f%%" percent);
+          add row label;
+          add row value;
+          add shares row))
+        (known @ [ "Unknown", inventory.unknown ]);
+      last_elemental_composition := key))
+
 let render_inspector model (sample : sample) ~experiment setup =
   let energy_change = energy_drift model in
   let drift =
@@ -363,6 +403,7 @@ let render_inspector model (sample : sample) ~experiment setup =
     (if Option.fold ~none:false ~some:(fun change -> abs_float change >= 0.5) energy_change
      then "large-drift" else "");
   let body = Array.find_opt (fun body -> body.id = model.selected) sample.bodies in
+  hide "elemental-composition" (Option.fold ~none:true ~some:is_tracer body);
   Option.iter
     (fun body ->
       let tracer = is_tracer body in
@@ -392,6 +433,7 @@ let render_inspector model (sample : sample) ~experiment setup =
       in
       set "selected-spin" rotation;
       let recipe = List.assoc_opt body.id model.system.recipes in
+      if not tracer then render_elemental_composition body recipe remnant;
       render_interior model body recipe;
       hide "selected-recipe" (Option.is_none recipe && Option.is_none remnant);
       (match remnant, recipe with
@@ -855,6 +897,9 @@ let bind ~model dispatch =
   on search Dom_html.Event.input (fun _ -> render_body_filters ());
   on (select "body-type-filter") Dom_html.Event.change (fun _ -> render_body_filters ());
   on (get "tracer-details") (Dom_html.Event.make "toggle") (fun _ -> render_body_filters ~reveal_matches:false ());
+  on (get "elemental-composition") (Dom_html.Event.make "toggle") (fun _ ->
+    let state = model () in
+    render_inspector state (current state) ~experiment:(Session.experiment state) (state.mode = Setup));
   click "clear-body-search" (fun () ->
     search##.value := string "";
     set_select "body-type-filter" "all";
