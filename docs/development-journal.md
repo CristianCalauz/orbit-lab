@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Count shared tolerance exceedances
+
+In `v1.105.0`, each solver pair shows how many saved intervals both runs spend above each tolerance. The combined solver CSV appends these two counts after the existing fields. The calculation uses each run's measured exposure and the intervals where their tolerance outcomes differ.
+
+For the four-orbit 120/240 pair at the 2 million km tolerance, both Leapfrog replays are above for 465 of 480 intervals. Both RK4 replays are above for 205. Native tests counted the shared intervals directly from the raw replays. Edge checked both tolerances for all six pairs, edited limits, offline re-exports, and mobile layout. A follow-up could show how many intervals both runs stay within each tolerance.
+
 ## 2026-12-01 Export the replay solver comparison
 
 In `v1.104.0`, **Download solver CSV** saves the three resolution pairs for each solver under the same tolerances and force cap. Each row includes work, disagreement counts, and a link back to that solver and pair at the saved playhead. The combined report uses the existing resolution CSV fields.

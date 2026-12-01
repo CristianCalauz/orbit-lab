@@ -712,17 +712,25 @@ let disagreement_interval_count windows =
   List.fold_left (fun count window -> count + window.end_frame - window.start_frame) 0 windows
 
 type replay_disagreement_sample =
-  { resolution : resolution; primary_intervals : int; comparison_intervals : int }
+  { resolution : resolution; primary_intervals : int; comparison_intervals : int
+  ; primary_both_above_intervals : int; comparison_both_above_intervals : int }
 
 let replay_disagreement_sweep sweep ~component ~primary ~comparison =
   let exposures = Array.map (fun run ->
     measure_replay_tolerances sweep.reference_orbit run ~component ~primary ~comparison) sweep.runs in
   let total_intervals = intervals sweep.horizon in
-  let count selected half_step = disagreement_interval_count (tolerance_disagreements ~total_intervals selected half_step) in
+  let count selected half_step =
+    let differing = disagreement_interval_count (tolerance_disagreements ~total_intervals selected half_step) in
+    (* Each shared exceedance is counted in both runs' totals. *)
+    let both_above = (selected.above_intervals + half_step.above_intervals - differing) / 2 in
+    differing, both_above in
   List.map (fun resolution ->
     let index = resolution_index resolution in
     let first, second = exposures.(index) and half_first, half_second = exposures.(index + 1) in
-    { resolution; primary_intervals = count first half_first; comparison_intervals = count second half_second }) resolutions
+    let primary_intervals, primary_both_above_intervals = count first half_first in
+    let comparison_intervals, comparison_both_above_intervals = count second half_second in
+    { resolution; primary_intervals; comparison_intervals
+    ; primary_both_above_intervals; comparison_both_above_intervals }) resolutions
 
 let horizon_exposure ~component ~limit fit =
   if fit.outcome = Above_work_cap then None else Some (run_exposure ~component ~limit fit.run)

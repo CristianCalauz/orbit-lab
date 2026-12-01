@@ -107,8 +107,8 @@ val render_replay_disagreements :
 val render_replay_resolution_comparison :
   Accuracy.setup -> primary:float -> comparison:float -> Accuracy.replay_disagreement_sample list -> string
 
-(** Export the resolution rows for both solvers with their shared cap and links
-    that reopen the solver comparison. *)
+(** Export the resolution rows for both solvers with their shared cap, links
+    that reopen the solver comparison, and counts when both runs exceed each limit. *)
 val render_replay_solver_comparison :
   Accuracy.setup -> primary:float -> comparison:float ->
   (Accuracy.solver * Accuracy.replay_disagreement_sample list) list -> string

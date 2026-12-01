@@ -485,9 +485,12 @@ let render_replay_disagreements (setup : Accuracy.setup) ~primary ~comparison (p
   write "comparison" comparison_windows;
   Buffer.contents output
 
-let render_replay_resolution_rows (setup : Accuracy.setup) ~primary ~comparison ~fragment by_solver =
+let render_replay_resolution_rows (setup : Accuracy.setup) ~primary ~comparison ~fragment ~both_above_columns by_solver =
   let output = Buffer.create 2048 in
-  Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,primary_tolerance_km,comparison_tolerance_km,selected_steps_per_orbit,half_steps_per_orbit,primary_disagreement_intervals,comparison_disagreement_intervals,total_intervals,selected_force_evaluations,half_step_force_evaluations,force_cap_evaluations,cap_status,setup_query\r\n";
+  Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,primary_tolerance_km,comparison_tolerance_km,selected_steps_per_orbit,half_steps_per_orbit,primary_disagreement_intervals,comparison_disagreement_intervals,total_intervals,selected_force_evaluations,half_step_force_evaluations,force_cap_evaluations,cap_status,setup_query";
+  if both_above_columns then
+    Buffer.add_string output ",primary_both_above_intervals,comparison_both_above_intervals";
+  Buffer.add_string output "\r\n";
   let setup = { setup with metric = Accuracy.Kepler_phase; round_trip = false; component_tolerance_km = Some primary } in
   let cap = Option.fold ~none:"" ~some:Int64.to_string setup.force_budget in
   let suffix = share_cost_compare_tolerance_suffix (Some comparison) ^ replay_half_step_suffix true ^ fragment in
@@ -502,18 +505,23 @@ let render_replay_resolution_rows (setup : Accuracy.setup) ~primary ~comparison 
         | Some Both_over_cap -> "both_over_cap"
         | None -> "no_cap" in
       let query = Accuracy.query { setup with resolution = row.resolution } in
-      Printf.bprintf output "%s,%d,%s,%s,%.17g,%.17g,%d,%d,%d,%d,%d,%d,%d,%s,%s,\"%s\"\r\n"
+      Printf.bprintf output "%s,%d,%s,%s,%.17g,%.17g,%d,%d,%d,%d,%d,%d,%d,%s,%s,\"%s\""
         (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.solver_key solver)
         (Accuracy.position_component_key setup.kepler_component) primary comparison steps (2 * steps)
         row.primary_intervals row.comparison_intervals (Accuracy.intervals setup.horizon)
-        work.selected_evaluations work.half_step_evaluations cap status (query ^ suffix)) samples) by_solver;
+        work.selected_evaluations work.half_step_evaluations cap status (query ^ suffix);
+      if both_above_columns then
+        Printf.bprintf output ",%d,%d" row.primary_both_above_intervals row.comparison_both_above_intervals;
+      Buffer.add_string output "\r\n") samples) by_solver;
   Buffer.contents output
 
 let render_replay_resolution_comparison (setup : Accuracy.setup) ~primary ~comparison samples =
-  render_replay_resolution_rows setup ~primary ~comparison ~fragment:replay_crossings_fragment [ setup.solver, samples ]
+  render_replay_resolution_rows setup ~primary ~comparison ~fragment:replay_crossings_fragment
+    ~both_above_columns:false [ setup.solver, samples ]
 
 let render_replay_solver_comparison setup ~primary ~comparison by_solver =
-  render_replay_resolution_rows setup ~primary ~comparison ~fragment:replay_solver_comparison_fragment by_solver
+  render_replay_resolution_rows setup ~primary ~comparison ~fragment:replay_solver_comparison_fragment
+    ~both_above_columns:true by_solver
 
 type share_cost_caps = Replay_caps | Comparison_cap of int64 option
 

@@ -184,7 +184,9 @@ Use **Edit cap** to change the shared force budget. Each pair shows whether both
 
 **Work and disagreement by solver** puts Leapfrog and RK4 side by side for all three pairs. Both columns use the same eccentricity, error component, run length, tolerances, and cap. Use **Open pair** to inspect that solver's replay and tolerance windows at the current playhead.
 
-**Download solver CSV** saves all six results in one file with the same columns as the resolution report. Each row's `setup_query` opens the solver comparison with that pair selected at the saved playhead. The file includes rows above the cap and rows with zero disagreements.
+The bars count intervals where exactly one replay is above a tolerance. **Both above** counts the intervals where both replays exceed that same limit. Both counts use the same saved intervals.
+
+**Download solver CSV** saves all six results with the resolution report's columns followed by `primary_both_above_intervals` and `comparison_both_above_intervals`. Each row's `setup_query` opens the solver comparison with that pair selected at the saved playhead. The file includes rows above the cap and rows with zero disagreements.
 
 **Download disagreements CSV** records one row per window with both tolerances, both step counts, the replay above the limit, and the duration in intervals and days. Append `start_setup_query` or `end_setup_query` to `index.html` to open either boundary with the comparison active. The `end_frame_exclusive` can be the final saved frame. The download is available when the comparison has at least one window.
 
@@ -872,6 +874,10 @@ Export all three pairs with their disagreement counts, work, cap status, and rep
 
 Show both solvers' three resolution pairs under the same tolerances and force cap. Verify all six comparisons against the raw replays and preserve the current frame when opening a pair.
 
-### v1.104 · Export the replay solver comparison (current)
+### v1.104 · Export the replay solver comparison
 
 Export all six results with disagreement counts, work, cap status, and replay links. Verify offline links for both solvers, cap edits, and zero counts.
+
+### v1.105 · Count shared tolerance exceedances (current)
+
+Show and export the intervals where both trajectories exceed each tolerance. Verify the counts against raw replays and keep existing resolution and replay exports compatible.

@@ -677,7 +677,8 @@ let start (setup : Accuracy.setup) =
   in
   let render_disagreement_sweep (setup : Accuracy.setup) ~primary ~comparison ~last =
     let key = replay_tolerance_key setup primary comparison in
-    let render_counts id work_label solver samples =
+    let render_counts id ~solver_table solver samples =
+      let work_label = if solver_table then " evals" else "" in
       let set_count id count =
         set id (Printf.sprintf "%d / %d" count last);
         let share = 100. *. float_of_int count /. float_of_int last in
@@ -687,6 +688,9 @@ let start (setup : Accuracy.setup) =
         let work = Accuracy.replay_pair_work { setup with solver } row.resolution in
         set_count (id ^ "-primary") row.primary_intervals;
         set_count (id ^ "-comparison") row.comparison_intervals;
+        if solver_table then (
+          set (id ^ "-primary-both-above") (Printf.sprintf "%d both above" row.primary_both_above_intervals);
+          set (id ^ "-comparison-both-above") (Printf.sprintf "%d both above" row.comparison_both_above_intervals));
         set (id ^ "-work") (Printf.sprintf "%d / %d%s" work.selected_evaluations work.half_step_evaluations work_label)) samples in
     let by_solver = match !disagreement_sweep_cache with
       | Some (cached, by_solver) when cached = key -> by_solver
@@ -700,10 +704,10 @@ let start (setup : Accuracy.setup) =
           (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon)
           (if setup.horizon = Accuracy.One_orbit then "orbit" else "orbits") (component_error_label setup.kepler_component));
         List.iter (fun (solver, samples) ->
-          render_counts (disagreement_solver_id solver) " evals" solver samples) by_solver;
+          render_counts (disagreement_solver_id solver) ~solver_table:true solver samples) by_solver;
         disagreement_sweep_cache := Some (key, by_solver);
         by_solver in
-    render_counts disagreement_resolution_id "" setup.solver (List.assoc setup.solver by_solver);
+    render_counts disagreement_resolution_id ~solver_table:false setup.solver (List.assoc setup.solver by_solver);
     let mark_current id current =
       flag id "data-current" current;
       attribute (get (id ^ "-open")) "aria-current" (string_of_bool current) in

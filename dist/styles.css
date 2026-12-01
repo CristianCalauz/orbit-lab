@@ -389,7 +389,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-replay-solver-table button[aria-current="true"] { color: var(--accent); }
 .accuracy-replay-solver-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 0.8rem; }
 .accuracy-replay-solver-counts dt { color: var(--muted); font-family: system-ui, sans-serif; }
-.accuracy-replay-solver-counts dd::after { content: ""; display: block; height: 0.22rem; margin-top: 0.3rem; border-radius: 0.15rem; background: linear-gradient(to right, var(--track-color) var(--interval-share, 0%), var(--border) 0); }
+.accuracy-replay-solver-counts dd:not(.accuracy-replay-solver-overlap)::after { content: ""; display: block; height: 0.22rem; margin-top: 0.3rem; border-radius: 0.15rem; background: linear-gradient(to right, var(--track-color) var(--interval-share, 0%), var(--border) 0); }
+.accuracy-replay-solver-overlap { margin-top: 0.25rem; color: var(--muted); font-family: system-ui, sans-serif; }
 .accuracy-replay-solver-counts div:first-child { --track-color: var(--accent); }
 .accuracy-replay-solver-counts div:last-child { --track-color: #82c2ff; }
 .accuracy-replay-solver-work { display: block; margin-top: 0.4rem; }

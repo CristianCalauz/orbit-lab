@@ -1292,16 +1292,23 @@
               </div>
               <p id="accuracy-replay-solver-context" class="field-note"></p>
               <p id="accuracy-replay-solver-limits" class="field-note"></p>
+              <p id="accuracy-replay-solver-legend" class="field-note">Bars count intervals where only one replay is above its tolerance.</p>
               <table class="accuracy-table accuracy-replay-crossing-table accuracy-replay-solver-table"
-                aria-labelledby="accuracy-replay-solver-title" aria-describedby="accuracy-replay-solver-context accuracy-replay-solver-limits accuracy-replay-solver-cap">
+                aria-labelledby="accuracy-replay-solver-title" aria-describedby="accuracy-replay-solver-context accuracy-replay-solver-limits accuracy-replay-solver-cap accuracy-replay-solver-legend">
                 <thead><tr><th scope="col">Steps per orbit</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>
                 <tbody>
                   <tr>
                     <th scope="row">120 / 240</th>
                     <td id="accuracy-replay-solver-leapfrog-120">
                       <dl class="accuracy-replay-solver-counts">
-                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-leapfrog-120-primary"></dd></div>
-                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-leapfrog-120-comparison"></dd></div>
+                        <div>
+                          <dt>Primary</dt><dd id="accuracy-replay-solver-leapfrog-120-primary"></dd>
+                          <dd id="accuracy-replay-solver-leapfrog-120-primary-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
+                        <div>
+                          <dt>Comparison</dt><dd id="accuracy-replay-solver-leapfrog-120-comparison"></dd>
+                          <dd id="accuracy-replay-solver-leapfrog-120-comparison-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
                       </dl>
                       <span id="accuracy-replay-solver-leapfrog-120-work" class="accuracy-replay-solver-work"></span>
                       <span id="accuracy-replay-solver-leapfrog-120-fit" class="accuracy-replay-resolution-fit" hidden></span>
@@ -1309,8 +1316,14 @@
                     </td>
                     <td id="accuracy-replay-solver-rk4-120">
                       <dl class="accuracy-replay-solver-counts">
-                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-rk4-120-primary"></dd></div>
-                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-rk4-120-comparison"></dd></div>
+                        <div>
+                          <dt>Primary</dt><dd id="accuracy-replay-solver-rk4-120-primary"></dd>
+                          <dd id="accuracy-replay-solver-rk4-120-primary-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
+                        <div>
+                          <dt>Comparison</dt><dd id="accuracy-replay-solver-rk4-120-comparison"></dd>
+                          <dd id="accuracy-replay-solver-rk4-120-comparison-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
                       </dl>
                       <span id="accuracy-replay-solver-rk4-120-work" class="accuracy-replay-solver-work"></span>
                       <span id="accuracy-replay-solver-rk4-120-fit" class="accuracy-replay-resolution-fit" hidden></span>
@@ -1321,8 +1334,14 @@
                     <th scope="row">240 / 480</th>
                     <td id="accuracy-replay-solver-leapfrog-240">
                       <dl class="accuracy-replay-solver-counts">
-                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-leapfrog-240-primary"></dd></div>
-                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-leapfrog-240-comparison"></dd></div>
+                        <div>
+                          <dt>Primary</dt><dd id="accuracy-replay-solver-leapfrog-240-primary"></dd>
+                          <dd id="accuracy-replay-solver-leapfrog-240-primary-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
+                        <div>
+                          <dt>Comparison</dt><dd id="accuracy-replay-solver-leapfrog-240-comparison"></dd>
+                          <dd id="accuracy-replay-solver-leapfrog-240-comparison-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
                       </dl>
                       <span id="accuracy-replay-solver-leapfrog-240-work" class="accuracy-replay-solver-work"></span>
                       <span id="accuracy-replay-solver-leapfrog-240-fit" class="accuracy-replay-resolution-fit" hidden></span>
@@ -1330,8 +1349,14 @@
                     </td>
                     <td id="accuracy-replay-solver-rk4-240">
                       <dl class="accuracy-replay-solver-counts">
-                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-rk4-240-primary"></dd></div>
-                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-rk4-240-comparison"></dd></div>
+                        <div>
+                          <dt>Primary</dt><dd id="accuracy-replay-solver-rk4-240-primary"></dd>
+                          <dd id="accuracy-replay-solver-rk4-240-primary-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
+                        <div>
+                          <dt>Comparison</dt><dd id="accuracy-replay-solver-rk4-240-comparison"></dd>
+                          <dd id="accuracy-replay-solver-rk4-240-comparison-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
                       </dl>
                       <span id="accuracy-replay-solver-rk4-240-work" class="accuracy-replay-solver-work"></span>
                       <span id="accuracy-replay-solver-rk4-240-fit" class="accuracy-replay-resolution-fit" hidden></span>
@@ -1342,8 +1367,14 @@
                     <th scope="row">480 / 960</th>
                     <td id="accuracy-replay-solver-leapfrog-480">
                       <dl class="accuracy-replay-solver-counts">
-                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-leapfrog-480-primary"></dd></div>
-                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-leapfrog-480-comparison"></dd></div>
+                        <div>
+                          <dt>Primary</dt><dd id="accuracy-replay-solver-leapfrog-480-primary"></dd>
+                          <dd id="accuracy-replay-solver-leapfrog-480-primary-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
+                        <div>
+                          <dt>Comparison</dt><dd id="accuracy-replay-solver-leapfrog-480-comparison"></dd>
+                          <dd id="accuracy-replay-solver-leapfrog-480-comparison-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
                       </dl>
                       <span id="accuracy-replay-solver-leapfrog-480-work" class="accuracy-replay-solver-work"></span>
                       <span id="accuracy-replay-solver-leapfrog-480-fit" class="accuracy-replay-resolution-fit" hidden></span>
@@ -1351,8 +1382,14 @@
                     </td>
                     <td id="accuracy-replay-solver-rk4-480">
                       <dl class="accuracy-replay-solver-counts">
-                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-rk4-480-primary"></dd></div>
-                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-rk4-480-comparison"></dd></div>
+                        <div>
+                          <dt>Primary</dt><dd id="accuracy-replay-solver-rk4-480-primary"></dd>
+                          <dd id="accuracy-replay-solver-rk4-480-primary-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
+                        <div>
+                          <dt>Comparison</dt><dd id="accuracy-replay-solver-rk4-480-comparison"></dd>
+                          <dd id="accuracy-replay-solver-rk4-480-comparison-both-above" class="accuracy-replay-solver-overlap"></dd>
+                        </div>
                       </dl>
                       <span id="accuracy-replay-solver-rk4-480-work" class="accuracy-replay-solver-work"></span>
                       <span id="accuracy-replay-solver-rk4-480-fit" class="accuracy-replay-resolution-fit" hidden></span>

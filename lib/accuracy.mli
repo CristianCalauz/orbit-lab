@@ -218,9 +218,10 @@ val tolerance_disagreements : total_intervals:int -> tolerance_exposure -> toler
 val disagreement_interval_count : tolerance_disagreement list -> int
 
 type replay_disagreement_sample =
-  { resolution : resolution; primary_intervals : int; comparison_intervals : int }
+  { resolution : resolution; primary_intervals : int; comparison_intervals : int
+  ; primary_both_above_intervals : int; comparison_both_above_intervals : int }
 
-(** Count the intervals where adjacent step sizes disagree for both limits.
+(** Count the intervals where adjacent step sizes disagree or are both above each limit.
     The sweep supplies four existing trajectories for three resolution pairs. *)
 val replay_disagreement_sweep : sweep -> component:position_component -> primary:float -> comparison:float ->
   replay_disagreement_sample list
