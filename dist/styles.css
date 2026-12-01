@@ -379,10 +379,27 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-replay-resolution-fit { display: block; margin-top: 0.15rem; color: var(--muted); font-family: system-ui, sans-serif; }
 .accuracy-replay-resolution-fit[data-cap-fit="both"] { color: var(--accent); }
 .accuracy-replay-resolution-fit[data-cap-fit="neither"] { color: #ffb186; }
+#accuracy-replay-solver-comparison { margin-top: 1rem; border-top: 1px solid var(--border); }
+#accuracy-replay-solver-title { margin: 0; font-size: 0.9rem; }
+#accuracy-replay-solver-cap { font-size: 0.8125rem; overflow-wrap: anywhere; }
+.accuracy-replay-solver-table th:first-child { width: 17%; }
+.accuracy-replay-solver-table th, .accuracy-replay-solver-table td { text-align: left; vertical-align: top; }
+.accuracy-replay-solver-table th:not(:first-child), .accuracy-replay-solver-table td { padding: 0.55rem 0.7rem; }
+.accuracy-replay-solver-table [data-current] { background: #182a38; }
+.accuracy-replay-solver-table button[aria-current="true"] { color: var(--accent); }
+.accuracy-replay-solver-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 0.8rem; }
+.accuracy-replay-solver-counts dt { color: var(--muted); font-family: system-ui, sans-serif; }
+.accuracy-replay-solver-counts dd::after { content: ""; display: block; height: 0.22rem; margin-top: 0.3rem; border-radius: 0.15rem; background: linear-gradient(to right, var(--track-color) var(--interval-share, 0%), var(--border) 0); }
+.accuracy-replay-solver-counts div:first-child { --track-color: var(--accent); }
+.accuracy-replay-solver-counts div:last-child { --track-color: #82c2ff; }
+.accuracy-replay-solver-work { display: block; margin-top: 0.4rem; }
+.accuracy-replay-solver-table button { margin-top: 0.45rem; }
 @media (max-width: 540px) {
   .accuracy-replay-resolution-table { font-size: 0.75rem; }
   .accuracy-replay-resolution-table th:nth-child(3) { width: 29%; }
   .accuracy-replay-resolution-table th:not(:first-child), .accuracy-replay-resolution-table td { padding-inline: 0.2rem; }
+  .accuracy-replay-solver-table th:not(:first-child), .accuracy-replay-solver-table td { padding-inline: 0.4rem; }
+  .accuracy-replay-solver-counts { grid-template-columns: 1fr; }
 }
 .accuracy-replay-disagreement-table th:first-child { width: 26%; }
 .accuracy-replay-disagreement-table td:nth-child(2) { font-family: inherit; }

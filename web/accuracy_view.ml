@@ -291,7 +291,8 @@ let start (setup : Accuracy.setup) =
   let work_by_share_fragment = "#accuracy-work-by-share" in
   let location_fragment () = Js.to_string Dom_html.window##.location##.hash in
   let replay_crossings_fragment = Accuracy_csv.replay_crossings_fragment in
-  let share_replay_crossings = ref (location_fragment () = replay_crossings_fragment) in
+  let share_replay_crossings = ref (List.mem (location_fragment ())
+    [ replay_crossings_fragment; "#accuracy-replay-solver-comparison" ]) in
   let replay_half_step_id = "accuracy-replay-crossings-compare" in
   let show_replay_half_step = ref (
     List.assoc_opt Accuracy_csv.replay_half_step_key (Query.parse (Js.to_string Dom_html.window##.location##.search))
@@ -640,52 +641,78 @@ let start (setup : Accuracy.setup) =
     | _ -> ()
   in
   let replay_tolerance_key (setup : Accuracy.setup) primary comparison =
-    setup.shape, setup.horizon, setup.solver, setup.kepler_component, primary, comparison in
+    setup.shape, setup.horizon, setup.kepler_component, primary, comparison in
   let replay_crossings_key (setup : Accuracy.setup) primary comparison =
-    replay_tolerance_key setup primary comparison, setup.resolution, !show_replay_half_step in
+    replay_tolerance_key setup primary comparison, setup.solver, setup.resolution, !show_replay_half_step in
   let disagreement_resolution_id resolution =
     Printf.sprintf "accuracy-replay-resolution-%d" (Accuracy.steps resolution) in
+  let disagreement_solver_id solver resolution =
+    Printf.sprintf "accuracy-replay-solver-%s-%d" (Accuracy.solver_key solver) (Accuracy.steps resolution) in
+  let comparison_solvers = [ Accuracy.Leapfrog; Accuracy.Rk4 ] in
   let render_disagreement_cap (setup : Accuracy.setup) =
     let key = setup.solver, setup.horizon, setup.force_budget in
     if !disagreement_cap_cache <> Some key then (
       let cap = setup.force_budget in
-      set "accuracy-replay-resolution-cap" (match cap with
+      let label = match cap with
         | None -> "No force cap set"
-        | Some cap -> Printf.sprintf "Force cap · %Ld %s" cap (if cap = 1L then "evaluation" else "evaluations"));
-      List.iter (fun resolution ->
-        let id = disagreement_resolution_id resolution ^ "-fit" in
-        let status = (Accuracy.replay_pair_work setup resolution).cap_fit in
-        hide id (Option.is_none status);
+        | Some cap -> Printf.sprintf "Force cap · %Ld %s" cap (if cap = 1L then "evaluation" else "evaluations") in
+      set "accuracy-replay-resolution-cap" label;
+      set "accuracy-replay-solver-cap" label;
+      let set_fit id (work : Accuracy.replay_pair_work) =
+        let id = id ^ "-fit" in
+        hide id (Option.is_none work.cap_fit);
         Option.iter (fun status ->
-          let fit, label = match status with
+          let key, label = match status with
             | Accuracy.Both_within_cap -> "both", "Both within cap"
             | Accuracy.Selected_step_only -> "selected", "Selected step only"
             | Accuracy.Both_over_cap -> "neither", "Both over cap" in
-          attribute (get id) "data-cap-fit" fit;
-          set id label) status) Accuracy.resolutions;
+          attribute (get id) "data-cap-fit" key;
+          set id label) work.cap_fit in
+      List.iter (fun resolution ->
+        set_fit (disagreement_resolution_id resolution) (Accuracy.replay_pair_work setup resolution);
+        List.iter (fun solver ->
+          set_fit (disagreement_solver_id solver resolution)
+            (Accuracy.replay_pair_work { setup with solver } resolution)) comparison_solvers) Accuracy.resolutions;
       disagreement_cap_cache := Some key)
   in
   let render_disagreement_sweep (setup : Accuracy.setup) ~primary ~comparison ~last =
     let key = replay_tolerance_key setup primary comparison in
-    if Option.map fst !disagreement_sweep_cache <> Some key then (
+    let render_counts id work_label solver samples =
       let set_count id count =
         set id (Printf.sprintf "%d / %d" count last);
         let share = 100. *. float_of_int count /. float_of_int last in
         attribute (get id) "style" (Printf.sprintf "--interval-share:%.6f%%" share) in
-      let sweep = fst (study_pair ()) in
-      let samples = Accuracy.replay_disagreement_sweep sweep ~component:setup.kepler_component ~primary ~comparison in
       List.iter (fun (row : Accuracy.replay_disagreement_sample) ->
-        let id = disagreement_resolution_id row.resolution in
-        let work = Accuracy.replay_pair_work setup row.resolution in
+        let id = id row.resolution in
+        let work = Accuracy.replay_pair_work { setup with solver } row.resolution in
         set_count (id ^ "-primary") row.primary_intervals;
         set_count (id ^ "-comparison") row.comparison_intervals;
-        set (id ^ "-work") (Printf.sprintf "%d / %d" work.selected_evaluations work.half_step_evaluations)) samples;
-      disagreement_sweep_cache := Some (key, samples));
-    List.iter (fun resolution ->
-      let id = disagreement_resolution_id resolution in
-      let current = resolution = setup.resolution in
+        set (id ^ "-work") (Printf.sprintf "%d / %d%s" work.selected_evaluations work.half_step_evaluations work_label)) samples in
+    let by_solver = match !disagreement_sweep_cache with
+      | Some (cached, by_solver) when cached = key -> by_solver
+      | _ ->
+        let leapfrog, rk4 = !studies in
+        let measure = Accuracy.replay_disagreement_sweep ~component:setup.kepler_component ~primary ~comparison in
+        let by_solver = [ Accuracy.Leapfrog, measure leapfrog; Accuracy.Rk4, measure rk4 ] in
+        set "accuracy-replay-solver-limits" (Printf.sprintf "Primary %s · Comparison %s"
+          (tolerance_label primary) (tolerance_label comparison));
+        set "accuracy-replay-solver-context" (Printf.sprintf "Eccentricity %s · %d %s · %s"
+          (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon)
+          (if setup.horizon = Accuracy.One_orbit then "orbit" else "orbits") (component_error_label setup.kepler_component));
+        List.iter (fun (solver, samples) ->
+          render_counts (disagreement_solver_id solver) " evals" solver samples) by_solver;
+        disagreement_sweep_cache := Some (key, by_solver);
+        by_solver in
+    render_counts disagreement_resolution_id "" setup.solver (List.assoc setup.solver by_solver);
+    let mark_current id current =
       flag id "data-current" current;
-      attribute (get (id ^ "-open")) "aria-current" (string_of_bool current)) Accuracy.resolutions
+      attribute (get (id ^ "-open")) "aria-current" (string_of_bool current) in
+    List.iter (fun resolution ->
+      let current = resolution = setup.resolution in
+      mark_current (disagreement_resolution_id resolution) current;
+      List.iter (fun solver ->
+        mark_current (disagreement_solver_id solver resolution) (current && solver = setup.solver)) comparison_solvers)
+      Accuracy.resolutions
   in
   let rec render () =
     let metric = replay_metric !selection in
@@ -2558,12 +2585,17 @@ let start (setup : Accuracy.setup) =
   click force_replay_id (fun () ->
     Option.iter (fun (sample : Accuracy.work_sample) ->
       show_replay sample.solver (Accuracy.resolution_to_show sample.steps)) !force_choice);
+  let open_disagreement_pair solver resolution =
+    share_replay_crossings := true;
+    set_select "accuracy-solver" (Accuracy.solver_key solver);
+    set_select "accuracy-steps" (string_of_int (Accuracy.steps resolution));
+    recalculate ();
+    (get "accuracy-replay-crossings-title")##focus in
   List.iter (fun resolution ->
-    click (disagreement_resolution_id resolution ^ "-open") (fun () ->
-      share_replay_crossings := true;
-      set_select "accuracy-steps" (string_of_int (Accuracy.steps resolution));
-      recalculate ();
-      (get "accuracy-replay-crossings-title")##focus)) Accuracy.resolutions;
+    click (disagreement_resolution_id resolution ^ "-open") (fun () -> open_disagreement_pair (!selection).solver resolution);
+    List.iter (fun solver ->
+      click (disagreement_solver_id solver resolution ^ "-open") (fun () -> open_disagreement_pair solver resolution))
+      comparison_solvers) Accuracy.resolutions;
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> recalculate ()))
     [ "accuracy-shape"; "accuracy-steps"; "accuracy-horizon"; "accuracy-solver" ];
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ ->
@@ -2678,13 +2710,13 @@ let start (setup : Accuracy.setup) =
   click "accuracy-replay-resolution-export" (fun () ->
     let setup = snapshot () in
     match setup.component_tolerance_km, !cap_compare_tolerance, !disagreement_sweep_cache with
-    | Some primary, Some comparison, Some (cached, samples)
+    | Some primary, Some comparison, Some (cached, by_solver)
       when kepler_phase () && !show_replay_half_step && cached = replay_tolerance_key setup primary comparison ->
       let filename = Printf.sprintf "orbit-lab-replay-resolution-e%s-%d-orbits-%s-%s.csv"
         (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.solver_key setup.solver)
         (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-replay-resolution-download" ~filename
-        (Accuracy_csv.render_replay_resolution_comparison setup ~primary ~comparison samples)
+        (Accuracy_csv.render_replay_resolution_comparison setup ~primary ~comparison (List.assoc setup.solver by_solver))
     | _ -> ());
   click "accuracy-phase-export" (fun () ->
     match !phase_cache with

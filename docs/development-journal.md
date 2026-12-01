@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare replay work and disagreement by solver
+
+In `v1.103.0`, the replay shows Leapfrog and RK4 side by side at the same eccentricity, horizon, error component, tolerances, and force cap. The table reuses both solver sweeps already in memory. Selecting a pair opens its detailed tolerance tracks at the current frame.
+
+At a cap of 3,840 evaluations in the four-orbit example, both replays fit in two Leapfrog pairs and one RK4 pair. The 960-step Leapfrog replay uses 3,841 evaluations, including the initial force evaluation. Edge checked all six cells against raw replay counts, verified cap equality and edits, and reopened the selected solver pair offline. A follow-up could export all six rows in a single report.
+
 ## 2026-12-01 Export the replay resolution comparison
 
 In `v1.102.0`, **Download resolution CSV** records one row for each of the three pairs with both tolerance counts, both force-evaluation totals, and cap status. Each row has a replay link that restores its pair at the saved frame. The table and export use the same cap classification and measured counts.

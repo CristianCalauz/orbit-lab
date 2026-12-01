@@ -1281,6 +1281,83 @@
                 </tr>
               </tbody>
             </table>
+            <section id="accuracy-replay-solver-comparison" aria-labelledby="accuracy-replay-solver-title">
+              <div class="side-heading accuracy-replay-disagreement-heading">
+                <h4 id="accuracy-replay-solver-title">Work and disagreement by solver</h4>
+                <span id="accuracy-replay-solver-cap" class="field-note"></span>
+              </div>
+              <p id="accuracy-replay-solver-context" class="field-note"></p>
+              <p id="accuracy-replay-solver-limits" class="field-note"></p>
+              <table class="accuracy-table accuracy-replay-crossing-table accuracy-replay-solver-table"
+                aria-labelledby="accuracy-replay-solver-title" aria-describedby="accuracy-replay-solver-context accuracy-replay-solver-limits accuracy-replay-solver-cap">
+                <thead><tr><th scope="col">Steps per orbit</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">120 / 240</th>
+                    <td id="accuracy-replay-solver-leapfrog-120">
+                      <dl class="accuracy-replay-solver-counts">
+                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-leapfrog-120-primary"></dd></div>
+                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-leapfrog-120-comparison"></dd></div>
+                      </dl>
+                      <span id="accuracy-replay-solver-leapfrog-120-work" class="accuracy-replay-solver-work"></span>
+                      <span id="accuracy-replay-solver-leapfrog-120-fit" class="accuracy-replay-resolution-fit" hidden></span>
+                      <button id="accuracy-replay-solver-leapfrog-120-open" class="button small" type="button" aria-label="Open Leapfrog at 120 and 240 steps per orbit">Open pair</button>
+                    </td>
+                    <td id="accuracy-replay-solver-rk4-120">
+                      <dl class="accuracy-replay-solver-counts">
+                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-rk4-120-primary"></dd></div>
+                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-rk4-120-comparison"></dd></div>
+                      </dl>
+                      <span id="accuracy-replay-solver-rk4-120-work" class="accuracy-replay-solver-work"></span>
+                      <span id="accuracy-replay-solver-rk4-120-fit" class="accuracy-replay-resolution-fit" hidden></span>
+                      <button id="accuracy-replay-solver-rk4-120-open" class="button small" type="button" aria-label="Open RK4 at 120 and 240 steps per orbit">Open pair</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">240 / 480</th>
+                    <td id="accuracy-replay-solver-leapfrog-240">
+                      <dl class="accuracy-replay-solver-counts">
+                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-leapfrog-240-primary"></dd></div>
+                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-leapfrog-240-comparison"></dd></div>
+                      </dl>
+                      <span id="accuracy-replay-solver-leapfrog-240-work" class="accuracy-replay-solver-work"></span>
+                      <span id="accuracy-replay-solver-leapfrog-240-fit" class="accuracy-replay-resolution-fit" hidden></span>
+                      <button id="accuracy-replay-solver-leapfrog-240-open" class="button small" type="button" aria-label="Open Leapfrog at 240 and 480 steps per orbit">Open pair</button>
+                    </td>
+                    <td id="accuracy-replay-solver-rk4-240">
+                      <dl class="accuracy-replay-solver-counts">
+                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-rk4-240-primary"></dd></div>
+                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-rk4-240-comparison"></dd></div>
+                      </dl>
+                      <span id="accuracy-replay-solver-rk4-240-work" class="accuracy-replay-solver-work"></span>
+                      <span id="accuracy-replay-solver-rk4-240-fit" class="accuracy-replay-resolution-fit" hidden></span>
+                      <button id="accuracy-replay-solver-rk4-240-open" class="button small" type="button" aria-label="Open RK4 at 240 and 480 steps per orbit">Open pair</button>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">480 / 960</th>
+                    <td id="accuracy-replay-solver-leapfrog-480">
+                      <dl class="accuracy-replay-solver-counts">
+                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-leapfrog-480-primary"></dd></div>
+                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-leapfrog-480-comparison"></dd></div>
+                      </dl>
+                      <span id="accuracy-replay-solver-leapfrog-480-work" class="accuracy-replay-solver-work"></span>
+                      <span id="accuracy-replay-solver-leapfrog-480-fit" class="accuracy-replay-resolution-fit" hidden></span>
+                      <button id="accuracy-replay-solver-leapfrog-480-open" class="button small" type="button" aria-label="Open Leapfrog at 480 and 960 steps per orbit">Open pair</button>
+                    </td>
+                    <td id="accuracy-replay-solver-rk4-480">
+                      <dl class="accuracy-replay-solver-counts">
+                        <div><dt>Primary</dt><dd id="accuracy-replay-solver-rk4-480-primary"></dd></div>
+                        <div><dt>Comparison</dt><dd id="accuracy-replay-solver-rk4-480-comparison"></dd></div>
+                      </dl>
+                      <span id="accuracy-replay-solver-rk4-480-work" class="accuracy-replay-solver-work"></span>
+                      <span id="accuracy-replay-solver-rk4-480-fit" class="accuracy-replay-resolution-fit" hidden></span>
+                      <button id="accuracy-replay-solver-rk4-480-open" class="button small" type="button" aria-label="Open RK4 at 480 and 960 steps per orbit">Open pair</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
             <details id="accuracy-replay-disagreement-windows">
               <summary>Jump to disagreement boundaries</summary>
               <table class="accuracy-table accuracy-replay-crossing-table accuracy-replay-disagreement-table">
