@@ -1746,8 +1746,9 @@ let start (setup : Accuracy.setup) =
       (component_error_label setup.kepler_component) (tolerance_label limit) in
     let context = if by_length then "Eccentricity " ^ Accuracy.shape_key setup.shape ^ " · " ^ label else label in
     set "accuracy-share-cost-sweep-context" context;
-    set "accuracy-share-cost-sweep-cap" (Option.fold ~none:""
+    set "accuracy-share-cost-sweep-cap" (Option.fold ~none:"Set a work cap to export evaluation margins."
       ~some:(Printf.sprintf "Work cap %Ld evals · Compared with the stricter fit") setup.force_budget);
+    disable "accuracy-share-cost-cap-export" (Option.is_none setup.force_budget);
     set "accuracy-share-cost-sweep-title" ((if relative then "Percentage increase by " else "Additional work by ") ^ adjective);
     set "accuracy-share-cost-sweep-label" (if by_length then "Orbits" else "Eccentricity");
     set "accuracy-share-cost-sweep-note" (Printf.sprintf "Select %s to inspect both targets and open available replays."
@@ -2262,6 +2263,15 @@ let start (setup : Accuracy.setup) =
       let filename = Printf.sprintf "orbit-lab-share-cost-all-%s.csv" (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-share-cost-grid-download" ~filename
         (Accuracy_csv.render_share_work_cost_grid setup ~limit targets !share_cost_results)
+    | _ -> ());
+  click "accuracy-share-cost-cap-export" (fun () ->
+    let setup = !selection in
+    match setup.component_tolerance_km, setup.share_targets, setup.force_budget with
+    | Some limit, Some targets, Some force_cap when kepler_phase () ->
+      let filename = Printf.sprintf "orbit-lab-share-cost-cap-%Ld-%s.csv" force_cap
+        (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-share-cost-cap-download" ~filename
+        (Accuracy_csv.render_share_work_cost_grid ~force_cap setup ~limit targets !share_cost_results)
     | _ -> ());
   click "accuracy-eccentricity-requirements-export" (fun () ->
     let setup = !selection in

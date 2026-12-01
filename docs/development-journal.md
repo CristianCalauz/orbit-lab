@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export the work-cap comparison
+
+In `v1.83.0`, a valid cap enables **Download cap comparison CSV**. The report retains all 24 decisions and adds the cap, the signed stricter margin, and its status. A report replay restores the comparison cap, so an over-cap trajectory still shows its original shortfall when opened. The ordinary exports continue to record their measured replay caps.
+
+At a cap of 3,840 evaluations, the eight-orbit RK4 fit at eccentricity 0.8 exports a margin of −11,520. Leapfrog at eccentricity 0.6 exports −1, which becomes zero at a cap of 3,841. A missing stricter fit leaves the margin cell empty. Native tests checked every value at three caps, including the largest supported integer. Edge reopened all 46 available replays, checked both views, and verified the offline report and mobile controls. A follow-up could filter the comparison by cap status.
+
 ## 2026-12-01 Compare stricter fits against the work cap
 
 In `v1.82.0`, the share-cost planner shows the current cap minus the stricter fit's required evaluations. The detailed comparison and both overview tables display the same exact margin. The local cap input is linked to the other work planners, and clicking a replay updates all three inputs. The CSV keeps the measured fits and replay caps.

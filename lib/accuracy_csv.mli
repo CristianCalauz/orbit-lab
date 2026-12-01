@@ -97,7 +97,8 @@ val render_share_work_cost_lengths :
   Accuracy.setup -> limit:float -> Accuracy.share_target_pair ->
   (Accuracy.horizon * Accuracy.eccentricity_share_cost) array -> string
 
-(** Export every measured comparison and replay, ordered by run length, eccentricity and solver. *)
+(** Export every measured comparison and replay in run-length, eccentricity and solver order.
+    A supplied cap adds stricter fit margins and is restored by the replay links. *)
 val render_share_work_cost_grid :
-  Accuracy.setup -> limit:float -> Accuracy.share_target_pair ->
+  ?force_cap:int64 -> Accuracy.setup -> limit:float -> Accuracy.share_target_pair ->
   (Accuracy.horizon * Accuracy.eccentricity_share_cost array) array -> string

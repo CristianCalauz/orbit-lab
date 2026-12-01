@@ -420,9 +420,11 @@ let share_cost_fragment = "#accuracy-share-cost"
 let share_cost_sweep_fragment = "#accuracy-share-cost-sweep"
 let share_cost_length_fragment = "#accuracy-share-cost-by-length"
 
-let render_share_cost_rows (setup : Accuracy.setup) ~limit ~fragment (targets : Accuracy.share_target_pair) samples =
+let render_share_cost_rows ?force_cap (setup : Accuracy.setup) ~limit ~fragment (targets : Accuracy.share_target_pair) samples =
   let output = Buffer.create 2048 in
-  Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,tolerance_km,baseline_target_percent,stricter_target_percent,total_intervals,status,additional_force_evaluations,baseline_steps_per_orbit,baseline_force_evaluations,baseline_above_intervals,baseline_frame,baseline_replay_column,baseline_setup_query,stricter_steps_per_orbit,stricter_force_evaluations,stricter_above_intervals,stricter_frame,stricter_replay_column,stricter_setup_query,force_evaluation_increase_percent\r\n";
+  Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,tolerance_km,baseline_target_percent,stricter_target_percent,total_intervals,status,additional_force_evaluations,baseline_steps_per_orbit,baseline_force_evaluations,baseline_above_intervals,baseline_frame,baseline_replay_column,baseline_setup_query,stricter_steps_per_orbit,stricter_force_evaluations,stricter_above_intervals,stricter_frame,stricter_replay_column,stricter_setup_query,force_evaluation_increase_percent";
+  Option.iter (fun _ -> Buffer.add_string output ",comparison_force_cap,stricter_cap_margin_evaluations,stricter_cap_status") force_cap;
+  Buffer.add_string output "\r\n";
   let write horizon shape solver (result : Accuracy.share_work_comparison) =
     let status = match result.baseline_run, result.stricter_run with
       | _, Some _ -> "both_fit"
@@ -435,8 +437,9 @@ let render_share_cost_rows (setup : Accuracy.setup) ~limit ~fragment (targets : 
         let resolution = Accuracy.resolution_to_show run.steps in
         let frame = (Accuracy.exposure_replay ~component run point.work_exposure).frame in
         let column = if Accuracy.steps resolution = run.steps then "selected_step" else "half_step" in
+        let replay_cap = Option.value force_cap ~default:(Int64.of_int run.evaluations) in
         let replay = { setup with horizon; component_tolerance_km = Some limit; max_above_percent = Some maximum
-          ; share_targets = Some targets; force_budget = Some (Int64.of_int run.evaluations) } in
+          ; share_targets = Some targets; force_budget = Some replay_cap } in
         let query = kepler_peak_query replay ~shape ~solver ~resolution ~frame in
         [ string_of_int run.steps; string_of_int run.evaluations; string_of_int point.work_exposure.above_intervals
         ; string_of_int frame; column; "\"" ^ query ^ fragment ^ "\"" ] in
@@ -450,6 +453,13 @@ let render_share_cost_rows (setup : Accuracy.setup) ~limit ~fragment (targets : 
       |> Option.fold ~none:"" ~some:(fun work -> Printf.sprintf "%.17g" (Accuracy.share_cost_percent work)) in
     Buffer.add_string output (String.concat "," (header
       @ fields targets.baseline_target result.baseline_run @ fields targets.stricter_target result.stricter_run @ [ increase_percent ]));
+    Option.iter (fun cap ->
+      let margin, status = match Accuracy.stricter_work_cap_margin ~force_cap result with
+        | None -> "", "no_tested_fit"
+        | Some margin ->
+          let status = if margin > 0L then "spare" else if margin < 0L then "short" else "at_cap" in
+          Int64.to_string margin, status in
+      Printf.bprintf output ",%Ld,%s,%s" cap margin status) force_cap;
     Buffer.add_string output "\r\n" in
   Array.iter (fun (horizon, (sample : Accuracy.eccentricity_share_cost)) ->
     write horizon sample.shape Accuracy.Leapfrog sample.leapfrog_cost;
@@ -466,8 +476,8 @@ let render_share_work_comparison (setup : Accuracy.setup) ~limit targets (leapfr
 let render_share_work_cost_lengths setup ~limit targets rows =
   render_share_cost_rows setup ~limit ~fragment:share_cost_length_fragment targets rows
 
-let render_share_work_cost_grid setup ~limit targets comparisons =
+let render_share_work_cost_grid ?force_cap setup ~limit targets comparisons =
   let rows = Array.to_list comparisons
     |> List.map (fun (horizon, samples) -> Array.map (fun sample -> horizon, sample) samples)
     |> Array.concat in
-  render_share_cost_rows setup ~limit ~fragment:share_cost_fragment targets rows
+  render_share_cost_rows ?force_cap setup ~limit ~fragment:share_cost_fragment targets rows

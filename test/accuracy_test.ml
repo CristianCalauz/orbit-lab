@@ -1845,3 +1845,36 @@ let () =
            && margin None long.(3).rk4_cost = None
            && margin (Some Int64.max_int) long.(3).rk4_cost = Some (Int64.sub Int64.max_int 15360L))
     "work cap margins should use the stricter fit and preserve exact surplus, equality, shortfall, and absence"
+
+let () =
+  let component = Accuracy.Radial_component and limit = 2e6 in
+  let targets = Option.get (Accuracy.share_target_pair ~baseline:100. ~stricter:50.) in
+  let data = Accuracy.share_horizon_studies (Accuracy.create_kepler_work_cache ()) ~component ~limit
+    |> fun studies -> Accuracy.compare_share_work_by_length studies targets in
+  let setup = { Accuracy.default with metric = Kepler_phase; kepler_component = component } in
+  let rows csv = String.trim csv |> String.split_on_char '\n'
+    |> List.map (fun line -> String.split_on_char ',' (String.trim line) |> Array.of_list) in
+  let read_replay cell =
+    let query = Scanf.sscanf cell "%S" Fun.id |> String.split_on_char '#' |> List.hd in
+    Option.get (Accuracy.from_query query) in
+  let regular = Accuracy_csv.render_share_work_cost_grid setup ~limit targets data |> rows in
+  List.iter (fun force_cap ->
+    let exported = Accuracy_csv.render_share_work_cost_grid ~force_cap setup ~limit targets data |> rows in
+    let header = List.hd exported in
+    require (List.length exported = 25 && Array.length header = 26 && Array.sub header 0 23 = List.hd regular
+             && Array.sub header 23 3 = [| "comparison_force_cap"; "stricter_cap_margin_evaluations"; "stricter_cap_status" |])
+      "the cap export should append three columns to the complete grid";
+    List.iter2 (fun plain row ->
+      require (Array.length row = 26 && row.(23) = Int64.to_string force_cap) "each row should record the exact cap";
+      Array.iteri (fun index cell ->
+        if (index = 15 || index = 21) && cell <> "" then
+          require (read_replay row.(index) = { (read_replay cell) with force_budget = Some force_cap })
+            "each cap replay should keep its recorded trajectory and the comparison cap"
+        else require (row.(index) = cell) "the cap report should preserve measured values and missing replays") plain;
+      if row.(17) = "" then
+        require (row.(24) = "" && row.(25) = "no_tested_fit") "a missing fit should have no numerical margin"
+      else (
+        let margin = Int64.sub force_cap (Int64.of_string row.(17)) in
+        let status = if margin = 0L then "at_cap" else if margin > 0L then "spare" else "short" in
+        require (row.(24) = Int64.to_string margin && row.(25) = status) "each export should carry the signed margin and its status"))
+      (List.tl regular) (List.tl exported)) [ 3840L; 3841L; Int64.max_int ]

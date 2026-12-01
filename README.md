@@ -228,6 +228,8 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 
 All four share-cost exports append `force_evaluation_increase_percent` after the replay fields. It is a numeric percentage computed from the exact work counts. Equal work is recorded as `0`, and a missing fit leaves the percentage empty.
 
+Set a work cap to enable **Download cap comparison CSV**. This report includes all 24 decisions and adds `comparison_force_cap`, `stricter_cap_margin_evaluations`, and `stricter_cap_status`. Positive margins are spare evaluations, negative margins are shortfalls, and zero means the stricter fit is exactly at the cap. A missing fit leaves the margin empty. The report's replay links restore the comparison cap alongside the measured trajectory.
+
 **Download required caps CSV** records all six solver and run-length results, with the tested resolution, exact interval counts, target status, and replay link. For a fit, the link applies the recorded required cap. For a closest-tested result, it opens the measured run with the existing cap or with the cap field empty.
 
 **Download all 24 results as CSV** in the eccentricity comparison covers all four shapes, three lengths, and two solvers. Each link restores its shape and length along with the cap, share target, and replay frame.
@@ -740,6 +742,10 @@ Use the same measure in the chart, table, and highlights. Verify both comparison
 
 Include the percentage in each share-cost CSV. Verify fractional values, zero, missing fits, stable replay fields, and agreement across all four export scopes.
 
-### v1.82 · Compare stricter fits against the work cap (current)
+### v1.82 · Compare stricter fits against the work cap
 
 Show exact spare evaluations and shortfalls for stricter fits. Verify equality, one-evaluation boundaries, missing fits, linked cap controls, and replay updates.
+
+### v1.83 · Export the work-cap comparison (current)
+
+Export all 24 decisions with the selected work cap, signed stricter margins, and exact replays at that cap. Verify the ordinary export, blank and invalid inputs, and integer precision.
