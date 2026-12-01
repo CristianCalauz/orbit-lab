@@ -278,6 +278,7 @@ let start (setup : Accuracy.setup) =
   let share_cost_cap_summary_fragment = "#accuracy-share-cost-cap-summary" in
   let share_cost_cap_cases_fragment = "#accuracy-share-cost-cap-cases" in
   let share_cost_cap_curve_fragment = Accuracy_csv.share_cost_cap_curve_fragment in
+  let share_cost_cap_changes_fragment = "#accuracy-share-cost-cap-changes" in
   let cap_compare_tolerance_id = "accuracy-share-cost-cap-compare-tolerance" in
   let cap_compare_tolerance = ref (
     Query.parse (Js.to_string Dom_html.window##.location##.search)
@@ -565,6 +566,8 @@ let start (setup : Accuracy.setup) =
           match !cap_cases with
           | Some (filter, solver) when Option.is_some (!selection).share_targets ->
             cap_cases_suffix filter solver
+          | _ when location_fragment () = share_cost_cap_changes_fragment && Option.is_some compare_tolerance ->
+            share_cost_cap_changes_fragment
           | _ when (location_fragment () = share_cost_cap_curve_fragment || Option.is_some compare_tolerance)
                    && Option.is_some (!selection).share_targets ->
             share_cost_cap_curve_fragment
@@ -983,22 +986,22 @@ let start (setup : Accuracy.setup) =
     |> filtered_share_cost_rows ?solver ~filter setup in
   let share_cost_case_total () =
     Array.fold_left (fun count (_, samples) -> count + 2 * Array.length samples) 0 !share_cost_results in
-  let cap_comparison_steps =
+  let cap_comparison =
     let cache = ref None in
     fun primary ->
       let setup = !selection in
       match !cap_compare_tolerance, setup.component_tolerance_km, setup.share_targets with
       | Some comparison_limit, Some limit, Some targets when kepler_phase () ->
-        if comparison_limit = limit then Some primary else
+        if comparison_limit = limit then Some (!share_cost_results, primary) else
           let key = setup.kepler_component, comparison_limit, targets in
           (match !cache with
-           | Some (cached, steps) when key = cached -> Some steps
+           | Some (cached, result) when key = cached -> Some result
            | _ ->
-             let steps = Accuracy.share_horizon_studies work_cache ~component:setup.kepler_component ~limit:comparison_limit
-               |> fun studies -> Accuracy.compare_share_work_by_length studies targets
-               |> Accuracy.share_cost_cap_steps in
-             cache := Some (key, steps);
-             Some steps)
+             let comparisons = Accuracy.share_horizon_studies work_cache ~component:setup.kepler_component ~limit:comparison_limit
+               |> fun studies -> Accuracy.compare_share_work_by_length studies targets in
+             let result = comparisons, Accuracy.share_cost_cap_steps comparisons in
+             cache := Some (key, result);
+             Some result)
       | _ -> None in
   let has_cap_steps steps = Array.length steps > 0 in
   let draw_share_cost_cap_steps steps comparison =
@@ -1793,6 +1796,17 @@ let start (setup : Accuracy.setup) =
     render_eccentricity_panel ();
     render_component_planner ();
     (get "accuracy-share-cost-title")##focus
+  and append_share_cost_case_button cell horizon shape solver =
+    let name = cap_solver_name (Some solver) in
+    let orbits = Accuracy.orbits horizon in
+    let button = Dom_html.createButton document in
+    attribute button "type" "button";
+    attribute button "class" "button small";
+    attribute button "aria-label" (Printf.sprintf "Inspect %s at eccentricity %s over %d %s"
+      name (Accuracy.shape_key shape) orbits (if orbits = 1 then "orbit" else "orbits"));
+    text button name;
+    on button Dom_html.Event.click (fun _ -> open_share_cost_detail horizon shape solver);
+    add cell button
   and render_share_cost_cap_summary ~limit (targets : Accuracy.share_target_pair) =
     let setup = !selection in
     let force_cap = setup.force_budget in
@@ -1851,7 +1865,8 @@ let start (setup : Accuracy.setup) =
   and render_share_cost_cap_steps ~limit (targets : Accuracy.share_target_pair) =
     let setup = !selection in
     let steps = Accuracy.share_cost_cap_steps !share_cost_results in
-    let comparison = cap_comparison_steps steps in
+    let compared = cap_comparison steps in
+    let comparison = Option.map snd compared in
     let comparison_has_steps = Option.fold ~none:false ~some:has_cap_steps comparison in
     let primary_has_steps = has_cap_steps steps in
     let comparing = Option.is_some comparison in
@@ -1892,6 +1907,7 @@ let start (setup : Accuracy.setup) =
     render_share_cost_cap_step_table "accuracy-share-cost-cap-curve" setup.force_budget steps;
     render_share_cost_cap_step_table "accuracy-share-cost-cap-compare" setup.force_budget
       (Option.value comparison ~default:[||]);
+    render_share_cost_cap_changes ~limit setup.force_budget (Option.map fst compared);
     draw_share_cost_cap_steps steps comparison
   and render_share_cost_cap_step_table prefix force_budget steps =
     let rows = get (prefix ^ "-rows") in
@@ -1922,6 +1938,51 @@ let start (setup : Accuracy.setup) =
         text cell (string_of_int count);
         add row cell) [ step.leapfrog_within; step.rk4_within; total; available - total ];
       add rows row) steps
+  and render_share_cost_cap_changes ~limit force_budget comparison =
+    hide "accuracy-share-cost-cap-changes" (Option.is_none comparison);
+    set "accuracy-share-cost-cap-changes-primary-limit" (tolerance_label limit);
+    set "accuracy-share-cost-cap-changes-comparison-limit" (Option.fold ~none:"" ~some:tolerance_label !cap_compare_tolerance);
+    let changes = match force_budget, comparison with
+      | Some force_cap, Some comparison ->
+        Accuracy.compare_share_cost_cap_changes ~force_cap ~primary:!share_cost_results ~comparison
+      | _ -> [] in
+    let count = List.length changes in
+    let status = match force_budget with
+      | None -> "Set a work cap to compare case statuses."
+      | Some cap when count = 0 -> Printf.sprintf "No cases change status at %Ld evals." cap
+      | Some cap -> Printf.sprintf "%d %s at %Ld evals" count (if count = 1 then "case" else "cases") cap in
+    set "accuracy-share-cost-cap-changes-status" status;
+    hide "accuracy-share-cost-cap-changes-table" (count = 0);
+    let rows = get "accuracy-share-cost-cap-changes-rows" in
+    text rows "";
+    List.iter (fun (change : Accuracy.share_cost_cap_change) ->
+      let row = Dom_html.createTr document and heading = Dom_html.createTh document in
+      attribute heading "scope" "row";
+      append_share_cost_case_button heading change.change_horizon change.change_shape change.change_solver;
+      let location = Dom_html.createSpan document in
+      attribute location "class" "accuracy-cap-change-detail";
+      let orbits = Accuracy.orbits change.change_horizon in
+      text location (Printf.sprintf "Ecc. %s · %d %s" (Accuracy.shape_key change.change_shape)
+        orbits (if orbits = 1 then "orbit" else "orbits"));
+      add heading location;
+      add row heading;
+      let append_status result =
+        let cell = Dom_html.createTd document in
+        let key, label, work = match result with
+          | Accuracy.Within_cap evaluations -> "within", "Within cap", Some evaluations
+          | Accuracy.Over_cap evaluations -> "over", "Over cap", Some evaluations
+          | Accuracy.No_tested_fit -> "missing", "No tested fit", None in
+        attribute cell "data-cap-outcome" key;
+        text cell label;
+        Option.iter (fun evaluations ->
+          let detail = Dom_html.createSpan document in
+          attribute detail "class" "accuracy-cap-change-detail";
+          text detail (Printf.sprintf "%d evals" evaluations);
+          add cell detail) work;
+        add row cell in
+      append_status change.primary_status;
+      append_status change.comparison_status;
+      add rows row) changes
   and render_share_cost_cap_cases (setup : Accuracy.setup) filter solver =
     let force_cap = setup.force_budget in
     let cases = share_cost_cap_case_rows setup filter solver in
@@ -1938,15 +1999,7 @@ let start (setup : Accuracy.setup) =
       let eccentricity = Accuracy.shape_key shape in
       ignore (cell (string_of_int orbits));
       ignore (cell eccentricity);
-      let name = cap_solver_name (Some candidate) in
-      let button = Dom_html.createButton document in
-      attribute button "type" "button";
-      attribute button "class" "button small";
-      attribute button "aria-label" (Printf.sprintf "Inspect %s at eccentricity %s over %d %s"
-        name eccentricity orbits (if orbits = 1 then "orbit" else "orbits"));
-      text button name;
-      on button Dom_html.Event.click (fun _ -> open_share_cost_detail horizon shape candidate);
-      add (cell "") button;
+      append_share_cost_case_button (cell "") horizon shape candidate;
       let fit = cell (Option.fold ~none:"No tested fit"
         ~some:(fun (point : Accuracy.exposure_breakpoint) -> Printf.sprintf "%d evals" point.work_run.evaluations) result.stricter_run) in
       Option.iter (append_share_cap_margin fit) (Accuracy.stricter_work_cap_margin ~force_cap result);
@@ -2652,7 +2705,7 @@ let start (setup : Accuracy.setup) =
     draw_force_exposure (); draw_share_target (); draw_share_horizons (); draw_share_horizon_sweep ();
     draw_share_horizon_curve (); draw_share_cap_curve (); draw_share_requirements (); draw_share_cost_sweep ();
     let steps = Accuracy.share_cost_cap_steps !share_cost_results in
-    draw_share_cost_cap_steps steps (cap_comparison_steps steps));
+    draw_share_cost_cap_steps steps (Option.map snd (cap_comparison steps)));
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       let last = last_frame () and stride = Accuracy.intervals_per_orbit in

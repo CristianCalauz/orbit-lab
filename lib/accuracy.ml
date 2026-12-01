@@ -844,6 +844,42 @@ let summarize_share_cost_caps ~force_cap comparisons =
       add leapfrog sample.leapfrog_cost, add rk4 sample.rk4_cost) counts samples)
     (empty, empty) comparisons
 
+type share_cost_cap_status = Within_cap of int | Over_cap of int | No_tested_fit
+
+type share_cost_cap_change =
+  { change_horizon : horizon; change_shape : shape; change_solver : solver
+  ; primary_status : share_cost_cap_status; comparison_status : share_cost_cap_status }
+
+let compare_share_cost_cap_changes ~force_cap ~primary ~comparison =
+  let status result =
+    match result.stricter_run with
+    | None -> No_tested_fit
+    | Some point ->
+      let work = point.work_run.evaluations in
+      if Int64.of_int work <= force_cap then Within_cap work else Over_cap work in
+  let same_status primary comparison =
+    match primary, comparison with
+    | Within_cap _, Within_cap _ | Over_cap _, Over_cap _ | No_tested_fit, No_tested_fit -> true
+    | _ -> false in
+  let changes = Array.fold_left (fun changes (horizon, primary_cases) ->
+    match Array.find_opt (fun (candidate, _) -> candidate = horizon) comparison with
+    | None -> changes
+    | Some (_, comparison_cases) ->
+      Array.fold_left (fun changes primary_case ->
+        let shape = primary_case.shape in
+        match Array.find_opt (fun candidate -> candidate.shape = shape) comparison_cases with
+        | None -> changes
+        | Some comparison_case ->
+          let add changes solver primary_cost comparison_cost =
+            let primary_status = status primary_cost and comparison_status = status comparison_cost in
+            if same_status primary_status comparison_status then changes
+            else { change_horizon = horizon; change_shape = shape; change_solver = solver
+                 ; primary_status; comparison_status } :: changes in
+          add (add changes Leapfrog primary_case.leapfrog_cost comparison_case.leapfrog_cost)
+            Rk4 primary_case.rk4_cost comparison_case.rk4_cost) changes primary_cases)
+    [] primary in
+  List.rev changes
+
 type share_cost_cap_step = { cap_evaluations : int; leapfrog_within : int; rk4_within : int }
 
 let share_cost_cap_steps comparisons =

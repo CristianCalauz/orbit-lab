@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Identify cases that change cap status
+
+In `v1.92.0`, **Cases that change cap status** pairs results by solver, eccentricity, and run length. It lists the cases that move between within cap, over cap, and no tested fit when the tolerance changes. The list updates with the common cap. Selecting a solver opens that case at the primary tolerance and retains the comparison settings.
+
+At 3,840 evaluations, tightening the radial tolerance from 2 million to 1 million km changes three cases. Four-orbit Leapfrog at eccentricity 0.6 rises from 1,921 to 3,841 evaluations, and four-orbit RK4 at 0.8 rises from 3,840 to 7,680. One-orbit Leapfrog at 0.8 loses its tested fit. Native tests paired reordered cases and checked cap boundaries against both standalone reports. Edge verified the status list, keyboard inspection, offline links, and mobile layout. A follow-up could export the changed cases with both tolerances and work counts.
+
 ## 2026-12-01 Compare work-cap curves across two tolerances
 
 In `v1.91.0`, **Comparison tolerance** adds a second curve to **Fits within each work cap**. Both curves use the same component, share targets, and work cap. Either exact-cap table can update the linked planners. Setup links and primary threshold CSV queries preserve both tolerances.

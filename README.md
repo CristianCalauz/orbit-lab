@@ -164,6 +164,8 @@ Select a count to see its matching cases with their run lengths, eccentricities,
 
 Enter a **Comparison tolerance** to overlay a second curve for the same error component and share target. Both curves use the same work cap. Either exact-cap table can apply it, and saved setup links include both tolerances. The threshold CSV contains the primary counts, and its setup queries restore the comparison curve.
 
+With both tolerances and a work cap set, **Cases that change cap status** lists the solver runs that move between within cap, over cap, and no tested fit. Each row shows the required work on both sides where a tested fit exists. Select the solver to inspect that case at the primary tolerance.
+
 Use **Stricter fit** to focus either overview on solver results within the cap, over the cap, or with no tested fit. Equality counts as within the cap. The missing-fit filter works without a cap. A row stays visible when either solver matches, and the other solver's cell is blank. Saved setup links retain the filter, while CSV downloads cover the scopes named on their buttons.
 
 **Share-cost highlights** shows each solver's largest increase across all four eccentricities and three run lengths, including ties at a positive maximum. The missing-fit list shows which cases have a baseline fit only and which miss both targets. Select a case to open its detailed comparison and keep the target pair and current cap.
@@ -794,6 +796,10 @@ Plot the exact caps at which stricter fits come within budget across all tested 
 
 Export each chart threshold with its counts and comparison settings. Verify adjacent caps, blank and full-range comparison caps, and links that restore the selected frame and apply the exact threshold.
 
-### v1.91 · Compare work-cap curves across two tolerances (current)
+### v1.91 · Compare work-cap curves across two tolerances
 
 Overlay two tolerances for the same error component and share target. Verify exact thresholds, a common work cap, saved comparisons, and cases where either tolerance has no tested fit.
+
+### v1.92 · Identify cases that change cap status (current)
+
+Match results by solver, eccentricity, and run length. Show cap-status changes and both fitted work counts, and verify equality, missing fits, swapped tolerances, and saved comparisons.

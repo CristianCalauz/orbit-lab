@@ -290,6 +290,18 @@ type share_cost_cap_counts = { within_cap : int; over_cap : int; missing_fits : 
 val summarize_share_cost_caps :
   force_cap:int64 option -> (horizon * eccentricity_share_cost array) array -> share_cost_cap_counts * share_cost_cap_counts
 
+type share_cost_cap_status = Within_cap of int | Over_cap of int | No_tested_fit
+
+type share_cost_cap_change =
+  { change_horizon : horizon; change_shape : shape; change_solver : solver
+  ; primary_status : share_cost_cap_status; comparison_status : share_cost_cap_status }
+
+(** Compare cap statuses for matching run lengths and shapes in primary grid order. *)
+val compare_share_cost_cap_changes :
+  force_cap:int64 ->
+  primary:(horizon * eccentricity_share_cost array) array ->
+  comparison:(horizon * eccentricity_share_cost array) array -> share_cost_cap_change list
+
 type share_cost_cap_step = { cap_evaluations : int; leapfrog_within : int; rk4_within : int }
 
 (** Return the inclusive counts at each distinct stricter fit cost, in ascending cap order. *)

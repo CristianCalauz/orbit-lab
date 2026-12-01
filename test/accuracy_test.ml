@@ -1896,8 +1896,9 @@ let () =
              && Accuracy.share_cost_cap_total_at ~force_cap:cap steps = leapfrog.within_cap + rk4.within_cap
              && Accuracy.share_cost_cap_total_at ~force_cap:(Int64.pred cap) steps = previous_lf + previous_rk)
       "the step should count all tied fits at the exact cap and exclude them one evaluation below") steps;
-  let comparison = Accuracy.share_horizon_studies cache ~component ~limit:1e6
-    |> fun studies -> Accuracy.compare_share_work_by_length studies targets |> Accuracy.share_cost_cap_steps in
+  let comparison_grid = Accuracy.share_horizon_studies cache ~component ~limit:1e6
+    |> fun studies -> Accuracy.compare_share_work_by_length studies targets in
+  let comparison = Accuracy.share_cost_cap_steps comparison_grid in
   let count steps force_cap = Accuracy.share_cost_cap_total_at ~force_cap steps in
   Array.iter (fun (step : Accuracy.share_cost_cap_step) ->
     let cap = Int64.of_int step.cap_evaluations in
@@ -1906,6 +1907,34 @@ let () =
     (Array.append steps comparison);
   require (count comparison 3840L < count steps 3840L)
     "the tighter radial tolerance should change the affordable counts in the example";
+  let reverse values = Array.init (Array.length values) (fun index -> values.(Array.length values - 1 - index)) in
+  let reordered = Array.map (fun (horizon, samples) -> horizon, reverse samples) (reverse comparison_grid) in
+  let exported_cases force_cap limit grid =
+    Accuracy_csv.render_share_work_cost_grid ~force_cap setup ~limit targets grid |> rows |> List.tl in
+  let exported_status row =
+    match row.(25) with
+    | "at_cap" | "spare" -> "within", row.(17)
+    | "short" -> "over", row.(17)
+    | _ -> "missing", "" in
+  let model_status = function
+    | Accuracy.Within_cap work -> "within", string_of_int work
+    | Accuracy.Over_cap work -> "over", string_of_int work
+    | Accuracy.No_tested_fit -> "missing", "" in
+  List.iter (fun force_cap ->
+    let primary = exported_cases force_cap limit data and comparison = exported_cases force_cap 1e6 comparison_grid in
+    let expected = List.combine primary comparison |> List.filter_map (fun (left, right) ->
+      let primary = exported_status left and comparison = exported_status right in
+      if fst primary = fst comparison then None
+      else Some (left.(0), left.(1), left.(2), primary, comparison)) in
+    let actual = Accuracy.compare_share_cost_cap_changes ~force_cap ~primary:data ~comparison:reordered
+      |> List.map (fun (row : Accuracy.share_cost_cap_change) ->
+        Accuracy.shape_key row.change_shape, string_of_int (Accuracy.orbits row.change_horizon),
+        Accuracy.solver_key row.change_solver, model_status row.primary_status, model_status row.comparison_status) in
+    require (actual = expected)
+      "individual changes should match the exact statuses and costs in both standalone reports")
+    [ 1L; 3840L; 3841L; 15360L; Int64.max_int ];
+  require (Accuracy.compare_share_cost_cap_changes ~force_cap:3840L ~primary:data ~comparison:data = [])
+    "equal tolerances should produce no cap status changes";
   let missing_only = Array.map (fun (horizon, samples) ->
     let without_fit (comparison : Accuracy.share_work_comparison) = { comparison with stricter_run = None } in
     horizon, Array.map (fun (sample : Accuracy.eccentricity_share_cost) ->
