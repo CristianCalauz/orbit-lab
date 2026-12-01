@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.6&amp;steps=240&amp;orbits=4&amp;solver=leapfrog&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;budgetForce=1920&amp;frame=70#accuracy-exposure-sweep">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="588" loading="lazy"
-              alt="At eccentricity 0.6, leapfrog spends 70.8 percent of the run above tolerance and RK4 stays within tolerance. At 0.8, both spend over 93 percent above tolerance.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;budgetForce=1920&amp;frame=25#accuracy-force-exposure">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="603" loading="lazy"
+              alt="Work cap curves at eccentricity 0.8. RK4 spends 93.1 percent of the run above tolerance at 1,920 evaluations and stays within tolerance at 7,680.">
             <div>
-              <h3>Compare solver error across eccentricities</h3>
-              <p>Hold the run length, error tolerance, and work cap fixed. See what share of each run spends above tolerance and replay the result.</p>
+              <h3>See what a larger work cap buys</h3>
+              <p>Compare how much time each solver spends above tolerance as the cap rises. Select an exact threshold to replay the result.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

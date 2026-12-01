@@ -216,6 +216,13 @@ val exposure_percent : horizon:horizon -> tolerance_exposure -> float
 (** Open the first crossing when present, or the component's peak. *)
 val exposure_replay : component:position_component -> component_work_sample -> tolerance_exposure -> phase_sample
 
+type exposure_breakpoint = { work_run : component_work_sample; work_exposure : tolerance_exposure }
+
+(** For each solver, return the first affordable run and each subsequent
+    change in the planner's choice at its exact, inclusive evaluation count. *)
+val exposure_by_force_cap : kepler_work_cache -> shape:shape -> horizon:horizon -> component:position_component ->
+  limit:float -> exposure_breakpoint array * exposure_breakpoint array
+
 type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
 type eccentricity_horizon_sample =
   { shape : shape; leapfrog_longest : longest_horizon_fit option; rk4_longest : longest_horizon_fit option }

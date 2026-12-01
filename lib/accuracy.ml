@@ -665,6 +665,22 @@ let exposure_replay ~component run exposure =
   | first :: _ -> first.crossing
   | [] -> component_peak component run.peaks
 
+type exposure_breakpoint = { work_run : component_work_sample; work_exposure : tolerance_exposure }
+
+let exposure_by_force_cap cache ~shape ~horizon ~component ~limit =
+  let leapfrog, rk4 = kepler_work_for_shape cache ~horizon shape in
+  let breakpoints runs =
+    let add preceding (candidate : component_work_sample) =
+      let force_limit = Int64.of_int candidate.evaluations in
+      let fit = horizon_fit_for_limits ~component ~limit ~force_limit runs in
+      match preceding with
+      | previous :: _ when previous.work_run.steps = fit.run.steps -> preceding
+      | _ ->
+        let work_exposure = Option.get (horizon_exposure ~component ~limit fit) in
+        { work_run = fit.run; work_exposure } :: preceding in
+    Array.fold_left add [] runs |> List.rev |> Array.of_list in
+  breakpoints leapfrog, breakpoints rk4
+
 type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
 type eccentricity_horizon_sample =
   { shape : shape; leapfrog_longest : longest_horizon_fit option; rk4_longest : longest_horizon_fit option }

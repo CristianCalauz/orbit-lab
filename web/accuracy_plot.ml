@@ -461,6 +461,51 @@ let exposure_sweep_chart samples ~active ~horizon =
       bar sweep_color (center -. 7.) row.leapfrog_exposure;
       bar rk4_color (center +. 7.) row.rk4_exposure) samples)
 
+let force_exposure_chart (leapfrog, rk4) ~horizon ~force_budget =
+  Plot.draw_on "accuracy-force-exposure-chart" (fun ctx width height ->
+    let base = Accuracy.force_evaluations Accuracy.Rk4 horizon 120 / 4 in
+    let left = 50. and right = width -. 26. and top = 17. and bottom = height -. 33. in
+    let log_work work = log (work /. float_of_int base) /. log 2. in
+    let x logarithm = left +. (right -. left) *. (logarithm +. 0.15) /. 5.3 in
+    let y percent = bottom -. (bottom -. top) *. percent /. 100. in
+    let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.textAlign := Js.string "right";
+    List.iter (fun percent ->
+      let py = y (float_of_int percent) in
+      Plot.line ctx left py right py;
+      label (Printf.sprintf "%d%%" percent) (left -. 7.) (py +. 4.)) [ 0; 25; 50; 75; 100 ];
+    ctx##.textAlign := Js.string "center";
+    for power = 0 to 5 do
+      let px = x (float_of_int power) in
+      Plot.line ctx px top px bottom;
+      label (distance_tick (float_of_int (base lsl power))) px (height -. 10.)
+    done;
+    Option.iter (fun cap ->
+      let logarithm = log_work (Int64.to_float cap) in
+      if logarithm >= -0.15 && logarithm <= 5.15 then (
+        let px = x logarithm in
+        ctx##.strokeStyle := Js.string "#efb477";
+        Plot.set_dash ctx [| 3.; 3. |];
+        Plot.line ctx px top px bottom;
+        Plot.set_dash ctx [||])) force_budget;
+    let series color dash points =
+      let length = Array.length points in
+      let plot (point : Accuracy.exposure_breakpoint) =
+        x (log_work (float_of_int point.work_run.evaluations)), y (Accuracy.exposure_percent ~horizon point.work_exposure) in
+      let step index =
+        let point = index / 2 in
+        let px, py = plot points.(point) in
+        if index mod 2 = 0 then Some (px, py)
+        else Some ((if point + 1 = length then right else fst (plot points.(point + 1))), py) in
+      path ctx ~last:(2 * length - 1) color dash step;
+      Array.iter (fun point -> marker ctx color 3.5 (plot point)) points in
+    series sweep_color [||] leapfrog;
+    series rk4_color [| 6.; 4. |] rk4)
+
 let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in

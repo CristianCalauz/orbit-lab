@@ -134,6 +134,8 @@ Enter a **Maximum peak magnitude** in kilometers to find the least work each sol
 
 **Time above tolerance by eccentricity** holds the selected run length, error tolerance, and work cap fixed across all four tested eccentricities. It uses the detailed planner's choice for each pair. The percentage divides the number of saved intervals above tolerance by the total intervals in the run. A colored dot marks a measured 0%, and a dash marks a candidate above the work cap. Select a percentage to replay its first crossing or its peak if the run stays within tolerance.
 
+**Time above tolerance by work cap** holds eccentricity, run length, and tolerance fixed. Each solver's curve starts at its first affordable run and steps when the detailed planner selects a different tested resolution. The marker and highlighted rows follow the current cap. Select a threshold to apply that cap and open the first crossing or peak of the chosen run. The sweep is available with a tolerance alone.
+
 **Final position error by turnaround** compares eight evenly spaced turnarounds across the full forward run at the two displayed step sizes. The dashed line marks the current turnaround. Choose a time in the table to jump to the end of its return and inspect the velocity error alongside the position error.
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. Both solvers use the same 0.000001 AU gravitational softening. Extending the run preserves the step size and the positions at earlier frames. Position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
@@ -171,6 +173,8 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 **Download excursions CSV** gives each excursion its own row with the start frame, end frame, signed errors, sample interval count, elapsed days, and replay links. `total_above_intervals` and `total_above_days` describe the entire run and repeat on its rows. An excursion open at the end has a final frame and no recovery link. A crossing at the final frame contributes zero elapsed intervals.
 
 **Download share CSV** records each eccentricity and solver pair, including the selected step count, the exact interval numerator and denominator, and the first crossing or peak replay. Rows for candidates above the work cap retain the cheapest tested work and leave the measured fields empty.
+
+**Download work-cap CSV** records each change in the selected run for the current eccentricity, run length, and tolerance. Each row includes the exact inclusive cap and measured interval counts. Its replay link applies the recorded cap.
 
 **Download longest-fit CSV** exports one row per eccentricity and solver under the shared limits. Each fit records its signed peak, replay column, and setup link. Rows marked `no_tested_fit` record the limits and leave the run fields empty.
 
@@ -608,6 +612,10 @@ Identify the earliest sampled error above the tolerance for each affordable run 
 
 Compare all sampled excursions in the selected runs. Verify exact interval totals, recovery frames, final states, and exported links against the standalone trajectories.
 
-### v1.64 · Compare time above tolerance across eccentricities (current)
+### v1.64 · Compare time above tolerance across eccentricities
 
 Hold run length and limits fixed across all four eccentricities. Verify each selected run and its sampled interval share, distinguish 0% from an unavailable result, and preserve exact replay links in the CSV.
+
+### v1.65 · Compare time above tolerance across work caps (current)
+
+Find each tested work cap that changes the selected run. Verify the choices at and between thresholds, the exact sampled shares, and links that apply each cap.

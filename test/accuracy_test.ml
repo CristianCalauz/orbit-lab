@@ -1092,3 +1092,57 @@ let () =
              && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some 70 })
       "the featured share should export its exact duration and first crossing replay"
   | _ -> failwith "invalid eccentricity exposure row"
+
+let () =
+  let cache = Accuracy.create_kepler_work_cache () in
+  let setup = { Accuracy.default with shape = High_eccentricity; horizon = Four_orbits; solver = Rk4
+    ; metric = Kepler_phase; kepler_component = Radial_component; component_tolerance_km = Some 2e6; force_budget = Some 1L } in
+  let verify shape horizon component limit =
+    let curves = Accuracy.exposure_by_force_cap cache ~shape ~horizon ~component ~limit in
+    let study = Accuracy.kepler_horizon_study cache ~shape in
+    let check solver points =
+      let detail cap =
+        let rows = Accuracy.horizon_tolerance_plan study ~component ~limit ~force_limit:(Int64.of_int cap) in
+        let sample = Array.find_opt (fun (row : Accuracy.horizon_tolerance_sample) -> row.horizon = horizon) rows |> Option.get in
+        if solver = Accuracy.Leapfrog then sample.leapfrog_horizon else sample.rk4_horizon in
+      let check_cap cap =
+        let fit = detail cap in
+        let actual = Array.fold_left (fun current (point : Accuracy.exposure_breakpoint) ->
+          if point.work_run.evaluations <= cap then Some point else current) None points in
+        match actual, Accuracy.horizon_exposure ~component ~limit fit with
+        | None, None -> ()
+        | Some point, Some exposure ->
+          require (point.work_run = fit.run && point.work_exposure = exposure)
+            "each plateau should hold the detailed planner's selected run and exposure"
+        | _ -> failwith "the curve should start at the first affordable candidate" in
+      require (Array.length points >= 1 && Array.length points <= 4) "each solver has one to four thresholds";
+      let first = Accuracy.force_evaluations solver horizon 120 in
+      require (points.(0).work_run.evaluations = first) "the first threshold should use the cheapest tested resolution";
+      Array.iteri (fun index (point : Accuracy.exposure_breakpoint) ->
+        let work = point.work_run.evaluations in
+        require ((detail (work - 1)).run.steps <> point.work_run.steps || index = 0)
+          "a breakpoint after the first should change the resolution at its exact work count";
+        if index > 0 then require (points.(index - 1).work_run.evaluations < work) "thresholds should rise strictly") points;
+      List.iter (fun steps ->
+        let work = Accuracy.force_evaluations solver horizon steps in
+        List.iter check_cap [ work - 1; work; work + 1 ]) [ 120; 240; 480; 960 ];
+      check_cap 50000 in
+    check Leapfrog (fst curves);
+    check Rk4 (snd curves);
+    curves in
+  let leapfrog, rk4 = verify setup.shape setup.horizon setup.kepler_component 2e6 in
+  let circle = verify Circle Four_orbits Radial_component 2e6 in
+  require (Array.length (fst circle) = 1 && Array.length (snd circle) = 1 && rk4.(0).work_exposure.above_intervals = 447)
+    "the circular choices should stay fixed while the initial eccentric RK4 run crosses tolerance";
+  ignore (verify Eccentric Eight_orbits Transverse_component 1000.);
+  let csv = Accuracy_csv.render_force_exposure setup ~limit:2e6 (leapfrog, rk4) in
+  let lines = String.split_on_char '\n' (String.trim csv) |> List.map (fun line -> String.split_on_char ',' (String.trim line)) in
+  require (List.length lines = 1 + Array.length leapfrog + Array.length rk4 && List.for_all (fun row -> List.length row = 19) lines)
+    "the export should have one record per plateau start";
+  match List.nth lines (1 + Array.length leapfrog) with
+  | [ "0.8"; "4"; "rk4"; "120"; "1920"; "2000000"; "1920"; "radial"; "measured"; "447"; "480"; days; percent
+    ; "5"; "true"; "first_crossing"; "25"; "selected_step"; query ] ->
+    require (float_of_string days = Accuracy.elapsed_days 447 && float_of_string percent = 93.125
+             && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with force_budget = Some 1920L; frame = Some 25 })
+      "the export should preserve the threshold and first crossing rather than the current cap"
+  | _ -> failwith "invalid work-cap exposure row"

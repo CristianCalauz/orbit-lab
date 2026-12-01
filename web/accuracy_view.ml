@@ -125,6 +125,7 @@ let start (setup : Accuracy.setup) =
   let horizon_results = ref [||] in
   let exposure_results = ref [||] in
   let exposure_sweep_results = ref [||] in
+  let force_exposure_cache = ref None in
   let horizon_sweep_results = ref [||] in
   let turnaround_cache = ref None in
   let forward_last () = Accuracy.intervals (!selection).horizon in
@@ -226,6 +227,7 @@ let start (setup : Accuracy.setup) =
       || Option.is_none (!selection).force_budget);
     hide "accuracy-exposure-sweep" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
       || Option.is_none (!selection).force_budget);
+    hide "accuracy-force-exposure" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
     hide "accuracy-tolerance-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
     attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
   in
@@ -655,6 +657,10 @@ let start (setup : Accuracy.setup) =
     set_input tolerance_id value;
     set_input horizon_tolerance_id value
   in
+  let set_force_inputs value =
+    set_input force_id value;
+    set_input horizon_force_id value
+  in
   let tolerance_curve_key (setup : Accuracy.setup) = setup.shape, setup.horizon, setup.kepler_component in
   let draw_tolerance_curve () =
     let setup = !selection in
@@ -675,6 +681,15 @@ let start (setup : Accuracy.setup) =
   let draw_exposure_sweep () =
     if kepler_phase () && Array.length !exposure_sweep_results > 0 then
       Accuracy_plot.exposure_sweep_chart !exposure_sweep_results ~active:(!selection).shape ~horizon:(!selection).horizon
+  in
+  let force_exposure_key (setup : Accuracy.setup) =
+    setup.shape, setup.horizon, setup.kepler_component, setup.component_tolerance_km in
+  let draw_force_exposure () =
+    let setup = !selection in
+    match !force_exposure_cache with
+    | Some (key, curves) when kepler_phase () && key = force_exposure_key setup ->
+      Accuracy_plot.force_exposure_chart curves ~horizon:setup.horizon ~force_budget:setup.force_budget
+    | _ -> ()
   in
   let rec render_eccentricity_panel () =
     if kepler_phase () then (
@@ -840,6 +855,8 @@ let start (setup : Accuracy.setup) =
       hide "accuracy-crossings" (missing_tolerance || missing_force);
       hide "accuracy-horizon-sweep" (missing_tolerance || missing_force);
       hide "accuracy-exposure-sweep" (missing_tolerance || missing_force);
+      hide "accuracy-force-exposure" missing_tolerance;
+      Option.iter (fun limit -> render_force_exposure ~limit ~error) setup.component_tolerance_km;
       let table = get "accuracy-horizon-plan-rows" in
       text table "";
       horizon_results := [||];
@@ -1061,6 +1078,71 @@ let start (setup : Accuracy.setup) =
       add_result Accuracy.Rk4 sample.rk4_exposure;
       add table row) results;
     draw_exposure_sweep ()
+  and render_force_exposure ~limit ~error =
+    let setup = !selection in
+    let horizon = setup.horizon and component = setup.kepler_component in
+    let orbits = Accuracy.orbits horizon in
+    let eccentricity = Accuracy.shape_key setup.shape in
+    let key = force_exposure_key setup in
+    let curves = match !force_exposure_cache with
+      | Some (cached, curves) when key = cached -> curves
+      | _ ->
+        let curves = Accuracy.exposure_by_force_cap work_cache ~shape:setup.shape ~horizon ~component ~limit in
+        force_exposure_cache := Some (key, curves);
+        curves in
+    set "accuracy-force-exposure-context" (Printf.sprintf "Eccentricity %s · %d %s · %s · %s tolerance"
+      eccentricity orbits (if orbits = 1 then "orbit" else "orbits") error (tolerance_label limit));
+    set "accuracy-force-exposure-current" (match setup.force_budget with
+      | None -> "No work cap selected"
+      | Some cap -> Printf.sprintf "Current cap %Ld %s" cap (if cap = 1L then "evaluation" else "evaluations"));
+    let table = get "accuracy-force-exposure-rows" in
+    text table "";
+    let add_series solver points =
+      let name = if solver = Accuracy.Leapfrog then "Leapfrog" else "RK4" in
+      let active = Option.bind setup.force_budget (fun cap ->
+        Array.fold_left (fun active (point : Accuracy.exposure_breakpoint) ->
+          let work = point.work_run.evaluations in
+          if cap >= Int64.of_int work then Some work else active) None points) in
+      Array.iter (fun (point : Accuracy.exposure_breakpoint) ->
+        let run = point.work_run and exposure = point.work_exposure in
+        let row = Dom_html.createTr document and heading = Dom_html.createTh document in
+        let threshold = Dom_html.createTd document and result = Dom_html.createTd document in
+        let details = Dom_html.createDiv document and share = Dom_html.createSpan document in
+        let steps = Dom_html.createSpan document and button = Dom_html.createButton document in
+        let cap = Int64.of_int run.evaluations in
+        let replay = Accuracy.exposure_replay ~component run exposure in
+        let resolution = Accuracy.resolution_to_show run.steps in
+        let target = if exposure.excursions = [] then "its peak error" else "its first crossing" in
+        let column = if Accuracy.steps resolution = run.steps then "" else " in the half-step column" in
+        if active = Some run.evaluations then attribute row "data-current" "";
+        attribute heading "scope" "row";
+        text heading name;
+        attribute button "type" "button";
+        attribute button "class" "button small";
+        attribute button "aria-label" (Printf.sprintf "Apply %Ld force evaluations and open %s at %s%s" cap name target column);
+        text button (Int64.to_string cap);
+        on button Dom_html.Event.click (fun _ ->
+          selection := { !selection with force_budget = Some cap };
+          set_force_inputs (Int64.to_string cap);
+          open_kepler_peak ~horizon setup.shape solver resolution replay.frame;
+          render_eccentricity_panel ();
+          render_component_planner ();
+          (get "accuracy-playhead")##focus);
+        attribute details "class" "accuracy-component-plan-run";
+        attribute share "title" (Printf.sprintf "%d of %d saved intervals" exposure.above_intervals (Accuracy.intervals horizon));
+        text share (Printf.sprintf "%.1f%%" (Accuracy.exposure_percent ~horizon exposure));
+        text steps (Printf.sprintf "%d steps/orbit" run.steps);
+        add threshold button;
+        add details share;
+        add details steps;
+        add result details;
+        add row heading;
+        add row threshold;
+        add row result;
+        add table row) points in
+    add_series Accuracy.Leapfrog (fst curves);
+    add_series Accuracy.Rk4 (snd curves);
+    draw_force_exposure ()
   in
   let recalculate () =
     match Accuracy.shape_of_key (get_select "accuracy-shape"),
@@ -1094,9 +1176,7 @@ let start (setup : Accuracy.setup) =
   update_phase_step_labels ();
   update_timeline ();
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
-  let force_text = Option.fold ~none:"" ~some:Int64.to_string setup.force_budget in
-  set_input force_id force_text;
-  set_input horizon_force_id force_text;
+  set_force_inputs (Option.fold ~none:"" ~some:Int64.to_string setup.force_budget);
   set_tolerance_inputs (Option.fold ~none:"" ~some:Accuracy.budget_key setup.component_tolerance_km);
   let change_tolerance id =
     let other = if id = tolerance_id then horizon_tolerance_id else tolerance_id in
@@ -1296,6 +1376,15 @@ let start (setup : Accuracy.setup) =
       download_csv ~link_id:"accuracy-exposure-download" ~filename
         (Accuracy_csv.render_eccentricity_exposure setup ~limit ~force_limit !exposure_sweep_results)
     | _ -> ());
+  click "accuracy-force-exposure-export" (fun () ->
+    let setup = !selection in
+    match !force_exposure_cache, setup.component_tolerance_km with
+    | Some (key, curves), Some limit when kepler_phase () && key = force_exposure_key setup ->
+      let filename = Printf.sprintf "orbit-lab-work-cap-e%s-%d-orbits-%s.csv" (Accuracy.shape_key setup.shape)
+        (Accuracy.orbits setup.horizon) (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-force-exposure-download" ~filename
+        (Accuracy_csv.render_force_exposure setup ~limit curves)
+    | _ -> ());
   click "accuracy-turnaround-export" (fun () ->
     Option.iter (fun (samples, _) ->
       let setup = !selection in
@@ -1306,7 +1395,7 @@ let start (setup : Accuracy.setup) =
       !turnaround_cache);
   on Dom_html.window Dom_html.Event.resize (fun _ ->
     render (); render_sweep (); render_turnaround_selection (); render_eccentricity_panel ();
-    draw_tolerance_curve (); draw_horizon_sweep (); draw_crossings (); draw_exposure_sweep ());
+    draw_tolerance_curve (); draw_horizon_sweep (); draw_crossings (); draw_exposure_sweep (); draw_force_exposure ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       let last = last_frame () and stride = Accuracy.intervals_per_orbit in

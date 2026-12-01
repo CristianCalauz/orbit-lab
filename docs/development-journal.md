@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare time above tolerance across work caps
+
+In `v1.65.0`, the Kepler planner traces the share of each selected run above tolerance as the work cap increases. It tests the exact evaluation counts of the available resolutions and keeps a breakpoint whenever the planner's selection changes. Between breakpoints, the same run and its measured duration apply. Each table button and CSV link applies the inclusive cap and opens the first crossing or the peak error.
+
+At eccentricity 0.8 over four orbits with a 2 million km radial tolerance, RK4 spends 447 of 480 intervals above tolerance at 1,920 evaluations, 207 at 3,840, and zero at 7,680. Leapfrog switches from 240 to 480 steps per orbit at exactly 1,921 evaluations, and its finest tested run still spends 362 intervals above tolerance. Native tests checked the breakpoints and the counts immediately around them. Edge reproduced every row from standalone replays and verified the offline CSV. A follow-up could find the cheapest tested run that meets a chosen maximum share above tolerance.
+
 ## 2026-12-01 Compare time above tolerance across eccentricities
 
 In `v1.64.0`, the Kepler planner compares all four eccentricities over the same selected run length, component tolerance, and force cap. It reuses the detailed planner's run selection and counts the saved intervals above tolerance. The chart separates measured zero from a candidate above the work cap. Each measured result opens the first crossing, or the peak when all samples fit. The share CSV preserves the exact numerator and denominator, the selected work, and the replay link.

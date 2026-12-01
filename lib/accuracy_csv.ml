@@ -268,29 +268,45 @@ let render_horizon_excursions (setup : Accuracy.setup) ~limit ~force_limit sampl
     write row.horizon Accuracy.Rk4 row.rk4_horizon) samples;
   Buffer.contents output
 
-let render_eccentricity_exposure (setup : Accuracy.setup) ~limit ~force_limit samples =
-  let output = Buffer.create 4096 in
-  let setup = { setup with component_tolerance_km = Some limit; force_budget = Some force_limit } in
+let share_header =
+  "eccentricity,reference_orbits,solver,steps_per_orbit,force_evaluations,tolerance_km,force_limit,error_component,status,above_intervals,total_intervals,above_days,above_percent,excursions,ends_above,replay_target,forward_frame,replay_column,setup_query\r\n"
+
+let write_share output (setup : Accuracy.setup) ~limit ~force_limit ~shape ~solver
+    (run : Accuracy.component_work_sample) exposure =
   let horizon = setup.horizon in
-  Buffer.add_string output "eccentricity,reference_orbits,solver,steps_per_orbit,force_evaluations,tolerance_km,force_limit,error_component,status,above_intervals,total_intervals,above_days,above_percent,excursions,ends_above,replay_target,forward_frame,replay_column,setup_query\r\n";
+  Printf.bprintf output "%s,%d,%s,%d,%d,%.17g,%Ld,%s,"
+    (Accuracy.shape_key shape) (Accuracy.orbits horizon) (Accuracy.solver_key solver)
+    run.steps run.evaluations limit force_limit (Accuracy.position_component_key setup.kepler_component);
+  match exposure with
+  | None -> Buffer.add_string output "above_work_cap,,,,,,,,,,\r\n"
+  | Some exposure ->
+    let resolution = Accuracy.resolution_to_show run.steps in
+    let replay = Accuracy.exposure_replay ~component:setup.kepler_component run exposure in
+    let target_setup = { setup with component_tolerance_km = Some limit; force_budget = Some force_limit } in
+    let query = kepler_peak_query target_setup ~shape ~solver ~resolution ~frame:replay.frame in
+    let column = if run.steps = Accuracy.steps resolution then "selected_step" else "half_step" in
+    let ends_above = List.exists (fun (excursion : Accuracy.tolerance_excursion) -> Option.is_none excursion.recovery) exposure.excursions in
+    let target = if exposure.excursions = [] then "peak_error" else "first_crossing" in
+    Printf.bprintf output "measured,%d,%d,%.17g,%.17g,%d,%b,%s,%d,%s,\"%s\"\r\n"
+      exposure.above_intervals (Accuracy.intervals horizon) (Accuracy.elapsed_days exposure.above_intervals)
+      (Accuracy.exposure_percent ~horizon exposure) (List.length exposure.excursions) ends_above target replay.frame column query
+
+let render_eccentricity_exposure setup ~limit ~force_limit samples =
+  let output = Buffer.create 4096 in
+  Buffer.add_string output share_header;
   let write shape solver (result : Accuracy.exposure_fit) =
-    let run = result.exposure_run in
-    Printf.bprintf output "%s,%d,%s,%d,%d,%.17g,%Ld,%s,"
-      (Accuracy.shape_key shape) (Accuracy.orbits horizon) (Accuracy.solver_key solver)
-      run.steps run.evaluations limit force_limit (Accuracy.position_component_key setup.kepler_component);
-    match result.exposure with
-    | None -> Buffer.add_string output "above_work_cap,,,,,,,,,,\r\n"
-    | Some exposure ->
-      let resolution = Accuracy.resolution_to_show run.steps in
-      let replay = Accuracy.exposure_replay ~component:setup.kepler_component run exposure in
-      let query = kepler_peak_query setup ~shape ~solver ~resolution ~frame:replay.frame in
-      let column = if run.steps = Accuracy.steps resolution then "selected_step" else "half_step" in
-      let ends_above = List.exists (fun (excursion : Accuracy.tolerance_excursion) -> Option.is_none excursion.recovery) exposure.excursions in
-      let target = if exposure.excursions = [] then "peak_error" else "first_crossing" in
-      Printf.bprintf output "measured,%d,%d,%.17g,%.17g,%d,%b,%s,%d,%s,\"%s\"\r\n"
-        exposure.above_intervals (Accuracy.intervals horizon) (Accuracy.elapsed_days exposure.above_intervals)
-        (Accuracy.exposure_percent ~horizon exposure) (List.length exposure.excursions) ends_above target replay.frame column query in
+    write_share output setup ~limit ~force_limit ~shape ~solver result.exposure_run result.exposure in
   Array.iter (fun (row : Accuracy.eccentricity_exposure_sample) ->
     write row.shape Accuracy.Leapfrog row.leapfrog_exposure;
     write row.shape Accuracy.Rk4 row.rk4_exposure) samples;
+  Buffer.contents output
+
+let render_force_exposure (setup : Accuracy.setup) ~limit (leapfrog, rk4) =
+  let output = Buffer.create 4096 in
+  Buffer.add_string output share_header;
+  let write solver (point : Accuracy.exposure_breakpoint) =
+    let force_limit = Int64.of_int point.work_run.evaluations in
+    write_share output setup ~limit ~force_limit ~shape:setup.shape ~solver point.work_run (Some point.work_exposure) in
+  Array.iter (write Accuracy.Leapfrog) leapfrog;
+  Array.iter (write Accuracy.Rk4) rk4;
   Buffer.contents output

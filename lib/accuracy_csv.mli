@@ -46,3 +46,7 @@ val render_horizon_excursions :
 (** Export one measured share or above-cap result for each shape and solver. *)
 val render_eccentricity_exposure :
   Accuracy.setup -> limit:float -> force_limit:int64 -> Accuracy.eccentricity_exposure_sample array -> string
+
+(** Export each work-cap breakpoint with the replay that applies that cap. *)
+val render_force_exposure :
+  Accuracy.setup -> limit:float -> Accuracy.exposure_breakpoint array * Accuracy.exposure_breakpoint array -> string
