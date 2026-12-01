@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export percentage increases in solver work
+
+In `v1.81.0`, each share-cost CSV adds `force_evaluation_increase_percent` after the replay fields. The exporter uses the same baseline denominator as the chart and writes enough digits to recover the calculated value. Equal work produces a numeric zero. When either fit is missing, the percentage cell is empty.
+
+In the 100% to 50% radial example at eccentricity 0.8, the Leapfrog one-orbit row carries the unrounded value of `100 × 840 / 121`, which the chart displays as 694.21%. The RK4 eight-orbit row exports 300, and the two longer Leapfrog rows leave the percentage empty. Native tests verified the schema, values, and consistent slices. Edge checked all four exports, 46 replay links, and the offline download. A follow-up could show how each stricter fit compares with the current work cap.
+
 ## 2026-12-01 Chart percentage increases for every comparison
 
 In `v1.80.0`, **Measure** switches the comparison chart and table between extra evaluations and percentage increase. It stays in sync with **Rank by** in the highlights. Both dimensions use the same baseline denominator. The chart and table distinguish zero from a missing fit, and saved chart links keep the measure and dimension. CSVs retain the exact evaluation counts.

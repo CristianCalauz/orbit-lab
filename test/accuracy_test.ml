@@ -1635,8 +1635,8 @@ let () =
   | [ header; missing;
       [ "0.8"; "8"; "rk4"; "radial"; "2000000"; "50"; "1"; "960"; "both_fit"; "15360"
       ; "480"; "15360"; "11"; "836"; "selected_step"; baseline
-      ; "960"; "30720"; "0"; "957"; "half_step"; stricter ] ] ->
-    require (List.length header = 22 && List.length missing = 22 && List.nth missing 8 = "neither_tested_fit"
+      ; "960"; "30720"; "0"; "957"; "half_step"; stricter; "100" ] ] ->
+    require (List.length header = 23 && List.length missing = 23 && List.nth missing 8 = "neither_tested_fit"
              && List.for_all ((=) "") (List.filteri (fun i _ -> i > 8) missing))
       "unavailable fits should keep their CSV work and replay fields empty";
     let check quoted maximum cap frame =
@@ -1695,7 +1695,8 @@ let () =
   require (List.length csv = 8 && csv = per_shape) "the sweep must reproduce each selected-shape CSV row";
   match String.split_on_char ',' (List.nth csv 4) with
   | [ "0.6"; "8"; "leapfrog"; "radial"; "2000000"; "100"; "50"; "960"; "both_fit"; "2880"
-    ; "120"; "961"; _; _; _; _; "480"; "3841"; "467"; "220"; "selected_step"; replay ] ->
+    ; "120"; "961"; _; _; _; _; "480"; "3841"; "467"; "220"; "selected_step"; replay; percent ] ->
+    require (float_of_string percent = 100. *. 2880. /. 961.) "the fractional percentage should round-trip";
     let query = Scanf.sscanf replay "%S" Fun.id |> String.split_on_char '#' |> List.hd in
     require (Accuracy.from_query query = Some { setup with shape = Eccentric; solver = Leapfrog; resolution = Steps_480
       ; max_above_percent = Some 50.; share_targets = Some targets; force_budget = Some 3841L; frame = Some 220 })
@@ -1737,7 +1738,7 @@ let () =
     "the run-length export should include the exact six selected-shape rows";
   match String.split_on_char ',' (List.nth records 3) with
   | [ "0.8"; "4"; "rk4"; "radial"; "2000000"; "100"; "50"; "480"; "both_fit"; "1920"
-    ; "120"; "1920"; _; _; _; _; "240"; "3840"; "207"; "115"; "selected_step"; replay ] ->
+    ; "120"; "1920"; _; _; _; _; "240"; "3840"; "207"; "115"; "selected_step"; replay; "100" ] ->
     (match Scanf.sscanf replay "%S" Fun.id |> String.split_on_char '#' with
      | [ query; "accuracy-share-cost-by-length" ] ->
        require (Accuracy.from_query query = Some { setup with horizon = Four_orbits; solver = Rk4; resolution = Steps_240
@@ -1757,6 +1758,10 @@ let () =
     let export setup = Accuracy_csv.render_share_work_cost_grid setup ~limit targets comparisons in
     let csv = export setup in
     let records = lines csv in
+    let header = String.split_on_char ',' (List.hd records) in
+    require (List.length header = 23 && List.nth header 21 = "stricter_setup_query"
+             && List.nth header 22 = "force_evaluation_increase_percent")
+      "the new percentage column should follow all existing fields";
     let expected = Array.to_list comparisons |> List.concat_map (fun (horizon, samples) ->
       Accuracy_csv.render_share_work_cost_sweep { setup with horizon } ~limit targets samples |> lines |> List.tl) in
     require (List.length records = 25 && List.tl records = expected)
@@ -1765,10 +1770,15 @@ let () =
                     ; force_budget = Some 3840L; max_above_percent = Some 50.; frame = Some 836 } = csv)
       "selecting a comparison row or replay should leave the complete export unchanged";
     let keys = List.tl records |> List.map (fun line ->
-      match String.split_on_char ',' line with
-      | shape :: horizon :: solver :: _ ->
-        shape, horizon, solver
-      | _ -> failwith "invalid share-cost grid row") in
+      let row = String.split_on_char ',' line |> Array.of_list in
+      require (Array.length row = List.length header) "every row should have the full schema";
+      if row.(8) = "both_fit" then (
+        let baseline = float_of_string row.(11) and stricter = float_of_string row.(17) in
+        let expected = 100. *. (stricter -. baseline) /. baseline in
+        require (float_of_string row.(22) = expected && (expected <> 0. || row.(22) = "0"))
+          "the exported numeric percentage should match both evaluation counts, including zero")
+      else require (row.(22) = "") "missing fits should leave the percentage empty";
+      row.(0), row.(1), row.(2)) in
     require (List.length (List.sort_uniq compare keys) = 24) "each shape, length, and solver should occur once")
     [ 100., 50.; 50., 1.; 50., 100. *. 11. /. 960. ]
 

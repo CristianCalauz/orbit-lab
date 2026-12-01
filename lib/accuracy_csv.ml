@@ -422,7 +422,7 @@ let share_cost_length_fragment = "#accuracy-share-cost-by-length"
 
 let render_share_cost_rows (setup : Accuracy.setup) ~limit ~fragment (targets : Accuracy.share_target_pair) samples =
   let output = Buffer.create 2048 in
-  Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,tolerance_km,baseline_target_percent,stricter_target_percent,total_intervals,status,additional_force_evaluations,baseline_steps_per_orbit,baseline_force_evaluations,baseline_above_intervals,baseline_frame,baseline_replay_column,baseline_setup_query,stricter_steps_per_orbit,stricter_force_evaluations,stricter_above_intervals,stricter_frame,stricter_replay_column,stricter_setup_query\r\n";
+  Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,tolerance_km,baseline_target_percent,stricter_target_percent,total_intervals,status,additional_force_evaluations,baseline_steps_per_orbit,baseline_force_evaluations,baseline_above_intervals,baseline_frame,baseline_replay_column,baseline_setup_query,stricter_steps_per_orbit,stricter_force_evaluations,stricter_above_intervals,stricter_frame,stricter_replay_column,stricter_setup_query,force_evaluation_increase_percent\r\n";
   let write horizon shape solver (result : Accuracy.share_work_comparison) =
     let status = match result.baseline_run, result.stricter_run with
       | _, Some _ -> "both_fit"
@@ -446,8 +446,10 @@ let render_share_cost_rows (setup : Accuracy.setup) ~limit ~fragment (targets : 
       ; Printf.sprintf "%.17g" targets.baseline_target; Printf.sprintf "%.17g" targets.stricter_target
       ; string_of_int (Accuracy.intervals horizon); status
       ; Option.fold ~none:"" ~some:string_of_int result.additional_evaluations ] in
+    let increase_percent = Accuracy.share_cost_increase result
+      |> Option.fold ~none:"" ~some:(fun work -> Printf.sprintf "%.17g" (Accuracy.share_cost_percent work)) in
     Buffer.add_string output (String.concat "," (header
-      @ fields targets.baseline_target result.baseline_run @ fields targets.stricter_target result.stricter_run));
+      @ fields targets.baseline_target result.baseline_run @ fields targets.stricter_target result.stricter_run @ [ increase_percent ]));
     Buffer.add_string output "\r\n" in
   Array.iter (fun (horizon, (sample : Accuracy.eccentricity_share_cost)) ->
     write horizon sample.shape Accuracy.Leapfrog sample.leapfrog_cost;

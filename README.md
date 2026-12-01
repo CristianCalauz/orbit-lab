@@ -224,6 +224,8 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 
 **Download full 24-row CSV** on either added-work view exports all four eccentricities, all three run lengths, and both solvers for the current target pair. Rows are ordered by run length, eccentricity, and solver. Each available replay opens its detailed comparison with the original tolerance and target pair.
 
+All four share-cost exports append `force_evaluation_increase_percent` after the replay fields. It is a numeric percentage computed from the exact work counts. Equal work is recorded as `0`, and a missing fit leaves the percentage empty.
+
 **Download required caps CSV** records all six solver and run-length results, with the tested resolution, exact interval counts, target status, and replay link. For a fit, the link applies the recorded required cap. For a closest-tested result, it opens the measured run with the existing cap or with the cap field empty.
 
 **Download all 24 results as CSV** in the eccentricity comparison covers all four shapes, three lengths, and two solvers. Each link restores its shape and length along with the cap, share target, and replay frame.
@@ -728,6 +730,10 @@ Summarize the complete comparison for each solver. Verify the positive maxima an
 
 Compare the absolute and percentage increases across the full grid. Verify exact ratio ties, the underlying evaluation counts, missing cases, and saved links for both views.
 
-### v1.80 · Chart percentage increases for every comparison (current)
+### v1.80 · Chart percentage increases for every comparison
 
 Use the same measure in the chart, table, and highlights. Verify both comparison views, zero values, missing fits, saved chart links, and agreement with the exported counts.
+
+### v1.81 · Export percentage increases in solver work (current)
+
+Include the percentage in each share-cost CSV. Verify fractional values, zero, missing fits, stable replay fields, and agreement across all four export scopes.
