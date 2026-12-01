@@ -44,5 +44,7 @@ val valid_radius : float -> bool
 val radius_of_size : mass:float -> size -> float
 val orbit_primary : system -> parent:int -> radius:float -> distance:float -> phase:float -> (Physics.body, string) result
 val add : ?shape:Orbit_shape.t -> ?magnetism:Magnetism.settings -> system -> planet -> (system, string) result
+
+(** Assign a recipe and its radius to a starting massive body at its current mass. *)
 val replace_recipe : system -> id:int -> Materials.recipe -> (system, string) result
 val remove : system -> id:int -> system

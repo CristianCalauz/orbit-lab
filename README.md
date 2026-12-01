@@ -66,6 +66,8 @@ To build a variant of an existing recipe, select a composed body in setup and ch
 
 To revise that body directly, choose **Edit composition** in the Inspector during setup. Edit the ingredient percentages or the core and mantle and review the estimated radius and density. **Save composition** applies the recipe and radius to the selected body at its existing mass and starting orbit. The editor flags a radius that would overlap another body.
 
+For a body with a manually set radius, choose **Set composition** in the Inspector to enter its first recipe. Compare the current radius with the estimate before saving. For example, select **Earth** in **Sun & Earth**, then enter a mixed or layered recipe to size the same planet from its composition.
+
 Use **Recipe format** to switch between **Mixed recipe** and **Core + mantle**. The first switch starts from the current valid recipe. With two ingredients, the denser material starts in the core at its original mass share. With one ingredient, both layers start with that material and an equal split. With more than two, the editor suggests the two largest ingredients by mass and asks you to enter a core share. The dialog keeps your edits in both formats until you save or cancel. Saving a mixed recipe clears the core's dynamo assumptions while retaining any configured illustrative field.
 
 Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. **Large asteroid belt** demonstrates 32 massive bodies and 500 tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
@@ -972,6 +974,10 @@ Use a mixed or layered recipe from the Inspector as the starting point for anoth
 
 Update a mixed or layered recipe in setup and recalculate the radius at the existing mass. Check canceled edits, starting overlap validation, keyboard access, stable starting state, and setup-file round trips.
 
-### v1.124 · Switch between mixed and layered recipes (current)
+### v1.124 · Switch between mixed and layered recipes
 
 Convert exact one- and two-material mixtures or choose a core share when replacing a larger mix with two layers. Verify independent drafts, radius and CSV parity, and field settings in shared setups.
+
+### v1.125 · Assign composition to a manually sized body (current)
+
+Set an initial recipe on an existing massive body and compare its current radius with the estimate. Verify opt-in ingredients, cancellation, capacity, body identity, and setup-file reload.

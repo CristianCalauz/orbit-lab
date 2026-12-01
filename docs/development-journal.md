@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Assign composition to a manually sized body
+
+In `v1.125.0`, **Set composition** opens the recipe editor for a massive body with a manually set radius. A new mix starts with blank ingredient shares, and a new layered recipe asks for a core mass share. The editor displays the current radius alongside the recipe estimate. Saving applies the new radius to the existing body and exposes the recipe in the Inspector and CSV.
+
+Native tests verified blank inputs, a first layered recipe, and assignment in a 532-body system. Edge checked cancellation, both radius readouts at 320 px, and Earth's first mixed recipe through the Inspector, CSV, and a setup-file round trip. The revised Earth kept its starting mass, position, velocity, and spin.
+
 ## 2026-12-01 Switch between mixed and layered recipes
 
 In `v1.124.0`, **Recipe format** converts layers to their material shares and seeds exact two-material layers with the denser ingredient in the core. A single-material recipe starts with the same material on both sides of an equal mass split. For mixtures with more than two ingredients, the editor suggests the two largest ingredients and leaves the core share for the user to set. Both drafts stay available until the dialog closes.

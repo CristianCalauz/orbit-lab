@@ -148,6 +148,38 @@ let test_convert_mix () =
   require (List.assoc Iron (draft (update rejected (Set_recipe_sizing Recipe))).percentages = "60")
     "the invalid original input should stay available when returning to the mixed draft"
 
+let test_assign_recipe () =
+  let open Session in
+  let apply action model = update model action in
+  let source = make Scenario.Solar |> apply (Select 1) |> apply Toggle_form
+    |> apply (Set_sizing Recipe) |> apply (Change (Percentage Quartz, "50")) in
+  let before = source.initial.bodies.(1) in
+  let edit = update source Open_recipe_editor in
+  let editing = Option.get edit.recipe_edit in
+  require (editing.starting_radius = before.radius && List.for_all (fun (_, value) -> value = "") editing.recipe_draft.percentages
+    && Option.is_none (List.assoc_opt before.id source.system.recipes))
+    "a manual body should start without an inferred mixture or inputs inherited from Add body";
+  let blank = update edit Save_recipe in
+  require (blank.system == source.system && Option.is_some (Option.get blank.recipe_edit).recipe_error)
+    "a blank recipe should leave the manual sizing intact";
+  let layered = update edit (Set_recipe_sizing Layered) in
+  require ((Option.get layered.recipe_edit).recipe_draft.core_share = "")
+    "the first layered recipe should require a chosen mass split";
+  let saved = layered |> apply (Change_recipe (Core_share, "22.75")) |> apply Save_recipe in
+  let after = saved.initial.bodies.(1) in
+  let assigned = List.assoc before.id saved.system.recipes in
+  require ((Option.get (Materials.layers assigned)).core_share = 2275 && saved.recipe_edit = None
+    && { after with radius = before.radius } = before && after.radius <> before.radius && saved.draft == source.draft)
+    "the first recipe should update the radius on the same body and preserve the other draft";
+  let capped = make Scenario.Large_belt |> apply (Select 1) in
+  let updated = capped |> apply Open_recipe_editor |> apply (Change_recipe (Percentage Iron, "100")) |> apply Save_recipe in
+  require (List.mem_assoc 1 updated.system.recipes && Array.length updated.initial.bodies = Array.length capped.initial.bodies)
+    "assigning composition should work at capacity because it edits an existing body";
+  let tracer = Array.find_opt Physics.is_tracer capped.initial.bodies |> Option.get in
+  let selected_tracer = update capped (Select tracer.id) in
+  require (update selected_tracer Open_recipe_editor == selected_tracer)
+    "massless tracers should not open the recipe editor"
+
 let () =
   test_calculation ();
   test_validation ();
@@ -155,4 +187,5 @@ let () =
   test_preset ();
   test_reuse ();
   test_edit_overlap ();
-  test_convert_mix ()
+  test_convert_mix ();
+  test_assign_recipe ()

@@ -175,6 +175,9 @@ let render_layers ?(prefix = "") draft =
 
 let sizing_key = function Manual -> "manual" | Recipe -> "recipe" | Layered -> "layered"
 
+let composition_action (system : Scenario.system) id =
+  if List.mem_assoc id system.recipes then "Edit composition" else "Set composition"
+
 let render_recipe_editor model =
   let dialog : Dom_html.dialogElement Js.t = Js.Unsafe.coerce (get "recipe-editor") in
   let open_ = Js.to_bool dialog##.open_ in
@@ -183,7 +186,8 @@ let render_recipe_editor model =
   | Some edit ->
     let draft = edit.recipe_draft in
     let layered = draft.sizing = Layered in
-    set "recipe-editor-title" ("Edit composition for " ^ draft.name);
+    set "recipe-editor-title" (composition_action model.system edit.target ^ " for " ^ draft.name);
+    set "recipe-editor-radius" (length edit.starting_radius);
     set_select "edit-sizing" (sizing_key draft.sizing);
     let settings = Body_properties.magnetism model.system edit.target in
     hide "edit-core-note" (layered || Option.is_none settings.core);
@@ -454,7 +458,8 @@ let render_inspector model (sample : sample) ~experiment setup =
      then "large-drift" else "");
   let body = Array.find_opt (fun body -> body.id = model.selected) sample.bodies in
   hide "elemental-composition" (Option.fold ~none:true ~some:is_tracer body);
-  hide "recipe-actions" (Option.is_none (Session.editable_recipe model));
+  hide "recipe-actions" (not setup || Option.fold ~none:true ~some:is_tracer body);
+  if setup then set "edit-recipe" (composition_action model.system model.selected);
   hide "reuse-recipe" (Option.is_none (Session.reusable_recipe model));
   Option.iter
     (fun body ->

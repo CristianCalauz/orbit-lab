@@ -33,6 +33,7 @@ type replay =
   { track : Replay.t; index : int; sample : sample; playing : bool; requested : (int * int) option }
 type recipe_edit =
   { target : int
+  ; starting_radius : float
   ; recipe_draft : draft
   ; other_mode_ready : bool
   ; recipe_error : string option
@@ -352,16 +353,14 @@ let recipe_target_kind model =
   | Scenario.Tracer when not model.form_open -> Scenario.Planet
   | kind -> kind
 
-let editable_recipe model =
+let reusable_recipe model =
   match model.mode with
   | Replay _ -> None
-  | Setup -> List.assoc_opt model.selected model.system.recipes
-
-let reusable_recipe model =
-  let kind = recipe_target_kind model in
-  match editable_recipe model with
-  | Some _ as recipe when kind <> Scenario.Tracer && Scenario.can_add model.system kind -> recipe
-  | _ -> None
+  | Setup ->
+    let kind = recipe_target_kind model in
+    match List.assoc_opt model.selected model.system.recipes with
+    | Some _ as recipe when kind <> Scenario.Tracer && Scenario.can_add model.system kind -> recipe
+    | _ -> None
 
 let percentage parts = Printf.sprintf "%g" (float_of_int parts /. 100.)
 
@@ -408,11 +407,21 @@ let use_recipe model =
     { model with draft; form_open = true; error = None }
 
 let open_recipe_editor model =
-  match editable_recipe model, Array.find_opt (fun body -> body.id = model.selected) model.initial.bodies with
-  | Some recipe, Some body when not (is_tracer body) ->
-    let recipe_draft = draft_with_recipe model.draft recipe in
-    let recipe_draft = { recipe_draft with name = body.name; mass = Printf.sprintf "%.17g" body.mass } in
-    { model with recipe_edit = Some { target = body.id; recipe_draft; other_mode_ready = false; recipe_error = None } }
+  match Array.find_opt (fun body -> body.id = model.selected) model.initial.bodies with
+  | Some body when not (is_tracer body) ->
+    let draft = default_draft ~kind:(Scenario.kind model.system body.id) model.initial.bodies in
+    let draft =
+      match List.assoc_opt body.id model.system.recipes with
+      | Some recipe -> draft_with_recipe draft recipe
+      | None ->
+        let percentages = List.map (fun material -> material, "") Materials.catalog in
+        { draft with sizing = Recipe; percentages; core_share = "" }
+    in
+    let recipe_draft = { draft with name = body.name; mass = Printf.sprintf "%.17g" body.mass } in
+    { model with recipe_edit = Some
+        { target = body.id; starting_radius = body.radius; recipe_draft
+        ; other_mode_ready = false; recipe_error = None
+        } }
   | _ -> model
 
 let set_recipe_sizing model edit sizing =

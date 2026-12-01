@@ -314,8 +314,8 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
         Ok (system ~recipes ~magnetism ~kinds:((id, planet.kind) :: current.kinds) updated)
 
 let replace_recipe current ~id recipe =
-  match List.assoc_opt id current.recipes, Array.find_opt (fun body -> body.id = id) current.bodies with
-  | Some _, Some body when not (is_tracer body) ->
+  match Array.find_opt (fun body -> body.id = id) current.bodies with
+  | Some body when not (is_tracer body) ->
     let radius = radius_of_size ~mass:body.mass (Composition recipe) in
     if not (valid_radius radius) then
       Error "Body radius must be between 1e-10 and 0.05 AU."
@@ -327,7 +327,11 @@ let replace_recipe current ~id recipe =
       | Some other -> Error ("The new radius would overlap " ^ other.name ^ " at the starting frame.")
       | None ->
         let bodies = Array.map (fun other -> if other.id = id then { body with radius } else other) current.bodies in
-        let recipes = List.map (fun (key, saved) -> key, if key = id then recipe else saved) current.recipes in
+        let recipes =
+          if List.mem_assoc id current.recipes then
+            List.map (fun (key, saved) -> key, if key = id then recipe else saved) current.recipes
+          else (id, recipe) :: current.recipes
+        in
         let magnetism =
           if Option.is_some (Materials.layers recipe) then current.magnetism
           else List.filter_map (fun (key, settings) ->
@@ -338,7 +342,7 @@ let replace_recipe current ~id recipe =
             current.magnetism
         in
         Ok { current with bodies; recipes; magnetism })
-  | _ -> Error "This body has no starting recipe to edit."
+  | _ -> Error "Only a massive body in the starting system can have a composition recipe."
 
 let remove current ~id =
   if not (can_remove current ~id) then current
