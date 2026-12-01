@@ -54,6 +54,16 @@ let cross a b = (a.x *. b.y) -. (a.y *. b.x)
 let inertia ~mass ~radius = 0.4 *. mass *. radius *. radius
 let spin_from_hours hours = if hours = 0. then 0. else 2. *. Float.pi *. 8766. /. hours
 let spin_hours spin = if spin = 0. then 0. else 2. *. Float.pi *. 8766. /. abs_float spin
+
+let orientation_at ~time body = body.phase +. body.spin *. time
+
+let wrap_degrees angle =
+  let angle = mod_float angle 360. in
+  let angle = if angle < 0. then angle +. 360. else angle in
+  if angle = 0. || angle = 360. then 0. else angle
+
+let phase_from_degrees angle = wrap_degrees angle *. Float.pi /. 180.
+let orientation_degrees angle = wrap_degrees (mod_float angle (2. *. Float.pi) *. 180. /. Float.pi)
 let spin_momentum body = inertia ~mass:body.mass ~radius:body.radius *. body.spin
 
 let angular_momentum bodies =

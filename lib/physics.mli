@@ -43,6 +43,11 @@ val momentum : body array -> vector
 val angular_momentum : body array -> float
 val spin_from_hours : float -> float
 val spin_hours : float -> float
+
+(** Orientation relative to the simulation axes, in radians. *)
+val orientation_at : time:float -> body -> float
+val phase_from_degrees : float -> float
+val orientation_degrees : float -> float
 val center_of_mass : body array -> vector
 val recenter : body array -> body array
 val circular_orbit : around:body -> mass:float -> distance:float -> phase:float -> vector * vector

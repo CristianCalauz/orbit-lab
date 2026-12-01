@@ -47,6 +47,6 @@ val radius_of_size : mass:float -> size -> float
 val orbit_primary : system -> parent:int -> radius:float -> distance:float -> phase:float -> (Physics.body, string) result
 val add : ?shape:Orbit_shape.t -> ?magnetism:Magnetism.settings -> system -> planet -> (system, string) result
 
-(** Edit a starting massive body's mass, sizing, and spin in radians per year. *)
-val set_body_properties : system -> id:int -> mass:float -> spin:float -> size -> (system, string) result
+(** Edit a starting massive body. Spin uses radians per year and phase uses radians. *)
+val set_body_properties : system -> id:int -> mass:float -> spin:float -> phase:float -> size -> (system, string) result
 val remove : system -> id:int -> system

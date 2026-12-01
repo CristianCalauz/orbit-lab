@@ -230,7 +230,16 @@ let render_recipe_editor model =
     let spin = edited_spin edit in
     hide "edit-spin-error" (Result.is_ok spin);
     (match spin with Error message -> set "edit-spin-error" message | Ok _ -> ());
-    disable "recipe-editor-save" (not valid || Option.is_none mass || Result.is_error spin);
+    set_input "edit-orientation" edit.orientation_input;
+    let orientation = edited_orientation edit in
+    hide "edit-orientation-error" (Result.is_ok orientation);
+    hide "edit-orientation-preview" (Result.is_error orientation);
+    (match orientation with
+     | Error message -> set "edit-orientation-error" message
+     | Ok phase ->
+       attribute (get "edit-orientation-preview") "style"
+         (Printf.sprintf "--orientation: %.8fdeg" (-. (orientation_degrees phase))));
+    disable "recipe-editor-save" (not valid || Option.is_none mass || Result.is_error spin || Result.is_error orientation);
     hide "recipe-editor-error" (Option.is_none edit.recipe_error);
     Option.iter (set "recipe-editor-error") edit.recipe_error;
     if not open_ then dialog##showModal
@@ -515,6 +524,11 @@ let render_inspector model (sample : sample) ~experiment setup =
       hide "radius-stat" tracer;
       hide "density-stat" tracer;
       hide "spin-stat" tracer;
+      hide "orientation-stat" tracer;
+      if not tracer then (
+        let degrees = orientation_degrees (orientation_at ~time:sample.time body) in
+        let rounded = mod_float (Float.round (degrees *. 10.) /. 10.) 360. in
+        set "selected-orientation" (Printf.sprintf "%.1f°" rounded));
       let rotation =
         match Body_properties.rotation body with
         | No_spin -> "No spin"
@@ -996,6 +1010,8 @@ let bind ~model dispatch =
   on spin Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Spin_hours, Js.to_string spin##.value)));
   on (select "edit-spin-direction") Dom_html.Event.change (fun _ ->
     dispatch (Change_recipe (Spin_direction, get_select "edit-spin-direction")));
+  let orientation = input "edit-orientation" in
+  on orientation Dom_html.Event.input (fun _ -> dispatch (Change_orientation (Js.to_string orientation##.value)));
   on (select "edit-sizing") Dom_html.Event.change (fun _ ->
     match get_select "edit-sizing" with
     | "manual" -> dispatch (Set_recipe_sizing Manual)

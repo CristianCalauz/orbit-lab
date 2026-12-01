@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Set a body's starting orientation
+
+In `v1.129.0`, **Starting orientation** in **Edit body** previews the surface marker and saves its starting angle. The Inspector reads the angle at the current frame in simulation coordinates. A stationary body displays the marker when selected or when it has a saved nonzero orientation.
+
+Native tests checked negative angles, full-turn wrapping, untouched imported phases, and setup-file round trips. Edge checked the preview at 320 px, measured the stationary marker above Strata's center at 90°, and verified clockwise motion in the replay readout.
+
 ## 2026-12-01 Edit an existing body's rotation
 
 In `v1.128.0`, **Edit body** includes spin period and direction in setup. A period of zero stops the spin. The editor preserves the exact stored angular speed when reversing a saved period and keeps the starting orientation as the initial phase.

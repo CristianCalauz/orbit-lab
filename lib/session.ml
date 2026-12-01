@@ -35,6 +35,8 @@ type recipe_edit =
   { target : int
   ; starting_radius : float
   ; starting_spin : float
+  ; starting_phase : float
+  ; orientation_input : string
   ; recipe_draft : draft
   ; prepared_formats : sizing list
   ; recipe_error : string option
@@ -70,6 +72,7 @@ type action =
   | Toggle_form
   | Use_recipe
   | Open_recipe_editor
+  | Change_orientation of string
   | Set_recipe_sizing of sizing
   | Change_recipe of field * string
   | Save_recipe
@@ -290,6 +293,12 @@ let edited_spin edit =
     let* hours = draft_spin_hours draft in
     if Scenario.valid_spin_hours hours then Ok (spin_from_hours hours) else Error Scenario.spin_hours_error
 
+let edited_orientation edit =
+  let* degrees = parse_number "starting orientation" edit.orientation_input in
+  if not (Float.is_finite degrees) then Error "Enter a finite starting orientation in degrees."
+  else if degrees = orientation_degrees edit.starting_phase then Ok edit.starting_phase
+  else Ok (phase_from_degrees degrees)
+
 let draft_path draft =
   let* distance = parse_number "starting distance" draft.distance in
   let* angle = parse_number "starting angle" draft.angle in
@@ -449,7 +458,9 @@ let open_recipe_editor model =
     in
     let prepared_formats = if draft.sizing = Manual then [] else [ draft.sizing ] in
     { model with recipe_edit = Some
-        { target = body.id; starting_radius = body.radius; starting_spin = body.spin; recipe_draft
+        { target = body.id; starting_radius = body.radius; starting_spin = body.spin
+        ; starting_phase = body.phase; orientation_input = Printf.sprintf "%.17g" (orientation_degrees body.phase)
+        ; recipe_draft
         ; prepared_formats; recipe_error = None
         } }
   | _ -> model
@@ -482,7 +493,8 @@ let save_recipe model edit =
   let result =
     let* mass, size = draft_body edit.recipe_draft in
     let* spin = edited_spin edit in
-    Scenario.set_body_properties model.system ~id:edit.target ~mass ~spin size
+    let* phase = edited_orientation edit in
+    Scenario.set_body_properties model.system ~id:edit.target ~mass ~spin ~phase size
   in
   match result with
   | Ok system ->
@@ -589,6 +601,10 @@ let update model action =
   | Toggle_form, Setup -> { model with form_open = not model.form_open; error = None }
   | Use_recipe, Setup -> use_recipe model
   | Open_recipe_editor, Setup when Option.is_none model.recipe_edit -> open_recipe_editor model
+  | Change_orientation orientation_input, Setup ->
+    (match model.recipe_edit with
+     | Some edit -> { model with recipe_edit = Some { edit with orientation_input; recipe_error = None } }
+     | None -> model)
   | Set_recipe_sizing sizing, Setup ->
     Option.fold ~none:model ~some:(fun edit -> set_recipe_sizing model edit sizing) model.recipe_edit
   | Change_recipe ((Mass | Radius | Spin_hours | Spin_direction | Percentage _ | Core | Mantle | Core_share) as field, value), Setup ->

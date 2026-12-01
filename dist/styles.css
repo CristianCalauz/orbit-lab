@@ -266,7 +266,11 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .recipe-editor-form { display: grid; gap: 0.8rem; }
 .recipe-editor-form h3 { overflow-wrap: anywhere; font-size: 1.04rem; }
 .recipe-editor-form h3:focus { outline: none; }
-.recipe-editor-rotation .field-pair { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+.recipe-editor-rotation .field-pair { grid-template-columns: minmax(0, 0.64fr) minmax(0, 1.36fr); }
+.orientation-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.6rem; }
+.orientation-preview { display: block; position: relative; width: 2.4rem; height: 2.4rem; border-radius: 50%; background: var(--accent); }
+.orientation-preview > span { position: absolute; inset: 0; transform: rotate(var(--orientation, 0deg)); }
+.orientation-preview > span::after { content: ""; position: absolute; left: 79%; top: 50%; width: 0.46rem; height: 0.46rem; border-radius: 50%; background: #122338; transform: translate(-50%, -50%); }
 .recipe-editor-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .field { color: var(--muted); display: grid; min-width: 0; gap: 0.28rem; font-size: 0.875rem; }
 .field-pair, .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }

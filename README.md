@@ -68,7 +68,9 @@ To change an existing massive body's mass or size, choose **Edit body** in the I
 
 **Save changes** applies the draft to the same body at its saved starting position and velocity. The next run uses the new mass for gravity and the timeline is recalculated. Scheduled maneuvers keep their frame numbers, so their elapsed time can change if the timeline duration changes.
 
-Under **Rotation** in **Edit body**, change the spin period or direction before starting a run. Use a period of zero to stop rotation. The edit uses the body's saved starting orientation, and the merger model uses the revised spin to calculate a remnant's rotation.
+Under **Rotation** in **Edit body**, change the spin period, direction, or starting orientation before running the simulation. In **Starting orientation**, 0° points right along the simulation's positive x-axis, and 90° points up. The marker preview follows the angle you enter. The Inspector reports the orientation relative to the simulation axes at the selected frame. Use a period of zero to keep the marker fixed.
+
+The merger model uses the revised spin to calculate a remnant's rotation. The remnant's marker starts along the contact direction.
 
 Choose **Set radius** to enter an explicit radius in AU and preview the mean density. The input starts at the current radius. Saving this mode clears the composition recipe and any core dynamo assumptions while retaining the configured illustrative field. In **Sun & Earth**, choose **Mixed recipe** or **Core + mantle** to give Earth its first composition and compare the resulting radius with its current size.
 
@@ -994,6 +996,10 @@ Select manual sizing in the Inspector and preview the corresponding mean density
 
 Preview density for a manual radius and radius for a recipe as mass changes. Verify bounds, starting overlap checks, timeline recalculation, saved maneuver frames, and replay after a setup-file reload.
 
-### v1.128 · Edit an existing body's rotation (current)
+### v1.128 · Edit an existing body's rotation
 
 Set the spin period and direction in setup. Verify cancellation, bounds, stationary bodies, setup-file reload, and the effect on a merger remnant.
+
+### v1.129 · Set a body's starting orientation (current)
+
+Set and preview the surface marker's initial angle in degrees. Verify angle wrapping, a stationary marker, the Inspector at later replay frames, and setup-file reload.

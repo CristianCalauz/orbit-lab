@@ -209,9 +209,9 @@ let marker ctx view ~time ~experiment ~selected ~show_label body =
       circle ctx x y r;
       ctx##fill;
       ctx##.shadowBlur := n 0.;
-      if body.spin <> 0. then (
+      if not (is_tracer body) && (body.spin <> 0. || body.phase <> 0. || selected) then (
         let frame_angle = Option.fold ~none:0. ~some:(fun (frame : Camera.frame) -> atan2 frame.axis.y frame.axis.x) view.rotation in
-        let angle = body.phase +. (body.spin *. time) -. frame_angle in
+        let angle = orientation_at ~time body -. frame_angle in
         let offset = 0.61 *. r in
         ctx##.fillStyle := Js.string "#122338";
         circle ctx (x +. (offset *. cos angle)) (y -. (offset *. sin angle)) (max 1.3 (r *. 0.16));

@@ -483,6 +483,7 @@
               <div id="radius-stat" class="stat"><dt>Body radius</dt><dd id="selected-radius"></dd></div>
               <div id="density-stat" class="stat"><dt id="selected-density-label">Mean density</dt><dd id="selected-density"></dd></div>
               <div id="spin-stat" class="stat"><dt>Spin</dt><dd id="selected-spin"></dd></div>
+              <div id="orientation-stat" class="stat" title="Counterclockwise from the positive x-axis in the simulation frame"><dt>Orientation</dt><dd id="selected-orientation"></dd></div>
               <div id="field-stat" class="stat"><dt>Surface field (equator)</dt><dd id="selected-field"></dd></div>
             </dl>
             <dl id="selected-recipe" class="body-recipe" hidden>
@@ -636,7 +637,7 @@
                 <fieldset class="recipe-fields recipe-editor-rotation">
                   <legend>Rotation</legend>
                   <div class="field-pair">
-                    <label class="field">Period (hours)<input id="edit-spin-hours" type="number" step="any" inputmode="decimal" aria-describedby="edit-spin-hint"></label>
+                    <label class="field">Period (h)<input id="edit-spin-hours" type="number" step="any" inputmode="decimal" aria-describedby="edit-spin-hint"></label>
                     <label class="field">Direction
                       <select id="edit-spin-direction">
                         <option value="counterclockwise">Counterclockwise</option>
@@ -646,6 +647,12 @@
                   </div>
                   <p id="edit-spin-hint" class="field-note">Use 0 hours for no spin.</p>
                   <p id="edit-spin-error" class="recipe-total" aria-live="polite" hidden></p>
+                  <div class="orientation-controls">
+                    <label class="field">Starting orientation (°)<input id="edit-orientation" type="number" step="any" inputmode="decimal" aria-describedby="edit-orientation-hint"></label>
+                    <span id="edit-orientation-preview" class="orientation-preview" aria-hidden="true"><span></span></span>
+                  </div>
+                  <p id="edit-orientation-hint" class="field-note">0° points right. Positive angles turn counterclockwise.</p>
+                  <p id="edit-orientation-error" class="recipe-total" aria-live="polite" hidden></p>
                 </fieldset>
                 <p id="recipe-editor-error" class="error" role="alert" hidden></p>
                 <div class="recipe-editor-buttons">

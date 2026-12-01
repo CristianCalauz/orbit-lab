@@ -240,6 +240,38 @@ let test_merger_spin_edit () =
   require (before.mass = after.mass && before.position = after.position && before.spin <> after.spin)
     "a precursor spin edit should change the remnant spin at the same merger"
 
+let test_orientation_edit () =
+  let open Session in
+  let apply action model = update model action in
+  let source = make Scenario.Interior_demo |> apply (Select 1) in
+  let original = source.initial.bodies.(1) in
+  let edit = update source Open_recipe_editor in
+  let invalid = edit |> apply (Change_orientation "1e999") |> apply Save_recipe in
+  require (invalid.system == source.system && Option.is_some (Option.get invalid.recipe_edit).recipe_error)
+    "a nonfinite orientation should preserve the source";
+  let pending = update edit (Change_orientation "-90") in
+  require ((update pending Close_recipe_editor).system == source.system) "cancel should discard the new orientation";
+  let changed = update pending Save_recipe in
+  let body = changed.initial.bodies.(1) in
+  require (close (Physics.orientation_degrees body.phase) 270. && { body with phase = original.phase } = original)
+    "negative orientations should wrap and update only the starting angle";
+  let quarter_turn = (Physics.spin_hours body.spin /. 4.) /. 8766. in
+  let advanced = Physics.orientation_degrees (Physics.orientation_at ~time:quarter_turn body) in
+  require (close advanced 0. || close advanced 360.)
+    "the starting orientation should advance with spin";
+  let stopped = changed |> apply Open_recipe_editor |> apply (Change_orientation "810")
+    |> apply (Change_recipe (Spin_hours, "0")) |> apply Save_recipe in
+  let body = stopped.initial.bodies.(1) in
+  require (body.spin = 0. && close (Physics.orientation_degrees (Physics.orientation_at ~time:5. body)) 90.)
+    "a stationary body should keep its wrapped orientation";
+  let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact:false (shared_setup stopped))) in
+  require (restored.system.bodies.(1) = body) "the starting orientation should round-trip through a setup file";
+  let legacy = { original with phase = -0.7 } in
+  let legacy_system = { source.system with bodies = [| source.initial.bodies.(0); legacy |] } in
+  let legacy_model = make_system source.preset legacy_system |> apply (Select 1)
+    |> apply Open_recipe_editor |> apply Save_recipe in
+  require (legacy_model.initial.bodies.(1).phase = legacy.phase) "an untouched imported orientation should retain its exact phase"
+
 let () =
   test_layers ();
   test_field ();
@@ -250,4 +282,5 @@ let () =
   test_manual_sizing ();
   test_recipe_mass_edit ();
   test_spin_edit ();
-  test_merger_spin_edit ()
+  test_merger_spin_edit ();
+  test_orientation_edit ()

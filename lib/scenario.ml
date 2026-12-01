@@ -314,12 +314,14 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
         in
         Ok (system ~recipes ~magnetism ~kinds:((id, planet.kind) :: current.kinds) updated)
 
-let set_body_properties current ~id ~mass ~spin size =
+let set_body_properties current ~id ~mass ~spin ~phase size =
   match Array.find_opt (fun body -> body.id = id) current.bodies with
   | Some body when not (is_tracer body) && not (valid_mass mass) ->
     Error "Mass must be between 1e-15 and 5 M☉."
   | Some body when not (is_tracer body) && (not (Float.is_finite spin) || abs_float spin > spin_from_hours 0.01) ->
     Error spin_hours_error
+  | Some body when not (is_tracer body) && (not (Float.is_finite phase) || abs_float phase > 2. *. Float.pi) ->
+    Error "Starting orientation is out of range."
   | Some body when not (is_tracer body) ->
     let radius = radius_of_size ~mass size in
     if not (valid_radius radius) then
@@ -331,7 +333,7 @@ let set_body_properties current ~id ~mass ~spin size =
       match neighbor with
       | Some other -> Error ("The new radius would overlap " ^ other.name ^ " at the starting frame.")
       | None ->
-        let bodies = Array.map (fun other -> if other.id = id then { body with mass; radius; spin } else other) current.bodies in
+        let bodies = Array.map (fun other -> if other.id = id then { body with mass; radius; spin; phase } else other) current.bodies in
         let recipes =
           match size with
           | Radius _ -> List.remove_assoc id current.recipes
