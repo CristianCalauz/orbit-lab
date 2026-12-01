@@ -290,6 +290,21 @@ let start (setup : Accuracy.setup) =
      then Accuracy.Percentage_increase else Accuracy.Added_evaluations) in
   let cost_sweep_view_id = "accuracy-share-cost-view" in
   let cost_by_length = ref (location_fragment () = Accuracy_csv.share_cost_length_fragment) in
+  let share_cost_filter_id = "accuracy-share-cost-filter" in
+  let filter_of_key = function
+    | "within" -> Accuracy.Stricter_within_cap
+    | "over" -> Accuracy.Stricter_over_cap
+    | "missing" -> Accuracy.Stricter_missing
+    | _ -> Accuracy.All_results in
+  let filter_key = function
+    | Accuracy.Stricter_within_cap -> "within"
+    | Accuracy.Stricter_over_cap -> "over"
+    | Accuracy.Stricter_missing -> "missing"
+    | Accuracy.All_results -> "all" in
+  let filter_query = "shareCostFilter" in
+  let share_cost_filter =
+    Query.parse (Js.to_string Dom_html.window##.location##.search) |> List.assoc_opt filter_query
+    |> Option.fold ~none:Accuracy.All_results ~some:filter_of_key |> ref in
   let snapshot () = { !selection with frame = Some !frame } in
   let growth_view () = (!selection).round_trip && (!selection).return_view = Accuracy.Error_growth in
   let kepler_phase () = not (!selection).round_trip && (!selection).metric = Accuracy.Kepler_phase in
@@ -508,7 +523,11 @@ let start (setup : Accuracy.setup) =
     if !sharing then (
       let fragment =
         if kepler_phase () && Option.is_some (!selection).component_tolerance_km then
-          if !share_cost_ranking = Accuracy.Percentage_increase && Option.is_some (!selection).share_targets then
+          if !share_cost_filter <> Accuracy.All_results && Option.is_some (!selection).share_targets then
+            let metric = if !share_cost_ranking = Accuracy.Percentage_increase then "&" ^ relative_cost_query ^ "=percent" else "" in
+            let anchor = if !cost_by_length then Accuracy_csv.share_cost_length_fragment else Accuracy_csv.share_cost_sweep_fragment in
+            metric ^ "&" ^ filter_query ^ "=" ^ filter_key !share_cost_filter ^ anchor
+          else if !share_cost_ranking = Accuracy.Percentage_increase && Option.is_some (!selection).share_targets then
             if !cost_by_length then "&" ^ relative_cost_query ^ "=percent" ^ Accuracy_csv.share_cost_length_fragment
             else if location_fragment () = Accuracy_csv.share_cost_sweep_fragment
                  || location_fragment () = Accuracy_csv.share_cost_length_fragment then
@@ -897,15 +916,23 @@ let start (setup : Accuracy.setup) =
   let share_cost_sweep_rows (setup : Accuracy.setup) =
     if !cost_by_length then share_cost_lengths setup.shape
     else Array.map (fun sample -> setup.horizon, sample) (share_cost_for_length setup.horizon) in
+  let filtered_share_cost_rows (setup : Accuracy.setup) rows =
+    let include_fit result =
+      if Accuracy.share_cost_matches ~filter:!share_cost_filter ~force_cap:setup.force_budget result
+      then Some result else None in
+    Array.to_list rows |> List.filter_map (fun (horizon, (sample : Accuracy.eccentricity_share_cost)) ->
+      let leapfrog = include_fit sample.leapfrog_cost and rk4 = include_fit sample.rk4_cost in
+      if Option.is_none leapfrog && Option.is_none rk4 then None else Some (horizon, sample.shape, leapfrog, rk4))
+    |> Array.of_list in
   let share_cost_label horizon shape =
     if !cost_by_length then string_of_int (Accuracy.orbits horizon) else Accuracy.shape_key shape in
   let draw_share_cost_sweep () =
     if kepler_phase () && Option.is_some (!selection).component_tolerance_km && Array.length !share_cost_results > 0 then (
       let setup = !selection in
       let active = share_cost_label setup.horizon setup.shape in
-      let rows = Array.map (fun (horizon, (sample : Accuracy.eccentricity_share_cost)) ->
-        share_cost_label horizon sample.shape, sample) (share_cost_sweep_rows setup) in
-      Accuracy_plot.share_cost_sweep_chart rows ~active ~rank_by:!share_cost_ranking) in
+      let rows = filtered_share_cost_rows setup (share_cost_sweep_rows setup)
+        |> Array.map (fun (horizon, shape, leapfrog, rk4) -> share_cost_label horizon shape, leapfrog, rk4) in
+      if Array.length rows > 0 then Accuracy_plot.share_cost_sweep_chart rows ~active ~rank_by:!share_cost_ranking) in
   let requirements_for_shape shape =
     Array.find_opt (fun (candidate, _) -> candidate = shape) !share_requirements_results
     |> Option.fold ~none:[||] ~some:snd in
@@ -1740,13 +1767,18 @@ let start (setup : Accuracy.setup) =
     text table "";
     let by_length = !cost_by_length in
     let relative = !share_cost_ranking = Accuracy.Percentage_increase in
+    let all_rows = share_cost_sweep_rows setup in
+    let visible = filtered_share_cost_rows setup all_rows in
+    let empty = Array.length visible = 0 in
+    let needs_cap = Option.is_none setup.force_budget
+      && (!share_cost_filter = Accuracy.Stricter_within_cap || !share_cost_filter = Accuracy.Stricter_over_cap) in
     let adjective = if by_length then "run length" else "eccentricity" in
     let label = Printf.sprintf "%s%% to %s%% · %s · %s tolerance"
       (Accuracy.budget_key targets.baseline_target) (Accuracy.budget_key targets.stricter_target)
       (component_error_label setup.kepler_component) (tolerance_label limit) in
     let context = if by_length then "Eccentricity " ^ Accuracy.shape_key setup.shape ^ " · " ^ label else label in
     set "accuracy-share-cost-sweep-context" context;
-    set "accuracy-share-cost-sweep-cap" (Option.fold ~none:"Set a work cap to export evaluation margins."
+    set "accuracy-share-cost-sweep-cap" (Option.fold ~none:(if needs_cap then "" else "Set a work cap to export evaluation margins.")
       ~some:(Printf.sprintf "Work cap %Ld evals · Compared with the stricter fit") setup.force_budget);
     disable "accuracy-share-cost-cap-export" (Option.is_none setup.force_budget);
     set "accuracy-share-cost-sweep-title" ((if relative then "Percentage increase by " else "Additional work by ") ^ adjective);
@@ -1760,10 +1792,21 @@ let start (setup : Accuracy.setup) =
       (Printf.sprintf "%s for the stricter target by solver and %s. A dot marks zero. A dash marks a missing fit." quantity adjective);
     hide "accuracy-share-cost-horizon-control" by_length;
     hide "accuracy-share-cost-shape-control" (not by_length);
-    Array.iter (fun (horizon, (sample : Accuracy.eccentricity_share_cost)) ->
+    List.iter (fun id -> hide id empty) [ "accuracy-share-cost-sweep-chart"; "accuracy-share-cost-sweep-axis";
+      "accuracy-share-cost-sweep-table"; "accuracy-share-cost-sweep-note" ];
+    let notice =
+      if needs_cap then "Set a work cap to use this filter."
+      else if empty then "No solver results match this filter."
+      else if !share_cost_filter = Accuracy.All_results then ""
+      else
+        let total = Array.fold_left (fun n (_, _, lf, rk4) ->
+          n + (if Option.is_some lf then 1 else 0) + (if Option.is_some rk4 then 1 else 0)) 0 visible in
+        Printf.sprintf "Showing %d of %d solver results" total (2 * Array.length all_rows) in
+    set "accuracy-share-cost-filter-status" notice;
+    Array.iter (fun (horizon, shape, leapfrog, rk4) ->
       let row = Dom_html.createTr document and heading = Dom_html.createTh document in
       let button = Dom_html.createButton document in
-      let label = share_cost_label horizon sample.shape in
+      let label = share_cost_label horizon shape in
       let inspect = if by_length then label ^ (if horizon = Accuracy.One_orbit then " orbit" else " orbits")
         else "eccentricity " ^ label in
       attribute heading "scope" "row";
@@ -1771,29 +1814,36 @@ let start (setup : Accuracy.setup) =
       attribute button "class" "button small";
       attribute button "aria-label" ("Inspect " ^ inspect);
       text button label;
-      if sample.shape = setup.shape && horizon = setup.horizon then (
+      if shape = setup.shape && horizon = setup.horizon then (
         attribute row "data-current" "";
         attribute button "aria-current" "true");
-      on button Dom_html.Event.click (fun _ -> open_share_cost_detail horizon sample.shape setup.solver);
+      let solver = match leapfrog, rk4 with
+        | Some _, None -> Accuracy.Leapfrog
+        | None, Some _ -> Accuracy.Rk4
+        | _ -> setup.solver in
+      on button Dom_html.Event.click (fun _ -> open_share_cost_detail horizon shape solver);
       add heading button;
       add row heading;
-      let append_delta (result : Accuracy.share_work_comparison) =
+      let append_delta result =
         let cell = Dom_html.createTd document in
-        (match Accuracy.share_cost_increase result with
-         | Some work when relative ->
-           text cell (if work.extra_evaluations = 0 then "0%" else Printf.sprintf "+%.2f%%" (Accuracy.share_cost_percent work));
-           attribute cell "title" (Printf.sprintf "%d → %d evals" work.baseline_evaluations
-             (work.baseline_evaluations + work.extra_evaluations))
-         | Some work ->
-           text cell (if work.extra_evaluations = 0 then "0 evals" else Printf.sprintf "+%d evals" work.extra_evaluations)
-         | None ->
-           attribute cell "data-result" "no_tested_fit";
-           text cell (if Option.is_some result.baseline_run then "Stricter target has no fit" else "Neither target has a fit"));
-        Option.iter (append_share_cap_margin cell) (Accuracy.stricter_work_cap_margin ~force_cap:setup.force_budget result);
+        (match result with
+         | None -> attribute cell "aria-label" "Filtered out"
+         | Some (result : Accuracy.share_work_comparison) ->
+           (match Accuracy.share_cost_increase result with
+            | Some work when relative ->
+              text cell (if work.extra_evaluations = 0 then "0%" else Printf.sprintf "+%.2f%%" (Accuracy.share_cost_percent work));
+              attribute cell "title" (Printf.sprintf "%d → %d evals" work.baseline_evaluations
+                (work.baseline_evaluations + work.extra_evaluations))
+            | Some work ->
+              text cell (if work.extra_evaluations = 0 then "0 evals" else Printf.sprintf "+%d evals" work.extra_evaluations)
+            | None ->
+              attribute cell "data-result" "no_tested_fit";
+              text cell (if Option.is_some result.baseline_run then "Stricter target has no fit" else "Neither target has a fit"));
+           Option.iter (append_share_cap_margin cell) (Accuracy.stricter_work_cap_margin ~force_cap:setup.force_budget result));
         add row cell in
-      append_delta sample.leapfrog_cost;
-      append_delta sample.rk4_cost;
-      add table row) (share_cost_sweep_rows setup);
+      append_delta leapfrog;
+      append_delta rk4;
+      add table row) visible;
     draw_share_cost_sweep ()
   and render_share_requirements () =
     let setup = !selection in
@@ -1901,6 +1951,13 @@ let start (setup : Accuracy.setup) =
      | _ -> ());
     render_share () in
   set_share_cost_ranking !share_cost_ranking;
+  set_select share_cost_filter_id (filter_key !share_cost_filter);
+  on (get share_cost_filter_id) Dom_html.Event.change (fun _ ->
+    share_cost_filter := filter_of_key (get_select share_cost_filter_id);
+    (match (!selection).component_tolerance_km, (!selection).share_targets with
+     | Some limit, Some targets when kepler_phase () -> render_share_cost_sweep ~limit targets
+     | _ -> ());
+    render_share ());
   on (get work_curve_view_id) Dom_html.Event.change (fun _ ->
     set_work_curve_view (get_select work_curve_view_id = "target");
     render_share_cap_curve ();

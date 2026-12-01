@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Filter solver results by the stricter work cap
+
+In `v1.84.0`, **Stricter fit** filters the overview chart and table per solver. Equality counts as within the cap. Cases with no tested fit can be shown without a cap. Selecting a row with one matching solver opens that solver's detailed comparison. Saved links retain the filter, and exports continue to cover their named scopes.
+
+At a cap of 3,840 evaluations and a stricter target of 50%, the eight-orbit overview has two over-cap fits. Leapfrog at eccentricity 0.6 needs one more evaluation, while RK4 at eccentricity 0.8 needs 11,520 more. Raising the cap to 3,841 removes the Leapfrog result from the over-cap view. Native tests checked the classification boundaries. Edge verified mixed rows, no matches, blank caps, saved links, and offline downloads. A follow-up could offer a CSV of the visible results for targeted analysis.
+
 ## 2026-12-01 Export the work-cap comparison
 
 In `v1.83.0`, a valid cap enables **Download cap comparison CSV**. The report retains all 24 decisions and adds the cap, the signed stricter margin, and its status. A report replay restores the comparison cap, so an over-cap trajectory still shows its original shortfall when opened. The ordinary exports continue to record their measured replay caps.

@@ -264,6 +264,11 @@ type share_work_comparison =
 (** Return the cap minus the stricter fit's work when both values are available. *)
 val stricter_work_cap_margin : force_cap:int64 option -> share_work_comparison -> int64 option
 
+type share_cost_filter = All_results | Stricter_within_cap | Stricter_over_cap | Stricter_missing
+
+(** Match one solver result in a cap filter. Equality counts as within the cap. *)
+val share_cost_matches : filter:share_cost_filter -> force_cap:int64 option -> share_work_comparison -> bool
+
 (** Compare the two inclusive targets without applying the current cap. *)
 val compare_share_work :
   exposure_breakpoint array * exposure_breakpoint array -> horizon:horizon -> share_target_pair ->

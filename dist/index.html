@@ -1789,7 +1789,16 @@
                 </div>
                 <p id="accuracy-share-cost-sweep-context" class="field-note accuracy-eccentricity-work"></p>
                 <p id="accuracy-share-cost-sweep-cap" class="field-note accuracy-eccentricity-work"></p>
-                <table class="accuracy-table accuracy-share-cost-sweep-table">
+                <label class="field accuracy-sweep-control">Stricter fit
+                  <select id="accuracy-share-cost-filter" aria-describedby="accuracy-share-cost-filter-status">
+                    <option value="all">All results</option>
+                    <option value="within">Within work cap</option>
+                    <option value="over">Over work cap</option>
+                    <option value="missing">No tested fit</option>
+                  </select>
+                </label>
+                <p id="accuracy-share-cost-filter-status" class="field-note accuracy-eccentricity-work" role="status"></p>
+                <table id="accuracy-share-cost-sweep-table" class="accuracy-table accuracy-share-cost-sweep-table">
                   <thead><tr><th id="accuracy-share-cost-sweep-label" scope="col">Eccentricity</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>
                   <tbody id="accuracy-share-cost-sweep-rows"></tbody>
                 </table>

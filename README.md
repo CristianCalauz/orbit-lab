@@ -152,6 +152,8 @@ Switch **Compare by** to **Share target** to see the minimum work each solver ne
 
 Enter a **Work cap** to see how many evaluations each stricter fit has to spare or needs. An equal count is marked **At cap**. The cap is shared with the other work planners, and the detail and both overview tables update together. Clearing the cap leaves the target comparison available.
 
+Use **Stricter fit** to focus either overview on solver results within the cap, over the cap, or with no tested fit. Equality counts as within the cap. The missing-fit filter works without a cap. A row stays visible when either solver matches, and the other solver's cell is blank. Saved setup links retain the filter, while CSV downloads cover the scopes named on their buttons.
+
 **Share-cost highlights** shows each solver's largest increase across all four eccentricities and three run lengths, including ties at a positive maximum. The missing-fit list shows which cases have a baseline fit only and which miss both targets. Select a case to open its detailed comparison and keep the target pair and current cap.
 
 Use **Rank by** to switch between **Extra evaluations** and **Percentage increase**. The percentage is the added evaluations divided by baseline evaluations, multiplied by 100. Each winning case shows its baseline and stricter work counts. The ranking compares exact ratios before rounding the display, and saved setup links retain the selected view.
@@ -746,6 +748,10 @@ Include the percentage in each share-cost CSV. Verify fractional values, zero, m
 
 Show exact spare evaluations and shortfalls for stricter fits. Verify equality, one-evaluation boundaries, missing fits, linked cap controls, and replay updates.
 
-### v1.83 · Export the work-cap comparison (current)
+### v1.83 · Export the work-cap comparison
 
 Export all 24 decisions with the selected work cap, signed stricter margins, and exact replays at that cap. Verify the ordinary export, blank and invalid inputs, and integer precision.
+
+### v1.84 · Filter solver results by the stricter work cap (current)
+
+Filter the chart and table per solver. Verify equality, missing fits, empty results, cap edits, saved filters, and the complete CSV exports.

@@ -1844,7 +1844,19 @@ let () =
            && margin (Some 3840L) long.(3).leapfrog_cost = None
            && margin None long.(3).rk4_cost = None
            && margin (Some Int64.max_int) long.(3).rk4_cost = Some (Int64.sub Int64.max_int 15360L))
-    "work cap margins should use the stricter fit and preserve exact surplus, equality, shortfall, and absence"
+    "work cap margins should use the stricter fit and preserve exact surplus, equality, shortfall, and absence";
+  let matches filter force_cap comparison = Accuracy.share_cost_matches ~filter ~force_cap comparison in
+  let boundary = long.(2).leapfrog_cost and missing = long.(3).leapfrog_cost in
+  require (matches Stricter_over_cap (Some 3840L) boundary
+           && matches Stricter_within_cap (Some 3841L) boundary
+           && not (matches Stricter_over_cap (Some 3841L) boundary)
+           && not (matches Stricter_within_cap None boundary)
+           && not (matches Stricter_over_cap None boundary)
+           && not (matches Stricter_missing (Some 3840L) boundary)
+           && matches Stricter_missing None missing
+           && not (matches Stricter_over_cap (Some 3840L) missing)
+           && matches All_results None missing)
+    "cap filters should classify individual stricter results, including equality and missing fits"
 
 let () =
   let component = Accuracy.Radial_component and limit = 2e6 in

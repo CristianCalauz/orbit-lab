@@ -799,6 +799,15 @@ let stricter_work_cap_margin ~force_cap comparison =
   | Some cap, Some point -> Some (Int64.sub cap (Int64.of_int point.work_run.evaluations))
   | _ -> None
 
+type share_cost_filter = All_results | Stricter_within_cap | Stricter_over_cap | Stricter_missing
+
+let share_cost_matches ~filter ~force_cap comparison =
+  match filter with
+  | All_results -> true
+  | Stricter_missing -> Option.is_none comparison.stricter_run
+  | Stricter_within_cap -> Option.fold ~none:false ~some:(fun margin -> margin >= 0L) (stricter_work_cap_margin ~force_cap comparison)
+  | Stricter_over_cap -> Option.fold ~none:false ~some:(fun margin -> margin < 0L) (stricter_work_cap_margin ~force_cap comparison)
+
 let compare_share_work curves ~horizon targets =
   let compare points =
     let baseline_run = required_work_at_target points ~horizon ~maximum:targets.baseline_target in
