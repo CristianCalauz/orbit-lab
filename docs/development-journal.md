@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Edit an existing body's mass
+
+In `v1.127.0`, **Edit sizing** accepts a new mass for a body in setup. The manual mode previews mean density at the entered radius. Mixed and layered recipes use the new mass to estimate radius. The solver starts from the saved positions and velocities with an updated timeline. Planned maneuvers keep their frame indices.
+
+Native tests verified short-period step selection, the changed lunar acceleration, and overlap rejection when a recipe expands. Edge doubled Earth's mass at its manual radius and checked the resulting density. Increasing Strata's mass eightfold doubled its estimated radius. The new recipe radius and mass survived setup export, reimport, and replay.
+
 ## 2026-12-01 Set an existing body's radius
 
 In `v1.126.0`, **Edit sizing** opens a body's current sizing mode and lets users switch among **Set radius**, **Mixed recipe**, and **Core + mantle**. The manual input starts with the exact current radius and previews the mean density. Saving a manual radius clears the recipe and layer-specific dynamo assumptions while retaining any configured illustrative field.

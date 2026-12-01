@@ -168,6 +168,23 @@ let test_manual_sizing () =
     && List.assoc 1 restored.system.magnetism = settings)
     "manual sizing should survive a setup file round trip"
 
+let test_recipe_mass_edit () =
+  let open Session in
+  let apply action model = update model action in
+  let source = make Scenario.Interior_demo |> apply (Select 1) in
+  let before = source.initial.bodies.(1) in
+  let saved = source |> apply Open_recipe_editor
+    |> apply (Change_recipe (Mass, Printf.sprintf "%.17g" (8. *. before.mass))) |> apply Save_recipe in
+  let after = saved.initial.bodies.(1) in
+  require (after.mass = 8. *. before.mass && close after.radius (2. *. before.radius)
+    && { after with mass = before.mass; radius = before.radius } = before)
+    "eight times the mass at the same recipe density should double the radius";
+  require (saved.system.recipes = source.system.recipes && saved.system.magnetism = source.system.magnetism)
+    "mass edits should retain the active recipe and field";
+  let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact:false (shared_setup saved))) in
+  require (restored.system.bodies.(1) = after && restored.system.recipes = saved.system.recipes)
+    "mass and the derived radius should round-trip through a setup file"
+
 let () =
   test_layers ();
   test_field ();
@@ -175,4 +192,5 @@ let () =
   test_reuse_layers ();
   test_edit_layers ();
   test_convert_layers ();
-  test_manual_sizing ()
+  test_manual_sizing ();
+  test_recipe_mass_edit ()

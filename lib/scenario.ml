@@ -313,10 +313,12 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
         in
         Ok (system ~recipes ~magnetism ~kinds:((id, planet.kind) :: current.kinds) updated)
 
-let set_size current ~id size =
+let set_mass_and_size current ~id ~mass size =
   match Array.find_opt (fun body -> body.id = id) current.bodies with
+  | Some body when not (is_tracer body) && not (valid_mass mass) ->
+    Error "Mass must be between 1e-15 and 5 M☉."
   | Some body when not (is_tracer body) ->
-    let radius = radius_of_size ~mass:body.mass size in
+    let radius = radius_of_size ~mass size in
     if not (valid_radius radius) then
       Error "Body radius must be between 1e-10 and 0.05 AU."
     else (
@@ -326,7 +328,7 @@ let set_size current ~id size =
       match neighbor with
       | Some other -> Error ("The new radius would overlap " ^ other.name ^ " at the starting frame.")
       | None ->
-        let bodies = Array.map (fun other -> if other.id = id then { body with radius } else other) current.bodies in
+        let bodies = Array.map (fun other -> if other.id = id then { body with mass; radius } else other) current.bodies in
         let recipes =
           match size with
           | Radius _ -> List.remove_assoc id current.recipes

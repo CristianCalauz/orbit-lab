@@ -45,6 +45,6 @@ val radius_of_size : mass:float -> size -> float
 val orbit_primary : system -> parent:int -> radius:float -> distance:float -> phase:float -> (Physics.body, string) result
 val add : ?shape:Orbit_shape.t -> ?magnetism:Magnetism.settings -> system -> planet -> (system, string) result
 
-(** Set the radius or assign a recipe to a starting massive body at its current mass. *)
-val set_size : system -> id:int -> size -> (system, string) result
+(** Edit a starting massive body's mass and sizing while preserving its position and velocity. *)
+val set_mass_and_size : system -> id:int -> mass:float -> size -> (system, string) result
 val remove : system -> id:int -> system

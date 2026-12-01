@@ -127,7 +127,12 @@ let test_edit_overlap () =
   let overlapping = manual |> apply (Change_recipe (Radius, Printf.sprintf "%.17g" expanded)) |> apply Save_recipe in
   require (overlapping.system == source.system
     && (Option.get overlapping.recipe_edit).recipe_error = Some "The new radius would overlap Silica at the starting frame.")
-    "manual sizing should reject an overlapping radius"
+    "manual sizing should reject an overlapping radius";
+  let heavy = source |> apply (Select first.id) |> apply Open_recipe_editor
+    |> apply (Change_recipe (Mass, Printf.sprintf "%.17g" (8. *. first.mass))) |> apply Save_recipe in
+  require (heavy.system == source.system
+    && (Option.get heavy.recipe_edit).recipe_error = Some "The new radius would overlap Silica at the starting frame.")
+    "a mass-driven recipe expansion should use the same overlap check"
 
 let test_convert_mix () =
   let open Session in
@@ -190,6 +195,32 @@ let test_assign_recipe () =
   require (update selected_tracer Open_recipe_editor == selected_tracer)
     "massless tracers should not open the recipe editor"
 
+let test_mass_edit () =
+  let open Session in
+  let source = make Scenario.Moon_demo in
+  let before = source.initial.bodies.(0) in
+  let maneuver : Physics.maneuver = { frame = 40; body_id = before.id; delta = { x = 0.01; y = 0. } } in
+  let source = { source with maneuvers = [ maneuver ] } in
+  let edit = update source Open_recipe_editor in
+  let changed value = update edit (Change_recipe (Mass, value)) in
+  let invalid = update (changed "0") Save_recipe in
+  require (invalid.system == source.system
+    && (Option.get invalid.recipe_edit).recipe_error = Some "Mass must be between 1e-15 and 5 M☉.")
+    "an invalid mass should leave the system intact";
+  let pending = changed "0.000006006" in
+  require ((update pending Close_recipe_editor).system == source.system) "cancel should discard a mass edit";
+  let saved = update pending Save_recipe in
+  let body = saved.initial.bodies.(0) in
+  require (body.mass = 2. *. before.mass && { body with mass = before.mass } = before)
+    "editing mass at a manual radius should retain the radius, identity, and initial state";
+  require (saved.timeline = Scenario.timeline source.preset saved.system
+    && saved.timeline.max_step < source.timeline.max_step && saved.maneuvers = [ maneuver ])
+    "mass edits should refresh the integration step and preserve planned frames";
+  let old_step = Physics.step ~dt:0.0001 source.initial.bodies in
+  let new_step = Physics.step ~dt:0.0001 saved.initial.bodies in
+  require (Physics.distance old_step.(1).velocity new_step.(1).velocity > 1e-5)
+    "the edited mass should change the Moon's simulated acceleration"
+
 let () =
   test_calculation ();
   test_validation ();
@@ -198,4 +229,5 @@ let () =
   test_reuse ();
   test_edit_overlap ();
   test_convert_mix ();
-  test_assign_recipe ()
+  test_assign_recipe ();
+  test_mass_edit ()

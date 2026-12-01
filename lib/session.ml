@@ -452,13 +452,13 @@ let set_recipe_sizing model edit sizing =
 
 let save_recipe model edit =
   let result =
-    let* size = draft_size edit.recipe_draft in
-    Scenario.set_size model.system ~id:edit.target size
+    let* mass, size = draft_body edit.recipe_draft in
+    Scenario.set_mass_and_size model.system ~id:edit.target ~mass size
   in
   match result with
   | Ok system ->
-    (* Gravity and the timeline use the same starting masses and trajectories. *)
-    { model with system; initial = initial_sample system.bodies; recipe_edit = None }
+    { model with system; timeline = Scenario.timeline model.preset system
+    ; initial = initial_sample system.bodies; recipe_edit = None }
   | Error message -> { model with recipe_edit = Some { edit with recipe_error = Some message } }
 
 let submit model =
@@ -566,7 +566,7 @@ let update model action =
   | Open_recipe_editor, Setup when Option.is_none model.recipe_edit -> open_recipe_editor model
   | Set_recipe_sizing sizing, Setup ->
     Option.fold ~none:model ~some:(fun edit -> set_recipe_sizing model edit sizing) model.recipe_edit
-  | Change_recipe ((Radius | Percentage _ | Core | Mantle | Core_share) as field, value), Setup ->
+  | Change_recipe ((Mass | Radius | Percentage _ | Core | Mantle | Core_share) as field, value), Setup ->
     (match model.recipe_edit with
      | Some edit ->
        let recipe_draft = edit_draft edit.recipe_draft field value in

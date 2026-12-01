@@ -184,6 +184,12 @@ let render_recipe_editor model =
     let draft = edit.recipe_draft in
     set "recipe-editor-title" ("Edit sizing for " ^ draft.name);
     set "recipe-editor-radius" (length edit.starting_radius);
+    set_input "edit-mass" draft.mass;
+    let mass = match float_of_string_opt (String.trim draft.mass) with
+      | Some mass when Scenario.valid_mass mass -> Some mass
+      | _ -> None
+    in
+    hide "edit-mass-error" (Option.is_some mass);
     set_select "edit-sizing" (sizing_key draft.sizing);
     let settings = Body_properties.magnetism model.system edit.target in
     let core_assumptions = Option.is_some settings.core in
@@ -206,18 +212,18 @@ let render_recipe_editor model =
       | Layered -> Option.is_some (render_layers ~prefix:"edit-" draft)
       | Manual ->
         set_input "edit-radius" draft.radius;
-        let valid = match draft_size draft with
-          | Ok (Scenario.Radius radius) when Scenario.valid_radius radius ->
-            let mass = float_of_string draft.mass in
-            set "edit-radius-density" (density (Materials.bulk_density ~mass ~radius));
-            true
-          | _ -> false
+        let radius = match draft_size draft with
+          | Ok (Scenario.Radius radius) when Scenario.valid_radius radius -> Some radius
+          | _ -> None
         in
-        hide "edit-radius-error" valid;
-        hide "edit-radius-estimate" (not valid);
-        valid
+        let estimate = Option.bind radius (fun radius ->
+          Option.map (fun mass -> Materials.bulk_density ~mass ~radius) mass) in
+        hide "edit-radius-error" (Option.is_some radius);
+        hide "edit-radius-estimate" (Option.is_none estimate);
+        Option.iter (fun value -> set "edit-radius-density" (density value)) estimate;
+        Option.is_some radius
     in
-    disable "recipe-editor-save" (not valid);
+    disable "recipe-editor-save" (not valid || Option.is_none mass);
     hide "recipe-editor-error" (Option.is_none edit.recipe_error);
     Option.iter (set "recipe-editor-error") edit.recipe_error;
     if not open_ then dialog##showModal
@@ -977,6 +983,8 @@ let bind ~model dispatch =
   on core_share Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Core_share, Js.to_string core_share##.value)));
   let radius = input "edit-radius" in
   on radius Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Radius, Js.to_string radius##.value)));
+  let mass = input "edit-mass" in
+  on mass Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Mass, Js.to_string mass##.value)));
   on (select "edit-sizing") Dom_html.Event.change (fun _ ->
     match get_select "edit-sizing" with
     | "manual" -> dispatch (Set_recipe_sizing Manual)
