@@ -170,6 +170,8 @@ With both tolerances and a work cap set, **Cases that change cap status** lists 
 
 **Download crossings CSV** exports one row per excursion, with the tolerance track, signed errors, exact frames, and measured time above each limit. Append a row's `crossing_setup_query` or `return_setup_query` to `index.html` to reopen that frame with both tolerances. Excursions that remain above tolerance have blank return fields.
 
+Turn on **Compare half-step replay** to show both tolerances on the finer trajectory. Both charts use the same elapsed-time axis and playhead. The comparison stays open in shared links, and the CSV includes both trajectories when shown. Use `steps_per_orbit` to identify the trajectory that produced each row.
+
 **Download changed cases CSV** exports the displayed rows with both tolerances, statuses, work counts, the shared cap, and the share targets. Missing fits leave their work cells blank. Append the row's `setup_query` to `index.html` to reopen the comparison at that case. A shorter run opens at its last frame when the saved playhead falls beyond it.
 
 Use **Stricter fit** to focus either overview on solver results within the cap, over the cap, or with no tested fit. Equality counts as within the cap. The missing-fit filter works without a cap. A row stays visible when either solver matches, and the other solver's cell is blank. Saved setup links retain the filter, while CSV downloads cover the scopes named on their buttons.
@@ -818,6 +820,10 @@ Export the displayed changes with both tolerances, exact work, and links to the 
 
 Plot the two tolerances on the selected-step replay with a shared playhead. Verify exact crossing and return frames, component and resolution edits, empty tracks, and saved links.
 
-### v1.95 · Export both replay crossing tracks (current)
+### v1.95 · Export both replay crossing tracks
 
 Export exact excursion durations, crossing and return data, and setup links for both tracks. Verify signed errors, open excursions, empty tracks, edited settings, and offline round trips.
+
+### v1.96 · Compare crossings at the selected and half step (current)
+
+Show both tolerance tracks for each trajectory on a shared time axis. Verify exact excursions, playhead alignment, and combined exports and setup links.

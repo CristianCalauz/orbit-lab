@@ -352,9 +352,12 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 #accuracy-replay-crossings .side-heading { flex-wrap: wrap; gap: 0.35rem 0.8rem; margin-bottom: 0.35rem; }
 #accuracy-replay-crossings .side-heading a { color: var(--accent); font-size: 0.8125rem; }
 .accuracy-replay-crossing-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem 0.8rem; }
-#accuracy-replay-crossings-chart { display: block; width: 100%; height: clamp(6rem, 13vw, 9rem); margin: 0.6rem 0; background: #0d1620; }
-#accuracy-replay-crossings-events { margin-top: 0.8rem; }
-#accuracy-replay-crossings-events summary { cursor: pointer; font-weight: 600; }
+.accuracy-replay-crossing-toggle { display: flex; align-items: center; gap: 0.45rem; width: fit-content; margin-top: 0.55rem; cursor: pointer; }
+#accuracy-replay-crossings h3 { margin: 0.75rem 0 0; font-size: 0.95rem; }
+#accuracy-replay-crossings-half { margin-top: 0.75rem; border-top: 1px solid var(--border); }
+#accuracy-replay-crossings-chart, #accuracy-replay-crossings-half-chart { display: block; width: 100%; height: clamp(6rem, 13vw, 9rem); margin: 0.6rem 0; background: #0d1620; }
+#accuracy-replay-crossings details { margin-top: 0.8rem; }
+#accuracy-replay-crossings summary { cursor: pointer; font-weight: 600; }
 .accuracy-replay-crossing-key { margin-top: 0.4rem; }
 .accuracy-replay-crossing-table { table-layout: fixed; }
 .accuracy-replay-crossing-table th:first-child { width: 34%; }

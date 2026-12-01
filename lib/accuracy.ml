@@ -656,10 +656,11 @@ let run_exposure ~component ~limit run =
   if component_magnitude component run <= limit then { excursions = []; above_intervals = 0 }
   else measure_exposure ~limit run.history.reference (component_history component run.history)
 
-let replay_tolerance_exposures (result : result) ~component ~primary ~comparison =
+let replay_tolerance_exposures ?(half_step = false) (result : result) ~component ~primary ~comparison =
   let metric = component_metric component in
+  let run = if half_step then result.fine else result.coarse in
   let values = Array.map (fun reading ->
-    Materials.kilometers (Option.get (error_value metric reading))) result.coarse.readings in
+    Materials.kilometers (Option.get (error_value metric reading))) run.readings in
   measure_exposure ~limit:primary result.reference values, measure_exposure ~limit:comparison result.reference values
 
 let horizon_exposure ~component ~limit fit =

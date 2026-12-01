@@ -1220,6 +1220,10 @@
             </div>
           </div>
           <p id="accuracy-replay-crossings-context" class="field-note"></p>
+          <label class="accuracy-replay-crossing-toggle">
+            <input id="accuracy-replay-crossings-compare" type="checkbox" aria-controls="accuracy-replay-crossings-half"> Compare half-step replay
+          </label>
+          <h3 id="accuracy-replay-crossings-selected-title" hidden></h3>
           <canvas id="accuracy-replay-crossings-chart" role="img"
             aria-label="Time above each tolerance on the selected-step replay. Two tracks share the current playhead."></canvas>
           <div class="compare-legend">
@@ -1227,12 +1231,28 @@
             <span><i class="accuracy-measured-line" aria-hidden="true"></i><span id="accuracy-replay-crossings-comparison"></span></span>
             <span><i class="accuracy-force-line" aria-hidden="true"></i> Current frame</span>
           </div>
+          <section id="accuracy-replay-crossings-half" aria-labelledby="accuracy-replay-crossings-half-title" hidden>
+            <h3 id="accuracy-replay-crossings-half-title"></h3>
+            <canvas id="accuracy-replay-crossings-half-chart" role="img"
+              aria-label="Time above each tolerance on the half-step replay, aligned with the selected-step playhead."></canvas>
+            <div class="compare-legend">
+              <span><i aria-hidden="true"></i><span id="accuracy-replay-crossings-half-primary"></span></span>
+              <span><i class="accuracy-measured-line" aria-hidden="true"></i><span id="accuracy-replay-crossings-half-comparison"></span></span>
+            </div>
+          </section>
           <p class="field-note accuracy-replay-crossing-key">Thick segments mark time above tolerance. Open dots mark returns.</p>
           <details id="accuracy-replay-crossings-events">
-            <summary>Jump to crossings and returns</summary>
+            <summary id="accuracy-replay-crossings-events-summary">Jump to crossings and returns</summary>
             <table class="accuracy-table accuracy-replay-crossing-table">
               <thead><tr><th scope="col">Tolerance</th><th scope="col">Crossed above</th><th scope="col">Returned within</th></tr></thead>
               <tbody id="accuracy-replay-crossings-rows"></tbody>
+            </table>
+          </details>
+          <details id="accuracy-replay-crossings-half-events" hidden>
+            <summary>Jump to half-step crossings and returns</summary>
+            <table class="accuracy-table accuracy-replay-crossing-table">
+              <thead><tr><th scope="col">Tolerance</th><th scope="col">Crossed above</th><th scope="col">Returned within</th></tr></thead>
+              <tbody id="accuracy-replay-crossings-half-rows"></tbody>
             </table>
           </details>
         </section>

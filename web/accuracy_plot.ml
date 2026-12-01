@@ -406,8 +406,8 @@ let exposure_track ctx ~x ~last color y (exposure : Accuracy.tolerance_exposure)
       marker ctx "#0d1620" 2.5 (x sample.frame, y);
       ctx##stroke) excursion.recovery) exposure.excursions
 
-let replay_crossing_chart (primary, comparison) ~last ~frame =
-  Plot.draw_on "accuracy-replay-crossings-chart" (fun ctx width height ->
+let replay_crossing_chart id (primary, comparison) ~last ~frame =
+  Plot.draw_on id (fun ctx width height ->
     let left = 28. and right = width -. 28. and top = 10. and bottom = height -. 24. in
     let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
     ctx##.font := Js.string Plot.label_font;

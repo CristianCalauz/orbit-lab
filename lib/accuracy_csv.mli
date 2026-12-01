@@ -85,11 +85,14 @@ val share_cost_length_fragment : string
 val share_cost_cap_curve_fragment : string
 val share_cost_cap_changes_fragment : string
 val replay_crossings_fragment : string
+val replay_half_step_key : string
+val replay_half_step_suffix : bool -> string
 val share_cost_compare_tolerance_key : string
 val share_cost_compare_tolerance_suffix : float option -> string
 
-(** Export each excursion on both replay tracks, including links to its crossing and any return. *)
+(** Export both tolerances on each displayed trajectory, with links to each crossing and return. *)
 val render_replay_crossings :
+  ?half_step:(Accuracy.tolerance_exposure * Accuracy.tolerance_exposure) ->
   Accuracy.setup -> primary:float -> comparison:float -> Accuracy.tolerance_exposure * Accuracy.tolerance_exposure -> string
 
 (** Export both comparisons, measured intervals and feasible replay links. *)

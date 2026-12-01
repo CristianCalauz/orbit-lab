@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare crossings at the selected and half step
+
+In `v1.96.0`, **Compare half-step replay** shows the same two tolerances on the finer trajectory. Both charts share the elapsed-time axis and playhead. With the comparison open, the CSV includes both trajectories and identifies each row by its step count. Replay and CSV links restore the comparison and exact frame.
+
+In the four-orbit RK4 example, increasing from 120 to 240 steps per orbit reduces the time above 2 million km from 447 to 207 of 480 saved intervals. Time above 1 million km falls from 462 to 295. Native tests checked each trajectory's exact events and export. Edge matched both tracks against the raw replay, reopened a combined CSV link offline, and checked mobile layout. A follow-up could highlight the intervals where the two trajectories disagree about a tolerance.
+
 ## 2026-12-01 Export both replay crossing tracks
 
 In `v1.95.0`, **Download crossings CSV** records each excursion on the selected-step replay. The report includes both tolerances, duration in intervals and days, and the signed errors and setup links for each crossing and return. Open excursions keep their return fields blank.

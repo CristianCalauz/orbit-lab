@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;baselineAbovePct=100&amp;stricterAbovePct=50&amp;budgetForce=3840&amp;frame=25&amp;capCompareTolKm=1000000#accuracy-replay-crossings">
-            <img src="assets/orbit-accuracy.webp" width="868" height="311" loading="lazy"
-              alt="Two tolerance tracks share the playhead for a four-orbit RK4 replay. The tracks mark each crossing and return.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;baselineAbovePct=100&amp;stricterAbovePct=50&amp;budgetForce=3840&amp;frame=25&amp;capCompareTolKm=1000000&amp;replayHalfStep=1#accuracy-replay-crossings">
+            <img src="assets/orbit-accuracy.webp" width="868" height="605" loading="lazy"
+              alt="Two charts share the playhead for a four-orbit RK4 replay. They mark both tolerance crossings at 120 and 240 steps per orbit.">
             <div>
-              <h3>Replay two tolerance crossings on one run</h3>
-              <p>Jump to a crossing or return, then export the exact frames, durations, and signed errors for both tracks.</p>
+              <h3>Compare tolerance crossings at two step sizes</h3>
+              <p>See how a finer trajectory changes the time above each tolerance while both charts follow the same replay frame.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

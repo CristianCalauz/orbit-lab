@@ -195,8 +195,8 @@ val horizon_crossing : component:position_component -> limit:float -> horizon_fi
 type tolerance_excursion = { crossing : phase_sample; recovery : phase_sample option; interval_count : int }
 type tolerance_exposure = { excursions : tolerance_excursion list; above_intervals : int }
 
-(** Measure both limits on the replay's selected-step run in the current error component. *)
-val replay_tolerance_exposures : result -> component:position_component -> primary:float -> comparison:float ->
+(** Measure both limits on the selected-step run or its half-step counterpart. *)
+val replay_tolerance_exposures : ?half_step:bool -> result -> component:position_component -> primary:float -> comparison:float ->
   tolerance_exposure * tolerance_exposure
 
 (** Each excursion starts at the first saved error above the tolerance and ends

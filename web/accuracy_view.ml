@@ -292,6 +292,10 @@ let start (setup : Accuracy.setup) =
   let location_fragment () = Js.to_string Dom_html.window##.location##.hash in
   let replay_crossings_fragment = Accuracy_csv.replay_crossings_fragment in
   let share_replay_crossings = ref (location_fragment () = replay_crossings_fragment) in
+  let replay_half_step_id = "accuracy-replay-crossings-compare" in
+  let show_replay_half_step = ref (
+    List.assoc_opt Accuracy_csv.replay_half_step_key (Query.parse (Js.to_string Dom_html.window##.location##.search))
+    = Some "1") in
   let replay_crossings_cache = ref None in
   let work_by_share = ref (location_fragment () = work_by_share_fragment) in
   let relative_cost_query = "shareCostMetric" in
@@ -601,7 +605,8 @@ let start (setup : Accuracy.setup) =
           else if !work_by_share then work_by_share_fragment else "")
         else "" in
       let url = Share_link.absolute (Accuracy.query (snapshot ())
-        ^ Accuracy_csv.share_cost_compare_tolerance_suffix compare_tolerance ^ fragment) in
+        ^ Accuracy_csv.share_cost_compare_tolerance_suffix compare_tolerance
+        ^ Accuracy_csv.replay_half_step_suffix (!show_replay_half_step && Option.is_some compare_tolerance) ^ fragment) in
       if Js.to_string (input "accuracy-url")##.value <> url then set "accuracy-share-status" "";
       set_input "accuracy-url" url)
   in
@@ -633,7 +638,8 @@ let start (setup : Accuracy.setup) =
     | _ -> ()
   in
   let replay_crossings_key (setup : Accuracy.setup) primary comparison =
-    setup.shape, setup.horizon, setup.resolution, setup.solver, setup.kepler_component, primary, comparison in
+    setup.shape, setup.horizon, setup.resolution, setup.solver, setup.kepler_component, primary, comparison,
+    !show_replay_half_step in
   let rec render () =
     let metric = replay_metric !selection in
     let retrace = if (!selection).round_trip then Some (return_pass ()) else None in
@@ -708,19 +714,27 @@ let start (setup : Accuracy.setup) =
       hide "accuracy-replay-crossings" false;
       let key = replay_crossings_key setup primary comparison in
       let last = last_frame () in
-      let exposures = match !replay_crossings_cache with
-        | Some (cached, exposures) when cached = key -> exposures
+      let exposures, half_step = match !replay_crossings_cache with
+        | Some (cached, exposures, half_step) when cached = key -> exposures, half_step
         | _ ->
           let exposures = Accuracy.replay_tolerance_exposures !result ~component:setup.kepler_component ~primary ~comparison in
-          replay_crossings_cache := Some (key, exposures);
+          let half_step = if !show_replay_half_step then
+              Some (Accuracy.replay_tolerance_exposures ~half_step:true !result ~component:setup.kepler_component ~primary ~comparison)
+            else None in
+          replay_crossings_cache := Some (key, exposures, half_step);
           let orbits = Accuracy.orbits setup.horizon in
-          set "accuracy-replay-crossings-context" (Printf.sprintf "%s · Eccentricity %s · %d %s · %d steps per orbit · %s"
+          let steps = Accuracy.steps setup.resolution in
+          let step_label = if Option.is_some half_step then "" else Printf.sprintf " · %d steps per orbit" steps in
+          set "accuracy-replay-crossings-context" (Printf.sprintf "%s · Eccentricity %s · %d %s%s · %s"
             (cap_solver_name (Some setup.solver)) (Accuracy.shape_key setup.shape) orbits
-            (if orbits = 1 then "orbit" else "orbits") (Accuracy.steps setup.resolution)
-            (component_error_label setup.kepler_component));
-          let rows = get "accuracy-replay-crossings-rows" in
-          text rows "";
-          let add_exposure name id limit (exposure : Accuracy.tolerance_exposure) =
+            (if orbits = 1 then "orbit" else "orbits") step_label (component_error_label setup.kepler_component));
+          set "accuracy-replay-crossings-selected-title" (Printf.sprintf "Selected step · %d steps per orbit" steps);
+          set "accuracy-replay-crossings-half-title" (Printf.sprintf "Half step · %d steps per orbit" (2 * steps));
+          hide "accuracy-replay-crossings-selected-title" (Option.is_none half_step);
+          hide "accuracy-replay-crossings-half" (Option.is_none half_step);
+          set "accuracy-replay-crossings-events-summary" (if Option.is_some half_step
+            then "Jump to selected-step crossings and returns" else "Jump to crossings and returns");
+          let add_exposure rows name id limit (exposure : Accuracy.tolerance_exposure) =
             set id (Printf.sprintf "%s %s · %d of %d intervals above"
               name (tolerance_label limit) exposure.above_intervals last);
             List.iter (fun (excursion : Accuracy.tolerance_excursion) ->
@@ -746,14 +760,26 @@ let start (setup : Accuracy.setup) =
               add_event "crossing" (Some excursion.crossing);
               add_event "return" excursion.recovery;
               add rows row) exposure.excursions in
-          let base, comparison_run = exposures in
-          add_exposure "Primary" "accuracy-replay-crossings-primary" primary base;
-          add_exposure "Comparison" "accuracy-replay-crossings-comparison" comparison comparison_run;
-          let empty = base.excursions = [] && comparison_run.excursions = [] in
-          hide "accuracy-replay-crossings-events" empty;
-          disable "accuracy-replay-crossings-export" empty;
-          exposures in
-      Accuracy_plot.replay_crossing_chart exposures ~last ~frame:!frame
+          let add_run prefix (base, comparison_run) =
+            let rows = get (prefix ^ "-rows") in
+            text rows "";
+            add_exposure rows "Primary" (prefix ^ "-primary") primary base;
+            add_exposure rows "Comparison" (prefix ^ "-comparison") comparison comparison_run;
+            let empty = base.Accuracy.excursions = [] && comparison_run.Accuracy.excursions = [] in
+            hide (prefix ^ "-events") empty;
+            empty in
+          let selected_empty = add_run "accuracy-replay-crossings" exposures in
+          let half_empty = match half_step with
+            | Some run -> add_run "accuracy-replay-crossings-half" run
+            | None ->
+              hide "accuracy-replay-crossings-half-events" true;
+              text (get "accuracy-replay-crossings-half-rows") "";
+              true in
+          disable "accuracy-replay-crossings-export" (selected_empty && half_empty);
+          exposures, half_step in
+      let draw id exposures = Accuracy_plot.replay_crossing_chart id exposures ~last ~frame:!frame in
+      draw "accuracy-replay-crossings-chart" exposures;
+      Option.iter (draw "accuracy-replay-crossings-half-chart") half_step
     | _ -> hide "accuracy-replay-crossings" true
   in
   let update_phase_step_labels () =
@@ -2380,6 +2406,12 @@ let start (setup : Accuracy.setup) =
      | _ -> ());
     render_replay_crossings ();
     render_share ());
+  (input replay_half_step_id)##.checked := Js.bool !show_replay_half_step;
+  on (input replay_half_step_id) Dom_html.Event.change (fun _ ->
+    show_replay_half_step := Js.to_bool (input replay_half_step_id)##.checked;
+    share_replay_crossings := true;
+    render_replay_crossings ();
+    render_share ());
   let update_share_cost () =
     let baseline_text = budget_text share_cost_baseline_id and stricter_text = budget_text share_cost_stricter_id in
     let baseline = Accuracy.share_percent_of_key baseline_text and stricter = Accuracy.share_percent_of_key stricter_text in
@@ -2532,13 +2564,13 @@ let start (setup : Accuracy.setup) =
   click "accuracy-replay-crossings-export" (fun () ->
     let setup = snapshot () in
     match setup.component_tolerance_km, !cap_compare_tolerance, !replay_crossings_cache with
-    | Some primary, Some comparison, Some (key, exposures)
+    | Some primary, Some comparison, Some (key, exposures, half_step)
       when kepler_phase () && key = replay_crossings_key setup primary comparison ->
       let filename = Printf.sprintf "orbit-lab-replay-crossings-e%s-%d-orbits-%d-%s-%s.csv"
         (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.steps setup.resolution)
         (Accuracy.solver_key setup.solver) (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-replay-crossings-download" ~filename
-        (Accuracy_csv.render_replay_crossings setup ~primary ~comparison exposures)
+        (Accuracy_csv.render_replay_crossings ?half_step setup ~primary ~comparison exposures)
     | _ -> ());
   click "accuracy-phase-export" (fun () ->
     match !phase_cache with
