@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Plan the cheapest run for a share target
+
+In `v1.66.0`, the Kepler planner measures every tested resolution at the selected error tolerance and run length. For each solver and eccentricity, it selects the least work at or below the maximum share above tolerance. If all runs miss the target, it shows the smallest measured share and favors less work on a tie. The optional force cap flags choices whose work exceeds it. The saved link and CSV carry the percentage target, exact interval counts, and replay frame.
+
+At eccentricity 0.8 over four orbits with a 2 million km radial tolerance, RK4 meets a 50% target at 3,840 evaluations with 207 of 480 intervals above tolerance. Its 43.125% share also meets that exact target. At 43.124%, the recommendation moves to 7,680 evaluations. Leapfrog's closest tested result uses 3,841 evaluations and spends 362 intervals above tolerance. Native tests checked the choices against all four standalone resolutions. Edge tested both replay columns, fractional threshold changes, the cap indicator, and offline export. A follow-up could compare which tested run lengths can meet a shared percentage target and work cap.
+
 ## 2026-12-01 Compare time above tolerance across work caps
 
 In `v1.65.0`, the Kepler planner traces the share of each selected run above tolerance as the work cap increases. It tests the exact evaluation counts of the available resolutions and keeps a breakpoint whenever the planner's selection changes. Between breakpoints, the same run and its measured duration apply. Each table button and CSV link applies the inclusive cap and opens the first crossing or the peak error.

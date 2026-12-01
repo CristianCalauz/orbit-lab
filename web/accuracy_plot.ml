@@ -506,6 +506,51 @@ let force_exposure_chart (leapfrog, rk4) ~horizon ~force_budget =
     series sweep_color [||] leapfrog;
     series rk4_color [| 6.; 4. |] rk4)
 
+let share_target_chart samples ~active ~horizon =
+  Plot.draw_on "accuracy-share-target-chart" (fun ctx width height ->
+    let left = 43. and right = width -. 27. and top = 13. and bottom = height -. 33. in
+    let most_work work (fit : Accuracy.share_fit) = if fit.meets_share then max work fit.chosen.work_run.evaluations else work in
+    let maximum = Array.fold_left (fun work (row : Accuracy.eccentricity_share_sample) ->
+      most_work (most_work work row.leapfrog_share) row.rk4_share) 0 samples in
+    let maximum = if maximum = 0 then Accuracy.force_evaluations Accuracy.Rk4 horizon 960 else maximum in
+    let spacing = float_of_int maximum /. 4. in
+    let unit = 10. ** floor (log10 spacing) in
+    let tick_step = ceil (spacing /. unit) *. unit in
+    let x work = left +. (right -. left) *. work /. (4. *. tick_step) in
+    let band = (bottom -. top) /. float_of_int (Array.length samples) in
+    let row_top index = top +. float_of_int index *. band in
+    Array.iteri (fun index (row : Accuracy.eccentricity_share_sample) ->
+      if row.shape = active then (
+        ctx##.fillStyle := Js.string "#182a38";
+        ctx##fillRect (n 0.) (n (row_top index)) (n width) (n band))) samples;
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.textAlign := Js.string "center";
+    for index = 0 to 4 do
+      let work = tick_step *. float_of_int index in
+      let px = x work in
+      Plot.line ctx px top px bottom;
+      ctx##fillText (Js.string (distance_tick work)) (n px) (n (height -. 10.))
+    done;
+    ctx##.textAlign := Js.string "right";
+    Array.iteri (fun index (row : Accuracy.eccentricity_share_sample) ->
+      let center = row_top index +. band *. 0.5 in
+      ctx##.fillStyle := Js.string reference_color;
+      ctx##fillText (Js.string (Accuracy.shape_key row.shape)) (n (left -. 10.)) (n (center +. 4.));
+      let bar color y (fit : Accuracy.share_fit) =
+        if fit.meets_share then (
+          let width = x (float_of_int fit.chosen.work_run.evaluations) -. left in
+          ctx##.fillStyle := Js.string color;
+          ctx##fillRect (n left) (n (y -. 4.)) (n width) (n 8.))
+        else (
+          ctx##.strokeStyle := Js.string reference_color;
+          ctx##.lineWidth := n 1.5;
+          Plot.line ctx (left -. 3.) y (left +. 3.) y) in
+      bar sweep_color (center -. 7.) row.leapfrog_share;
+      bar rk4_color (center +. 7.) row.rk4_share) samples)
+
 let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in

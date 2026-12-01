@@ -13,6 +13,7 @@ type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
   ; phase_view : phase_view; kepler_component : position_component; component_tolerance_km : float option
+  ; max_above_percent : float option
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
@@ -46,6 +47,7 @@ val position_component_of_key : string -> position_component
 val component_metric : position_component -> error_metric
 val budget_of_key : string -> float option
 val budget_key : float -> string
+val share_percent_of_key : string -> float option
 val force_budget_of_key : string -> int64 option
 val intervals_per_orbit : int
 val intervals : horizon -> int
@@ -222,6 +224,17 @@ type exposure_breakpoint = { work_run : component_work_sample; work_exposure : t
     change in the planner's choice at its exact, inclusive evaluation count. *)
 val exposure_by_force_cap : kepler_work_cache -> shape:shape -> horizon:horizon -> component:position_component ->
   limit:float -> exposure_breakpoint array * exposure_breakpoint array
+
+type share_work_study
+type share_fit = { chosen : exposure_breakpoint; meets_share : bool }
+type eccentricity_share_sample = { shape : shape; leapfrog_share : share_fit; rk4_share : share_fit }
+
+(** Measure the sampled share above the tolerance at every tested resolution. *)
+val share_work_study : kepler_work_cache -> horizon:horizon -> component:position_component -> limit:float -> share_work_study
+
+(** Choose the least work meeting the inclusive maximum, or the smallest
+    measured share with ties favoring less work. *)
+val share_target_plan : share_work_study -> maximum:float -> eccentricity_share_sample array
 
 type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
 type eccentricity_horizon_sample =

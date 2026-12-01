@@ -50,3 +50,7 @@ val render_eccentricity_exposure :
 (** Export each work-cap breakpoint with the replay that applies that cap. *)
 val render_force_exposure :
   Accuracy.setup -> limit:float -> Accuracy.exposure_breakpoint array * Accuracy.exposure_breakpoint array -> string
+
+(** Export the chosen run for each solver and eccentricity and its share target. *)
+val render_share_target :
+  Accuracy.setup -> limit:float -> maximum:float -> Accuracy.eccentricity_share_sample array -> string

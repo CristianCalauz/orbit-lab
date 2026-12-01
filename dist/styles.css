@@ -327,7 +327,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-table tbody tr { border-top: 1px solid var(--border); }
 .accuracy-table td { font-family: var(--mono); white-space: nowrap; }
 .accuracy-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
-#accuracy-convergence, #accuracy-turnaround-chart, #accuracy-phase-chart, #accuracy-phase-rk4-chart, #accuracy-eccentricity-chart, #accuracy-tolerance-chart, #accuracy-horizon-sweep-chart, #accuracy-crossing-chart, #accuracy-exposure-chart, #accuracy-force-exposure-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
+#accuracy-convergence, #accuracy-turnaround-chart, #accuracy-phase-chart, #accuracy-phase-rk4-chart, #accuracy-eccentricity-chart, #accuracy-tolerance-chart, #accuracy-horizon-sweep-chart, #accuracy-crossing-chart, #accuracy-exposure-chart, #accuracy-force-exposure-chart, #accuracy-share-target-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
 #accuracy-turnaround-sweep .space { display: flex; flex-direction: column; }
 #accuracy-turnaround-chart { flex: 1; min-height: clamp(13rem, 24vw, 18rem); }
 #accuracy-phase, #accuracy-eccentricity-sweep, #accuracy-tolerance-curve, #accuracy-horizon-sweep, #accuracy-crossings, #accuracy-exposure-sweep, #accuracy-force-exposure { align-items: start; }
@@ -358,6 +358,11 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-force-exposure-table [data-current] th { color: inherit; }
 .accuracy-force-exposure-table .accuracy-component-plan-run { grid-template-columns: minmax(0, 1fr); }
 #accuracy-force-exposure-current { color: #efb477; }
+#accuracy-share-target-results { margin-top: 1rem; align-items: start; }
+#accuracy-share-target-results h3 { margin: 0; font-size: 0.95rem; }
+#accuracy-share-target-results button { max-width: 100%; white-space: normal; }
+#accuracy-share-target-results [data-share-miss] { color: #efb477; }
+#accuracy-share-target-status:empty { display: none; }
 .accuracy-excursion-note { margin: 0.8rem 0; }
 .accuracy-eccentricity-table button { font-family: var(--mono); text-align: center; white-space: normal; }
 .accuracy-eccentricity-work { margin-top: 0.35rem; }
@@ -386,7 +391,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-budget-controls { display: flex; flex-wrap: wrap; gap: 0.55rem 0.85rem; align-items: end; margin-top: 0.75rem; }
 .accuracy-budget-controls .field { flex: 1 1 11rem; min-width: 0; max-width: 15rem; }
 #accuracy-budget[aria-invalid="true"], #accuracy-force-budget[aria-invalid="true"], #accuracy-component-tolerance[aria-invalid="true"],
-#accuracy-horizon-tolerance[aria-invalid="true"], #accuracy-horizon-force[aria-invalid="true"] { border-color: #ff9d9d; }
+#accuracy-horizon-tolerance[aria-invalid="true"], #accuracy-horizon-force[aria-invalid="true"], #accuracy-max-above[aria-invalid="true"] { border-color: #ff9d9d; }
 #accuracy-budget-result:empty, #accuracy-force-result:empty { display: none; }
 #accuracy-force-planner { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; }
 #accuracy-force-planner > div { flex: 1 1 21rem; }

@@ -15,6 +15,7 @@ type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
   ; phase_view : phase_view; kepler_component : position_component; component_tolerance_km : float option
+  ; max_above_percent : float option
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
@@ -34,7 +35,7 @@ let elapsed_days frame = 365.25 *. time frame
 let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
   ; axis = Steps_per_orbit; objective = Position_error; round_trip = false; return_view = Position_mismatch; turnaround = None
-  ; phase_view = Selected_step; kepler_component = Total; component_tolerance_km = None
+  ; phase_view = Selected_step; kepler_component = Total; component_tolerance_km = None; max_above_percent = None
   ; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
@@ -107,6 +108,13 @@ let budget_of_key value =
 let budget_key value =
   Printf.sprintf "%.17g" value |> String.split_on_char '+' |> String.concat ""
 
+let valid_share value = Float.is_finite value && value >= 0. && value <= 100.
+
+let share_percent_of_key value =
+  match float_of_string_opt (String.trim value) with
+  | Some number when valid_share number -> Some number
+  | _ -> None
+
 let force_budget_of_key value =
   let value = String.trim value in
   if String.for_all (function '0' .. '9' -> true | _ -> false) value then
@@ -136,6 +144,10 @@ let query setup =
   let base = match setup.component_tolerance_km with
     | Some limit when not setup.round_trip && setup.metric = Kepler_phase && valid_budget limit ->
       base ^ "&componentTolKm=" ^ budget_key limit
+    | _ -> base in
+  let base = match setup.max_above_percent with
+    | Some value when not setup.round_trip && setup.metric = Kepler_phase && valid_share value ->
+      base ^ "&maxAbovePct=" ^ budget_key value
     | _ -> base in
   let base =
     let turnaround = turnaround_frame setup in
@@ -198,6 +210,7 @@ let from_query search =
              Option.fold ~none:Total ~some:position_component_of_key (List.assoc_opt "component" fields)
            else Total
          ; component_tolerance_km = if metric = Kepler_phase then read "componentTolKm" budget_of_key else None
+         ; max_above_percent = if metric = Kepler_phase then read "maxAbovePct" share_percent_of_key else None
          ; budget_km = read "budgetKm" budget_of_key
          ; force_budget = read "budgetForce" force_budget_of_key
          ; frame }
@@ -589,25 +602,28 @@ type horizon_fit = { run : component_work_sample; outcome : horizon_outcome }
 type horizon_tolerance_sample = { horizon : horizon; leapfrog_horizon : horizon_fit; rk4_horizon : horizon_fit }
 type tolerance_crossing = First_crossing of phase_sample | Within_tolerance | Unavailable
 
-let horizon_crossing ~component ~limit fit =
-  match fit.outcome with
-  | Above_work_cap -> Unavailable
-  | _ when component_magnitude component fit.run <= limit -> Within_tolerance
-  | _ ->
-    let history = fit.run.history in
+let run_crossing ~component ~limit run =
+  if component_magnitude component run <= limit then None
+  else
+    let history = run.history in
     let values = component_history component history in
     let frame = Option.get (Array.find_index (fun value -> abs_float value > limit) values) in
-    First_crossing (kepler_sample history.reference frame values.(frame))
+    Some (kepler_sample history.reference frame values.(frame))
+
+let horizon_crossing ~component ~limit fit =
+  if fit.outcome = Above_work_cap then Unavailable
+  else match run_crossing ~component ~limit fit.run with
+    | None -> Within_tolerance
+    | Some crossing -> First_crossing crossing
 
 type tolerance_excursion = { crossing : phase_sample; recovery : phase_sample option; interval_count : int }
 type tolerance_exposure = { excursions : tolerance_excursion list; above_intervals : int }
 
-let horizon_exposure ~component ~limit fit =
-  match horizon_crossing ~component ~limit fit with
-  | Unavailable -> None
-  | Within_tolerance -> Some { excursions = []; above_intervals = 0 }
-  | First_crossing first ->
-    let history = fit.run.history in
+let run_exposure ~component ~limit run =
+  match run_crossing ~component ~limit run with
+  | None -> { excursions = []; above_intervals = 0 }
+  | Some first ->
+    let history = run.history in
     let values = component_history component history in
     let last = Array.length values - 1 in
     let sample frame = kepler_sample history.reference frame values.(frame) in
@@ -621,8 +637,11 @@ let horizon_exposure ~component ~limit fit =
       let above_intervals = above_intervals + interval_count in
       let next = boundary false end_frame in
       if next <= last then collect (sample next) excursions above_intervals
-      else Some { excursions = List.rev excursions; above_intervals } in
+      else { excursions = List.rev excursions; above_intervals } in
     collect first [] 0
+
+let horizon_exposure ~component ~limit fit =
+  if fit.outcome = Above_work_cap then None else Some (run_exposure ~component ~limit fit.run)
 
 let kepler_horizon_study cache ~shape =
   Array.map (fun horizon ->
@@ -680,6 +699,30 @@ let exposure_by_force_cap cache ~shape ~horizon ~component ~limit =
         { work_run = fit.run; work_exposure } :: preceding in
     Array.fold_left add [] runs |> List.rev |> Array.of_list in
   breakpoints leapfrog, breakpoints rk4
+
+type share_work_study =
+  { share_horizon : horizon; measured : (shape * exposure_breakpoint array * exposure_breakpoint array) array }
+
+let share_work_study cache ~horizon ~component ~limit =
+  if not (valid_budget limit) then invalid_arg "The component tolerance must be positive and finite";
+  let measure work_run = { work_run; work_exposure = run_exposure ~component ~limit work_run } in
+  let measured = Array.map (fun (shape, leapfrog, rk4) -> shape, Array.map measure leapfrog, Array.map measure rk4)
+    (kepler_work_study cache ~horizon) in
+  { share_horizon = horizon; measured }
+
+type share_fit = { chosen : exposure_breakpoint; meets_share : bool }
+type eccentricity_share_sample = { shape : shape; leapfrog_share : share_fit; rk4_share : share_fit }
+
+let share_target_plan study ~maximum =
+  if not (valid_share maximum) then invalid_arg "The maximum share must be between 0 and 100";
+  let fit runs =
+    match Array.find_opt (fun point -> exposure_percent ~horizon:study.share_horizon point.work_exposure <= maximum) runs with
+    | Some chosen -> { chosen; meets_share = true }
+    | None ->
+      let chosen = Array.fold_left (fun best point ->
+        if point.work_exposure.above_intervals < best.work_exposure.above_intervals then point else best) runs.(0) runs in
+      { chosen; meets_share = false } in
+  Array.map (fun (shape, leapfrog, rk4) -> { shape; leapfrog_share = fit leapfrog; rk4_share = fit rk4 }) study.measured
 
 type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
 type eccentricity_horizon_sample =

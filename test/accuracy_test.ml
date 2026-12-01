@@ -1146,3 +1146,63 @@ let () =
              && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with force_budget = Some 1920L; frame = Some 25 })
       "the export should preserve the threshold and first crossing rather than the current cap"
   | _ -> failwith "invalid work-cap exposure row"
+
+let () =
+  let setup = { Accuracy.default with shape = High_eccentricity; horizon = Four_orbits; solver = Rk4; resolution = Steps_240
+    ; metric = Kepler_phase; kepler_component = Radial_component; component_tolerance_km = Some 2e6
+    ; max_above_percent = Some 43.125; force_budget = Some 1920L } in
+  let parse = Accuracy.share_percent_of_key in
+  require (parse " 0 " = Some 0. && parse "100" = Some 100. && parse "43.125" = Some 43.125
+           && List.for_all (fun value -> parse value = None) [ ""; "-0.1"; "100.1"; "nan"; "inf" ])
+    "the maximum should accept finite percentages including both endpoints";
+  require (Accuracy.from_query (Accuracy.query setup) = Some setup
+           && (Option.get (Accuracy.from_query "?accuracy=orbit-v1&maxAbovePct=10")).max_above_percent = None)
+    "the selected maximum should round-trip only in the Kepler diagnostic";
+  let horizon = setup.horizon and component = setup.kepler_component in
+  let cache = Accuracy.create_kepler_work_cache () in
+  let study = Accuracy.share_work_study cache ~horizon ~component ~limit:2e6 in
+  let choices = List.map (fun maximum -> maximum, Accuracy.share_target_plan study ~maximum)
+    [ 0.; 25.; 43.124; 43.125; 50.; 75.416; 75.417; 100. ] in
+  let shapes = [| Accuracy.Circle; Mild_ellipse; Eccentric; High_eccentricity |] in
+  let total = Accuracy.intervals horizon in
+  let percent count = 100. *. float_of_int count /. float_of_int total in
+  Array.iteri (fun index shape ->
+    let verify solver select =
+      let sweep = Accuracy.sweep ~solver ~horizon shape in
+      let measure steps =
+        let resolution = Accuracy.resolution_to_show steps in
+        let forward = Accuracy.comparison sweep resolution in
+        let run = if Accuracy.steps resolution = steps then forward.coarse else forward.fine in
+        let count = ref 0 in
+        for frame = 0 to total - 1 do
+          if abs_float (Materials.kilometers run.readings.(frame).radial_error) > 2e6 then incr count
+        done;
+        steps, !count in
+      let runs = List.map measure [ 120; 240; 480; 960 ] in
+      List.iter (fun (maximum, samples) ->
+        let (steps, count), meets = match List.find_opt (fun (_, count) -> percent count <= maximum) runs with
+          | Some first -> first, true
+          | None -> List.hd (List.stable_sort (fun (_, a) (_, b) -> Int.compare a b) runs), false in
+        let sample : Accuracy.eccentricity_share_sample = samples.(index) in
+        let selected : Accuracy.share_fit = select sample in
+        require (sample.shape = shape && selected.meets_share = meets && selected.chosen.work_run.steps = steps
+                 && selected.chosen.work_exposure.above_intervals = count)
+          "the target planner should minimize tested work using each full replay's measured share") choices in
+    verify Leapfrog (fun (sample : Accuracy.eccentricity_share_sample) -> sample.leapfrog_share);
+    verify Rk4 (fun (sample : Accuracy.eccentricity_share_sample) -> sample.rk4_share)) shapes;
+  let exact = List.assoc 43.125 choices and below = List.assoc 43.124 choices in
+  require (exact.(3).rk4_share.chosen.work_run.evaluations = 3840 && below.(3).rk4_share.chosen.work_run.evaluations = 7680
+           && not exact.(3).leapfrog_share.meets_share && exact.(3).leapfrog_share.chosen.work_exposure.above_intervals = 362)
+    "an exact share should admit the cheaper run and the fallback should report the smallest observed share";
+  let export setup = Accuracy_csv.render_share_target setup ~limit:2e6 ~maximum:43.125 exact
+    |> String.trim |> String.split_on_char '\n' |> List.map (fun line -> String.split_on_char ',' (String.trim line)) in
+  let lines = export setup in
+  require (List.length lines = 9 && List.for_all (fun row -> List.length row = 18) lines
+           && List.for_all (fun row -> List.nth row 12 = "" && List.nth row 13 = "") (List.tl (export { setup with force_budget = None })))
+    "the CSV should keep the optional cap comparison and export all eight decisions";
+  match List.nth lines 8 with
+  | [ "0.8"; "4"; "rk4"; "240"; "3840"; "radial"; "2000000"; "43.125"; "meets_share"; "207"; "480"; "43.125"
+    ; "1920"; "false"; "first_crossing"; "115"; "selected_step"; query ] ->
+    require (Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some 115 })
+      "the replay should preserve the target and current cap even when the chosen work exceeds it"
+  | _ -> failwith "invalid share target row"

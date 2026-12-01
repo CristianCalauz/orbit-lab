@@ -1498,6 +1498,46 @@
             </div>
           </section>
         </div>
+        <section id="accuracy-share-target" class="panel inspector-panel" aria-labelledby="accuracy-share-target-title" hidden>
+          <div class="side-heading">
+            <h2 id="accuracy-share-target-title">Share target planner</h2>
+            <a class="button small" href="#accuracy-horizon-planner">Edit limits</a>
+          </div>
+          <div class="accuracy-budget-controls">
+            <label class="field">Maximum time above tolerance (%)
+              <input id="accuracy-max-above" type="text" inputmode="decimal" placeholder="50" aria-describedby="accuracy-share-target-status">
+            </label>
+            <div>
+              <p id="accuracy-share-target-context" class="field-note"></p>
+              <p id="accuracy-share-target-status" class="field-note" role="status"></p>
+            </div>
+          </div>
+          <div id="accuracy-share-target-results" class="accuracy-grid" hidden>
+            <section class="panel space" aria-labelledby="accuracy-share-chart-title">
+              <div class="space-toolbar">
+                <h3 id="accuracy-share-chart-title">Least work by eccentricity</h3>
+                <div class="compare-legend">
+                  <span><i class="accuracy-measured-line"></i>Leapfrog</span>
+                  <span><i class="accuracy-rk4-line"></i>RK4</span>
+                </div>
+              </div>
+              <canvas id="accuracy-share-target-chart" role="img" aria-label="Least tested force evaluations meeting the share target for each solver and eccentricity. A dash means there is no tested fit."></canvas>
+              <p class="field-note accuracy-sweep-axis">Force evaluations · Dash marks no tested fit</p>
+            </section>
+            <section class="panel inspector-panel" aria-labelledby="accuracy-share-results-title">
+              <h3 id="accuracy-share-results-title">Selected runs</h3>
+              <table class="accuracy-table accuracy-exposure-table">
+                <thead><tr><th scope="col">Eccentricity</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>
+                <tbody id="accuracy-share-target-rows"></tbody>
+              </table>
+              <p class="field-note accuracy-excursion-note">Select a run to replay its first crossing or peak error. Closest tested marks the smallest measured share when no run meets the target.</p>
+              <div class="accuracy-export">
+                <button id="accuracy-share-target-export" class="button small" type="button">Download target CSV</button>
+                <a id="accuracy-share-target-download" hidden download></a>
+              </div>
+            </section>
+          </div>
+        </section>
         <div id="accuracy-turnaround-sweep" class="accuracy-grid" hidden>
           <section class="panel space" aria-labelledby="accuracy-turnaround-chart-heading">
             <div class="space-toolbar">

@@ -310,3 +310,28 @@ let render_force_exposure (setup : Accuracy.setup) ~limit (leapfrog, rk4) =
   Array.iter (write Accuracy.Leapfrog) leapfrog;
   Array.iter (write Accuracy.Rk4) rk4;
   Buffer.contents output
+
+let render_share_target (setup : Accuracy.setup) ~limit ~maximum samples =
+  let output = Buffer.create 4096 in
+  let setup = { setup with component_tolerance_km = Some limit; max_above_percent = Some maximum } in
+  let component = setup.kepler_component and horizon = setup.horizon in
+  Buffer.add_string output "eccentricity,reference_orbits,solver,steps_per_orbit,force_evaluations,error_component,tolerance_km,max_above_percent,status,above_intervals,total_intervals,above_percent,force_cap,within_cap,replay_target,forward_frame,replay_column,setup_query\r\n";
+  let write shape solver (fit : Accuracy.share_fit) =
+    let run = fit.chosen.work_run and exposure = fit.chosen.work_exposure in
+    let resolution = Accuracy.resolution_to_show run.steps in
+    let sample = Accuracy.exposure_replay ~component run exposure in
+    let column = if Accuracy.steps resolution = run.steps then "selected_step" else "half_step" in
+    let status = if fit.meets_share then "meets_share" else "closest_tested" in
+    let target = if exposure.excursions = [] then "peak_error" else "first_crossing" in
+    let cap = Option.fold ~none:"" ~some:Int64.to_string setup.force_budget in
+    let within = Option.fold ~none:"" ~some:(fun cap -> string_of_bool (Int64.of_int run.evaluations <= cap)) setup.force_budget in
+    let query = kepler_peak_query setup ~shape ~solver ~resolution ~frame:sample.frame in
+    Printf.bprintf output "%s,%d,%s,%d,%d,%s,%.17g,%.17g,%s,%d,%d,%.17g,%s,%s,%s,%d,%s,\"%s\"\r\n"
+      (Accuracy.shape_key shape) (Accuracy.orbits horizon) (Accuracy.solver_key solver)
+      run.steps run.evaluations (Accuracy.position_component_key component) limit maximum status
+      exposure.above_intervals (Accuracy.intervals horizon) (Accuracy.exposure_percent ~horizon exposure)
+      cap within target sample.frame column query in
+  Array.iter (fun (row : Accuracy.eccentricity_share_sample) ->
+    write row.shape Accuracy.Leapfrog row.leapfrog_share;
+    write row.shape Accuracy.Rk4 row.rk4_share) samples;
+  Buffer.contents output

@@ -136,6 +136,8 @@ Enter a **Maximum peak magnitude** in kilometers to find the least work each sol
 
 **Time above tolerance by work cap** holds eccentricity, run length, and tolerance fixed. Each solver's curve starts at its first affordable run and steps when the detailed planner selects a different tested resolution. The marker and highlighted rows follow the current cap. Select a threshold to apply that cap and open the first crossing or peak of the chosen run. The sweep is available with a tolerance alone.
 
+**Share target planner** finds the cheapest tested run at each eccentricity that spends at most the entered percentage of saved intervals above the error tolerance. It checks all four resolutions for each solver. The target includes equality and accepts values from 0% through 100%. When no run meets it, **Closest tested** shows the smallest measured share, with ties favoring less work. An optional work cap flags choices above it. A crossing at the final sample contributes zero intervals, so use the run-length planner to require that every saved sample stay within tolerance.
+
 **Final position error by turnaround** compares eight evenly spaced turnarounds across the full forward run at the two displayed step sizes. The dashed line marks the current turnaround. Choose a time in the table to jump to the end of its return and inspect the velocity error alongside the position error.
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. Both solvers use the same 0.000001 AU gravitational softening. Extending the run preserves the step size and the positions at earlier frames. Position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
@@ -175,6 +177,8 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 **Download share CSV** records each eccentricity and solver pair, including the selected step count, the exact interval numerator and denominator, and the first crossing or peak replay. Rows for candidates above the work cap retain the cheapest tested work and leave the measured fields empty.
 
 **Download work-cap CSV** records each change in the selected run for the current eccentricity, run length, and tolerance. Each row includes the exact inclusive cap and measured interval counts. Its replay link applies the recorded cap.
+
+**Download target CSV** records the chosen result for each eccentricity and solver. The exact interval share, target status, and optional cap comparison are separate columns. Each replay link preserves the target and shared limits.
 
 **Download longest-fit CSV** exports one row per eccentricity and solver under the shared limits. Each fit records its signed peak, replay column, and setup link. Rows marked `no_tested_fit` record the limits and leave the run fields empty.
 
@@ -616,6 +620,10 @@ Compare all sampled excursions in the selected runs. Verify exact interval total
 
 Hold run length and limits fixed across all four eccentricities. Verify each selected run and its sampled interval share, distinguish 0% from an unavailable result, and preserve exact replay links in the CSV.
 
-### v1.65 · Compare time above tolerance across work caps (current)
+### v1.65 · Compare time above tolerance across work caps
 
 Find each tested work cap that changes the selected run. Verify the choices at and between thresholds, the exact sampled shares, and links that apply each cap.
+
+### v1.66 · Plan the cheapest run for a share target (current)
+
+Find the least tested work that meets a maximum share above tolerance. Verify exact equality, closest results, independent work-cap comparisons, and replay links across eccentricities.
