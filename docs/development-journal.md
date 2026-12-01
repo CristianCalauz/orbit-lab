@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Run the browser benchmark on a device
+
+In `v1.108.0`, **Run the browser benchmark** opens the 532-body preset from the Project page. The panel measures startup and three seconds of playback after the replay is ready. Each CSV records the viewport, browser, solver timing when available, and replay buffer size with the measured results.
+
+Edge checked the exported metrics at 320 and 390 CSS pixels, along with cancellation, backgrounding, replay control changes, and the offline solver. The 320-pixel check exposed a grid overflow during playback. Bounding the simulation column to its available width kept the viewport stable across repeat runs. The next performance check is to collect repeat runs on a physical phone and compare startup and playback frame intervals with the emulated profiles. [Device benchmark guide](browser-benchmark.md#run-on-a-phone)
+
 ## 2026-12-01 Show stacked tolerance outcomes by solver
 
 In `v1.107.0`, each tolerance in the solver comparison has a stacked bar for **Both within**, **Disagree**, and **Both above**. The segment widths use the measured interval counts. The table shows the exact counts and the number of saved intervals.

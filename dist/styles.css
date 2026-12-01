@@ -34,6 +34,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19.5rem, 22rem); align-items: start; gap: 1rem; }
 .simulation-column, .sidebar { display: grid; align-content: start; gap: 1rem; min-width: 0; }
+.simulation-column { grid-template-columns: minmax(0, 1fr); }
 .panel { border: 1px solid var(--border); border-radius: 0.95rem; background: var(--surface); box-shadow: 0 12px 28px #06090f28; }
 .panel h2 { font-size: 1rem; font-weight: 650; }
 .space { overflow: hidden; }
@@ -240,6 +241,12 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .field { color: var(--muted); display: grid; min-width: 0; gap: 0.28rem; font-size: 0.875rem; }
 .field-pair, .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
 .field-note { font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
+.benchmark-panel, .benchmark-results { display: grid; gap: 0.55rem; }
+.benchmark-panel { padding: 0.85rem 0.95rem; }
+.benchmark-panel h2 { font-size: 1rem; }
+.benchmark-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+#benchmark-status:empty { display: none; }
+.benchmark-results > button { justify-self: start; }
 .error { color: #ffb7b7; font-size: 0.875rem; line-height: 1.45; }
 .selection-name { margin: 0.2rem 0 0.85rem; }
 .selection-name h3 { font-size: 1.1rem; overflow-wrap: anywhere; }

@@ -886,6 +886,10 @@ Show and export the intervals where both trajectories exceed each tolerance. Ver
 
 Show and export the intervals where both replays are at or below each tolerance. Verify that the three outcomes match the raw replays and add up to the full run.
 
-### v1.107 · Show stacked tolerance outcomes by solver (current)
+### v1.107 · Show stacked tolerance outcomes by solver
 
 Show both-within, disagreement, and both-above shares together for each tolerance. Verify the stacked segments against the raw replays at desktop and mobile widths.
+
+### v1.108 · Run the browser benchmark on a device (current)
+
+Run the 532-body benchmark from the Project page and download the result as a CSV. Verify repeat runs, interrupted runs, mobile layout, and offline replay. Use the [benchmark guide](docs/browser-benchmark.md#run-on-a-phone) to collect physical phone measurements.

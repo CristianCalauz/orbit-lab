@@ -30,6 +30,26 @@
       </header>
       <main id="sandbox" class="workspace">
         <div class="simulation-column">
+          <section id="benchmark-panel" class="panel benchmark-panel" aria-labelledby="benchmark-heading" hidden>
+            <h2 id="benchmark-heading">Browser benchmark</h2>
+            <p class="field-note">Measure playback with 532 bodies. Keep this tab visible during the run.</p>
+            <div class="benchmark-actions">
+              <button id="benchmark-run" class="button primary" type="button">Run benchmark</button>
+              <button id="benchmark-cancel" class="button" type="button" hidden>Cancel</button>
+            </div>
+            <p id="benchmark-status" class="field-note" role="status"></p>
+            <div id="benchmark-results" class="benchmark-results" hidden>
+              <p id="benchmark-context" class="field-note"></p>
+              <dl class="stats-grid">
+                <div class="stat"><dt>First playback frame</dt><dd id="benchmark-first"></dd></div>
+                <div class="stat"><dt>Full replay available</dt><dd id="benchmark-ready"></dd></div>
+                <div class="stat"><dt>Display frame interval p95</dt><dd id="benchmark-p95"></dd></div>
+                <div class="stat"><dt>Saved-frame advance rate</dt><dd id="benchmark-rate"></dd></div>
+              </dl>
+              <button id="benchmark-export" class="button small" type="button" disabled>Download benchmark CSV</button>
+              <a id="benchmark-download" hidden download></a>
+            </div>
+          </section>
           <section class="panel space" aria-labelledby="orbit-heading">
             <div class="space-toolbar">
               <div class="space-heading">

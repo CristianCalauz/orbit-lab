@@ -27,7 +27,15 @@ The v1.107.0 measurements used headless Edge 158 on Windows on an AMD Ryzen 7 98
 
 All nine runs used the Web Worker and reported a 15.61 MiB replay buffer. Under 4× throttling, the three playback p95 values ranged from 133.3 to 216.6 ms. These are desktop browser emulation measurements. A physical phone run will capture device-specific rendering and CPU behavior.
 
-## Reproduce the benchmark
+## Run on a phone
+
+Open **Run the browser benchmark** from the site's Project page, or open `index.html?benchmark=1` in a local build. Press **Run benchmark** to start a fresh 532-body Large asteroid belt replay at 1× speed with trails enabled. Keep the tab visible and leave the replay controls alone until the run finishes.
+
+The results include time to the first playback frame, time to the full replay, the 95th-percentile display frame interval over three seconds of playback, and how many saved frames the playhead advanced per second. **Download benchmark CSV** saves those timings along with the viewport, browser, replay buffer size, and solver path and duration when available.
+
+For a cold-start comparison, run the benchmark three times, reopening the page before each run. Save each CSV and compare the median of each metric. Keep the browser, orientation, and power mode consistent within a set of runs.
+
+## Reproduce the benchmark with Node.js
 
 To repeat the measurement, build the static assets, then run the benchmark with Node.js 22 or later and a local Chromium or Edge executable.
 

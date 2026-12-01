@@ -1,7 +1,7 @@
 open Js_of_ocaml
 open Orbit
 
-let sandbox preset =
+let sandbox ~benchmark preset =
   let model = ref (Session.make preset) in
   let stop_work = ref (fun () -> ()) in
   let render_pending = ref false in
@@ -57,6 +57,7 @@ let sandbox preset =
   render_flyby := Flyby_view.bind ~model:(fun () -> !model) dispatch;
   render ();
   reconcile_share := Share_setup.bind ~model:(fun () -> !model) dispatch;
+  if benchmark then Benchmark_view.bind ~model:(fun () -> !model) dispatch;
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () -> dispatch Session.Tick)) (Js.number_of_float 33.))
 
 let () =
@@ -68,5 +69,8 @@ let () =
   | None, None, Some setup, _ -> Compare_view.start setup
   | None, None, None, Some setup -> Accuracy_view.start setup
   | None, None, None, None ->
-    let preset = Option.bind (List.assoc_opt "preset" (Query.parse query)) Scenario.of_key in
-    sandbox (Option.value preset ~default:Scenario.Solar)
+    let fields = Query.parse query in
+    let benchmark = List.assoc_opt "benchmark" fields = Some "1" in
+    let preset = if benchmark then Scenario.Large_belt else
+      Option.value (Option.bind (List.assoc_opt "preset" fields) Scenario.of_key) ~default:Scenario.Solar in
+    sandbox ~benchmark preset
