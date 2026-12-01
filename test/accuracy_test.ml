@@ -934,13 +934,36 @@ let () =
       let check solver (fit : Accuracy.horizon_fit) =
         let crossing = Accuracy.horizon_crossing ~component ~limit fit in
         if fit.outcome = Above_work_cap then
-          require (crossing = Unavailable) "unaffordable runs should have no crossing sample"
+          require (crossing = Unavailable && Option.is_none (Accuracy.horizon_exposure ~component ~limit fit))
+            "unaffordable runs should have no crossing or measured exposure"
         else (
           let resolution = Accuracy.resolution_to_show fit.run.steps in
           let forward = Accuracy.comparison (Accuracy.sweep ~solver ~horizon:row.horizon setup.shape) resolution in
           let run = if Accuracy.steps resolution = fit.run.steps then forward.coarse else forward.fine in
           let metric = Accuracy.component_metric component in
           let values = Array.map (fun r -> Materials.kilometers (Option.get (Accuracy.error_value metric r))) run.readings in
+          let last = Array.length values - 1 in
+          let check_exposure limit =
+            let actual = Option.get (Accuracy.horizon_exposure ~component ~limit fit) in
+            let above frame = abs_float values.(frame) > limit in
+            let starts = ref [] and recovered = ref [] and intervals = ref 0 in
+            for frame = 0 to last do
+              if above frame then (
+                if frame < last then incr intervals;
+                if frame = 0 || not (above (frame - 1)) then starts := frame :: !starts)
+              else if frame > 0 && above (frame - 1) then recovered := Some frame :: !recovered
+            done;
+            let stops = List.rev (if above last then None :: !recovered else !recovered) in
+            require (actual.above_intervals = !intervals && List.length actual.excursions = List.length !starts)
+              "exposure should count exactly the saved intervals above the inclusive threshold";
+            List.iter2 (fun (start, stop) (excursion : Accuracy.tolerance_excursion) ->
+              let endpoint = Option.value ~default:last stop in
+              require (excursion.crossing.frame = start && excursion.crossing.value = values.(start)
+                       && excursion.interval_count = endpoint - start
+                       && Option.map (fun (sample : Accuracy.phase_sample) -> sample.frame, sample.value) excursion.recovery
+                          = Option.map (fun frame -> frame, values.(frame)) stop)
+                "each excursion should match the exact signed pair or stop at the final frame")
+              (List.combine (List.rev !starts) stops) actual.excursions in
           let first limit = Array.find_index (fun value -> abs_float value > limit) values in
           let check_first limit (crossing : Accuracy.tolerance_crossing) =
             match first limit, crossing with
@@ -952,9 +975,11 @@ let () =
                 "the crossing should match the first saved signed measurement beyond the limit"
             | _ -> failwith "the cached crossing must equal a direct replay scan" in
           check_first limit crossing;
+          check_exposure limit;
           match crossing with
           | First_crossing sample ->
             let equality = abs_float sample.value in
+            check_exposure equality;
             check_first equality (Accuracy.horizon_crossing ~component ~limit:equality fit)
           | _ -> ()) in
       check Leapfrog row.leapfrog_horizon;
@@ -962,6 +987,7 @@ let () =
     results in
   let radial = verify Radial_component 2e6 1920L in
   ignore (verify Transverse_component 1000. 30720L);
+  ignore (verify Total 3e6 1920L);
   ignore (verify Total 1. 119L);
   let crossing = match Accuracy.horizon_crossing ~component:Radial_component ~limit:2e6 radial.(1).leapfrog_horizon with
     | First_crossing sample -> sample | _ -> failwith "the four-orbit leapfrog fallback should cross" in
@@ -981,3 +1007,30 @@ let () =
                setup with resolution = Steps_240; frame = Some crossing.frame })
       "a crossing CSV row should preserve work through that frame and reopen the exact forward replay"
   | _ -> failwith "invalid crossing CSV row"
+
+let () =
+  let setup = { Accuracy.default with horizon = Four_orbits; resolution = Steps_240; metric = Kepler_phase
+    ; kepler_component = Radial_component; component_tolerance_km = Some 2e6; force_budget = Some 1920L } in
+  let study = Accuracy.kepler_horizon_study (Accuracy.create_kepler_work_cache ()) ~shape:setup.shape in
+  let samples = Accuracy.horizon_tolerance_plan study ~component:setup.kepler_component ~limit:2e6 ~force_limit:1920L in
+  let four = Option.get (Accuracy.horizon_exposure ~component:setup.kepler_component ~limit:2e6 samples.(1).leapfrog_horizon) in
+  let first = List.hd four.excursions in
+  let recovery = Option.get first.recovery in
+  let csv = Accuracy_csv.render_horizon_excursions setup ~limit:2e6 ~force_limit:1920L samples in
+  let lines = String.split_on_char '\n' (String.trim csv) |> List.map (fun line -> String.split_on_char ',' (String.trim line)) in
+  require (List.for_all (fun row -> List.length row = 20) lines && List.length four.excursions > 1
+           && List.exists (fun row -> List.nth row 7 = "open_at_end" && List.nth row 19 = "") lines
+           && List.exists (fun row -> List.nth row 7 = "within_tolerance" && List.nth row 11 = "0") lines
+           && List.exists (fun row -> List.nth row 7 = "above_work_cap" && List.nth row 11 = "") lines)
+    "the export should preserve every excursion and distinguish open, within-tolerance and over-cap runs";
+  match List.nth lines 3 with
+  | [ "0.6"; "4"; "leapfrog"; "240"; "961"; "2000000"; "1920"; "recovered"; "1"; count; days; total; total_days
+    ; start; finish; start_value; recovery_value; "selected_step"; start_query; recovery_query ] ->
+    let query link frame = Accuracy.from_query (Scanf.sscanf link "%S" Fun.id) = Some { setup with frame = Some frame } in
+    require (int_of_string count = first.interval_count && float_of_string days = Accuracy.elapsed_days first.interval_count
+             && int_of_string total = four.above_intervals && float_of_string total_days = Accuracy.elapsed_days four.above_intervals
+             && int_of_string start = first.crossing.frame && int_of_string finish = recovery.frame
+             && float_of_string start_value = first.crossing.value && float_of_string recovery_value = recovery.value
+             && query start_query first.crossing.frame && query recovery_query recovery.frame)
+      "the exported excursion should retain both frames, the measured duration and matching replay links"
+  | _ -> failwith "invalid excursion CSV row"

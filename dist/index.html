@@ -1382,18 +1382,18 @@
         <div id="accuracy-crossings" class="accuracy-grid" hidden>
           <section class="panel space" aria-labelledby="accuracy-crossing-title">
             <div class="space-toolbar">
-              <h2 id="accuracy-crossing-title">First tolerance crossing</h2>
+              <h2 id="accuracy-crossing-title">Time above tolerance</h2>
               <div class="compare-legend">
                 <span><i class="accuracy-measured-line"></i>Leapfrog</span>
                 <span><i class="accuracy-rk4-line"></i>RK4</span>
               </div>
             </div>
-            <canvas id="accuracy-crossing-chart" role="img" aria-label="Time to first saved tolerance crossing, grouped by planned run length. Filled circles mark crossings and open circles mark runs within tolerance to the end."></canvas>
-            <p class="field-note accuracy-sweep-axis">Elapsed reference orbits · Filled dot marks a crossing · Open dot marks a run within tolerance</p>
+            <canvas id="accuracy-crossing-chart" role="img" aria-label="Time above tolerance by solver and planned run length. Thick segments mark excursions and open circles mark returns within tolerance."></canvas>
+            <p class="field-note accuracy-sweep-axis">Elapsed reference orbits · Thick bars mark time above tolerance · Open circles mark recovery</p>
           </section>
           <section class="panel inspector-panel" aria-labelledby="accuracy-crossing-results-title">
             <div class="side-heading">
-              <h2 id="accuracy-crossing-results-title">Crossing samples</h2>
+              <h2 id="accuracy-crossing-results-title">Crossings and recovery</h2>
               <a class="button small" href="#accuracy-horizon-planner">Edit limits</a>
             </div>
             <p id="accuracy-crossing-context" class="field-note accuracy-eccentricity-work"></p>
@@ -1401,9 +1401,12 @@
               <thead><tr><th scope="col">Orbits</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>
               <tbody id="accuracy-crossing-rows"></tbody>
             </table>
+            <p class="field-note accuracy-excursion-note">Time above tolerance is counted from each crossing sample to the next sample within tolerance or the final frame.</p>
             <div class="accuracy-export">
               <button id="accuracy-crossing-export" class="button small" type="button">Download crossing CSV</button>
               <a id="accuracy-crossing-download" hidden download></a>
+              <button id="accuracy-excursion-export" class="button small" type="button">Download excursions CSV</button>
+              <a id="accuracy-excursion-download" hidden download></a>
             </div>
           </section>
         </div>

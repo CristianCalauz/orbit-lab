@@ -347,7 +347,9 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-crossing-table th:first-child { width: 15%; }
 .accuracy-crossing-table [data-crossing="within_tolerance"] { color: var(--accent); }
 .accuracy-crossing-table [data-crossing="above_work_cap"] { color: var(--muted); }
-.accuracy-crossing-table .accuracy-component-plan-run { white-space: normal; }
+.accuracy-crossing-table .accuracy-component-plan-run { grid-template-columns: minmax(0, 1fr); white-space: normal; }
+.accuracy-crossing-table button { max-width: 100%; text-align: center; white-space: normal; }
+.accuracy-excursion-note { margin: 0.8rem 0; }
 .accuracy-eccentricity-table button { font-family: var(--mono); text-align: center; white-space: normal; }
 .accuracy-eccentricity-work { margin-top: 0.35rem; }
 #accuracy-component-planner, #accuracy-horizon-planner { display: grid; grid-template-columns: minmax(0, 17.5rem) minmax(0, 1fr); align-items: start; gap: 1rem 2rem; }

@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Measure time above tolerance
+
+In `v1.63.0`, the Kepler planner shows every sampled excursion above the tolerance, the first recovery, the total time above, and the final state. The cache keeps signed errors at the saved frames so tolerance edits can rescan the selected runs without reintegrating them. An excursion ends at the next saved sample at or below the limit or at the end of the run. The new CSV links to each crossing and recovery and records exact sample counts alongside days.
+
+At eccentricity 0.6 with a 2 million km radial tolerance and a cap of 1,920 evaluations, the four-orbit leapfrog candidate first recovers at frame 118, about day 359.2. It spends 340 intervals, or 1,034.9 days, above tolerance across seven excursions and ends above the limit. RK4 stays within tolerance at every saved sample. Native tests and Edge compared the interval counts, recovery frames, signed errors, and exports with direct replay scans. A follow-up could compare the fraction of time above tolerance across eccentricities under the same work cap.
+
 ## 2026-11-30 Find the first saved tolerance crossing
 
 In `v1.62.0`, the matched Kepler view plots the first sampled error above the tolerance for each affordable run chosen by the shared planner. The cache keeps each component's successive absolute-error records, so a binary search can find the earliest qualifying frame when the tolerance changes. The table and CSV preserve the signed sample, reference angle, and evaluations through that frame. The definition uses the saved frames, which are spaced at 120 intervals per reference orbit.

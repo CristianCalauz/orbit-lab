@@ -162,7 +162,7 @@ type eccentricity_tolerance_sample = { shape : shape; leapfrog_fit : tolerance_r
 (** Measure both solvers at all tested step sizes and shapes for this horizon. *)
 val kepler_work_study : kepler_work_cache -> horizon:horizon -> component_work_study
 
-(** Reuse measured work and peaks across tolerance, horizon and shape views. *)
+(** Reuse measured work, peaks and signed errors across the planner views. *)
 val create_kepler_work_cache : unit -> kepler_work_cache
 
 (** Choose the least work that meets the magnitude limit for each solver and
@@ -187,6 +187,14 @@ type tolerance_crossing = First_crossing of phase_sample | Within_tolerance | Un
 (** For an affordable run, find the first saved frame whose absolute error is
     strictly greater than the positive tolerance. *)
 val horizon_crossing : component:position_component -> limit:float -> horizon_fit -> tolerance_crossing
+
+type tolerance_excursion = { crossing : phase_sample; recovery : phase_sample option; interval_count : int }
+type tolerance_exposure = { excursions : tolerance_excursion list; above_intervals : int }
+
+(** Each excursion starts at the first saved error above the tolerance and ends
+    at the next sample within tolerance or the final saved frame. An excursion
+    that begins at the final frame has zero duration. Unaffordable runs return [None]. *)
+val horizon_exposure : component:position_component -> limit:float -> horizon_fit -> tolerance_exposure option
 
 val kepler_horizon_study : kepler_work_cache -> shape:shape -> horizon_work_study
 

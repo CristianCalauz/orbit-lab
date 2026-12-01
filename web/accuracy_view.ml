@@ -123,6 +123,7 @@ let start (setup : Accuracy.setup) =
   let tolerance_results = ref [||] in
   let tolerance_curve_cache = ref None in
   let horizon_results = ref [||] in
+  let exposure_results = ref [||] in
   let horizon_sweep_results = ref [||] in
   let turnaround_cache = ref None in
   let forward_last () = Accuracy.intervals (!selection).horizon in
@@ -665,11 +666,8 @@ let start (setup : Accuracy.setup) =
       Accuracy_plot.horizon_sweep_chart !horizon_sweep_results ~active:(!selection).shape
   in
   let draw_crossings () =
-    let setup = !selection in
-    match setup.component_tolerance_km with
-    | Some limit when kepler_phase () && Array.length !horizon_results > 0 ->
-      Accuracy_plot.crossing_chart !horizon_results ~active:setup.horizon ~component:setup.kepler_component ~limit
-    | _ -> ()
+    if kepler_phase () && Array.length !exposure_results > 0 then
+      Accuracy_plot.crossing_chart !exposure_results ~active:(!selection).horizon
   in
   let rec render_eccentricity_panel () =
     if kepler_phase () then (
@@ -837,6 +835,7 @@ let start (setup : Accuracy.setup) =
       let table = get "accuracy-horizon-plan-rows" in
       text table "";
       horizon_results := [||];
+      exposure_results := [||];
       horizon_sweep_results := [||];
       match setup.component_tolerance_km, setup.force_budget with
       | Some limit, Some force_limit ->
@@ -882,7 +881,7 @@ let start (setup : Accuracy.setup) =
       shape error (tolerance_label limit) force_limit);
     let rows = get "accuracy-crossing-rows" in
     text rows "";
-    Array.iter (fun (sample : Accuracy.horizon_tolerance_sample) ->
+    exposure_results := Array.map (fun (sample : Accuracy.horizon_tolerance_sample) ->
       let row = Dom_html.createTr document and heading = Dom_html.createTh document in
       let orbits = Accuracy.orbits sample.horizon in
       attribute heading "scope" "row";
@@ -890,45 +889,58 @@ let start (setup : Accuracy.setup) =
       add row heading;
       let add_result solver (fit : Accuracy.horizon_fit) =
         let run = fit.run in
+        let exposure = Accuracy.horizon_exposure ~component ~limit fit in
         let cell = Dom_html.createTd document and content = Dom_html.createDiv document in
         attribute content "class" "accuracy-component-plan-run";
         let detail label =
           let span = Dom_html.createSpan document in
           text span label;
           add content span in
-        (match Accuracy.horizon_crossing ~component ~limit fit with
-        | Unavailable ->
+        (match exposure with
+        | None ->
           attribute cell "data-crossing" "above_work_cap";
           detail "Above work cap";
           detail (Printf.sprintf "%d evals" run.evaluations)
-        | Within_tolerance ->
+        | Some { excursions = []; _ } ->
           attribute cell "data-crossing" "within_tolerance";
           detail "Within tolerance";
           detail (Printf.sprintf "%d steps/orbit" run.steps)
-        | First_crossing crossing ->
+        | Some { excursions = first :: later; above_intervals } ->
+          let crossing = first.crossing in
           let resolution = Accuracy.resolution_to_show run.steps in
-          let day = Accuracy.elapsed_days crossing.frame in
           let work = Accuracy.force_evaluations_through_frame solver crossing.frame run.steps in
           let name = if solver = Accuracy.Leapfrog then "Leapfrog" else "RK4" in
-          let button = Dom_html.createButton document in
+          let replay_button ~label ~event frame =
+            let day = Accuracy.elapsed_days frame in
+            let button = Dom_html.createButton document in
+            attribute button "class" "button small";
+            attribute button "type" "button";
+            attribute button "aria-label" (Printf.sprintf "Open %s’s %d-orbit run at %s, day %.1f" name orbits event day);
+            text button (Printf.sprintf "%s %.1f" label day);
+            on button Dom_html.Event.click (fun _ ->
+              open_kepler_peak ~horizon:sample.horizon setup.shape solver resolution frame;
+              render_eccentricity_panel ();
+              render_component_planner ();
+              (get "accuracy-playhead")##focus);
+            add content button in
           attribute cell "data-crossing" "crossed";
-          attribute button "class" "button small";
-          attribute button "type" "button";
-          attribute button "aria-label" (Printf.sprintf "Open %s’s %d-orbit run at the first tolerance crossing, day %.1f" name orbits day);
-          text button (Printf.sprintf "Day %.1f" day);
-          on button Dom_html.Event.click (fun _ ->
-            open_kepler_peak ~horizon:sample.horizon setup.shape solver resolution crossing.frame;
-            render_eccentricity_panel ();
-            render_component_planner ();
-            (get "accuracy-playhead")##focus);
-          add content button;
+          replay_button ~label:"Day" ~event:"the first tolerance crossing" crossing.frame;
           detail (Printf.sprintf "%s · %.1f°" (kepler_peak_label component crossing.value) crossing.angle);
-          detail (Printf.sprintf "%d steps/orbit · %d evals" run.steps work));
+          detail (Printf.sprintf "%d steps/orbit · %d evals" run.steps work);
+          let count = 1 + List.length later in
+          detail (Printf.sprintf "%.1f days above · %d %s" (Accuracy.elapsed_days above_intervals)
+            count (if count = 1 then "excursion" else "excursions"));
+          let final = List.fold_left (fun _ excursion -> excursion) first later in
+          detail (if Option.is_some final.recovery then "Ends within tolerance" else "Ends above tolerance");
+          Option.iter (fun (sample : Accuracy.phase_sample) ->
+            replay_button ~label:"Recovery day" ~event:"the first return within tolerance" sample.frame) first.recovery);
         add cell content;
-        add row cell in
-      add_result Accuracy.Leapfrog sample.leapfrog_horizon;
-      add_result Accuracy.Rk4 sample.rk4_horizon;
-      add rows row) !horizon_results;
+        add row cell;
+        exposure in
+      let leapfrog = add_result Accuracy.Leapfrog sample.leapfrog_horizon in
+      let rk4 = add_result Accuracy.Rk4 sample.rk4_horizon in
+      add rows row;
+      sample.horizon, leapfrog, rk4) !horizon_results;
     draw_crossings ()
   and render_horizon_sweep ~limit ~force_limit ~error =
     let setup = !selection in
@@ -1200,6 +1212,15 @@ let start (setup : Accuracy.setup) =
         (Accuracy.shape_key setup.shape) (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-crossing-download" ~filename
         (Accuracy_csv.render_horizon_crossings setup ~limit ~force_limit !horizon_results)
+    | _ -> ());
+  click "accuracy-excursion-export" (fun () ->
+    let setup = !selection in
+    match setup.component_tolerance_km, setup.force_budget with
+    | Some limit, Some force_limit when kepler_phase () ->
+      let filename = Printf.sprintf "orbit-lab-excursions-e%s-%s.csv"
+        (Accuracy.shape_key setup.shape) (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-excursion-download" ~filename
+        (Accuracy_csv.render_horizon_excursions setup ~limit ~force_limit !horizon_results)
     | _ -> ());
   click "accuracy-turnaround-export" (fun () ->
     Option.iter (fun (samples, _) ->

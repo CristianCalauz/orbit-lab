@@ -229,3 +229,41 @@ let render_horizon_crossings (setup : Accuracy.setup) ~limit ~force_limit sample
     write row.horizon Accuracy.Leapfrog row.leapfrog_horizon;
     write row.horizon Accuracy.Rk4 row.rk4_horizon) samples;
   Buffer.contents output
+
+let render_horizon_excursions (setup : Accuracy.setup) ~limit ~force_limit samples =
+  let output = Buffer.create 4096 in
+  let component = setup.kepler_component in
+  let setup = { setup with component_tolerance_km = Some limit; force_budget = Some force_limit } in
+  let error = position_error_column component in
+  Printf.bprintf output "eccentricity,reference_orbits,solver,steps_per_orbit,full_run_evaluations,tolerance_km,force_limit,status,excursion,above_intervals,above_days,total_above_intervals,total_above_days,start_frame,end_frame,start_%s,recovery_%s,replay_column,start_query,recovery_query\r\n"
+    error error;
+  let number = Printf.sprintf "%.17g" in
+  let days intervals = number (Accuracy.elapsed_days intervals) in
+  let write horizon solver (fit : Accuracy.horizon_fit) =
+    let run = fit.run in
+    let row status fields =
+      Printf.bprintf output "%s,%d,%s,%d,%d,%.17g,%Ld,%s,%s\r\n"
+        (Accuracy.shape_key setup.shape) (Accuracy.orbits horizon) (Accuracy.solver_key solver)
+        run.steps run.evaluations limit force_limit status (String.concat "," fields) in
+    match Accuracy.horizon_exposure ~component ~limit fit with
+    | None -> row "above_work_cap" (List.init 12 (fun _ -> ""))
+    | Some { excursions = []; _ } ->
+      row "within_tolerance" [ ""; ""; ""; "0"; "0"; ""; ""; ""; ""; ""; ""; "" ]
+    | Some exposure ->
+      let resolution = Accuracy.resolution_to_show run.steps in
+      let column = if run.steps = Accuracy.steps resolution then "selected_step" else "half_step" in
+      let query frame = Printf.sprintf "\"%s\""
+        (kepler_peak_query { setup with horizon } ~shape:setup.shape ~solver ~resolution ~frame) in
+      List.iteri (fun index (excursion : Accuracy.tolerance_excursion) ->
+        let first = excursion.crossing and count = excursion.interval_count in
+        let status, recovery_error, recovery_query = match excursion.recovery with
+          | None -> "open_at_end", "", ""
+          | Some reading -> "recovered", number reading.value, query reading.frame in
+        row status [ string_of_int (index + 1); string_of_int count; days count
+          ; string_of_int exposure.above_intervals; days exposure.above_intervals
+          ; string_of_int first.frame; string_of_int (first.frame + count)
+          ; number first.value; recovery_error; column; query first.frame; recovery_query ]) exposure.excursions in
+  Array.iter (fun (row : Accuracy.horizon_tolerance_sample) ->
+    write row.horizon Accuracy.Leapfrog row.leapfrog_horizon;
+    write row.horizon Accuracy.Rk4 row.rk4_horizon) samples;
+  Buffer.contents output

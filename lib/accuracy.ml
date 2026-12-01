@@ -502,12 +502,13 @@ let supported_shapes = [| Circle; Mild_ellipse; Eccentric; High_eccentricity |]
 let kepler_sample reference frame value =
   let angle = if frame > 0 && frame mod intervals_per_orbit = 0 then 360.
     else angle_from_periapsis reference.(frame) in
-  { frame; angle; value = Materials.kilometers value }
+  { frame; angle; value }
 
 let kepler_peaks reference result =
   let peak metric =
     let frame = error_peak_frame metric result in
-    kepler_sample reference frame (Option.get (error_value metric result.readings.(frame))) in
+    let value = Option.get (error_value metric result.readings.(frame)) in
+    kepler_sample reference frame (Materials.kilometers value) in
   { distance = peak Distance; radial = peak Radial; transverse = peak Transverse }
 
 let kepler_eccentricity_sweep ~horizon =
@@ -517,7 +518,7 @@ let kepler_eccentricity_sweep ~horizon =
     { shape; leapfrog_peaks = peaks Leapfrog; rk4_peaks = peaks Rk4 }) supported_shapes
 
 type kepler_error_history =
-  { distance_records : phase_sample array; radial_records : phase_sample array; transverse_records : phase_sample array }
+  { reference : Physics.vector array; distance_km : float array; radial_km : float array; transverse_km : float array }
 
 type component_work_sample = { steps : int; evaluations : int; peaks : kepler_peak_set; history : kepler_error_history }
 type component_work_study = (shape * component_work_sample array * component_work_sample array) array
@@ -528,15 +529,9 @@ type kepler_work_cache = (shape * horizon, component_work_sample array * compone
 
 let create_kepler_work_cache () : kepler_work_cache = Hashtbl.create 12
 
-(* Only a new absolute-error record can be the first sample beyond a limit. *)
-let kepler_error_records reference result metric =
-  let records = ref [] and largest = ref neg_infinity in
-  Array.iteri (fun frame reading ->
-    let value = Option.get (error_value metric reading) in
-    if abs_float value > !largest then (
-      largest := abs_float value;
-      records := kepler_sample reference frame value :: !records)) result.readings;
-  Array.of_list (List.rev !records)
+let component_history component history =
+  match component with Total -> history.distance_km | Radial_component -> history.radial_km
+  | Transverse_component -> history.transverse_km
 
 let kepler_work_for_shape cache ~horizon shape =
   match Hashtbl.find_opt cache (shape, horizon) with
@@ -545,12 +540,12 @@ let kepler_work_for_shape cache ~horizon shape =
     let reference, run = prepare shape horizon in
     let measure solver =
       Array.map (fun steps ->
-        let records = kepler_error_records reference (run solver steps) in
-        let history = { distance_records = records Distance; radial_records = records Radial
-          ; transverse_records = records Transverse } in
-        let last records = records.(Array.length records - 1) in
-        let peaks = { distance = last history.distance_records; radial = last history.radial_records
-          ; transverse = last history.transverse_records } in
+        let result = run solver steps in
+        let series component = Array.map (fun reading -> Materials.kilometers (component reading)) result.readings in
+        let history = { reference; distance_km = series (fun reading -> reading.error)
+          ; radial_km = series (fun reading -> reading.radial_error)
+          ; transverse_km = series (fun reading -> reading.transverse_error) } in
+        let peaks = kepler_peaks reference result in
         { steps; evaluations = force_evaluations solver horizon steps; peaks; history }) step_counts in
     let work = measure Leapfrog, measure Rk4 in
     Hashtbl.add cache (shape, horizon) work;
@@ -600,13 +595,34 @@ let horizon_crossing ~component ~limit fit =
   | _ when component_magnitude component fit.run <= limit -> Within_tolerance
   | _ ->
     let history = fit.run.history in
-    let records = match component with Total -> history.distance_records
-      | Radial_component -> history.radial_records | Transverse_component -> history.transverse_records in
-    let rec first lower upper =
-      if lower = upper then records.(lower) else
-      let middle = lower + (upper - lower) / 2 in
-      if abs_float records.(middle).value > limit then first lower middle else first (middle + 1) upper in
-    First_crossing (first 0 (Array.length records - 1))
+    let values = component_history component history in
+    let frame = Option.get (Array.find_index (fun value -> abs_float value > limit) values) in
+    First_crossing (kepler_sample history.reference frame values.(frame))
+
+type tolerance_excursion = { crossing : phase_sample; recovery : phase_sample option; interval_count : int }
+type tolerance_exposure = { excursions : tolerance_excursion list; above_intervals : int }
+
+let horizon_exposure ~component ~limit fit =
+  match horizon_crossing ~component ~limit fit with
+  | Unavailable -> None
+  | Within_tolerance -> Some { excursions = []; above_intervals = 0 }
+  | First_crossing first ->
+    let history = fit.run.history in
+    let values = component_history component history in
+    let last = Array.length values - 1 in
+    let sample frame = kepler_sample history.reference frame values.(frame) in
+    let rec boundary above frame =
+      if frame <= last && (abs_float values.(frame) > limit) = above then boundary above (frame + 1) else frame in
+    let rec collect crossing excursions above_intervals =
+      let end_frame = boundary true (crossing.frame + 1) in
+      let recovery = if end_frame <= last then Some (sample end_frame) else None in
+      let interval_count = min end_frame last - crossing.frame in
+      let excursions = { crossing; recovery; interval_count } :: excursions in
+      let above_intervals = above_intervals + interval_count in
+      let next = boundary false end_frame in
+      if next <= last then collect (sample next) excursions above_intervals
+      else Some { excursions = List.rev excursions; above_intervals } in
+    collect first [] 0
 
 let kepler_horizon_study cache ~shape =
   Array.map (fun horizon ->

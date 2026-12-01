@@ -38,3 +38,7 @@ val render_longest_horizons :
 (** Export the first saved tolerance crossing for each affordable planner run. *)
 val render_horizon_crossings :
   Accuracy.setup -> limit:float -> force_limit:int64 -> Accuracy.horizon_tolerance_sample array -> string
+
+(** Export each excursion, its run-wide total and the entry and recovery replays. *)
+val render_horizon_excursions :
+  Accuracy.setup -> limit:float -> force_limit:int64 -> Accuracy.horizon_tolerance_sample array -> string
