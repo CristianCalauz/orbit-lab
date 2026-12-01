@@ -236,6 +236,20 @@ val share_work_study : kepler_work_cache -> horizon:horizon -> component:positio
     measured share with ties favoring less work. *)
 val share_target_plan : share_work_study -> maximum:float -> eccentricity_share_sample array
 
+type share_horizon_study
+type share_horizon_outcome = Within_share_limits | Outside_share_target | Above_share_work_cap
+type share_horizon_fit = { share_choice : exposure_breakpoint; share_outcome : share_horizon_outcome }
+type share_horizon_sample =
+  { share_length : horizon; leapfrog_share_horizon : share_horizon_fit; rk4_share_horizon : share_horizon_fit }
+
+val share_horizon_outcome_key : share_horizon_outcome -> string
+val share_horizon_study : kepler_work_cache -> shape:shape -> component:position_component -> limit:float -> share_horizon_study
+
+(** Choose the least affordable work meeting the share at each tested length.
+    If none fits, use the smallest affordable share or the cheapest run above the cap. *)
+val share_horizon_plan : share_horizon_study -> maximum:float -> force_limit:int64 -> share_horizon_sample array
+val longest_share_horizon : share_horizon_sample array -> solver -> horizon option
+
 type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
 type eccentricity_horizon_sample =
   { shape : shape; leapfrog_longest : longest_horizon_fit option; rk4_longest : longest_horizon_fit option }

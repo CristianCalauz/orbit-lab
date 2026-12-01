@@ -1206,3 +1206,65 @@ let () =
     require (Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some 115 })
       "the replay should preserve the target and current cap even when the chosen work exceeds it"
   | _ -> failwith "invalid share target row"
+
+let () =
+  let setup = { Accuracy.default with shape = High_eccentricity; resolution = Steps_240; horizon = Four_orbits
+    ; solver = Rk4; metric = Kepler_phase; kepler_component = Radial_component
+    ; component_tolerance_km = Some 2e6; max_above_percent = Some 50.; force_budget = Some 3840L } in
+  let study = Accuracy.share_horizon_study (Accuracy.create_kepler_work_cache ()) ~shape:setup.shape
+    ~component:setup.kepler_component ~limit:2e6 in
+  let plan maximum force_limit = Accuracy.share_horizon_plan study ~maximum ~force_limit in
+  let cases = List.map (fun (maximum, cap) -> maximum, cap, plan maximum (Int64.of_int cap))
+    [ 50., 3840; 50., 3839; 43.125, 3840; 43.124, 3840; 100., 119; 0., 30720 ] in
+  List.iteri (fun index horizon ->
+    let verify solver choose =
+      let total = Accuracy.intervals horizon in
+      let sweep = Accuracy.sweep ~solver ~horizon setup.shape in
+      let runs = List.map (fun steps ->
+        let resolution = Accuracy.resolution_to_show steps in
+        let forward = Accuracy.comparison sweep resolution in
+        let run = if Accuracy.steps resolution = steps then forward.coarse else forward.fine in
+        let count = ref 0 and first = ref None in
+        Array.iteri (fun frame (reading : Accuracy.reading) ->
+          if abs_float (Materials.kilometers reading.radial_error) > 2e6 then (
+            if frame < total then incr count;
+            if Option.is_none !first then first := Some frame)) run.readings;
+        let replay = Option.value !first ~default:(Accuracy.error_peak_frame Radial run) in
+        steps, Accuracy.force_evaluations solver horizon steps, !count, replay) [ 120; 240; 480; 960 ] in
+      List.iter (fun (maximum, cap, results) ->
+        let affordable = List.filter (fun (_, work, _, _) -> work <= cap) runs in
+        let meets (_, _, count, _) = 100. *. float_of_int count /. float_of_int total <= maximum in
+        let (steps, work, count, frame), status = match List.find_opt meets affordable, affordable with
+          | Some first, _ -> first, Accuracy.Within_share_limits
+          | None, [] -> List.hd runs, Above_share_work_cap
+          | None, _ ->
+            let compare (_, _, a, _) (_, _, b, _) = Int.compare a b in
+            List.hd (List.stable_sort compare affordable), Outside_share_target in
+        let sample : Accuracy.share_horizon_sample = results.(index) in
+        let fit : Accuracy.share_horizon_fit = choose sample in
+        let choice = fit.share_choice in
+        require (sample.share_length = horizon && fit.share_outcome = status
+                 && choice.work_run.steps = steps && choice.work_run.evaluations = work
+                 && choice.work_exposure.above_intervals = count
+                 && (Accuracy.exposure_replay ~component:setup.kepler_component choice.work_run choice.work_exposure).frame = frame)
+          "each horizon decision should match an exhaustive scan of the tested resolutions") cases in
+    verify Leapfrog (fun (row : Accuracy.share_horizon_sample) -> row.leapfrog_share_horizon);
+    verify Rk4 (fun (row : Accuracy.share_horizon_sample) -> row.rk4_share_horizon))
+    [ Accuracy.One_orbit; Four_orbits; Eight_orbits ];
+  let sample = plan 50. 3840L and lower = plan 50. 3839L in
+  require (Accuracy.longest_share_horizon sample Rk4 = Some Four_orbits
+           && Accuracy.longest_share_horizon lower Rk4 = Some One_orbit
+           && sample.(1).rk4_share_horizon.share_choice.work_exposure.above_intervals = 207
+           && (plan 43.125 3840L).(1).rk4_share_horizon.share_outcome = Within_share_limits
+           && (plan 43.124 3840L).(1).rk4_share_horizon.share_outcome = Outside_share_target)
+    "the longest fit should follow the exact cap and percentage edges";
+  let csv = Accuracy_csv.render_share_horizons setup ~limit:2e6 ~maximum:50. sample in
+  let lines = String.split_on_char '\n' (String.trim csv) |> List.map (fun line -> String.split_on_char ',' (String.trim line)) in
+  require (List.length lines = 7 && List.for_all (fun row -> List.length row = 18) lines)
+    "the export should preserve both solvers and all three orbit counts";
+  match List.nth lines 4 with
+  | [ "0.8"; "4"; "rk4"; "240"; "3840"; "radial"; "2000000"; "50"; "within_limits"; "207"; "480"; "43.125"
+    ; "3840"; "true"; "first_crossing"; "115"; "selected_step"; query ] ->
+    require (Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some 115 })
+      "the run-length CSV should preserve every limit and the chosen horizon replay"
+  | _ -> failwith "invalid share horizon row"

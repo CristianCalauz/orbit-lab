@@ -423,14 +423,14 @@ let crossing_chart samples ~active =
       line sweep_color (center -. 8.) leapfrog;
       line rk4_color (center +. 8.) rk4) samples)
 
-let exposure_sweep_chart samples ~active ~horizon =
-  Plot.draw_on "accuracy-exposure-chart" (fun ctx width height ->
+let draw_share_bars id samples ~active ~maximum =
+  Plot.draw_on id (fun ctx width height ->
     let left = 43. and right = width -. 22. and top = 13. and bottom = height -. 33. in
     let x percent = left +. (right -. left) *. percent /. 100. in
     let band = (bottom -. top) /. float_of_int (Array.length samples) in
     let row_top index = top +. float_of_int index *. band in
-    Array.iteri (fun index (row : Accuracy.eccentricity_exposure_sample) ->
-      if row.shape = active then (
+    Array.iteri (fun index (label, _, _) ->
+      if label = active then (
         ctx##.fillStyle := Js.string "#182a38";
         ctx##fillRect (n 0.) (n (row_top index)) (n width) (n band))) samples;
     ctx##.font := Js.string Plot.label_font;
@@ -443,23 +443,45 @@ let exposure_sweep_chart samples ~active ~horizon =
       Plot.line ctx tick top tick bottom;
       ctx##fillText (Js.string (Printf.sprintf "%d%%" percent)) (n tick) (n (height -. 10.))) [ 0; 25; 50; 75; 100 ];
     ctx##.textAlign := Js.string "right";
-    Array.iteri (fun index (row : Accuracy.eccentricity_exposure_sample) ->
+    Array.iteri (fun index (label, leapfrog, rk4) ->
       let center = row_top index +. band *. 0.5 in
       ctx##.fillStyle := Js.string reference_color;
-      ctx##fillText (Js.string (Accuracy.shape_key row.shape)) (n (left -. 10.)) (n (center +. 4.));
-      let bar color y (result : Accuracy.exposure_fit) =
-        match result.exposure with
+      ctx##fillText (Js.string label) (n (left -. 10.)) (n (center +. 4.));
+      let bar color y = function
         | None ->
           ctx##.strokeStyle := Js.string reference_color;
           ctx##.lineWidth := n 1.5;
           Plot.line ctx (left -. 3.) y (left +. 3.) y
-        | Some exposure when exposure.above_intervals = 0 -> marker ctx color 3. (left, y)
-        | Some exposure ->
-          let width = x (Accuracy.exposure_percent ~horizon exposure) -. left in
+        | Some percent when percent = 0. -> marker ctx color 3. (left, y)
+        | Some percent ->
+          let width = x percent -. left in
           ctx##.fillStyle := Js.string color;
           ctx##fillRect (n left) (n (y -. 4.)) (n (max 1. width)) (n 8.) in
-      bar sweep_color (center -. 7.) row.leapfrog_exposure;
-      bar rk4_color (center +. 7.) row.rk4_exposure) samples)
+      bar sweep_color (center -. 7.) leapfrog;
+      bar rk4_color (center +. 7.) rk4) samples;
+    Option.iter (fun percent ->
+      let px = x percent in
+      ctx##.lineWidth := n 1.5;
+      ctx##.strokeStyle := Js.string "#efb477";
+      Plot.set_dash ctx [| 4.; 4. |];
+      Plot.line ctx px top px bottom;
+      Plot.set_dash ctx [||]) maximum)
+
+let exposure_sweep_chart samples ~active ~horizon =
+  let share (result : Accuracy.exposure_fit) = Option.map (Accuracy.exposure_percent ~horizon) result.exposure in
+  let rows = Array.map (fun (row : Accuracy.eccentricity_exposure_sample) ->
+    Accuracy.shape_key row.shape, share row.leapfrog_exposure, share row.rk4_exposure) samples in
+  draw_share_bars "accuracy-exposure-chart" rows ~active:(Accuracy.shape_key active) ~maximum:None
+
+let share_horizon_chart samples ~active ~maximum =
+  let share horizon (fit : Accuracy.share_horizon_fit) =
+    match fit.share_outcome with
+    | Above_share_work_cap -> None
+    | _ -> Some (Accuracy.exposure_percent ~horizon fit.share_choice.work_exposure) in
+  let rows = Array.map (fun (row : Accuracy.share_horizon_sample) ->
+    let horizon = row.share_length in
+    string_of_int (Accuracy.orbits horizon), share horizon row.leapfrog_share_horizon, share horizon row.rk4_share_horizon) samples in
+  draw_share_bars "accuracy-share-horizon-chart" rows ~active:(string_of_int (Accuracy.orbits active)) ~maximum:(Some maximum)
 
 let force_exposure_chart (leapfrog, rk4) ~horizon ~force_budget =
   Plot.draw_on "accuracy-force-exposure-chart" (fun ctx width height ->

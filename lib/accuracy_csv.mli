@@ -54,3 +54,7 @@ val render_force_exposure :
 (** Export the chosen run for each solver and eccentricity and its share target. *)
 val render_share_target :
   Accuracy.setup -> limit:float -> maximum:float -> Accuracy.eccentricity_share_sample array -> string
+
+(** Export both solvers' decisions and replay links for the tested lengths. *)
+val render_share_horizons :
+  Accuracy.setup -> limit:float -> maximum:float -> Accuracy.share_horizon_sample array -> string

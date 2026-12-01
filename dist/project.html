@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=240&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;budgetForce=1920&amp;frame=115#accuracy-share-target">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="782" loading="lazy"
-              alt="Share target planner set to 50 percent. At eccentricity 0.8, RK4 meets the target at 3,840 evaluations and leapfrog's closest tested run spends 75.417 percent above tolerance.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=240&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;budgetForce=3840&amp;frame=115#accuracy-share-horizons">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="550" loading="lazy"
+              alt="With a 50 percent share target and 3,840 evaluations, the longest tested fit is one orbit for leapfrog and four for RK4.">
             <div>
-              <h3>Find the cheapest run for an accuracy target</h3>
-              <p>Set the maximum share above tolerance and compare the least tested work for each solver across four eccentricities.</p>
+              <h3>Find the longest run under both limits</h3>
+              <p>Compare one, four, and eight orbits under the same share target and work cap. Replay any tested result at its first crossing or peak.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

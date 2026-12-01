@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare run lengths under a share target and work cap
+
+In `v1.67.0`, the Kepler planner compares 1, 4, and 8 orbits under one percentage target, error tolerance, and force cap. For each solver and length it selects the cheapest tested run meeting both limits. When every affordable run misses the target, it shows the smallest share it found under the cap. When the cap covers no candidate, it shows the cheapest tested run with an explicit work-cap label. The chart marks the share target and omits bars for runs above the work cap.
+
+At eccentricity 0.8 with a 2 million km radial tolerance, a 50% target, and a cap of 3,840 evaluations, leapfrog fits one orbit and RK4 fits four. RK4 spends 207 of 480 intervals above tolerance on the four-orbit fit. Reducing the cap to 3,839 cuts RK4's longest fit to one orbit. Native tests checked all four resolutions across the three lengths. Edge verified the cap and share boundaries, both replay columns, and offline export. A follow-up could compare the longest fits across eccentricities for the same limits.
+
 ## 2026-12-01 Plan the cheapest run for a share target
 
 In `v1.66.0`, the Kepler planner measures every tested resolution at the selected error tolerance and run length. For each solver and eccentricity, it selects the least work at or below the maximum share above tolerance. If all runs miss the target, it shows the smallest measured share and favors less work on a tie. The optional force cap flags choices whose work exceeds it. The saved link and CSV carry the percentage target, exact interval counts, and replay frame.

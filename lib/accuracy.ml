@@ -703,9 +703,12 @@ let exposure_by_force_cap cache ~shape ~horizon ~component ~limit =
 type share_work_study =
   { share_horizon : horizon; measured : (shape * exposure_breakpoint array * exposure_breakpoint array) array }
 
+let measure_share ~component ~limit work_run =
+  { work_run; work_exposure = run_exposure ~component ~limit work_run }
+
 let share_work_study cache ~horizon ~component ~limit =
   if not (valid_budget limit) then invalid_arg "The component tolerance must be positive and finite";
-  let measure work_run = { work_run; work_exposure = run_exposure ~component ~limit work_run } in
+  let measure = measure_share ~component ~limit in
   let measured = Array.map (fun (shape, leapfrog, rk4) -> shape, Array.map measure leapfrog, Array.map measure rk4)
     (kepler_work_study cache ~horizon) in
   { share_horizon = horizon; measured }
@@ -713,16 +716,54 @@ let share_work_study cache ~horizon ~component ~limit =
 type share_fit = { chosen : exposure_breakpoint; meets_share : bool }
 type eccentricity_share_sample = { shape : shape; leapfrog_share : share_fit; rk4_share : share_fit }
 
+let select_share ~horizon ~maximum runs =
+  match Array.find_opt (fun point -> exposure_percent ~horizon point.work_exposure <= maximum) runs with
+  | Some chosen -> { chosen; meets_share = true }
+  | None ->
+    let chosen = Array.fold_left (fun best point ->
+      if point.work_exposure.above_intervals < best.work_exposure.above_intervals then point else best) runs.(0) runs in
+    { chosen; meets_share = false }
+
 let share_target_plan study ~maximum =
   if not (valid_share maximum) then invalid_arg "The maximum share must be between 0 and 100";
-  let fit runs =
-    match Array.find_opt (fun point -> exposure_percent ~horizon:study.share_horizon point.work_exposure <= maximum) runs with
-    | Some chosen -> { chosen; meets_share = true }
-    | None ->
-      let chosen = Array.fold_left (fun best point ->
-        if point.work_exposure.above_intervals < best.work_exposure.above_intervals then point else best) runs.(0) runs in
-      { chosen; meets_share = false } in
+  let fit = select_share ~horizon:study.share_horizon ~maximum in
   Array.map (fun (shape, leapfrog, rk4) -> { shape; leapfrog_share = fit leapfrog; rk4_share = fit rk4 }) study.measured
+
+type share_horizon_study = (horizon * exposure_breakpoint array * exposure_breakpoint array) array
+type share_horizon_outcome = Within_share_limits | Outside_share_target | Above_share_work_cap
+type share_horizon_fit = { share_choice : exposure_breakpoint; share_outcome : share_horizon_outcome }
+type share_horizon_sample =
+  { share_length : horizon; leapfrog_share_horizon : share_horizon_fit; rk4_share_horizon : share_horizon_fit }
+
+let share_horizon_outcome_key = function
+  | Within_share_limits -> "within_limits"
+  | Outside_share_target -> "outside_share_target"
+  | Above_share_work_cap -> "above_work_cap"
+
+let share_horizon_study cache ~shape ~component ~limit =
+  if not (valid_budget limit) then invalid_arg "The component tolerance must be positive and finite";
+  let measure = measure_share ~component ~limit in
+  Array.map (fun (horizon, leapfrog, rk4) -> horizon, Array.map measure leapfrog, Array.map measure rk4)
+    (kepler_horizon_study cache ~shape)
+
+let share_horizon_plan study ~maximum ~force_limit =
+  if not (valid_share maximum) || force_limit <= 0L then invalid_arg "The share and work cap must be valid";
+  let fit horizon runs =
+    let affordable = Array.to_list runs |> List.filter (fun point -> Int64.of_int point.work_run.evaluations <= force_limit) in
+    match affordable with
+    | [] -> { share_choice = runs.(0); share_outcome = Above_share_work_cap }
+    | _ ->
+      let fit = select_share ~horizon ~maximum (Array.of_list affordable) in
+      { share_choice = fit.chosen; share_outcome = if fit.meets_share then Within_share_limits else Outside_share_target } in
+  Array.map (fun (horizon, leapfrog, rk4) ->
+    { share_length = horizon; leapfrog_share_horizon = fit horizon leapfrog; rk4_share_horizon = fit horizon rk4 }) study
+
+let longest_share_horizon samples solver =
+  Array.fold_left (fun best sample ->
+    let fit = match solver with Leapfrog -> sample.leapfrog_share_horizon | Rk4 -> sample.rk4_share_horizon in
+    if fit.share_outcome = Within_share_limits
+       && Option.fold ~none:true ~some:(fun previous -> orbits sample.share_length > orbits previous) best
+    then Some sample.share_length else best) None samples
 
 type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
 type eccentricity_horizon_sample =
