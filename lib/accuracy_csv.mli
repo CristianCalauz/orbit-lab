@@ -42,3 +42,7 @@ val render_horizon_crossings :
 (** Export each excursion, its run-wide total and the entry and recovery replays. *)
 val render_horizon_excursions :
   Accuracy.setup -> limit:float -> force_limit:int64 -> Accuracy.horizon_tolerance_sample array -> string
+
+(** Export one measured share or above-cap result for each shape and solver. *)
+val render_eccentricity_exposure :
+  Accuracy.setup -> limit:float -> force_limit:int64 -> Accuracy.eccentricity_exposure_sample array -> string

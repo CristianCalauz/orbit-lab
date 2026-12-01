@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare time above tolerance across eccentricities
+
+In `v1.64.0`, the Kepler planner compares all four eccentricities over the same selected run length, component tolerance, and force cap. It reuses the detailed planner's run selection and counts the saved intervals above tolerance. The chart separates measured zero from a candidate above the work cap. Each measured result opens the first crossing, or the peak when all samples fit. The share CSV preserves the exact numerator and denominator, the selected work, and the replay link.
+
+With four orbits, a 2 million km radial tolerance, and a cap of 1,920 evaluations, both solvers spend zero intervals above the tolerance at eccentricities 0 and 0.3. At 0.6, leapfrog spends 340 of 480 intervals above it and RK4 spends zero. At 0.8, leapfrog spends 466 intervals above it and RK4 spends 447. Native tests and Edge checked the counts and replay targets against direct trajectory scans. A follow-up could compare how those shares change as the work cap increases.
+
 ## 2026-12-01 Measure time above tolerance
 
 In `v1.63.0`, the Kepler planner shows every sampled excursion above the tolerance, the first recovery, the total time above, and the final state. The cache keeps signed errors at the saved frames so tolerance edits can rescan the selected runs without reintegrating them. An excursion ends at the next saved sample at or below the limit or at the end of the run. The new CSV links to each crossing and recovery and records exact sample counts alongside days.

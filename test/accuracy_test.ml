@@ -1034,3 +1034,61 @@ let () =
              && query start_query first.crossing.frame && query recovery_query recovery.frame)
       "the exported excursion should retain both frames, the measured duration and matching replay links"
   | _ -> failwith "invalid excursion CSV row"
+
+let () =
+  let cache = Accuracy.create_kepler_work_cache () in
+  let setup = { Accuracy.default with horizon = Four_orbits; solver = Leapfrog; resolution = Steps_240
+    ; metric = Kepler_phase; kepler_component = Radial_component; component_tolerance_km = Some 2e6; force_budget = Some 1920L } in
+  let verify horizon component limit force_limit =
+    let samples = Accuracy.exposure_by_eccentricity cache ~horizon ~component ~limit ~force_limit in
+    require (Array.map (fun (sample : Accuracy.eccentricity_exposure_sample) -> sample.shape) samples
+             = [| Circle; Mild_ellipse; Eccentric; High_eccentricity |])
+      "the comparison should measure each supported eccentricity in order";
+    Array.iter (fun (sample : Accuracy.eccentricity_exposure_sample) ->
+      let study = Accuracy.kepler_horizon_study cache ~shape:sample.shape in
+      let details = Accuracy.horizon_tolerance_plan study ~component ~limit ~force_limit in
+      let row = Option.get (Array.find_opt (fun (row : Accuracy.horizon_tolerance_sample) -> row.horizon = horizon) details) in
+      let check solver (result : Accuracy.exposure_fit) (fit : Accuracy.horizon_fit) =
+        let run = result.exposure_run in
+        require (run = fit.run) "the fixed-horizon study should choose the same planner run at every eccentricity";
+        match result.exposure with
+        | None -> require (fit.outcome = Above_work_cap) "the comparison should withhold only unaffordable measurements"
+        | Some exposure ->
+          let resolution = Accuracy.resolution_to_show run.steps in
+          let replay = Accuracy.comparison (Accuracy.sweep ~solver ~horizon sample.shape) resolution in
+          let forward = if Accuracy.steps resolution = run.steps then replay.coarse else replay.fine in
+          let metric = Accuracy.component_metric component in
+          let error sample = Materials.kilometers (Option.get (Accuracy.error_value metric sample)) in
+          let count = ref 0 and total = Accuracy.intervals horizon in
+          for frame = 0 to total - 1 do
+            if abs_float (error forward.readings.(frame)) > limit then incr count
+          done;
+          let target = match Array.find_index (fun sample -> abs_float (error sample) > limit) forward.readings with
+            | Some frame -> frame
+            | None -> Accuracy.error_peak_frame metric forward in
+          require (fit.outcome <> Above_work_cap && exposure.above_intervals = !count
+                   && Accuracy.exposure_percent ~horizon exposure = 100. *. float_of_int !count /. float_of_int total
+                   && (Accuracy.exposure_replay ~component run exposure).frame = target)
+            "the share and replay target should match a direct count on the standalone trajectory" in
+      check Leapfrog sample.leapfrog_exposure row.leapfrog_horizon;
+      check Rk4 sample.rk4_exposure row.rk4_horizon) samples;
+    samples in
+  let samples = verify Four_orbits Radial_component 2e6 1920L in
+  ignore (verify One_orbit Transverse_component 1000. 30720L);
+  let capped = verify Eight_orbits Total 2e6 119L in
+  let csv setup force_limit samples = Accuracy_csv.render_eccentricity_exposure setup ~limit:2e6 ~force_limit samples
+    |> String.trim |> String.split_on_char '\n' |> List.map (fun line -> String.split_on_char ',' (String.trim line)) in
+  let columns = csv setup 1920L samples in
+  let blanks = csv { setup with horizon = Eight_orbits; kepler_component = Total } 119L capped in
+  require (List.length columns = 9 && List.for_all (fun row -> List.length row = 19) columns
+           && List.for_all (fun row -> List.length row = 19 && List.nth row 8 = "above_work_cap"
+                                      && List.for_all (String.equal "") (List.filteri (fun index _ -> index > 8) row)) (List.tl blanks))
+    "the export should contain eight fixed-width records and leave unavailable measurements blank";
+  match List.nth columns 5 with
+  | [ "0.6"; "4"; "leapfrog"; "240"; "961"; "2000000"; "1920"; "radial"; "measured"; "340"; "480"; days; share
+    ; "7"; "true"; "first_crossing"; "70"; "selected_step"; query ] ->
+    require (float_of_string days = Accuracy.elapsed_days 340
+             && float_of_string share = 100. *. 340. /. 480.
+             && Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some 70 })
+      "the featured share should export its exact duration and first crossing replay"
+  | _ -> failwith "invalid eccentricity exposure row"

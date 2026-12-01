@@ -204,6 +204,18 @@ val kepler_horizon_study : kepler_work_cache -> shape:shape -> horizon_work_stud
 val horizon_tolerance_plan :
   horizon_work_study -> component:position_component -> limit:float -> force_limit:int64 -> horizon_tolerance_sample array
 
+type exposure_fit = { exposure_run : component_work_sample; exposure : tolerance_exposure option }
+type eccentricity_exposure_sample = { shape : shape; leapfrog_exposure : exposure_fit; rk4_exposure : exposure_fit }
+
+(** Select the same runs as the horizon planner for one fixed run length. *)
+val exposure_by_eccentricity : kepler_work_cache -> horizon:horizon -> component:position_component -> limit:float ->
+  force_limit:int64 -> eccentricity_exposure_sample array
+
+val exposure_percent : horizon:horizon -> tolerance_exposure -> float
+
+(** Open the first crossing when present, or the component's peak. *)
+val exposure_replay : component:position_component -> component_work_sample -> tolerance_exposure -> phase_sample
+
 type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
 type eccentricity_horizon_sample =
   { shape : shape; leapfrog_longest : longest_horizon_fit option; rk4_longest : longest_horizon_fit option }

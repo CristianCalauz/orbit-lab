@@ -629,18 +629,41 @@ let kepler_horizon_study cache ~shape =
     let leapfrog, rk4 = kepler_work_for_shape cache ~horizon shape in
     horizon, leapfrog, rk4) [| One_orbit; Four_orbits; Eight_orbits |]
 
-let horizon_tolerance_plan study ~component ~limit ~force_limit =
+let horizon_fit_for_limits ~component ~limit ~force_limit =
   if not (valid_budget limit) || force_limit <= 0L then invalid_arg "Tolerance and force cap must be positive";
-  let fit samples =
+  fun samples ->
     let affordable = Array.to_list samples
       |> List.filter (fun (run : component_work_sample) -> Int64.of_int run.evaluations <= force_limit) in
     match affordable with
     | [] -> { run = samples.(0); outcome = Above_work_cap }
     | _ ->
       let chosen = tolerance_fit ~component ~limit (Array.of_list affordable) in
-      { run = chosen.run; outcome = if chosen.meets then Within_limits else Outside_tolerance } in
+      { run = chosen.run; outcome = if chosen.meets then Within_limits else Outside_tolerance }
+
+let horizon_tolerance_plan study ~component ~limit ~force_limit =
+  let fit = horizon_fit_for_limits ~component ~limit ~force_limit in
   Array.map (fun (horizon, leapfrog, rk4) ->
     { horizon; leapfrog_horizon = fit leapfrog; rk4_horizon = fit rk4 }) study
+
+type exposure_fit = { exposure_run : component_work_sample; exposure : tolerance_exposure option }
+type eccentricity_exposure_sample = { shape : shape; leapfrog_exposure : exposure_fit; rk4_exposure : exposure_fit }
+
+let exposure_by_eccentricity cache ~horizon ~component ~limit ~force_limit =
+  let fit = horizon_fit_for_limits ~component ~limit ~force_limit in
+  let measure runs =
+    let chosen = fit runs in
+    { exposure_run = chosen.run; exposure = horizon_exposure ~component ~limit chosen } in
+  Array.map (fun (shape, leapfrog, rk4) ->
+    { shape; leapfrog_exposure = measure leapfrog; rk4_exposure = measure rk4 })
+    (kepler_work_study cache ~horizon)
+
+let exposure_percent ~horizon exposure =
+  100. *. float_of_int exposure.above_intervals /. float_of_int (intervals horizon)
+
+let exposure_replay ~component run exposure =
+  match exposure.excursions with
+  | first :: _ -> first.crossing
+  | [] -> component_peak component run.peaks
 
 type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
 type eccentricity_horizon_sample =

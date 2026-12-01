@@ -423,6 +423,44 @@ let crossing_chart samples ~active =
       line sweep_color (center -. 8.) leapfrog;
       line rk4_color (center +. 8.) rk4) samples)
 
+let exposure_sweep_chart samples ~active ~horizon =
+  Plot.draw_on "accuracy-exposure-chart" (fun ctx width height ->
+    let left = 43. and right = width -. 22. and top = 13. and bottom = height -. 33. in
+    let x percent = left +. (right -. left) *. percent /. 100. in
+    let band = (bottom -. top) /. float_of_int (Array.length samples) in
+    let row_top index = top +. float_of_int index *. band in
+    Array.iteri (fun index (row : Accuracy.eccentricity_exposure_sample) ->
+      if row.shape = active then (
+        ctx##.fillStyle := Js.string "#182a38";
+        ctx##fillRect (n 0.) (n (row_top index)) (n width) (n band))) samples;
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.textAlign := Js.string "center";
+    List.iter (fun percent ->
+      let tick = x (float_of_int percent) in
+      Plot.line ctx tick top tick bottom;
+      ctx##fillText (Js.string (Printf.sprintf "%d%%" percent)) (n tick) (n (height -. 10.))) [ 0; 25; 50; 75; 100 ];
+    ctx##.textAlign := Js.string "right";
+    Array.iteri (fun index (row : Accuracy.eccentricity_exposure_sample) ->
+      let center = row_top index +. band *. 0.5 in
+      ctx##.fillStyle := Js.string reference_color;
+      ctx##fillText (Js.string (Accuracy.shape_key row.shape)) (n (left -. 10.)) (n (center +. 4.));
+      let bar color y (result : Accuracy.exposure_fit) =
+        match result.exposure with
+        | None ->
+          ctx##.strokeStyle := Js.string reference_color;
+          ctx##.lineWidth := n 1.5;
+          Plot.line ctx (left -. 3.) y (left +. 3.) y
+        | Some exposure when exposure.above_intervals = 0 -> marker ctx color 3. (left, y)
+        | Some exposure ->
+          let width = x (Accuracy.exposure_percent ~horizon exposure) -. left in
+          ctx##.fillStyle := Js.string color;
+          ctx##fillRect (n left) (n (y -. 4.)) (n (max 1. width)) (n 8.) in
+      bar sweep_color (center -. 7.) row.leapfrog_exposure;
+      bar rk4_color (center +. 7.) row.rk4_exposure) samples)
+
 let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in
