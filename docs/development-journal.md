@@ -10,7 +10,7 @@ Add a dated entry when a milestone is completed or a decision changes the direct
 
 In `v1.138.0`, **Download latitude sweep CSV** saves 181 readings from 90° S to 90° N at the current probe distance. The two magnetic exports share a CSV writer, so their units, precision, and handling of unavailable readings match. The filename records the fixed distance and the file marks the current probe latitude.
 
-Native tests checked every degree and both signs of the inclination. Edge downloaded a sweep by keyboard at 320 px and after a touch adjustment in replay. It verified that both exports produce the same row where they intersect and that an extreme surface field still exports the finite latitudes. An inclination chart would make the direction reversal at the equator visible across the same sweep.
+Native tests checked every degree and both signs of the inclination. Edge downloaded a sweep by keyboard at 320 px and after a touch adjustment in replay. It verified that both exports produce the same row where they intersect and that an extreme surface field still exports the finite latitudes. An inclination chart would show the transition from outward through horizontal to inward across the same sweep.
 
 ## 2026-12-01 Chart the magnetic field by latitude
 
