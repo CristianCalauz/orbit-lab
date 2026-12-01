@@ -305,6 +305,10 @@ let start (setup : Accuracy.setup) =
   let share_cost_filter =
     Query.parse (Js.to_string Dom_html.window##.location##.search) |> List.assoc_opt filter_query
     |> Option.fold ~none:Accuracy.All_results ~some:filter_of_key |> ref in
+  let visible_share_cost_suffix () =
+    let metric = if !share_cost_ranking = Accuracy.Percentage_increase then "&" ^ relative_cost_query ^ "=percent" else "" in
+    let anchor = if !cost_by_length then Accuracy_csv.share_cost_length_fragment else Accuracy_csv.share_cost_sweep_fragment in
+    metric ^ "&" ^ filter_query ^ "=" ^ filter_key !share_cost_filter ^ anchor in
   let snapshot () = { !selection with frame = Some !frame } in
   let growth_view () = (!selection).round_trip && (!selection).return_view = Accuracy.Error_growth in
   let kepler_phase () = not (!selection).round_trip && (!selection).metric = Accuracy.Kepler_phase in
@@ -523,10 +527,7 @@ let start (setup : Accuracy.setup) =
     if !sharing then (
       let fragment =
         if kepler_phase () && Option.is_some (!selection).component_tolerance_km then
-          if !share_cost_filter <> Accuracy.All_results && Option.is_some (!selection).share_targets then
-            let metric = if !share_cost_ranking = Accuracy.Percentage_increase then "&" ^ relative_cost_query ^ "=percent" else "" in
-            let anchor = if !cost_by_length then Accuracy_csv.share_cost_length_fragment else Accuracy_csv.share_cost_sweep_fragment in
-            metric ^ "&" ^ filter_query ^ "=" ^ filter_key !share_cost_filter ^ anchor
+          if !share_cost_filter <> Accuracy.All_results && Option.is_some (!selection).share_targets then visible_share_cost_suffix ()
           else if !share_cost_ranking = Accuracy.Percentage_increase && Option.is_some (!selection).share_targets then
             if !cost_by_length then "&" ^ relative_cost_query ^ "=percent" ^ Accuracy_csv.share_cost_length_fragment
             else if location_fragment () = Accuracy_csv.share_cost_sweep_fragment
@@ -1803,6 +1804,8 @@ let start (setup : Accuracy.setup) =
           n + (if Option.is_some lf then 1 else 0) + (if Option.is_some rk4 then 1 else 0)) 0 visible in
         Printf.sprintf "Showing %d of %d solver results" total (2 * Array.length all_rows) in
     set "accuracy-share-cost-filter-status" notice;
+    hide "accuracy-share-cost-visible-export" (!share_cost_filter = Accuracy.All_results);
+    disable "accuracy-share-cost-visible-export" empty;
     Array.iter (fun (horizon, shape, leapfrog, rk4) ->
       let row = Dom_html.createTr document and heading = Dom_html.createTh document in
       let button = Dom_html.createButton document in
@@ -2312,6 +2315,19 @@ let start (setup : Accuracy.setup) =
           Printf.sprintf "orbit-lab-share-cost-by-eccentricity-%d-orbits-%s.csv" (Accuracy.orbits setup.horizon) component,
           Accuracy_csv.render_share_work_cost_sweep setup ~limit targets (share_cost_for_length setup.horizon) in
       download_csv ~link_id:"accuracy-share-cost-sweep-download" ~filename csv
+    | _ -> ());
+  click "accuracy-share-cost-visible-export" (fun () ->
+    let setup = !selection in
+    match setup.component_tolerance_km, setup.share_targets with
+    | Some limit, Some targets when kepler_phase () && !share_cost_filter <> Accuracy.All_results ->
+      let rows = filtered_share_cost_rows setup (share_cost_sweep_rows setup) in
+      if Array.length rows > 0 then (
+        let scope = if !cost_by_length then "e" ^ Accuracy.shape_key setup.shape
+          else Printf.sprintf "%d-orbits" (Accuracy.orbits setup.horizon) in
+        let filename = Printf.sprintf "orbit-lab-share-cost-visible-%s-%s-%s.csv"
+          (filter_key !share_cost_filter) scope (Accuracy.position_component_key setup.kepler_component) in
+        download_csv ~link_id:"accuracy-share-cost-visible-download" ~filename
+          (Accuracy_csv.render_visible_share_work_costs setup ~limit ~view_suffix:(visible_share_cost_suffix ()) targets rows))
     | _ -> ());
   click "accuracy-share-cost-grid-export" (fun () ->
     let setup = !selection in

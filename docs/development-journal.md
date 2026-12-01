@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export visible solver results
+
+In `v1.85.0`, **Download visible results CSV** exports exactly the matching solver cells in the current comparison view. It carries the cap report's columns, with blank cap and margin fields when the missing-fit filter runs without a cap. Replay links restore the selected view, measure, filter, and cap. The original exports retain their scopes.
+
+The eight-orbit over-cap example at 3,840 evaluations exports two rows, with margins of −1 for Leapfrog at eccentricity 0.6 and −11,520 for RK4 at 0.8. At 3,841 the export contains only the RK4 row. Native tests checked the selected solver cells and blank-cap replay. Edge verified seven filtered replay links, both views, empty results, the complete downloads, and mobile and offline behavior. A follow-up could summarize cap status across the whole grid.
+
 ## 2026-12-01 Filter solver results by the stricter work cap
 
 In `v1.84.0`, **Stricter fit** filters the overview chart and table per solver. Equality counts as within the cap. Cases with no tested fit can be shown without a cap. Selecting a row with one matching solver opens that solver's detailed comparison. Saved links retain the filter, and exports continue to cover their named scopes.

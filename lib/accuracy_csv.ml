@@ -420,10 +420,14 @@ let share_cost_fragment = "#accuracy-share-cost"
 let share_cost_sweep_fragment = "#accuracy-share-cost-sweep"
 let share_cost_length_fragment = "#accuracy-share-cost-by-length"
 
-let render_share_cost_rows ?force_cap (setup : Accuracy.setup) ~limit ~fragment (targets : Accuracy.share_target_pair) samples =
+type share_cost_caps = Replay_caps | Comparison_cap of int64 option
+
+let render_share_cost_rows (setup : Accuracy.setup) ~limit ~suffix ~caps (targets : Accuracy.share_target_pair) samples =
   let output = Buffer.create 2048 in
   Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,tolerance_km,baseline_target_percent,stricter_target_percent,total_intervals,status,additional_force_evaluations,baseline_steps_per_orbit,baseline_force_evaluations,baseline_above_intervals,baseline_frame,baseline_replay_column,baseline_setup_query,stricter_steps_per_orbit,stricter_force_evaluations,stricter_above_intervals,stricter_frame,stricter_replay_column,stricter_setup_query,force_evaluation_increase_percent";
-  Option.iter (fun _ -> Buffer.add_string output ",comparison_force_cap,stricter_cap_margin_evaluations,stricter_cap_status") force_cap;
+  (match caps with
+   | Replay_caps -> ()
+   | Comparison_cap _ -> Buffer.add_string output ",comparison_force_cap,stricter_cap_margin_evaluations,stricter_cap_status");
   Buffer.add_string output "\r\n";
   let write horizon shape solver (result : Accuracy.share_work_comparison) =
     let status = match result.baseline_run, result.stricter_run with
@@ -437,12 +441,14 @@ let render_share_cost_rows ?force_cap (setup : Accuracy.setup) ~limit ~fragment 
         let resolution = Accuracy.resolution_to_show run.steps in
         let frame = (Accuracy.exposure_replay ~component run point.work_exposure).frame in
         let column = if Accuracy.steps resolution = run.steps then "selected_step" else "half_step" in
-        let replay_cap = Option.value force_cap ~default:(Int64.of_int run.evaluations) in
+        let force_budget = match caps with
+          | Replay_caps -> Some (Int64.of_int run.evaluations)
+          | Comparison_cap cap -> cap in
         let replay = { setup with horizon; component_tolerance_km = Some limit; max_above_percent = Some maximum
-          ; share_targets = Some targets; force_budget = Some replay_cap } in
+          ; share_targets = Some targets; force_budget } in
         let query = kepler_peak_query replay ~shape ~solver ~resolution ~frame in
         [ string_of_int run.steps; string_of_int run.evaluations; string_of_int point.work_exposure.above_intervals
-        ; string_of_int frame; column; "\"" ^ query ^ fragment ^ "\"" ] in
+        ; string_of_int frame; column; "\"" ^ query ^ suffix ^ "\"" ] in
     let header =
       [ Accuracy.shape_key shape; string_of_int (Accuracy.orbits horizon); Accuracy.solver_key solver
       ; Accuracy.position_component_key setup.kepler_component; Printf.sprintf "%.17g" limit
@@ -453,31 +459,42 @@ let render_share_cost_rows ?force_cap (setup : Accuracy.setup) ~limit ~fragment 
       |> Option.fold ~none:"" ~some:(fun work -> Printf.sprintf "%.17g" (Accuracy.share_cost_percent work)) in
     Buffer.add_string output (String.concat "," (header
       @ fields targets.baseline_target result.baseline_run @ fields targets.stricter_target result.stricter_run @ [ increase_percent ]));
-    Option.iter (fun cap ->
+    (match caps with
+     | Replay_caps -> ()
+     | Comparison_cap force_cap ->
       let margin, status = match Accuracy.stricter_work_cap_margin ~force_cap result with
-        | None -> "", "no_tested_fit"
+        | None -> "", (if Option.is_none result.stricter_run then "no_tested_fit" else "no_cap")
         | Some margin ->
           let status = if margin > 0L then "spare" else if margin < 0L then "short" else "at_cap" in
           Int64.to_string margin, status in
-      Printf.bprintf output ",%Ld,%s,%s" cap margin status) force_cap;
+      let cap = Option.fold ~none:"" ~some:Int64.to_string force_cap in
+      Printf.bprintf output ",%s,%s,%s" cap margin status);
     Buffer.add_string output "\r\n" in
-  Array.iter (fun (horizon, (sample : Accuracy.eccentricity_share_cost)) ->
-    write horizon sample.shape Accuracy.Leapfrog sample.leapfrog_cost;
-    write horizon sample.shape Accuracy.Rk4 sample.rk4_cost) samples;
+  Array.iter (fun (horizon, shape, leapfrog, rk4) ->
+    Option.iter (write horizon shape Accuracy.Leapfrog) leapfrog;
+    Option.iter (write horizon shape Accuracy.Rk4) rk4) samples;
   Buffer.contents output
 
+let share_cost_export_row horizon (sample : Accuracy.eccentricity_share_cost) =
+  horizon, sample.shape, Some sample.leapfrog_cost, Some sample.rk4_cost
+
 let render_share_work_cost_sweep (setup : Accuracy.setup) ~limit targets samples =
-  let rows = Array.map (fun sample -> setup.horizon, sample) samples in
-  render_share_cost_rows setup ~limit ~fragment:share_cost_fragment targets rows
+  let rows = Array.map (share_cost_export_row setup.horizon) samples in
+  render_share_cost_rows setup ~limit ~suffix:share_cost_fragment ~caps:Replay_caps targets rows
 
 let render_share_work_comparison (setup : Accuracy.setup) ~limit targets (leapfrog_cost, rk4_cost) =
   render_share_work_cost_sweep setup ~limit targets [| { Accuracy.shape = setup.shape; leapfrog_cost; rk4_cost } |]
 
 let render_share_work_cost_lengths setup ~limit targets rows =
-  render_share_cost_rows setup ~limit ~fragment:share_cost_length_fragment targets rows
+  let rows = Array.map (fun (horizon, sample) -> share_cost_export_row horizon sample) rows in
+  render_share_cost_rows setup ~limit ~suffix:share_cost_length_fragment ~caps:Replay_caps targets rows
 
 let render_share_work_cost_grid ?force_cap setup ~limit targets comparisons =
   let rows = Array.to_list comparisons
-    |> List.map (fun (horizon, samples) -> Array.map (fun sample -> horizon, sample) samples)
+    |> List.map (fun (horizon, samples) -> Array.map (share_cost_export_row horizon) samples)
     |> Array.concat in
-  render_share_cost_rows ?force_cap setup ~limit ~fragment:share_cost_fragment targets rows
+  let caps = Option.fold ~none:Replay_caps ~some:(fun cap -> Comparison_cap (Some cap)) force_cap in
+  render_share_cost_rows setup ~limit ~suffix:share_cost_fragment ~caps targets rows
+
+let render_visible_share_work_costs (setup : Accuracy.setup) ~limit ~view_suffix targets rows =
+  render_share_cost_rows setup ~limit ~suffix:view_suffix ~caps:(Comparison_cap setup.force_budget) targets rows

@@ -232,6 +232,8 @@ All four share-cost exports append `force_evaluation_increase_percent` after the
 
 Set a work cap to enable **Download cap comparison CSV**. This report includes all 24 decisions and adds `comparison_force_cap`, `stricter_cap_margin_evaluations`, and `stricter_cap_status`. Positive margins are spare evaluations, negative margins are shortfalls, and zero means the stricter fit is exactly at the cap. A missing fit leaves the margin empty. The report's replay links restore the comparison cap alongside the measured trajectory.
 
+With **Stricter fit** filtered, **Download visible results CSV** exports the matching solver cells in the current view. It uses the cap report's columns and keeps the filter, measure, view, and comparison cap in replay links. The missing-fit filter can export with a blank cap. An empty view disables the download.
+
 **Download required caps CSV** records all six solver and run-length results, with the tested resolution, exact interval counts, target status, and replay link. For a fit, the link applies the recorded required cap. For a closest-tested result, it opens the measured run with the existing cap or with the cap field empty.
 
 **Download all 24 results as CSV** in the eccentricity comparison covers all four shapes, three lengths, and two solvers. Each link restores its shape and length along with the cap, share target, and replay frame.
@@ -752,6 +754,10 @@ Show exact spare evaluations and shortfalls for stricter fits. Verify equality, 
 
 Export all 24 decisions with the selected work cap, signed stricter margins, and exact replays at that cap. Verify the ordinary export, blank and invalid inputs, and integer precision.
 
-### v1.84 · Filter solver results by the stricter work cap (current)
+### v1.84 · Filter solver results by the stricter work cap
 
 Filter the chart and table per solver. Verify equality, missing fits, empty results, cap edits, saved filters, and the complete CSV exports.
+
+### v1.85 · Export visible solver results (current)
+
+Download matching solver cells from either comparison view. Verify exact margins, saved filters, blank caps, empty results, and the original download scopes.

@@ -102,3 +102,9 @@ val render_share_work_cost_lengths :
 val render_share_work_cost_grid :
   ?force_cap:int64 -> Accuracy.setup -> limit:float -> Accuracy.share_target_pair ->
   (Accuracy.horizon * Accuracy.eccentricity_share_cost array) array -> string
+
+(** Export the selected solver cells and restore the visible view and its comparison cap. *)
+val render_visible_share_work_costs :
+  Accuracy.setup -> limit:float -> view_suffix:string -> Accuracy.share_target_pair ->
+  (Accuracy.horizon * Accuracy.shape * Accuracy.share_work_comparison option * Accuracy.share_work_comparison option) array ->
+  string

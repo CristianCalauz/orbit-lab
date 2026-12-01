@@ -1889,4 +1889,32 @@ let () =
         let margin = Int64.sub force_cap (Int64.of_string row.(17)) in
         let status = if margin = 0L then "at_cap" else if margin > 0L then "spare" else "short" in
         require (row.(24) = Int64.to_string margin && row.(25) = status) "each export should carry the signed margin and its status"))
-      (List.tl regular) (List.tl exported)) [ 3840L; 3841L; Int64.max_int ]
+      (List.tl regular) (List.tl exported)) [ 3840L; 3841L; Int64.max_int ];
+  let _, samples = data.(2) in
+  let one : Accuracy.eccentricity_share_cost = samples.(2) and two : Accuracy.eccentricity_share_cost = samples.(3) in
+  let visible = [| Accuracy.Eight_orbits, one.shape, Some one.leapfrog_cost, None
+                ; Accuracy.Eight_orbits, two.shape, None, Some two.rk4_cost |] in
+  let view_suffix = "&shareCostMetric=percent&shareCostFilter=over#accuracy-share-cost-sweep" in
+  let report = Accuracy_csv.render_visible_share_work_costs { setup with force_budget = Some 3840L }
+    ~limit ~view_suffix targets visible |> rows in
+  (match report with
+   | [ header; first; second ] ->
+     require (Array.length header = 26 && first.(0) = "0.6" && first.(2) = "leapfrog"
+              && second.(0) = "0.8" && second.(2) = "rk4"
+              && Array.sub first 23 3 = [| "3840"; "-1"; "short" |]
+              && Array.sub second 23 3 = [| "3840"; "-11520"; "short" |])
+       "the visible report should include just the selected solver cells with their margins";
+     List.iter (fun row ->
+       List.iter (fun index ->
+         let link = Scanf.sscanf row.(index) "%S" Fun.id in
+         require (String.ends_with ~suffix:view_suffix link && (read_replay row.(index)).force_budget = Some 3840L)
+           "visible replays should preserve the filter, chart measure and cap") [ 15; 21 ]) [ first; second ]
+   | _ -> failwith "invalid visible work-cost report");
+  let missing = [| Accuracy.Eight_orbits, two.shape, Some two.leapfrog_cost, None |] in
+  let view_suffix = "&shareCostFilter=missing#accuracy-share-cost-by-length" in
+  match Accuracy_csv.render_visible_share_work_costs setup ~limit ~view_suffix targets missing |> rows with
+  | [ _; row ] ->
+    require (Array.sub row 23 3 = [| ""; ""; "no_tested_fit" |] && row.(21) = ""
+             && (read_replay row.(15)).force_budget = None)
+      "a filtered missing fit should retain a blank cap and an available baseline replay"
+  | _ -> failwith "invalid missing-fit report"
