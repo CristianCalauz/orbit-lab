@@ -387,6 +387,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-share-cost-cap-summary-table button { min-width: 2.15rem; color: inherit; }
 .accuracy-share-cost-cap-summary-table button[aria-expanded="true"] { border-color: var(--accent); background: #182a38; }
 #accuracy-share-cost-cap-cases { margin-top: 0.85rem; padding-top: 0.8rem; border-top: 1px solid var(--border); }
+.accuracy-share-cost-cap-cases-tools { flex-wrap: wrap; gap: 0.4rem 0.75rem; }
 .accuracy-share-cost-cap-cases-table { table-layout: fixed; }
 .accuracy-share-cost-cap-cases-table th:first-child { width: 15%; }
 .accuracy-share-cost-cap-cases-table th:nth-child(2) { width: 15%; }

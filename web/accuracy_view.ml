@@ -327,6 +327,10 @@ let start (setup : Accuracy.setup) =
   let cap_count_button_id filter solver =
     let solver_key = Option.fold ~none:"total" ~some:Accuracy.solver_key solver in
     "accuracy-share-cost-cap-summary-" ^ solver_key ^ "-" ^ filter_key filter ^ "-button" in
+  let cap_cases_suffix filter solver =
+    "&" ^ cap_cases_query ^ "=" ^ filter_key filter
+    ^ Option.fold ~none:"" ~some:(fun solver -> "&" ^ cap_solver_query ^ "=" ^ Accuracy.solver_key solver) solver
+    ^ share_cost_cap_cases_fragment in
   let visible_share_cost_suffix () =
     let metric = if !share_cost_ranking = Accuracy.Percentage_increase then "&" ^ relative_cost_query ^ "=percent" else "" in
     let anchor = if !cost_by_length then Accuracy_csv.share_cost_length_fragment else Accuracy_csv.share_cost_sweep_fragment in
@@ -551,9 +555,7 @@ let start (setup : Accuracy.setup) =
         if kepler_phase () && Option.is_some (!selection).component_tolerance_km then (
           match !cap_cases with
           | Some (filter, solver) when Option.is_some (!selection).share_targets ->
-            "&" ^ cap_cases_query ^ "=" ^ filter_key filter
-            ^ Option.fold ~none:"" ~some:(fun solver -> "&" ^ cap_solver_query ^ "=" ^ Accuracy.solver_key solver) solver
-            ^ share_cost_cap_cases_fragment
+            cap_cases_suffix filter solver
           | _ when (location_fragment () = share_cost_cap_summary_fragment || location_fragment () = share_cost_cap_cases_fragment)
                    && Option.is_some (!selection).share_targets ->
             share_cost_cap_summary_fragment
@@ -948,21 +950,31 @@ let start (setup : Accuracy.setup) =
   let share_cost_sweep_rows (setup : Accuracy.setup) =
     if !cost_by_length then share_cost_lengths setup.shape
     else Array.map (fun sample -> setup.horizon, sample) (share_cost_for_length setup.horizon) in
-  let filtered_share_cost_rows (setup : Accuracy.setup) rows =
-    let include_fit result =
-      if Accuracy.share_cost_matches ~filter:!share_cost_filter ~force_cap:setup.force_budget result
+  let filtered_share_cost_rows ?solver ~filter (setup : Accuracy.setup) rows =
+    let include_fit candidate result =
+      if (Option.is_none solver || solver = Some candidate)
+         && Accuracy.share_cost_matches ~filter ~force_cap:setup.force_budget result
       then Some result else None in
     Array.to_list rows |> List.filter_map (fun (horizon, (sample : Accuracy.eccentricity_share_cost)) ->
-      let leapfrog = include_fit sample.leapfrog_cost and rk4 = include_fit sample.rk4_cost in
+      let leapfrog = include_fit Accuracy.Leapfrog sample.leapfrog_cost
+      and rk4 = include_fit Accuracy.Rk4 sample.rk4_cost in
       if Option.is_none leapfrog && Option.is_none rk4 then None else Some (horizon, sample.shape, leapfrog, rk4))
     |> Array.of_list in
+  let share_cost_solver_count rows =
+    Array.fold_left (fun count (_, _, leapfrog, rk4) ->
+      count + (if Option.is_some leapfrog then 1 else 0) + (if Option.is_some rk4 then 1 else 0)) 0 rows in
+  let share_cost_cap_case_rows setup filter solver =
+    Array.to_list !share_cost_results
+    |> List.map (fun (horizon, samples) -> Array.map (fun sample -> horizon, sample) samples)
+    |> Array.concat
+    |> filtered_share_cost_rows ?solver ~filter setup in
   let share_cost_label horizon shape =
     if !cost_by_length then string_of_int (Accuracy.orbits horizon) else Accuracy.shape_key shape in
   let draw_share_cost_sweep () =
     if kepler_phase () && Option.is_some (!selection).component_tolerance_km && Array.length !share_cost_results > 0 then (
       let setup = !selection in
       let active = share_cost_label setup.horizon setup.shape in
-      let rows = filtered_share_cost_rows setup (share_cost_sweep_rows setup)
+      let rows = filtered_share_cost_rows ~filter:!share_cost_filter setup (share_cost_sweep_rows setup)
         |> Array.map (fun (horizon, shape, leapfrog, rk4) -> share_cost_label horizon shape, leapfrog, rk4) in
       if Array.length rows > 0 then Accuracy_plot.share_cost_sweep_chart rows ~active ~rank_by:!share_cost_ranking) in
   let requirements_for_shape shape =
@@ -1791,48 +1803,48 @@ let start (setup : Accuracy.setup) =
     render_row (Some Accuracy.Rk4) rk4;
     render_row None total;
     hide "accuracy-share-cost-cap-cases" (Option.is_none !cap_cases);
-    Option.iter (fun (filter, solver) -> render_share_cost_cap_cases ~force_cap filter solver) !cap_cases
-  and render_share_cost_cap_cases ~force_cap filter solver =
+    Option.iter (fun (filter, solver) -> render_share_cost_cap_cases setup filter solver) !cap_cases
+  and render_share_cost_cap_cases (setup : Accuracy.setup) filter solver =
+    let force_cap = setup.force_budget in
+    let cases = share_cost_cap_case_rows setup filter solver in
     let results = get "accuracy-share-cost-cap-cases-rows" in
     text results "";
-    let count = ref 0 in
     let append_case horizon shape candidate (result : Accuracy.share_work_comparison) =
-      if (Option.is_none solver || solver = Some candidate) && Accuracy.share_cost_matches ~filter ~force_cap result then (
-        incr count;
-        let row = Dom_html.createTr document in
-        let cell value =
-          let cell = Dom_html.createTd document in
-          text cell value;
-          add row cell;
-          cell in
-        let orbits = Accuracy.orbits horizon in
-        let eccentricity = Accuracy.shape_key shape in
-        ignore (cell (string_of_int orbits));
-        ignore (cell eccentricity);
-        let name = cap_solver_name (Some candidate) in
-        let button = Dom_html.createButton document in
-        attribute button "type" "button";
-        attribute button "class" "button small";
-        attribute button "aria-label" (Printf.sprintf "Inspect %s at eccentricity %s over %d %s"
-          name eccentricity orbits (if orbits = 1 then "orbit" else "orbits"));
-        text button name;
-        on button Dom_html.Event.click (fun _ -> open_share_cost_detail horizon shape candidate);
-        add (cell "") button;
-        let fit = cell (Option.fold ~none:"No tested fit"
-          ~some:(fun (point : Accuracy.exposure_breakpoint) -> Printf.sprintf "%d evals" point.work_run.evaluations) result.stricter_run) in
-        Option.iter (append_share_cap_margin fit) (Accuracy.stricter_work_cap_margin ~force_cap result);
-        add results row) in
-    Array.iter (fun (horizon, samples) ->
-      Array.iter (fun (sample : Accuracy.eccentricity_share_cost) ->
-        append_case horizon sample.shape Accuracy.Leapfrog sample.leapfrog_cost;
-        append_case horizon sample.shape Accuracy.Rk4 sample.rk4_cost) samples) !share_cost_results;
+      let row = Dom_html.createTr document in
+      let cell value =
+        let cell = Dom_html.createTd document in
+        text cell value;
+        add row cell;
+        cell in
+      let orbits = Accuracy.orbits horizon in
+      let eccentricity = Accuracy.shape_key shape in
+      ignore (cell (string_of_int orbits));
+      ignore (cell eccentricity);
+      let name = cap_solver_name (Some candidate) in
+      let button = Dom_html.createButton document in
+      attribute button "type" "button";
+      attribute button "class" "button small";
+      attribute button "aria-label" (Printf.sprintf "Inspect %s at eccentricity %s over %d %s"
+        name eccentricity orbits (if orbits = 1 then "orbit" else "orbits"));
+      text button name;
+      on button Dom_html.Event.click (fun _ -> open_share_cost_detail horizon shape candidate);
+      add (cell "") button;
+      let fit = cell (Option.fold ~none:"No tested fit"
+        ~some:(fun (point : Accuracy.exposure_breakpoint) -> Printf.sprintf "%d evals" point.work_run.evaluations) result.stricter_run) in
+      Option.iter (append_share_cap_margin fit) (Accuracy.stricter_work_cap_margin ~force_cap result);
+      add results row in
+    Array.iter (fun (horizon, shape, leapfrog, rk4) ->
+      Option.iter (append_case horizon shape Accuracy.Leapfrog) leapfrog;
+      Option.iter (append_case horizon shape Accuracy.Rk4) rk4) cases;
+    let count = share_cost_solver_count cases in
     set "accuracy-share-cost-cap-cases-title" (cap_case_label filter ^ " · " ^ cap_solver_name solver);
     let notice =
       if Option.is_none force_cap && filter <> Accuracy.Stricter_missing then "Set a work cap to compare the available fits."
-      else if !count = 0 then "No solver results match."
-      else Printf.sprintf "%d matching %s" !count (if !count = 1 then "result" else "results") in
+      else if count = 0 then "No solver results match."
+      else Printf.sprintf "%d matching %s" count (if count = 1 then "result" else "results") in
     set "accuracy-share-cost-cap-cases-status" notice;
-    hide "accuracy-share-cost-cap-cases-table" (!count = 0)
+    disable "accuracy-share-cost-cap-cases-export" (count = 0);
+    hide "accuracy-share-cost-cap-cases-table" (count = 0)
   and render_share_cost_summary ~limit (targets : Accuracy.share_target_pair) =
     let component = (!selection).kepler_component in
     set "accuracy-share-cost-summary-context" (Printf.sprintf "%s%% to %s%% · %s · %s tolerance"
@@ -1890,7 +1902,7 @@ let start (setup : Accuracy.setup) =
     let by_length = !cost_by_length in
     let relative = !share_cost_ranking = Accuracy.Percentage_increase in
     let all_rows = share_cost_sweep_rows setup in
-    let visible = filtered_share_cost_rows setup all_rows in
+    let visible = filtered_share_cost_rows ~filter:!share_cost_filter setup all_rows in
     let empty = Array.length visible = 0 in
     let needs_cap = Option.is_none setup.force_budget
       && (!share_cost_filter = Accuracy.Stricter_within_cap || !share_cost_filter = Accuracy.Stricter_over_cap) in
@@ -1920,10 +1932,7 @@ let start (setup : Accuracy.setup) =
       if needs_cap then "Set a work cap to use this filter."
       else if empty then "No solver results match this filter."
       else if !share_cost_filter = Accuracy.All_results then ""
-      else
-        let total = Array.fold_left (fun n (_, _, lf, rk4) ->
-          n + (if Option.is_some lf then 1 else 0) + (if Option.is_some rk4 then 1 else 0)) 0 visible in
-        Printf.sprintf "Showing %d of %d solver results" total (2 * Array.length all_rows) in
+      else Printf.sprintf "Showing %d of %d solver results" (share_cost_solver_count visible) (2 * Array.length all_rows) in
     set "accuracy-share-cost-filter-status" notice;
     hide "accuracy-share-cost-visible-export" (!share_cost_filter = Accuracy.All_results);
     disable "accuracy-share-cost-visible-export" empty;
@@ -2451,7 +2460,7 @@ let start (setup : Accuracy.setup) =
     let setup = !selection in
     match setup.component_tolerance_km, setup.share_targets with
     | Some limit, Some targets when kepler_phase () && !share_cost_filter <> Accuracy.All_results ->
-      let rows = filtered_share_cost_rows setup (share_cost_sweep_rows setup) in
+      let rows = filtered_share_cost_rows ~filter:!share_cost_filter setup (share_cost_sweep_rows setup) in
       if Array.length rows > 0 then (
         let scope = if !cost_by_length then "e" ^ Accuracy.shape_key setup.shape
           else Printf.sprintf "%d-orbits" (Accuracy.orbits setup.horizon) in
@@ -2459,6 +2468,18 @@ let start (setup : Accuracy.setup) =
           (filter_key !share_cost_filter) scope (Accuracy.position_component_key setup.kepler_component) in
         download_csv ~link_id:"accuracy-share-cost-visible-download" ~filename
           (Accuracy_csv.render_visible_share_work_costs setup ~limit ~view_suffix:(visible_share_cost_suffix ()) targets rows))
+    | _ -> ());
+  click "accuracy-share-cost-cap-cases-export" (fun () ->
+    let setup = !selection in
+    match setup.component_tolerance_km, setup.share_targets, !cap_cases with
+    | Some limit, Some targets, Some (filter, solver) when kepler_phase () ->
+      let rows = share_cost_cap_case_rows setup filter solver in
+      if Array.length rows > 0 then (
+        let scope = Option.fold ~none:"all" ~some:Accuracy.solver_key solver in
+        let filename = Printf.sprintf "orbit-lab-share-cost-cases-%s-%s-%s.csv"
+          (filter_key filter) scope (Accuracy.position_component_key setup.kepler_component) in
+        download_csv ~link_id:"accuracy-share-cost-cap-cases-download" ~filename
+          (Accuracy_csv.render_visible_share_work_costs setup ~limit ~view_suffix:(cap_cases_suffix filter solver) targets rows))
     | _ -> ());
   click "accuracy-share-cost-grid-export" (fun () ->
     let setup = !selection in

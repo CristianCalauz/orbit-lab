@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export the cases behind cap totals
+
+In `v1.88.0`, **Download cases CSV** exports each case in the open work-cap list. The table and export use the same selection across all eccentricities and run lengths. The CSV keeps the full report's columns, and replay links for available fits restore the list's cap status, solver scope, and comparison cap.
+
+At 3,840 evaluations the over-cap export includes the Leapfrog margin of −1 and the RK4 margin of −11,520. At 3,841, only RK4 remains in that download, with a margin of −11,519. The missing-fit list can export with a blank cap. Edge checked the eight available count downloads against the full CSV and verified exact replay frames, offline exports, and empty lists. A follow-up could plot how the overall totals change at each cap where a stricter fit becomes affordable.
+
 ## 2026-12-01 Open the cases behind cap totals
 
 In `v1.87.0`, each positive work-cap count opens the matching solver cases across the full grid. The list shows the run length, eccentricity, stricter work, and cap margin. Each case opens its baseline and stricter comparison with the existing cap and targets. The list updates with the cap and has its own saved setup link.

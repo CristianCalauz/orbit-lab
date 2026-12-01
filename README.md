@@ -156,6 +156,8 @@ Enter a **Work cap** to see how many evaluations each stricter fit has to spare 
 
 Select a count to see its matching cases with their run lengths, eccentricities, and cap margins. Select the solver in a case to inspect its baseline and stricter fits. The Accuracy lab's setup link restores the open case list.
 
+**Download cases CSV** exports the open list across all tested run lengths and eccentricities. It uses the cap report's columns. Replay links for available fits reopen the same case list with the selected solver scope and comparison cap. Missing-fit cases can be downloaded with a blank cap, and an empty list disables the download.
+
 Use **Stricter fit** to focus either overview on solver results within the cap, over the cap, or with no tested fit. Equality counts as within the cap. The missing-fit filter works without a cap. A row stays visible when either solver matches, and the other solver's cell is blank. Saved setup links retain the filter, while CSV downloads cover the scopes named on their buttons.
 
 **Share-cost highlights** shows each solver's largest increase across all four eccentricities and three run lengths, including ties at a positive maximum. The missing-fit list shows which cases have a baseline fit only and which miss both targets. Select a case to open its detailed comparison and keep the target pair and current cap.
@@ -770,6 +772,10 @@ Download matching solver cells from either comparison view. Verify exact margins
 
 Count stricter fits within and over the cap and missing fits by solver across the full grid. Verify exact-cap equality, blank caps, filter independence, and agreement with the cap CSV.
 
-### v1.87 · Open the cases behind cap totals (current)
+### v1.87 · Open the cases behind cap totals
 
 Open a count to inspect matching solver cases across every eccentricity and run length. Verify the full CSV agreement, live cap updates, keyboard navigation, and saved links.
+
+### v1.88 · Export the cases behind cap totals (current)
+
+Download the matching cases in the open list. Verify each solver and status scope against the full report, exact cap margins, replay links, and exports with a blank cap.

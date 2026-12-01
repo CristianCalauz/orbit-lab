@@ -1732,7 +1732,11 @@
                   <h4 id="accuracy-share-cost-cap-cases-title" tabindex="-1"></h4>
                   <button id="accuracy-share-cost-cap-cases-close" class="button small" type="button">Close cases</button>
                 </div>
-                <p id="accuracy-share-cost-cap-cases-status" class="field-note" role="status"></p>
+                <div class="side-heading accuracy-share-cost-cap-cases-tools">
+                  <p id="accuracy-share-cost-cap-cases-status" class="field-note" role="status"></p>
+                  <button id="accuracy-share-cost-cap-cases-export" class="button small" type="button" disabled>Download cases CSV</button>
+                  <a id="accuracy-share-cost-cap-cases-download" hidden download></a>
+                </div>
                 <table id="accuracy-share-cost-cap-cases-table" class="accuracy-table accuracy-share-cost-cap-cases-table" aria-labelledby="accuracy-share-cost-cap-cases-title">
                   <thead><tr><th scope="col">Orbits</th><th scope="col"><abbr title="Eccentricity">Ecc.</abbr></th><th scope="col">Solver</th><th scope="col">Stricter fit</th></tr></thead>
                   <tbody id="accuracy-share-cost-cap-cases-rows"></tbody>
