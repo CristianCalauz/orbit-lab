@@ -266,6 +266,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .field-probe-label span { color: #edf2f7; font-variant-numeric: tabular-nums; }
 .field-probe input { width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
 .field-probe input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field-probe-inclination { grid-column: 1 / -1; }
 #field-stat, #layer-stats .stat:last-child { grid-column: 1 / -1; }
 .body-recipe { margin-top: 0.75rem; }
 .recipe-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }

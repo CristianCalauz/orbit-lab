@@ -448,6 +448,8 @@ let render_interior model body recipe =
     Option.value (float_of_string_opt (Js.to_string (input id)##.value)) ~default
   in
   let probe = Option.map (fun _ -> read_slider "field-probe-distance" 2., read_slider "field-probe-latitude" 0.) strength in
+  let field_sample = Option.bind probe (fun (radius_ratio, latitude_degrees) ->
+    Magnetism.sample_at ~radius_ratio ~latitude_degrees settings.field) in
   let layered = Option.is_some layers and dipole = Option.is_some probe in
   hide "field-stat" (is_tracer body);
   set "selected-field"
@@ -458,10 +460,11 @@ let render_interior model body recipe =
     hide "core-key" (not layered);
     hide "dipole-key" (not dipole);
     hide "field-probe-key" (not dipole);
+    hide "field-direction-key" (Option.is_none field_sample);
     hide "layer-stats" (not layered);
     hide "dynamo-status" (not layered);
     hide "dipole-stats" (not dipole);
-    Interior_plot.draw ~layers ~probe;
+    Interior_plot.draw ~layers ~probe ~direction:(Option.map (fun sample -> sample.Magnetism.direction) field_sample);
     Option.iter
       (fun (layers : Materials.layers) ->
         let layer ingredient share = (Materials.describe ingredient).name ^ " · " ^ percent share ^ " by mass" in
@@ -484,12 +487,16 @@ let render_interior model body recipe =
       set "field-probe-angle" latitude;
       attribute (input "field-probe-latitude") "aria-valuetext" announcement;
       set "field-probe-length" (length (body.radius *. radius_ratio));
-      let reading =
-        match Magnetism.strength_at ~radius_ratio ~latitude_degrees settings.field with
-        | Some value -> numeric value ^ " µT"
-        | None -> "Out of range"
+      let reading, inclination =
+        match field_sample with
+        | None -> "Out of range", "Unavailable"
+        | Some sample ->
+          let inward = sample.inclination_degrees in
+          let slope = if inward > 0. then "inward" else if inward < 0. then "outward" else "horizontal" in
+          numeric sample.magnitude ^ " µT", Printf.sprintf "%.1f° %s" (abs_float inward) slope
       in
-      set "field-probe-strength" reading)
+      set "field-probe-strength" reading;
+      set "field-probe-inclination" inclination)
       probe)
 
 type body_type = Body_kind of Scenario.kind | Massless_probe | Merger_remnant

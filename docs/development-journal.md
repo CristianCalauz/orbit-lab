@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Show the local magnetic field direction
+
+In `v1.133.0`, the probe draws a fixed-length arrow for the local field direction and reports inclination from the local horizontal. We chose the illustrated polarity with an inward field at the north pole and an outward field at the south pole. [MIT OpenCourseWare dipole model](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25) · [NOAA inclination convention](https://www.ncei.noaa.gov/products/geomagnetism-frequently-asked-questions)
+
+Native tests checked the direction and inclination at the equator, poles, and 45° N. Edge verified the drawn arrow at four radii, keyboard access at 320 px, and the inclination during replay.
+
 ## 2026-12-01 Sample the field at magnetic latitudes
 
 In `v1.132.0`, the Inspector has separate sliders for magnetic latitude and distance. The probe uses the magnitude of the ideal dipole and keeps a fixed diagram scale at every slider position. The taller cutaway fits both poles at the full four-radius range. [MIT OpenCourseWare dipole model](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25)

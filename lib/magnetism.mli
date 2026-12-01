@@ -2,10 +2,15 @@ type field
 type conditions = { conducting_liquid : bool; convection : bool }
 type settings = { field : field; core : conditions option }
 
+(** Magnitude in microteslas, unit direction in the meridian plane with right
+    and north positive, and inclination from the local horizontal, positive inward. *)
+type sample = { magnitude : float; direction : float * float; inclination_degrees : float }
+
 val unspecified : field
 val none : settings
 val dipole : float -> field option
 val surface_strength : field -> float option
+val sample_at : radius_ratio:float -> latitude_degrees:float -> field -> sample option
 
 (** Ideal exterior dipole magnitude in microteslas at a distance in body radii
     and a magnetic latitude in degrees from the equator. *)

@@ -4,8 +4,8 @@ open Orbit
 let last_view = ref None
 let n = Js.number_of_float
 
-let draw ~layers ~probe =
-  let view = Some (layers, probe) in
+let draw ~layers ~probe ~direction =
+  let view = Some (layers, probe, direction) in
   if !last_view <> view then (
     last_view := view;
     let canvas = Dom_html.getElementById_coerce "interior-canvas" Dom_html.CoerceTo.canvas |> Option.get in
@@ -68,4 +68,17 @@ let draw ~layers ~probe =
       ctx##beginPath;
       ctx##arc (n x) (n y) (n 4.) (n 0.) (n (2. *. Float.pi)) Js._false;
       ctx##fill;
-      ctx##stroke) probe)
+      ctx##stroke;
+      Option.iter (fun (dx, up) ->
+        let dy = -.up in
+        let tip_x = x +. 10. *. dx and tip_y = y +. 10. *. dy in
+        let head_x = tip_x -. 5. *. dx and head_y = tip_y -. 5. *. dy in
+        ctx##.strokeStyle := Js.string "#edf2f7";
+        ctx##.lineWidth := n 1.75;
+        ctx##beginPath;
+        ctx##moveTo (n (x -. 10. *. dx)) (n (y -. 10. *. dy));
+        ctx##lineTo (n tip_x) (n tip_y);
+        ctx##moveTo (n (head_x -. 3. *. dy)) (n (head_y +. 3. *. dx));
+        ctx##lineTo (n tip_x) (n tip_y);
+        ctx##lineTo (n (head_x +. 3. *. dy)) (n (head_y -. 3. *. dx));
+        ctx##stroke) direction) probe)

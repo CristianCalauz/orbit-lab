@@ -43,7 +43,24 @@ let test_field () =
   List.iter (fun angle -> require (sample angle = None) "invalid latitude accepted") [ 91.; -91.; nan; infinity ];
   let extreme = Option.get (dipole max_float) in
   require (strength_at ~radius_ratio:1. ~latitude_degrees:90. extreme = None)
-    "a dipole sample beyond the numeric range should not return infinity"
+    "a dipole sample beyond the numeric range should not return infinity";
+  let direction latitude_degrees = Option.get (sample_at ~radius_ratio:2. ~latitude_degrees field) in
+  let equator = direction 0. and north = direction 90. and south = direction (-90.) in
+  require (equator.direction = (0., 1.) && equator.inclination_degrees = 0.)
+    "the equatorial field should point north along the local horizontal";
+  let check_pole reading expected =
+    let x, y = reading.direction in
+    close x 0. && close y (-1.) && close reading.inclination_degrees expected
+  in
+  require (check_pole north 90. && check_pole south (-90.))
+    "the polarity should point inward at the north pole and outward at the south pole";
+  let middle = direction 45. in
+  let x, y = middle.direction in
+  require (x < 0. && y < 0. && close (x *. x +. y *. y) 1.
+    && close middle.inclination_degrees (atan 2. *. 180. /. Float.pi))
+    "a midlatitude sample should give a unit direction at the expected inclination";
+  require (sample_at ~radius_ratio:2. ~latitude_degrees:0. unspecified = None)
+    "an unspecified field should not have a direction"
 
 let test_session () =
   let open Session in
