@@ -101,6 +101,11 @@ val render_replay_disagreements :
   Accuracy.setup -> primary:float -> comparison:float ->
   Accuracy.tolerance_disagreement list * Accuracy.tolerance_disagreement list -> string
 
+(** Export the resolution comparison with both tolerance counts, work costs,
+    cap status, and a setup link for each pair. *)
+val render_replay_resolution_comparison :
+  Accuracy.setup -> primary:float -> comparison:float -> Accuracy.replay_disagreement_sample list -> string
+
 (** Export both comparisons, measured intervals and feasible replay links. *)
 val render_share_work_comparison :
   Accuracy.setup -> limit:float -> Accuracy.share_target_pair ->

@@ -484,6 +484,28 @@ let render_replay_disagreements (setup : Accuracy.setup) ~primary ~comparison (p
   write "comparison" comparison_windows;
   Buffer.contents output
 
+let render_replay_resolution_comparison (setup : Accuracy.setup) ~primary ~comparison samples =
+  let output = Buffer.create 2048 in
+  Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,primary_tolerance_km,comparison_tolerance_km,selected_steps_per_orbit,half_steps_per_orbit,primary_disagreement_intervals,comparison_disagreement_intervals,total_intervals,selected_force_evaluations,half_step_force_evaluations,force_cap_evaluations,cap_status,setup_query\r\n";
+  let setup = { setup with metric = Accuracy.Kepler_phase; round_trip = false; component_tolerance_km = Some primary } in
+  let cap = Option.fold ~none:"" ~some:Int64.to_string setup.force_budget in
+  let suffix = share_cost_compare_tolerance_suffix (Some comparison) ^ replay_half_step_suffix true ^ replay_crossings_fragment in
+  List.iter (fun (row : Accuracy.replay_disagreement_sample) ->
+    let steps = Accuracy.steps row.resolution in
+    let work = Accuracy.replay_pair_work setup row.resolution in
+    let status = match work.cap_fit with
+      | Some Both_within_cap -> "both_within_cap"
+      | Some Selected_step_only -> "selected_step_only"
+      | Some Both_over_cap -> "both_over_cap"
+      | None -> "no_cap" in
+    let query = Accuracy.query { setup with resolution = row.resolution } in
+    Printf.bprintf output "%s,%d,%s,%s,%.17g,%.17g,%d,%d,%d,%d,%d,%d,%d,%s,%s,\"%s\"\r\n"
+      (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.solver_key setup.solver)
+      (Accuracy.position_component_key setup.kepler_component) primary comparison steps (2 * steps)
+      row.primary_intervals row.comparison_intervals (Accuracy.intervals setup.horizon)
+      work.selected_evaluations work.half_step_evaluations cap status (query ^ suffix)) samples;
+  Buffer.contents output
+
 type share_cost_caps = Replay_caps | Comparison_cap of int64 option
 
 let render_share_cost_rows (setup : Accuracy.setup) ~limit ~suffix ~caps (targets : Accuracy.share_target_pair) samples =

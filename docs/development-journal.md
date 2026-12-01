@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export the replay resolution comparison
+
+In `v1.102.0`, **Download resolution CSV** records one row for each of the three pairs with both tolerance counts, both force-evaluation totals, and cap status. Each row has a replay link that restores its pair at the saved frame. The table and export use the same cap classification and measured counts.
+
+Native tests checked both solvers, exact cap fits, the maximum 64-bit cap, and zero-disagreement rows with no cap. Edge matched the three rows to the raw replay data, checked edited tolerances and solver settings, and reproduced the same file from each exported link offline. A follow-up could compare how the two solvers trade work for agreement at the same cap.
+
 ## 2026-12-01 Mark resolution pairs against the force cap
 
 In `v1.101.0`, the resolution table marks how many replays in each pair fit the current force cap. A replay that uses exactly the cap fits. Editing the cap updates the labels in place and keeps the current pair, playhead, and measured windows.

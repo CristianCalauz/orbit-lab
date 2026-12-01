@@ -99,6 +99,20 @@ let resolutions = [ Steps_120; Steps_240; Steps_480 ]
 let steps resolution = step_counts.(resolution_index resolution)
 let resolution_of_key = function "120" -> Some Steps_120 | "240" -> Some Steps_240 | "480" -> Some Steps_480 | _ -> None
 let resolution_to_show steps = Option.value (resolution_of_key (string_of_int steps)) ~default:Steps_480
+
+type replay_pair_cap_fit = Both_within_cap | Selected_step_only | Both_over_cap
+type replay_pair_work =
+  { selected_evaluations : int; half_step_evaluations : int; cap_fit : replay_pair_cap_fit option }
+
+let replay_pair_work (setup : setup) resolution =
+  let count = steps resolution in
+  let cost = force_evaluations setup.solver setup.horizon in
+  let selected_evaluations = cost count and half_step_evaluations = cost (2 * count) in
+  let cap_fit = Option.map (fun cap ->
+    if Int64.of_int half_step_evaluations <= cap then Both_within_cap
+    else if Int64.of_int selected_evaluations <= cap then Selected_step_only
+    else Both_over_cap) setup.force_budget in
+  { selected_evaluations; half_step_evaluations; cap_fit }
 let matched_resolution = function Leapfrog -> Steps_480 | Rk4 -> Steps_120
 
 let valid_budget value = Float.is_finite value && value > 0.

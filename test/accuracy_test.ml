@@ -1215,9 +1215,46 @@ let () =
                && row.comparison_intervals = count comparison)
         "each sweep row should match the corresponding pair of forward replays for both limits")
       [ Accuracy.Steps_120; Steps_240; Steps_480 ] samples;
+    let zero = measure ~primary:1e12 ~comparison:1e12 in
     require (List.for_all (fun (row : Accuracy.replay_disagreement_sample) ->
-      row.primary_intervals = 0 && row.comparison_intervals = 0) (measure ~primary:1e12 ~comparison:1e12))
-      "the sweep should report zero intervals for every pair when both limits are above the peaks" in
+      row.primary_intervals = 0 && row.comparison_intervals = 0) zero)
+      "the sweep should report zero intervals for every pair when both limits are above the peaks";
+    let orbits = Accuracy.orbits setup.horizon in
+    let cost steps = match setup.solver with Rk4 -> 4 * orbits * steps | Leapfrog -> orbits * steps + 1 in
+    let export ~cap ~primary ~comparison samples statuses =
+      let setup = { setup with force_budget = cap; frame = Some 25 } in
+      let csv = Accuracy_csv.render_replay_resolution_comparison setup ~primary ~comparison samples in
+      let rows = String.split_on_char '\n' (String.trim csv) in
+      let suffix = Accuracy_csv.share_cost_compare_tolerance_suffix (Some comparison)
+        ^ Accuracy_csv.replay_half_step_suffix true ^ Accuracy_csv.replay_crossings_fragment in
+      require (List.length rows = 4 && String.ends_with ~suffix:",force_cap_evaluations,cap_status,setup_query" (String.trim (List.hd rows)))
+        "the resolution report should retain all three pairs and identify its cap and replay link columns";
+      let check_row (sample : Accuracy.replay_disagreement_sample) status line =
+        let steps = Accuracy.steps sample.resolution in
+        match String.split_on_char ',' (String.trim line) with
+        | [ shape; orbits; solver; component; first_limit; second_limit; selected; finer; first_count; second_count
+          ; total; selected_work; finer_work; cap_value; reported_status; quoted_query ] ->
+          require (shape = Accuracy.shape_key setup.shape && int_of_string orbits = Accuracy.orbits setup.horizon
+                   && solver = Accuracy.solver_key setup.solver && component = Accuracy.position_component_key setup.kepler_component
+                   && float_of_string first_limit = primary && float_of_string second_limit = comparison
+                   && int_of_string selected = steps && int_of_string finer = 2 * steps
+                   && int_of_string first_count = sample.primary_intervals && int_of_string second_count = sample.comparison_intervals
+                   && int_of_string total = intervals && int_of_string selected_work = cost steps && int_of_string finer_work = cost (2 * steps)
+                   && cap_value = Option.fold ~none:"" ~some:Int64.to_string cap && reported_status = status)
+            "the CSV should preserve measured counts, full-run costs and exact cap status";
+          let query = Scanf.sscanf quoted_query "%S" Fun.id in
+          let search = List.hd (String.split_on_char '#' query) in
+          require (String.ends_with ~suffix query &&
+            Accuracy.from_query search = Some { setup with resolution = sample.resolution
+              ; metric = Kepler_phase; component_tolerance_km = Some primary })
+            "each resolution row should reopen its pair with both tolerances, the cap and the shared frame"
+        | _ -> failwith "invalid resolution comparison CSV row" in
+      List.iter2 (fun (sample, status) -> check_row sample status) (List.combine samples statuses) (List.tl rows) in
+    export ~cap:(Some (Int64.of_int (cost 240))) ~primary ~comparison samples
+      [ "both_within_cap"; "selected_step_only"; "both_over_cap" ];
+    export ~cap:(Some Int64.max_int) ~primary ~comparison samples
+      [ "both_within_cap"; "both_within_cap"; "both_within_cap" ];
+    export ~cap:None ~primary:1e12 ~comparison:1e12 zero [ "no_cap"; "no_cap"; "no_cap" ] in
   verify { Accuracy.default with shape = High_eccentricity; horizon = Four_orbits; solver = Rk4
     ; kepler_component = Radial_component } ~primary:2e6 ~comparison:1e6;
   verify { Accuracy.default with shape = Mild_ellipse; horizon = Eight_orbits; solver = Leapfrog

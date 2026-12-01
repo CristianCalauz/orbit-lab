@@ -654,35 +654,33 @@ let start (setup : Accuracy.setup) =
         | Some cap -> Printf.sprintf "Force cap · %Ld %s" cap (if cap = 1L then "evaluation" else "evaluations"));
       List.iter (fun resolution ->
         let id = disagreement_resolution_id resolution ^ "-fit" in
-        hide id (Option.is_none cap);
-        Option.iter (fun cap ->
-          let steps = Accuracy.steps resolution in
-          let within steps = Int64.of_int (Accuracy.force_evaluations setup.solver setup.horizon steps) <= cap in
-          let fit, label =
-            if within (2 * steps) then "both", "Both within cap"
-            else if within steps then "selected", "Selected step only"
-            else "neither", "Both over cap" in
+        let status = (Accuracy.replay_pair_work setup resolution).cap_fit in
+        hide id (Option.is_none status);
+        Option.iter (fun status ->
+          let fit, label = match status with
+            | Accuracy.Both_within_cap -> "both", "Both within cap"
+            | Accuracy.Selected_step_only -> "selected", "Selected step only"
+            | Accuracy.Both_over_cap -> "neither", "Both over cap" in
           attribute (get id) "data-cap-fit" fit;
-          set id label) cap) Accuracy.resolutions;
+          set id label) status) Accuracy.resolutions;
       disagreement_cap_cache := Some key)
   in
   let render_disagreement_sweep (setup : Accuracy.setup) ~primary ~comparison ~last =
     let key = replay_tolerance_key setup primary comparison in
-    if !disagreement_sweep_cache <> Some key then (
+    if Option.map fst !disagreement_sweep_cache <> Some key then (
       let set_count id count =
         set id (Printf.sprintf "%d / %d" count last);
         let share = 100. *. float_of_int count /. float_of_int last in
         attribute (get id) "style" (Printf.sprintf "--interval-share:%.6f%%" share) in
       let sweep = fst (study_pair ()) in
-      let evaluations = Accuracy.force_evaluations setup.solver setup.horizon in
+      let samples = Accuracy.replay_disagreement_sweep sweep ~component:setup.kepler_component ~primary ~comparison in
       List.iter (fun (row : Accuracy.replay_disagreement_sample) ->
         let id = disagreement_resolution_id row.resolution in
-        let steps = Accuracy.steps row.resolution in
+        let work = Accuracy.replay_pair_work setup row.resolution in
         set_count (id ^ "-primary") row.primary_intervals;
         set_count (id ^ "-comparison") row.comparison_intervals;
-        set (id ^ "-work") (Printf.sprintf "%d / %d" (evaluations steps) (evaluations (2 * steps))))
-        (Accuracy.replay_disagreement_sweep sweep ~component:setup.kepler_component ~primary ~comparison);
-      disagreement_sweep_cache := Some key);
+        set (id ^ "-work") (Printf.sprintf "%d / %d" work.selected_evaluations work.half_step_evaluations)) samples;
+      disagreement_sweep_cache := Some (key, samples));
     List.iter (fun resolution ->
       let id = disagreement_resolution_id resolution in
       let current = resolution = setup.resolution in
@@ -2676,6 +2674,17 @@ let start (setup : Accuracy.setup) =
         (Accuracy.solver_key setup.solver) (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-replay-disagreement-download" ~filename
         (Accuracy_csv.render_replay_disagreements setup ~primary ~comparison disagreements)
+    | _ -> ());
+  click "accuracy-replay-resolution-export" (fun () ->
+    let setup = snapshot () in
+    match setup.component_tolerance_km, !cap_compare_tolerance, !disagreement_sweep_cache with
+    | Some primary, Some comparison, Some (cached, samples)
+      when kepler_phase () && !show_replay_half_step && cached = replay_tolerance_key setup primary comparison ->
+      let filename = Printf.sprintf "orbit-lab-replay-resolution-e%s-%d-orbits-%s-%s.csv"
+        (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.solver_key setup.solver)
+        (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-replay-resolution-download" ~filename
+        (Accuracy_csv.render_replay_resolution_comparison setup ~primary ~comparison samples)
     | _ -> ());
   click "accuracy-phase-export" (fun () ->
     match !phase_cache with

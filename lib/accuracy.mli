@@ -38,6 +38,14 @@ val objective_of_key : string -> objective
 (** Force evaluations for the collision-free replay, including leapfrog's initial evaluation. *)
 val force_evaluations : solver -> horizon -> int -> int
 val force_evaluations_through_frame : solver -> int -> int -> int
+
+type replay_pair_cap_fit = Both_within_cap | Selected_step_only | Both_over_cap
+type replay_pair_work =
+  { selected_evaluations : int; half_step_evaluations : int; cap_fit : replay_pair_cap_fit option }
+
+(** Full-run costs for a resolution pair. Equality counts as within the cap. *)
+val replay_pair_work : setup -> resolution -> replay_pair_work
+
 val metric_key : error_metric -> string
 val metric_of_key : string -> error_metric
 val return_view_key : return_view -> string
