@@ -1206,23 +1206,25 @@ let () =
     List.iter2 (fun resolution (row : Accuracy.replay_disagreement_sample) ->
       let result = Accuracy.compare { setup with resolution } in
       let count limit =
-        let differing = ref 0 and both_above = ref 0 in
+        let differing = ref 0 and both_above = ref 0 and both_within = ref 0 in
         for frame = 0 to intervals - 1 do
           let selected = above result.coarse frame limit and half_step = above result.fine frame limit in
-          if selected <> half_step then incr differing;
-          if selected && half_step then incr both_above
+          if selected <> half_step then incr differing
+          else if selected then incr both_above
+          else incr both_within
         done;
-        !differing, !both_above in
+        !differing, !both_above, !both_within in
       require (row.resolution = resolution
-               && (row.primary_intervals, row.primary_both_above_intervals) = count primary
-               && (row.comparison_intervals, row.comparison_both_above_intervals) = count comparison)
-        "each sweep row should match disagreement and both-above counts in the raw replays")
+               && (row.primary_intervals, row.primary_both_above_intervals, row.primary_both_within_intervals) = count primary
+               && (row.comparison_intervals, row.comparison_both_above_intervals, row.comparison_both_within_intervals) = count comparison)
+        "each sweep row should match all three tolerance counts in the raw replays")
       [ Accuracy.Steps_120; Steps_240; Steps_480 ] samples;
     let zero = measure ~primary:1e12 ~comparison:1e12 in
     require (List.for_all (fun (row : Accuracy.replay_disagreement_sample) ->
       row.primary_intervals = 0 && row.comparison_intervals = 0 &&
-      row.primary_both_above_intervals = 0 && row.comparison_both_above_intervals = 0) zero)
-      "disagreement and both-above counts should be zero when both limits are above the peaks";
+      row.primary_both_above_intervals = 0 && row.comparison_both_above_intervals = 0 &&
+      row.primary_both_within_intervals = intervals && row.comparison_both_within_intervals = intervals) zero)
+      "all measured intervals should count as both within when both limits are above the peaks";
     let orbits = Accuracy.orbits setup.horizon in
     let cost steps = match setup.solver with Rk4 -> 4 * orbits * steps | Leapfrog -> orbits * steps + 1 in
     let export ~cap ~primary ~comparison samples statuses =
@@ -1261,8 +1263,11 @@ let () =
     export ~cap:None ~primary:1e12 ~comparison:1e12 zero [ "no_cap"; "no_cap"; "no_cap" ] in
   verify { Accuracy.default with shape = High_eccentricity; horizon = Four_orbits; solver = Rk4
     ; kepler_component = Radial_component } ~primary:2e6 ~comparison:1e6;
-  verify { Accuracy.default with shape = Mild_ellipse; horizon = Eight_orbits; solver = Leapfrog
-    ; kepler_component = Transverse_component } ~primary:1e5 ~comparison:5e5
+  let setup = { Accuracy.default with shape = Mild_ellipse; horizon = Eight_orbits; solver = Leapfrog
+    ; kepler_component = Transverse_component } in
+  let pair = Accuracy.compare setup in
+  let comparison = abs_float (Materials.kilometers pair.coarse.readings.(173).transverse_error) in
+  verify setup ~primary:1e5 ~comparison
 
 let () =
   let setup = { Accuracy.default with shape = High_eccentricity; horizon = Four_orbits
@@ -1280,15 +1285,17 @@ let () =
     let comparison_row (sample : Accuracy.replay_disagreement_sample) line =
       require (String.ends_with ~suffix:old_suffix line) "each resolution row should have a replay link";
       let prefix = String.sub line 0 (String.length line - String.length old_suffix) in
-      Printf.sprintf "%s%s\",%d,%d\r" prefix Accuracy_csv.replay_solver_comparison_fragment
-        sample.primary_both_above_intervals sample.comparison_both_above_intervals in
-    let header = String.trim (List.hd (List.hd reports)) ^ ",primary_both_above_intervals,comparison_both_above_intervals\r" in
+      Printf.sprintf "%s%s\",%d,%d,%d,%d\r" prefix Accuracy_csv.replay_solver_comparison_fragment
+        sample.primary_both_above_intervals sample.comparison_both_above_intervals
+        sample.primary_both_within_intervals sample.comparison_both_within_intervals in
+    let header = String.trim (List.hd (List.hd reports))
+      ^ ",primary_both_above_intervals,comparison_both_above_intervals,primary_both_within_intervals,comparison_both_within_intervals\r" in
     let expected = header :: List.concat (List.map2 (fun (_, samples) report ->
       List.map2 comparison_row samples (List.tl report)) by_solver reports) in
     let export setup = Accuracy_csv.render_replay_solver_comparison setup ~primary ~comparison by_solver in
     let csv = export setup in
     require (List.length expected = 7 && csv = String.concat "\n" (expected @ [ "" ]))
-      "the solver report should keep the resolution columns and append both-above counts for each pair";
+      "the solver report should keep the resolution columns and append the agreement counts for each pair";
     require (csv = export { setup with solver = Leapfrog; resolution = Steps_120 })
       "the combined report should be independent of the selected solver and pair" in
   verify (Some 3840L) ~primary:2e6 ~comparison:1e6;

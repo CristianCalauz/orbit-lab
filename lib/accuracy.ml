@@ -713,7 +713,8 @@ let disagreement_interval_count windows =
 
 type replay_disagreement_sample =
   { resolution : resolution; primary_intervals : int; comparison_intervals : int
-  ; primary_both_above_intervals : int; comparison_both_above_intervals : int }
+  ; primary_both_above_intervals : int; comparison_both_above_intervals : int
+  ; primary_both_within_intervals : int; comparison_both_within_intervals : int }
 
 let replay_disagreement_sweep sweep ~component ~primary ~comparison =
   let exposures = Array.map (fun run ->
@@ -723,14 +724,16 @@ let replay_disagreement_sweep sweep ~component ~primary ~comparison =
     let differing = disagreement_interval_count (tolerance_disagreements ~total_intervals selected half_step) in
     (* Each shared exceedance is counted in both runs' totals. *)
     let both_above = (selected.above_intervals + half_step.above_intervals - differing) / 2 in
-    differing, both_above in
+    let both_within = total_intervals - differing - both_above in
+    differing, both_above, both_within in
   List.map (fun resolution ->
     let index = resolution_index resolution in
     let first, second = exposures.(index) and half_first, half_second = exposures.(index + 1) in
-    let primary_intervals, primary_both_above_intervals = count first half_first in
-    let comparison_intervals, comparison_both_above_intervals = count second half_second in
+    let primary_intervals, primary_both_above_intervals, primary_both_within_intervals = count first half_first in
+    let comparison_intervals, comparison_both_above_intervals, comparison_both_within_intervals = count second half_second in
     { resolution; primary_intervals; comparison_intervals
-    ; primary_both_above_intervals; comparison_both_above_intervals }) resolutions
+    ; primary_both_above_intervals; comparison_both_above_intervals
+    ; primary_both_within_intervals; comparison_both_within_intervals }) resolutions
 
 let horizon_exposure ~component ~limit fit =
   if fit.outcome = Above_work_cap then None else Some (run_exposure ~component ~limit fit.run)

@@ -53,11 +53,11 @@
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
           <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;baselineAbovePct=100&amp;stricterAbovePct=50&amp;budgetForce=3840&amp;frame=25&amp;capCompareTolKm=1000000&amp;replayHalfStep=1#accuracy-replay-solver-comparison">
-            <img src="assets/orbit-accuracy.webp" width="868" height="663" loading="lazy"
-              alt="Leapfrog and RK4 columns show disagreement and shared exceedance counts, force evaluations, and cap status for three resolution pairs.">
+            <img src="assets/orbit-accuracy.webp" width="868" height="716" loading="lazy"
+              alt="Leapfrog and RK4 columns show disagreement, both-above, and both-within counts, along with force evaluations and cap status.">
             <div>
               <h3>Compare Leapfrog and RK4 at the same force cap</h3>
-              <p>Compare when replays disagree or both exceed a tolerance during a four-orbit run. See which pairs fit 3,840 force evaluations and export their results.</p>
+              <p>Compare how often both replays meet each tolerance during a four-orbit run. See which pairs fit 3,840 force evaluations and export their results.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

@@ -690,7 +690,9 @@ let start (setup : Accuracy.setup) =
         set_count (id ^ "-comparison") row.comparison_intervals;
         if solver_table then (
           set (id ^ "-primary-both-above") (Printf.sprintf "%d both above" row.primary_both_above_intervals);
-          set (id ^ "-comparison-both-above") (Printf.sprintf "%d both above" row.comparison_both_above_intervals));
+          set (id ^ "-comparison-both-above") (Printf.sprintf "%d both above" row.comparison_both_above_intervals);
+          set (id ^ "-primary-both-within") (Printf.sprintf "%d both within" row.primary_both_within_intervals);
+          set (id ^ "-comparison-both-within") (Printf.sprintf "%d both within" row.comparison_both_within_intervals));
         set (id ^ "-work") (Printf.sprintf "%d / %d%s" work.selected_evaluations work.half_step_evaluations work_label)) samples in
     let by_solver = match !disagreement_sweep_cache with
       | Some (cached, by_solver) when cached = key -> by_solver

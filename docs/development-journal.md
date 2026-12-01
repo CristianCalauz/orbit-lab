@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Count intervals where both replays meet tolerance
+
+In `v1.106.0`, **Both within** shows the number of saved intervals where both replays meet each tolerance. These counts complete the interval totals alongside **Both above** and disagreement. The solver CSV appends the two new counts after its existing fields.
+
+In the four-orbit example, both 480/960-step RK4 replays meet both tolerances in all 480 intervals. Their work is 7,680 and 15,360 evaluations against a cap of 3,840. Native tests checked the counts directly from the raw replays, including an error exactly equal to the tolerance. Edge verified all six pairs, the CSV totals, offline links, and mobile layout. A follow-up could show all three outcomes together in a stacked bar.
+
 ## 2026-12-01 Count shared tolerance exceedances
 
 In `v1.105.0`, each solver pair shows how many saved intervals both runs spend above each tolerance. The combined solver CSV appends these two counts after the existing fields. The calculation uses each run's measured exposure and the intervals where their tolerance outcomes differ.
