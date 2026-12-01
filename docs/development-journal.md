@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Include body properties in the system CSV
+
+In `v1.118.0`, the body CSV appends density and its basis, spin period and direction, and illustrative surface field strength and model. These readings share the Inspector's physical property calculations. Composition recipes supply estimated density. Manual bodies and merger remnants use their saved mass and radius.
+
+Edge checked Strata's modeled density, 24-hour rotation, and 25 µT illustrative field. The impact test exported recipe densities, both spin directions, and Ferrum's configured 40 µT field before contact. The remnant exported its own density and rotation with an unspecified field. The tests also checked blank tracer fields and byte-identical offline output.
+
 ## 2026-12-01 Export system bodies at the playhead
 
 In `v1.117.0`, **Download bodies CSV** captures the current simulation frame and applies the System panel's name and type filters. The export reads the saved physical state, including matches in a collapsed tracer group. The preset and frame appear in the filename, with units in the column names. CSV names are quoted, with a text prefix for formula-like names.

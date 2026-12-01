@@ -289,7 +289,7 @@ let render_timeline model (sample : sample) setup =
   disable "zoom-in" (model.zoom >= 32.)
 
 let render_interior model body recipe =
-  let settings = Option.value (List.assoc_opt body.id model.system.magnetism) ~default:Magnetism.none in
+  let settings = Body_properties.magnetism model.system body.id in
   let layers = Option.bind recipe Materials.layers in
   let strength = Magnetism.surface_strength settings.field in
   let layered = Option.is_some layers and dipole = Option.is_some strength in
@@ -385,33 +385,36 @@ let render_inspector model (sample : sample) ~experiment setup =
       hide "density-stat" tracer;
       hide "spin-stat" tracer;
       let rotation =
-        if body.spin = 0. then "No spin"
-        else numeric (spin_hours body.spin) ^ " hr · " ^ (if body.spin > 0. then "CCW" else "CW")
+        match Body_properties.rotation body with
+        | No_spin -> "No spin"
+        | Spinning (hours, direction) ->
+          numeric hours ^ " hr · " ^ (match direction with Clockwise -> "CW" | Counterclockwise -> "CCW")
       in
       set "selected-spin" rotation;
       let recipe = List.assoc_opt body.id model.system.recipes in
       render_interior model body recipe;
       hide "selected-recipe" (Option.is_none recipe && Option.is_none remnant);
-      let bulk () = if tracer then 0. else Materials.bulk_density ~mass:body.mass ~radius:body.radius in
-      let label, value =
-        match remnant, recipe with
+      (match remnant, recipe with
         | Some inventory, _ ->
           let fraction mass = Printf.sprintf "%.2f%%" (100. *. mass /. body.mass) in
           let ingredients =
             List.map (fun (element, mass) -> (Materials.describe element).symbol ^ " " ^ fraction mass) inventory.known
           in
           let ingredients = if inventory.unknown > 0. then ingredients @ [ "Unknown " ^ fraction inventory.unknown ] else ingredients in
-          set "selected-ingredients" (String.concat " · " ingredients);
-          "Mean density", bulk ()
-        | None, None -> "Mean density", bulk ()
+          set "selected-ingredients" (String.concat " · " ingredients)
+        | None, None -> ()
         | None, Some recipe ->
           let ingredients =
             Materials.ingredients recipe
             |> List.map (fun (element, parts) -> (Materials.describe element).symbol ^ " " ^ percent parts)
             |> String.concat " · "
           in
-          set "selected-ingredients" ingredients;
-          "Estimated density", Materials.density recipe
+          set "selected-ingredients" ingredients);
+      let label, value =
+        match Body_properties.density model.system body with
+        | Some (value, Composition) -> "Estimated density", value
+        | Some (value, Mass_radius) -> "Mean density", value
+        | None -> "Mean density", 0.
       in
       set "selected-density-label" label;
       set "selected-density" (density value);
@@ -542,7 +545,7 @@ let export_bodies model =
     sample.bodies [] in
   if rows <> [] then (
     let frame = match model.mode with Setup -> 0 | Replay replay -> replay.index in
-    let csv = System_csv.snapshot ~preset:model.preset ~frame ~time:sample.time rows in
+    let csv = System_csv.snapshot ~system:model.system ~preset:model.preset ~frame ~time:sample.time rows in
     download_csv ~link_id:"bodies-download" ~filename:csv.filename csv.contents)
 
 let same_track first second =

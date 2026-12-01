@@ -36,6 +36,8 @@ In **System**, use **Find body by name** and **Body type** to filter the bodies 
 
 Use **Download bodies CSV** to export every match at the current frame, including tracers in a collapsed group. Each row includes the preset, frame, time in years, body ID, name, type, mass in solar masses, radius and position in AU, and velocity in AU per year. Positions and velocities use the simulation frame. The download's filename includes the preset and frame number.
 
+Six columns at the end of the body CSV record density in g/cm³ and its basis, spin period in hours and direction, and surface field strength in microteslas and its model. A stationary body has direction `none` and a blank period. A configured surface field is an `illustrative_dipole`. Tracers leave all six fields blank.
+
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
 
 After starting a simulation, use **Replay telemetry** below the timeline. Plot the selected body’s speed, its separation from a reference body, or the system’s energy drift. Click the chart or either extreme value to jump to its saved frame. Use **Pin current frame** to compare another point on the timeline, or **Download CSV** to export the selected series.
@@ -930,6 +932,10 @@ Create tracer rows when a name matches or the group opens. Reuse those rows thro
 
 Combine name search with the body types shown in the Inspector. Include experiment probes and merger remnants at the current frame. Verify combined filters, clear, and replay on both sides of a collision.
 
-### v1.117 · Export system bodies at the playhead (current)
+### v1.117 · Export system bodies at the playhead
 
 Download the current frame's matching bodies as CSV. Check collapsed tracers, coordinates, quoted names, live playback, and exported states before and after a merger.
+
+### v1.118 · Include body properties in the system CSV (current)
+
+Append density and its basis, rotation period and direction, and illustrative surface field data. Check layered worlds, stationary bodies, both spin directions, tracers, and merger remnants against the Inspector.
