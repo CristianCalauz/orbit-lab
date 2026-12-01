@@ -572,8 +572,12 @@
                       aria-label="Ideal dipole inclination is 90 degrees outward at the south pole, horizontal at the equator, and 90 degrees inward at the north pole."></canvas>
                     <figcaption>Magnetic latitude · positive angles point inward</figcaption>
                   </figure>
-                  <button id="field-latitude-export" class="button small field-profile-export" type="button">Download latitude sweep CSV</button>
+                  <div class="field-latitude-actions">
+                    <button id="field-latitude-export" class="button small field-profile-export" type="button">Download latitude sweep CSV</button>
+                    <button id="field-latitude-comparison-export" class="button small field-profile-export" type="button" hidden>Download comparison CSV</button>
+                  </div>
                   <a id="field-latitude-download" hidden download></a>
+                  <a id="field-latitude-comparison-download" hidden download></a>
                 </div>
               </details>
               <p id="dynamo-status" class="field-note"></p>

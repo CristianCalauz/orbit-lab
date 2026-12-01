@@ -53,6 +53,13 @@ let strength_at ~radius_ratio ~latitude_degrees field =
 
 let equatorial_at ~radius_ratio field = strength_at ~radius_ratio ~latitude_degrees:0. field
 
+let strength_ratio ~current ~pinned =
+  match current, pinned with
+  | Some current, Some pinned when current > 0. && pinned > 0. ->
+    let ratio = current /. pinned in
+    if Float.is_finite ratio && ratio > 0. then Some ratio else None
+  | _ -> None
+
 let missing_conditions ~rotating core =
   let assumptions = Option.value core ~default:{ conducting_liquid = false; convection = false } in
   List.filter_map (fun (present, name) -> if present then None else Some name)

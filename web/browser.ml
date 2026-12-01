@@ -515,6 +515,7 @@ let render_latitude_profile ~radius_ratio ~latitude_degrees field (sample : Magn
   hide "field-latitude-reference" (Option.is_none pinned);
   hide "field-latitude-ratio" (Option.is_none pinned);
   hide "field-latitude-clear-pin" (Option.is_none pinned);
+  hide "field-latitude-comparison-export" (Option.is_none pinned);
   Option.iter (fun radius_ratio ->
     let strength = match pinned_magnitude with
       | Some value ->
@@ -523,11 +524,8 @@ let render_latitude_profile ~radius_ratio ~latitude_degrees field (sample : Magn
       | None -> "Strength range unavailable"
     in
     set "field-latitude-reference" (Printf.sprintf "Pinned at %s · %s" (probe_distance_label radius_ratio) strength);
-    let ratio = match magnitude, pinned_magnitude with
-      | Some live, Some reference when live > 0. && reference > 0. -> numeric (live /. reference) ^ "×"
-      | _ -> "Unavailable"
-    in
-    set "field-latitude-strength-ratio" ratio)
+    let ratio = Magnetism.strength_ratio ~current:magnitude ~pinned:pinned_magnitude in
+    set "field-latitude-strength-ratio" (Option.fold ~none:"Unavailable" ~some:(fun ratio -> numeric ratio ^ "×") ratio))
     pinned
 
 let render_interior model body recipe =
@@ -1173,6 +1171,11 @@ let bind ~model ~probe_changed dispatch =
     export_field_profile ~link_id:"field-profile-download" System_csv.field_profile (model ()));
   click "field-latitude-export" (fun () ->
     export_field_profile ~link_id:"field-latitude-download" System_csv.field_latitude_profile (model ()));
+  click "field-latitude-comparison-export" (fun () ->
+    Option.iter (fun pinned_radius_ratio ->
+      export_field_profile ~link_id:"field-latitude-comparison-download"
+        (System_csv.field_latitude_comparison ~pinned_radius_ratio) (model ()))
+      !pinned_field_distance);
   let cutaway = Interior_plot.canvas () in
   let active_pointer = ref None in
   let has_probe () = Js.to_bool (cutaway##hasAttribute (string "data-probe")) in

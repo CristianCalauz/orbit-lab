@@ -73,15 +73,23 @@ let snapshot ~system ~preset ~frame ~time rows =
   ; contents = Buffer.contents output
   }
 
-let write_field_profile ~system ~preset ~frame ~time ~suffix (body : Physics.body) points =
+let write_field_csv ~system ~preset ~frame ~time ~suffix ~columns (body : Physics.body) write_rows =
   let field = (Body_properties.magnetism system body.id).field in
   Option.map (fun _ ->
     let scenario = Scenario.key preset in
     let output = Buffer.create 8_192 in
     Buffer.add_string output
-      ("scenario,frame,time_years,body_id,body_name,magnetic_latitude_degrees,distance_body_radii,distance_km"
-       ^ ",field_strength_microtesla,inclination_degrees,selected_probe\r\n");
+      ("scenario,frame,time_years,body_id,body_name,magnetic_latitude_degrees," ^ columns ^ "\r\n");
     let context = Printf.sprintf "%s,%d,%.17g,%d,%s" scenario frame time body.id (name_cell body.name) in
+    write_rows output context field;
+    { filename = Printf.sprintf "orbit-lab-%s-frame-%d-body-%d-%s.csv" scenario frame body.id suffix
+    ; contents = Buffer.contents output
+    })
+    (Magnetism.surface_strength field)
+
+let write_field_profile ~system ~preset ~frame ~time ~suffix (body : Physics.body) points =
+  let columns = "distance_body_radii,distance_km,field_strength_microtesla,inclination_degrees,selected_probe" in
+  write_field_csv ~system ~preset ~frame ~time ~suffix ~columns body (fun output context field ->
     List.iter (fun (radius_ratio, latitude_degrees, selected) ->
       let distance = Materials.kilometers (body.radius *. radius_ratio) in
       Printf.bprintf output "%s,%.17g,%.2f,%.17g" context latitude_degrees radius_ratio distance;
@@ -89,11 +97,7 @@ let write_field_profile ~system ~preset ~frame ~time ~suffix (body : Physics.bod
        | None -> Buffer.add_string output ",,"
        | Some sample -> Printf.bprintf output ",%.17g,%.17g" sample.magnitude sample.inclination_degrees);
       Printf.bprintf output ",%b\r\n" selected)
-      points;
-    { filename = Printf.sprintf "orbit-lab-%s-frame-%d-body-%d-%s.csv" scenario frame body.id suffix
-    ; contents = Buffer.contents output
-    })
-    (Magnetism.surface_strength field)
+      points)
 
 let field_profile ~system ~preset ~frame ~time ~probe_radius_ratio ~latitude_degrees body =
   let latitude =
@@ -108,10 +112,29 @@ let field_profile ~system ~preset ~frame ~time ~probe_radius_ratio ~latitude_deg
   in
   write_field_profile ~system ~preset ~frame ~time ~suffix body points
 
+let sweep_latitudes = List.init 181 (fun step -> float_of_int (step - 90))
+
 let field_latitude_profile ~system ~preset ~frame ~time ~probe_radius_ratio ~latitude_degrees body =
   let suffix = Printf.sprintf "radius-%.2f-latitude-sweep" probe_radius_ratio in
-  let points = List.init 181 (fun step ->
-    let latitude = float_of_int (step - 90) in
-    probe_radius_ratio, latitude, latitude = latitude_degrees)
-  in
+  let points = List.map (fun latitude -> probe_radius_ratio, latitude, latitude = latitude_degrees) sweep_latitudes in
   write_field_profile ~system ~preset ~frame ~time ~suffix body points
+
+let field_latitude_comparison ~pinned_radius_ratio ~system ~preset ~frame ~time ~probe_radius_ratio ~latitude_degrees
+    (body : Physics.body) =
+  let suffix = Printf.sprintf "radius-%.2f-vs-%.2f-latitude-comparison" probe_radius_ratio pinned_radius_ratio in
+  let columns =
+    "current_distance_body_radii,current_distance_km,current_strength_microtesla,"
+    ^ "pinned_distance_body_radii,pinned_distance_km,pinned_strength_microtesla,current_to_pinned_ratio,selected_probe"
+  in
+  let distance ratio = Materials.kilometers (body.radius *. ratio) in
+  let current_km = distance probe_radius_ratio and pinned_km = distance pinned_radius_ratio in
+  let reading = Option.fold ~none:"" ~some:number in
+  write_field_csv ~system ~preset ~frame ~time ~suffix ~columns body (fun output context field ->
+    List.iter (fun latitude ->
+      let at radius_ratio = Magnetism.strength_at ~radius_ratio ~latitude_degrees:latitude field in
+      let current = at probe_radius_ratio and pinned = at pinned_radius_ratio in
+      let ratio = Magnetism.strength_ratio ~current ~pinned in
+      Printf.bprintf output "%s,%.17g,%.2f,%.17g,%s,%.2f,%.17g,%s,%s,%b\r\n"
+        context latitude probe_radius_ratio current_km (reading current)
+        pinned_radius_ratio pinned_km (reading pinned) (reading ratio) (latitude = latitude_degrees))
+      sweep_latitudes)

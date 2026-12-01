@@ -104,6 +104,8 @@ Choose **Pin current distance**, then move the probe to compare the dashed gold 
 
 **Current ÷ pinned strength** compares the two local readings at the probe latitude. Pinning two radii and moving to three gives 0.2963×. The ratio uses the samples before display rounding and remains available whenever both local readings are positive and finite.
 
+With a distance pinned, choose **Download comparison CSV** to save both sweeps and their ratios at all 181 integer latitudes. Each row gives both distances in body radii and kilometers, identifies the selected probe latitude, and keeps available readings when part of a sweep falls outside the numeric range.
+
 The inclination chart below it shows the angle from the local horizontal. It runs from −90° at the south pole through 0° at the equator to +90° at the north pole. The ideal curve depends only on latitude. Its marker follows the current probe when that reading is available. [MIT OpenCourseWare dipole model](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25) · [NOAA inclination convention](https://www.ncei.noaa.gov/products/geomagnetism-frequently-asked-questions)
 
 Choose **Download latitude sweep CSV** for 181 one-degree samples at the fixed probe distance. It uses the same columns as the distance profile. The filename includes the distance in body radii and the `selected_probe` column marks the current latitude.
@@ -1082,6 +1084,10 @@ Compare live and pinned distances on a shared strength axis. Verify both markers
 
 Divide the live field strength by the pinned strength at the same latitude. Verify equal distances, stronger and weaker readings, pin replacement and replay, and comparisons when a sweep or local reading exceeds the numeric range.
 
-### v1.142 · Share the magnetic probe and comparison (current)
+### v1.142 · Share the magnetic probe and comparison
 
 Restore the probe, pin, and latitude panel from setup files and links. Verify saved replay frames, legacy defaults, malformed probe data, and share-panel refresh after changes.
+
+### v1.143 · Export the pinned comparison (current)
+
+Download both strengths and the current-to-pinned ratio at every latitude. Verify the snapshot frame, both distances, the selected probe, replay and saved-link access, and blank cells for unavailable readings.

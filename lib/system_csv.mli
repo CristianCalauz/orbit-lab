@@ -22,3 +22,9 @@ val field_profile :
 val field_latitude_profile :
   system:Scenario.system -> preset:Scenario.preset -> frame:int -> time:float ->
   probe_radius_ratio:float -> latitude_degrees:float -> Physics.body -> t option
+
+(** Export both sweep strengths and their ratio at every integer latitude.
+    Unavailable readings and ratios leave only their own cells empty. *)
+val field_latitude_comparison :
+  pinned_radius_ratio:float -> system:Scenario.system -> preset:Scenario.preset -> frame:int -> time:float ->
+  probe_radius_ratio:float -> latitude_degrees:float -> Physics.body -> t option

@@ -161,3 +161,58 @@ let () =
   | [ strength; "0"; "false" ] ->
     require (float_of_string strength = 1e308) "the equatorial sample survives polar overflow"
   | _ -> failwith "missing equatorial sample after polar overflow"
+
+let () =
+  let preset = Scenario.Interior_demo in
+  let system = Scenario.initial preset in
+  let body = system.bodies.(1) in
+  let export ~system ~probe_radius_ratio ~latitude_degrees body =
+    System_csv.field_latitude_comparison ~pinned_radius_ratio:2. ~system ~preset
+      ~frame:80 ~time:0.125 ~probe_radius_ratio ~latitude_degrees body
+  in
+  let csv = Option.get (export ~system ~probe_radius_ratio:3. ~latitude_degrees:45. body) in
+  require (csv.filename = Printf.sprintf
+    "orbit-lab-interior-frame-80-body-%d-radius-3.00-vs-2.00-latitude-comparison.csv" body.id)
+    "the comparison filename identifies each distance and frame";
+  let rows (csv : System_csv.t) =
+    let lines = String.split_on_char '\n' csv.contents in
+    let expected_header =
+      "scenario,frame,time_years,body_id,body_name,magnetic_latitude_degrees,current_distance_body_radii,"
+      ^ "current_distance_km,current_strength_microtesla,pinned_distance_body_radii,pinned_distance_km,"
+      ^ "pinned_strength_microtesla,current_to_pinned_ratio,selected_probe\r"
+    in
+    require (List.hd lines = expected_header && List.length lines = 183) "the comparison has a header and 181 rows";
+    List.filter_map (fun line ->
+      if line = "" then None
+      else (
+        require (String.ends_with ~suffix:"\r" line) "the comparison uses CRLF records";
+        Some (String.split_on_char ',' (String.trim line))))
+      (List.tl lines)
+  in
+  List.iteri (fun i -> function
+    | [ "interior"; "80"; "0.125"; id; "\"Strata\""; degrees; "3.00"; current_km; current
+      ; "2.00"; pinned_km; pinned; ratio; selected ] ->
+      let latitude = float_of_int (i - 90) in
+      let factor = sqrt (1. +. 3. *. sin (latitude *. Float.pi /. 180.) ** 2.) in
+      require (int_of_string id = body.id && float_of_string degrees = latitude
+        && float_of_string current_km = Materials.kilometers (body.radius *. 3.)
+        && float_of_string pinned_km = Materials.kilometers (body.radius *. 2.))
+        "each comparison row keeps both physical distances";
+      require (abs_float (float_of_string current -. 25. *. factor /. 27.) < 1e-12
+        && abs_float (float_of_string pinned -. 25. *. factor /. 8.) < 1e-12
+        && abs_float (float_of_string ratio -. 8. /. 27.) < 1e-12
+        && selected = string_of_bool (latitude = 45.))
+        "the two strengths, ratio, and marker match the field samples"
+    | _ -> failwith "unexpected magnetic comparison row")
+    (rows csv);
+  require (export ~system ~probe_radius_ratio:3. ~latitude_degrees:45. system.bodies.(0) = None)
+    "a body without a dipole has no comparison";
+  let field = Option.get (Magnetism.dipole 1e308) in
+  let system = { system with magnetism = [ body.id, { Magnetism.none with field } ] } in
+  let partial = rows (Option.get (export ~system ~probe_radius_ratio:1. ~latitude_degrees:90. body)) in
+  require (List.nth (List.nth partial 180) 8 = "" && List.nth (List.nth partial 180) 11 <> ""
+    && List.nth (List.nth partial 180) 12 = "" && List.nth (List.nth partial 180) 13 = "true")
+    "a polar overflow retains the available pinned strength and marker";
+  require (Magnetism.strength_ratio ~current:(Some 0.) ~pinned:(Some 1.) = None
+    && Magnetism.strength_ratio ~current:(Some 1.) ~pinned:(Some 0.) = None)
+    "zero strengths cannot produce a comparison ratio"

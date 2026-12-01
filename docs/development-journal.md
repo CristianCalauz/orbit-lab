@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export the pinned comparison
+
+In `v1.143.0`, **Download comparison CSV** saves the current and pinned sweep in one file. Each of the 181 rows includes both distances, strengths, and the same current-to-pinned ratio calculation the Inspector uses. The file records the frame and marks the probe latitude. Missing strengths and unavailable ratios leave their own cells blank.
+
+Native tests compared the row data with the dipole equation and checked a partial polar overflow. Edge verified keyboard and touch downloads at 320 px, the ratio against the Inspector, and export access from a saved setup link. The large-belt preset provides a basis for measuring playback with a magnetic comparison open.
+
 ## 2026-12-01 Share the magnetic probe and comparison
 
 In `v1.142.0`, setup links and files capture the probe distance, latitude, cutaway side, pinned distance, and open latitude panel. The optional metadata leaves default links compact and supplies defaults for earlier setups. Changing the probe or pin closes an already captured share panel so opening it again captures the new comparison.
