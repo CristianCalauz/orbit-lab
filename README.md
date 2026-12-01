@@ -32,6 +32,8 @@ Choose **Share this trial** to copy a link to the selected draw. Opening the lin
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
+In **System**, use **Find body by name** to filter the bodies at the current frame. Try **Belt 500** in **Large asteroid belt** and select the matching tracer to inspect it. **Clear** restores the full list and its previous tracer expansion.
+
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
 
 After starting a simulation, use **Replay telemetry** below the timeline. Plot the selected body’s speed, its separation from a reference body, or the system’s energy drift. Click the chart or either extreme value to jump to its saved frame. Use **Pin current frame** to compare another point on the timeline, or **Download CSV** to export the selected series.
@@ -910,6 +912,10 @@ Reuse the grid and scale bar until the canvas size, pixel ratio, or view scale c
 
 Defer chart drawing outside the viewport while updating telemetry readings and exports. Verify that scrolling to the chart shows the current frame and metric, including after resizing, pausing, or seeking. [Telemetry benchmark](docs/browser-benchmark.md#offscreen-telemetry-drawing)
 
-### v1.113 · Reduce trail work in the following camera (current)
+### v1.113 · Reduce trail work in the following camera
 
 Read each trail's saved positions in order and share the following camera's history across trails. Check trail pixels across camera modes, resizing, and mergers. [Late-replay benchmark](docs/browser-benchmark.md#late-replay-with-the-following-camera)
+
+### v1.114 · Find a body by name in the sandbox (current)
+
+Filter the current system by a full or partial name and select matching bodies, including tracers. Verify keyboard selection, Unicode names, preset changes, and results before and after mergers.

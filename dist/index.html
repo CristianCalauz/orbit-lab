@@ -292,6 +292,13 @@
                 <option value="elastic">Elastic rebound</option>
               </select>
             </label>
+            <div class="body-search">
+              <label class="field">Find body by name
+                <input id="body-search" type="search" autocomplete="off" spellcheck="false" aria-controls="body-list tracer-list">
+              </label>
+              <button id="clear-body-search" class="button" type="button" aria-label="Clear body search" hidden>Clear</button>
+            </div>
+            <p id="body-search-status" class="field-note body-search-status" role="status"></p>
             <ul id="body-list" class="body-list"></ul>
             <details id="tracer-details" class="tracer-details" hidden>
               <summary id="tracer-summary">Asteroid tracers</summary>

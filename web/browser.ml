@@ -15,11 +15,12 @@ let attribute node key value =
   if Js.Opt.to_option (node##getAttribute key) <> Some value then node##setAttribute key value
 let add parent child = Dom.appendChild parent child
 
-let flag id key value =
-  let node = get id and key = string key in
+let flag_node node key value =
+  let key = string key in
   if Js.to_bool (node##hasAttribute key) <> value then
     if value then node##setAttribute key (string "") else node##removeAttribute key
 
+let flag id key value = flag_node (get id) key value
 let hide id = flag id "hidden"
 let disable id = flag id "disabled"
 let input id = Dom_html.getElementById_coerce id Dom_html.CoerceTo.input |> Option.get
@@ -402,13 +403,20 @@ let render_inspector model (sample : sample) ~experiment setup =
   hide "overlap" (Option.is_none overlap_text);
   set "overlap" (Option.value overlap_text ~default:"")
 
+type body_row =
+  { body_id : int
+  ; search_name : Js.js_string Js.t
+  ; tracer : bool
+  ; item : Dom_html.liElement Js.t
+  ; button : Dom_html.buttonElement Js.t
+  }
+
+let searchable_name value = (value##normalize)##toLowerCase
+
 let build_body_list dispatch ~experiment bodies =
   let list = get "body-list" in
   let tracer_list = get "tracer-list" in
   let menu = select "orbit-parent" in
-  let tracer_count = Array.fold_left (fun count body -> if is_tracer body then count + 1 else count) 0 bodies in
-  hide "tracer-details" (tracer_count = 0);
-  set "tracer-summary" (Printf.sprintf "%s (%d)" (if experiment <> Sandbox then "Probes" else "Asteroid tracers") tracer_count);
   text list "";
   text tracer_list "";
   text menu "";
@@ -420,7 +428,7 @@ let build_body_list dispatch ~experiment bodies =
          let dot = Dom_html.createSpan document in
          let name = Dom_html.createSpan document in
          let mass = Dom_html.createSpan document in
-         let option = Dom_html.createOption document in
+         let tracer = is_tracer body in
          attribute button "class" "body-entry";
          attribute button "type" "button";
          attribute dot "class" "swatch";
@@ -428,26 +436,55 @@ let build_body_list dispatch ~experiment bodies =
          attribute name "class" "body-name";
          attribute mass "class" "body-mass";
          text name body.name;
-         text mass (if is_tracer body then "" else numeric body.mass ^ " M☉");
-         option##.value := string (string_of_int body.id);
-         text option body.name;
+         text mass (if tracer then "" else numeric body.mass ^ " M☉");
          on button Dom_html.Event.click (fun _ -> dispatch (Select body.id));
          add button dot;
          add button name;
          add button mass;
          add item button;
-         if is_tracer body then add tracer_list item
-         else (add list item; add menu option);
-         body.id, button)
+         if tracer then add tracer_list item
+         else (
+           let option = Dom_html.createOption document in
+           option##.value := string (string_of_int body.id);
+           text option body.name;
+           add list item;
+           add menu option);
+         { body_id = body.id; search_name = searchable_name (string body.name); tracer; item; button })
        bodies)
 
 let handler = ref (fun (_ : Session.action) -> ())
 let last_bodies = ref [||]
 let last_body_count = ref 0
 let last_experiment = ref Sandbox
-let body_buttons = ref []
+let body_rows = ref []
+let tracer_open_before_search = ref None
 let last_selected = ref None
 let last_impacts = ref (None, 0)
+
+let render_body_search () =
+  let value = (input "body-search")##.value in
+  let query = searchable_name (value##trim) in
+  let filtering = query##.length > 0 in
+  if filtering then (
+    if Option.is_none !tracer_open_before_search then
+      tracer_open_before_search := Some (Js.to_bool ((get "tracer-details")##hasAttribute (string "open"))))
+  else (
+    Option.iter (flag "tracer-details" "open") !tracer_open_before_search;
+    tracer_open_before_search := None);
+  let count, tracers = List.fold_left (fun (count, tracers) row ->
+    let matches = not filtering || row.search_name##indexOf query >= 0 in
+    flag_node row.item "hidden" (not matches);
+    if matches then count + 1, tracers + Bool.to_int row.tracer else count, tracers)
+    (0, 0) !body_rows in
+  if filtering then flag "tracer-details" "open" (tracers > 0);
+  hide "tracer-details" (tracers = 0);
+  set "tracer-summary" (Printf.sprintf "%s (%d)" (if !last_experiment = Sandbox then "Asteroid tracers" else "Probes") tracers);
+  hide "clear-body-search" (value##.length = 0);
+  let status =
+    if not filtering then ""
+    else if count = 0 then "No bodies match."
+    else Printf.sprintf "%d %s" count (if count = 1 then "match" else "matches") in
+  set "body-search-status" status
 
 let same_track first second =
   match first, second with None, None -> true | Some a, Some b -> a == b | _ -> false
@@ -680,7 +717,8 @@ let render model =
     last_bodies := model.initial.bodies;
     last_body_count := count;
     last_experiment := experiment;
-    body_buttons := build_body_list !handler ~experiment bodies;
+    body_rows := build_body_list !handler ~experiment bodies;
+    render_body_search ();
     set "body-count" (Printf.sprintf "%d %s" (Array.length bodies) (if Array.length bodies = 1 then "body" else "bodies"));
     set_select "scenario" (Scenario.key model.preset);
     set "scenario-description"
@@ -696,7 +734,7 @@ let render model =
     render_comparison model);
   if rebuilt || !last_selected <> Some model.selected then (
     last_selected := Some model.selected;
-    List.iter (fun (id, button) -> attribute button "aria-pressed" (string_of_bool (id = model.selected))) !body_buttons);
+    List.iter (fun row -> attribute row.button "aria-pressed" (string_of_bool (row.body_id = model.selected))) !body_rows);
   render_form model setup;
   render_timeline model sample setup;
   render_inspector model sample ~experiment setup;
@@ -742,6 +780,12 @@ let bind_material_inputs dispatch =
 let bind ~model dispatch =
   handler := dispatch;
   bind_material_inputs dispatch;
+  let search = input "body-search" in
+  on search Dom_html.Event.input (fun _ -> render_body_search ());
+  click "clear-body-search" (fun () ->
+    search##.value := string "";
+    render_body_search ();
+    search##focus);
   click "play" (fun () -> dispatch (if (model ()).mode = Setup then Start else Toggle_play));
   click "restart" (fun () -> dispatch Restart);
   click "step" (fun () -> dispatch Step);

@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Find a body by name in the sandbox
+
+In `v1.114.0`, **Find body by name** filters the System list as you type. It matches partial names with case ignored and opens the tracer group when it contains matches. Clearing the field restores the group's previous expansion.
+
+The query stays active while you edit the system, change presets, or scrub through a replay. Searching for **Ferrum** in the impact demo finds it before the merger. Searching for **Remnant** finds the new body from the merger frame onward. Edge verified **Belt 500** selection by keyboard, composed and decomposed Unicode names, empty results, local playback, and the layout at 320 and 390 CSS pixels.
+
 ## 2026-12-01 Reduce trail work in the following camera
 
 In `v1.113.0`, trail drawing reads positions in frame order after resolving a body's saved slot and lifetime. The following camera shares one set of saved origins across trails and skips the followed body's collapsed trail. The path drawing code opens a fresh segment when a valid camera basis returns.
