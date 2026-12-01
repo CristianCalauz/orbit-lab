@@ -276,6 +276,7 @@ let start (setup : Accuracy.setup) =
   let share_cost_stricter_id = "accuracy-share-cost-stricter" in
   let share_cost_summary_fragment = "#accuracy-share-cost-summary" in
   let share_cost_cap_summary_fragment = "#accuracy-share-cost-cap-summary" in
+  let share_cost_cap_cases_fragment = "#accuracy-share-cost-cap-cases" in
   let share_cost_relative_fragment = "#accuracy-share-cost-relative" in
   let share_cost_rank_id = "accuracy-share-cost-ranking" in
   let share_cost_sweep_measure_id = "accuracy-share-cost-sweep-measure" in
@@ -306,6 +307,26 @@ let start (setup : Accuracy.setup) =
   let share_cost_filter =
     Query.parse (Js.to_string Dom_html.window##.location##.search) |> List.assoc_opt filter_query
     |> Option.fold ~none:Accuracy.All_results ~some:filter_of_key |> ref in
+  let cap_cases_query = "shareCostCases" and cap_solver_query = "shareCostCaseSolver" in
+  let cap_cases = ref (
+    let fields = Query.parse (Js.to_string Dom_html.window##.location##.search) in
+    match List.assoc_opt cap_cases_query fields |> Option.map filter_of_key with
+    | Some (Accuracy.Stricter_within_cap | Accuracy.Stricter_over_cap | Accuracy.Stricter_missing as filter) ->
+      let solver = match List.assoc_opt cap_solver_query fields with
+        | Some "leapfrog" -> Some Accuracy.Leapfrog
+        | Some "rk4" -> Some Accuracy.Rk4
+        | _ -> None in
+      Some (filter, solver)
+    | _ -> None) in
+  let cap_solver_name = function Some Accuracy.Leapfrog -> "Leapfrog" | Some Accuracy.Rk4 -> "RK4" | None -> "All solvers" in
+  let cap_case_label = function
+    | Accuracy.Stricter_within_cap -> "Within cap"
+    | Accuracy.Stricter_over_cap -> "Over cap"
+    | Accuracy.Stricter_missing -> "No tested fit"
+    | Accuracy.All_results -> "All results" in
+  let cap_count_button_id filter solver =
+    let solver_key = Option.fold ~none:"total" ~some:Accuracy.solver_key solver in
+    "accuracy-share-cost-cap-summary-" ^ solver_key ^ "-" ^ filter_key filter ^ "-button" in
   let visible_share_cost_suffix () =
     let metric = if !share_cost_ranking = Accuracy.Percentage_increase then "&" ^ relative_cost_query ^ "=percent" else "" in
     let anchor = if !cost_by_length then Accuracy_csv.share_cost_length_fragment else Accuracy_csv.share_cost_sweep_fragment in
@@ -527,10 +548,17 @@ let start (setup : Accuracy.setup) =
     attribute (get "accuracy-share") "aria-expanded" (string_of_bool !sharing);
     if !sharing then (
       let fragment =
-        if kepler_phase () && Option.is_some (!selection).component_tolerance_km then
-          if location_fragment () = share_cost_cap_summary_fragment && Option.is_some (!selection).share_targets then
+        if kepler_phase () && Option.is_some (!selection).component_tolerance_km then (
+          match !cap_cases with
+          | Some (filter, solver) when Option.is_some (!selection).share_targets ->
+            "&" ^ cap_cases_query ^ "=" ^ filter_key filter
+            ^ Option.fold ~none:"" ~some:(fun solver -> "&" ^ cap_solver_query ^ "=" ^ Accuracy.solver_key solver) solver
+            ^ share_cost_cap_cases_fragment
+          | _ when (location_fragment () = share_cost_cap_summary_fragment || location_fragment () = share_cost_cap_cases_fragment)
+                   && Option.is_some (!selection).share_targets ->
             share_cost_cap_summary_fragment
-          else if !share_cost_filter <> Accuracy.All_results && Option.is_some (!selection).share_targets then visible_share_cost_suffix ()
+          | _ ->
+          if !share_cost_filter <> Accuracy.All_results && Option.is_some (!selection).share_targets then visible_share_cost_suffix ()
           else if !share_cost_ranking = Accuracy.Percentage_increase && Option.is_some (!selection).share_targets then
             if !cost_by_length then "&" ^ relative_cost_query ^ "=percent" ^ Accuracy_csv.share_cost_length_fragment
             else if location_fragment () = Accuracy_csv.share_cost_sweep_fragment
@@ -544,7 +572,7 @@ let start (setup : Accuracy.setup) =
           else if location_fragment () = Accuracy_csv.share_cost_sweep_fragment
                || location_fragment () = Accuracy_csv.share_cost_length_fragment then Accuracy_csv.share_cost_sweep_fragment
           else if location_fragment () = Accuracy_csv.share_cost_fragment then Accuracy_csv.share_cost_fragment
-          else if !work_by_share then work_by_share_fragment else ""
+          else if !work_by_share then work_by_share_fragment else "")
         else "" in
       let url = Share_link.absolute (Accuracy.query (snapshot ()) ^ fragment) in
       if Js.to_string (input "accuracy-url")##.value <> url then set "accuracy-share-status" "";
@@ -1731,15 +1759,80 @@ let start (setup : Accuracy.setup) =
     set "accuracy-share-cost-cap-summary-context" context;
     set "accuracy-share-cost-cap-summary-cap" (Option.fold ~none:"Set a work cap to compare the available fits."
       ~some:(Printf.sprintf "Work cap %Ld evals") force_cap);
-    let render_row name (counts : Accuracy.share_cost_cap_counts) =
+    let render_count id solver filter count =
+      let cell = get id in
+      text cell (Option.fold ~none:"—" ~some:string_of_int count);
+      Option.iter (fun count ->
+        if count > 0 then (
+          let button = Dom_html.createButton document in
+          attribute button "id" (cap_count_button_id filter solver);
+          attribute button "type" "button";
+          attribute button "class" "button small";
+          attribute button "aria-label" (Printf.sprintf "Show %d %s · %s · %s" count
+            (if count = 1 then "result" else "results") (cap_case_label filter) (cap_solver_name solver));
+          attribute button "aria-controls" "accuracy-share-cost-cap-cases";
+          attribute button "aria-expanded" (string_of_bool (!cap_cases = Some (filter, solver)));
+          text cell "";
+          text button (string_of_int count);
+          on button Dom_html.Event.click (fun _ ->
+            cap_cases := Some (filter, solver);
+            render_share_cost_cap_summary ~limit targets;
+            render_share ();
+            (get "accuracy-share-cost-cap-cases-title")##focus);
+          add cell button)) count in
+    let render_row solver (counts : Accuracy.share_cost_cap_counts) =
+      let name = Option.fold ~none:"total" ~some:Accuracy.solver_key solver in
       let prefix = "accuracy-share-cost-cap-summary-" ^ name in
-      let count_under_cap count = if Option.is_some force_cap then string_of_int count else "—" in
-      set (prefix ^ "-within") (count_under_cap counts.within_cap);
-      set (prefix ^ "-over") (count_under_cap counts.over_cap);
-      set (prefix ^ "-missing") (string_of_int counts.missing_fits) in
-    render_row "leapfrog" leapfrog;
-    render_row "rk4" rk4;
-    render_row "total" total
+      let cap_count count = Option.map (fun _ -> count) force_cap in
+      render_count (prefix ^ "-within") solver Accuracy.Stricter_within_cap (cap_count counts.within_cap);
+      render_count (prefix ^ "-over") solver Accuracy.Stricter_over_cap (cap_count counts.over_cap);
+      render_count (prefix ^ "-missing") solver Accuracy.Stricter_missing (Some counts.missing_fits) in
+    render_row (Some Accuracy.Leapfrog) leapfrog;
+    render_row (Some Accuracy.Rk4) rk4;
+    render_row None total;
+    hide "accuracy-share-cost-cap-cases" (Option.is_none !cap_cases);
+    Option.iter (fun (filter, solver) -> render_share_cost_cap_cases ~force_cap filter solver) !cap_cases
+  and render_share_cost_cap_cases ~force_cap filter solver =
+    let results = get "accuracy-share-cost-cap-cases-rows" in
+    text results "";
+    let count = ref 0 in
+    let append_case horizon shape candidate (result : Accuracy.share_work_comparison) =
+      if (Option.is_none solver || solver = Some candidate) && Accuracy.share_cost_matches ~filter ~force_cap result then (
+        incr count;
+        let row = Dom_html.createTr document in
+        let cell value =
+          let cell = Dom_html.createTd document in
+          text cell value;
+          add row cell;
+          cell in
+        let orbits = Accuracy.orbits horizon in
+        let eccentricity = Accuracy.shape_key shape in
+        ignore (cell (string_of_int orbits));
+        ignore (cell eccentricity);
+        let name = cap_solver_name (Some candidate) in
+        let button = Dom_html.createButton document in
+        attribute button "type" "button";
+        attribute button "class" "button small";
+        attribute button "aria-label" (Printf.sprintf "Inspect %s at eccentricity %s over %d %s"
+          name eccentricity orbits (if orbits = 1 then "orbit" else "orbits"));
+        text button name;
+        on button Dom_html.Event.click (fun _ -> open_share_cost_detail horizon shape candidate);
+        add (cell "") button;
+        let fit = cell (Option.fold ~none:"No tested fit"
+          ~some:(fun (point : Accuracy.exposure_breakpoint) -> Printf.sprintf "%d evals" point.work_run.evaluations) result.stricter_run) in
+        Option.iter (append_share_cap_margin fit) (Accuracy.stricter_work_cap_margin ~force_cap result);
+        add results row) in
+    Array.iter (fun (horizon, samples) ->
+      Array.iter (fun (sample : Accuracy.eccentricity_share_cost) ->
+        append_case horizon sample.shape Accuracy.Leapfrog sample.leapfrog_cost;
+        append_case horizon sample.shape Accuracy.Rk4 sample.rk4_cost) samples) !share_cost_results;
+    set "accuracy-share-cost-cap-cases-title" (cap_case_label filter ^ " · " ^ cap_solver_name solver);
+    let notice =
+      if Option.is_none force_cap && filter <> Accuracy.Stricter_missing then "Set a work cap to compare the available fits."
+      else if !count = 0 then "No solver results match."
+      else Printf.sprintf "%d matching %s" !count (if !count = 1 then "result" else "results") in
+    set "accuracy-share-cost-cap-cases-status" notice;
+    hide "accuracy-share-cost-cap-cases-table" (!count = 0)
   and render_share_cost_summary ~limit (targets : Accuracy.share_target_pair) =
     let component = (!selection).kepler_component in
     set "accuracy-share-cost-summary-context" (Printf.sprintf "%s%% to %s%% · %s · %s tolerance"
@@ -1983,6 +2076,16 @@ let start (setup : Accuracy.setup) =
     render_share () in
   set_share_cost_ranking !share_cost_ranking;
   set_select share_cost_filter_id (filter_key !share_cost_filter);
+  click "accuracy-share-cost-cap-cases-close" (fun () ->
+    let previous = !cap_cases in
+    cap_cases := None;
+    (match (!selection).component_tolerance_km, (!selection).share_targets with
+     | Some limit, Some targets -> render_share_cost_cap_summary ~limit targets
+     | _ -> ());
+    render_share ();
+    let previous_button = Option.bind previous (fun (filter, solver) ->
+      Dom_html.getElementById_opt (cap_count_button_id filter solver)) in
+    (Option.value previous_button ~default:(get "accuracy-share-cost-cap-summary-title"))##focus);
   on (get share_cost_filter_id) Dom_html.Event.change (fun _ ->
     share_cost_filter := filter_of_key (get_select share_cost_filter_id);
     (match (!selection).component_tolerance_km, (!selection).share_targets with

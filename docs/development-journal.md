@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Open the cases behind cap totals
+
+In `v1.87.0`, each positive work-cap count opens the matching solver cases across the full grid. The list shows the run length, eccentricity, stricter work, and cap margin. Each case opens its baseline and stricter comparison with the existing cap and targets. The list updates with the cap and has its own saved setup link.
+
+At a cap of 3,840 evaluations, the over-cap list shows two eight-orbit fits. Leapfrog at eccentricity 0.6 needs one more evaluation, and RK4 at 0.8 needs 11,520 more. At 3,841 only RK4 remains. Edge compared all eight available count actions with the full CSV and checked keyboard focus, cap edits, chart controls, offline links, and mobile layout. A follow-up could export the cases behind the selected count.
+
 ## 2026-12-01 Summarize cap status across all runs
 
 In `v1.86.0`, **Work cap across all runs** summarizes the full 24-case grid. It counts stricter fits within the cap, fits over the cap, and cases with no tested fit for each solver. Exact-cap matches count as within the cap. With the cap cleared, the summary still reports missing fits. Changing the chart slice, filter, or measure leaves the overall counts intact.
