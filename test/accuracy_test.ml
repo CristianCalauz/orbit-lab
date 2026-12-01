@@ -1261,6 +1261,34 @@ let () =
     ; kepler_component = Transverse_component } ~primary:1e5 ~comparison:5e5
 
 let () =
+  let setup = { Accuracy.default with shape = High_eccentricity; horizon = Four_orbits
+    ; solver = Rk4; resolution = Steps_480; kepler_component = Radial_component; frame = Some 480 } in
+  let leapfrog, rk4 = Accuracy.solver_sweeps ~horizon:setup.horizon setup.shape in
+  let verify cap ~primary ~comparison =
+    let setup = { setup with force_budget = cap } in
+    let measure = Accuracy.replay_disagreement_sweep ~component:setup.kepler_component ~primary ~comparison in
+    let by_solver = [ Accuracy.Leapfrog, measure leapfrog; Accuracy.Rk4, measure rk4 ] in
+    let single solver samples =
+      Accuracy_csv.render_replay_resolution_comparison { setup with solver } ~primary ~comparison samples
+      |> String.split_on_char '\n' |> List.filter (fun line -> line <> "") in
+    let reports = List.map (fun (solver, samples) -> single solver samples) by_solver in
+    let old_suffix = Accuracy_csv.replay_crossings_fragment ^ "\"\r" in
+    let comparison_link line =
+      require (String.ends_with ~suffix:old_suffix line) "each resolution row should have a replay link";
+      let prefix = String.sub line 0 (String.length line - String.length old_suffix) in
+      prefix ^ Accuracy_csv.replay_solver_comparison_fragment ^ "\"\r" in
+    let expected = List.hd (List.hd reports) :: List.concat_map (fun report ->
+      List.map comparison_link (List.tl report)) reports in
+    let export setup = Accuracy_csv.render_replay_solver_comparison setup ~primary ~comparison by_solver in
+    let csv = export setup in
+    require (List.length expected = 7 && csv = String.concat "\n" (expected @ [ "" ]))
+      "the solver report should use one header and preserve both solvers' resolution rows and replay state";
+    require (csv = export { setup with solver = Leapfrog; resolution = Steps_120 })
+      "the combined report should be independent of the selected solver and pair" in
+  verify (Some 3840L) ~primary:2e6 ~comparison:1e6;
+  verify None ~primary:1e12 ~comparison:1e12
+
+let () =
   let cache = Accuracy.create_kepler_work_cache () in
   let setup = { Accuracy.default with horizon = Four_orbits; solver = Leapfrog; resolution = Steps_240
     ; metric = Kepler_phase; kepler_component = Radial_component; component_tolerance_km = Some 2e6; force_budget = Some 1920L } in

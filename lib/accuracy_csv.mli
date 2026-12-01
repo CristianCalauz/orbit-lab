@@ -85,6 +85,7 @@ val share_cost_length_fragment : string
 val share_cost_cap_curve_fragment : string
 val share_cost_cap_changes_fragment : string
 val replay_crossings_fragment : string
+val replay_solver_comparison_fragment : string
 val replay_half_step_key : string
 val replay_half_step_suffix : bool -> string
 val share_cost_compare_tolerance_key : string
@@ -105,6 +106,12 @@ val render_replay_disagreements :
     cap status, and a setup link for each pair. *)
 val render_replay_resolution_comparison :
   Accuracy.setup -> primary:float -> comparison:float -> Accuracy.replay_disagreement_sample list -> string
+
+(** Export the resolution rows for both solvers with their shared cap and links
+    that reopen the solver comparison. *)
+val render_replay_solver_comparison :
+  Accuracy.setup -> primary:float -> comparison:float ->
+  (Accuracy.solver * Accuracy.replay_disagreement_sample list) list -> string
 
 (** Export both comparisons, measured intervals and feasible replay links. *)
 val render_share_work_comparison :

@@ -292,7 +292,7 @@ let start (setup : Accuracy.setup) =
   let location_fragment () = Js.to_string Dom_html.window##.location##.hash in
   let replay_crossings_fragment = Accuracy_csv.replay_crossings_fragment in
   let share_replay_crossings = ref (List.mem (location_fragment ())
-    [ replay_crossings_fragment; "#accuracy-replay-solver-comparison" ]) in
+    [ replay_crossings_fragment; Accuracy_csv.replay_solver_comparison_fragment ]) in
   let replay_half_step_id = "accuracy-replay-crossings-compare" in
   let show_replay_half_step = ref (
     List.assoc_opt Accuracy_csv.replay_half_step_key (Query.parse (Js.to_string Dom_html.window##.location##.search))
@@ -2707,17 +2707,28 @@ let start (setup : Accuracy.setup) =
       download_csv ~link_id:"accuracy-replay-disagreement-download" ~filename
         (Accuracy_csv.render_replay_disagreements setup ~primary ~comparison disagreements)
     | _ -> ());
-  click "accuracy-replay-resolution-export" (fun () ->
+  let replay_resolution_report () =
     let setup = snapshot () in
     match setup.component_tolerance_km, !cap_compare_tolerance, !disagreement_sweep_cache with
     | Some primary, Some comparison, Some (cached, by_solver)
       when kepler_phase () && !show_replay_half_step && cached = replay_tolerance_key setup primary comparison ->
+      Some (setup, primary, comparison, by_solver)
+    | _ -> None in
+  click "accuracy-replay-resolution-export" (fun () ->
+    Option.iter (fun ((setup : Accuracy.setup), primary, comparison, by_solver) ->
       let filename = Printf.sprintf "orbit-lab-replay-resolution-e%s-%d-orbits-%s-%s.csv"
         (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.solver_key setup.solver)
         (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-replay-resolution-download" ~filename
-        (Accuracy_csv.render_replay_resolution_comparison setup ~primary ~comparison (List.assoc setup.solver by_solver))
-    | _ -> ());
+        (Accuracy_csv.render_replay_resolution_comparison setup ~primary ~comparison (List.assoc setup.solver by_solver)))
+      (replay_resolution_report ()));
+  click "accuracy-replay-solver-export" (fun () ->
+    Option.iter (fun ((setup : Accuracy.setup), primary, comparison, by_solver) ->
+      let filename = Printf.sprintf "orbit-lab-replay-solvers-e%s-%d-orbits-%s.csv"
+        (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-replay-solver-download" ~filename
+        (Accuracy_csv.render_replay_solver_comparison setup ~primary ~comparison by_solver))
+      (replay_resolution_report ()));
   click "accuracy-phase-export" (fun () ->
     match !phase_cache with
     | Some (key, Matched_phase matched, _) when phase_visible () && key = phase_key () ->

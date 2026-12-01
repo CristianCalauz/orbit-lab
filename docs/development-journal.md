@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export the replay solver comparison
+
+In `v1.104.0`, **Download solver CSV** saves the three resolution pairs for each solver under the same tolerances and force cap. Each row includes work, disagreement counts, and a link back to that solver and pair at the saved playhead. The combined report uses the existing resolution CSV fields.
+
+Native tests checked the shared header, cap values, and links for both solvers. Edge matched all six rows against the raw replays and reproduced identical reports from every exported link offline. It also checked the maximum 64-bit cap and zero-disagreement rows at the final frame with the cap cleared. A follow-up could show how many intervals both runs spend above each tolerance.
+
 ## 2026-12-01 Compare replay work and disagreement by solver
 
 In `v1.103.0`, the replay shows Leapfrog and RK4 side by side at the same eccentricity, horizon, error component, tolerances, and force cap. The table reuses both solver sweeps already in memory. Selecting a pair opens its detailed tolerance tracks at the current frame.
