@@ -327,10 +327,10 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-table tbody tr { border-top: 1px solid var(--border); }
 .accuracy-table td { font-family: var(--mono); white-space: nowrap; }
 .accuracy-export { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border); }
-#accuracy-convergence, #accuracy-turnaround-chart, #accuracy-phase-chart, #accuracy-phase-rk4-chart, #accuracy-eccentricity-chart, #accuracy-tolerance-chart, #accuracy-horizon-sweep-chart, #accuracy-crossing-chart, #accuracy-exposure-chart, #accuracy-force-exposure-chart, #accuracy-share-target-chart, #accuracy-share-horizon-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
+#accuracy-convergence, #accuracy-turnaround-chart, #accuracy-phase-chart, #accuracy-phase-rk4-chart, #accuracy-eccentricity-chart, #accuracy-tolerance-chart, #accuracy-horizon-sweep-chart, #accuracy-crossing-chart, #accuracy-exposure-chart, #accuracy-force-exposure-chart, #accuracy-share-target-chart, #accuracy-share-horizon-chart, #accuracy-share-horizon-sweep-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
 #accuracy-turnaround-sweep .space { display: flex; flex-direction: column; }
 #accuracy-turnaround-chart { flex: 1; min-height: clamp(13rem, 24vw, 18rem); }
-#accuracy-phase, #accuracy-eccentricity-sweep, #accuracy-tolerance-curve, #accuracy-horizon-sweep, #accuracy-crossings, #accuracy-exposure-sweep, #accuracy-force-exposure, #accuracy-share-horizons { align-items: start; }
+#accuracy-phase, #accuracy-eccentricity-sweep, #accuracy-tolerance-curve, #accuracy-horizon-sweep, #accuracy-crossings, #accuracy-exposure-sweep, #accuracy-force-exposure, #accuracy-share-horizons, #accuracy-share-horizon-sweep { align-items: start; }
 .compare-legend .accuracy-tolerance-rk4-line { border-top: 2px dashed #fa97be; }
 .accuracy-tolerance-curve-table button { font-family: var(--mono); text-align: center; white-space: normal; }
 .accuracy-tolerance-work { display: grid; justify-items: end; gap: 0.2rem; }
@@ -360,7 +360,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 #accuracy-force-exposure-current { color: #efb477; }
 #accuracy-share-target-results { margin-top: 1rem; align-items: start; }
 #accuracy-share-target-results h3 { margin: 0; font-size: 0.95rem; }
-#accuracy-share-target-results button, .accuracy-share-horizon-table button { max-width: 100%; white-space: normal; }
+#accuracy-share-target-results button, .accuracy-share-horizon-table button, .accuracy-horizon-sweep-table button { max-width: 100%; white-space: normal; }
 #accuracy-share-target-results [data-share-status], .accuracy-share-horizon-table [data-share-status] { color: #efb477; }
 .accuracy-share-horizon-table [data-result="within_limits"] [data-share-status] { color: var(--accent); }
 .accuracy-share-horizon-table { table-layout: fixed; }

@@ -337,16 +337,16 @@ let tolerance_chart (leapfrog, rk4) ~horizon ~limit =
     series sweep_color [||] leapfrog;
     series rk4_color [| 6.; 4. |] rk4)
 
-let horizon_sweep_chart samples ~active =
-  Plot.draw_on "accuracy-horizon-sweep-chart" (fun ctx width height ->
+let draw_horizon_bars id samples ~active =
+  Plot.draw_on id (fun ctx width height ->
     let left = 42. and right = width -. 16. and top = 21. and bottom = height -. 33. in
     let count = Array.length samples in
     let group = (right -. left) /. float_of_int count in
     let center index = left +. (float_of_int index +. 0.5) *. group in
     let y orbits = bottom -. (bottom -. top) *. float_of_int orbits /. 8. in
     let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
-    Array.iteri (fun index (sample : Accuracy.eccentricity_horizon_sample) ->
-      if sample.shape = active then (
+    Array.iteri (fun index (shape, _, _) ->
+      if shape = active then (
         ctx##.fillStyle := Js.string "#182a38";
         ctx##fillRect (n (center index -. group *. 0.47)) (n (top -. 8.)) (n (group *. 0.94)) (n (bottom -. top +. 15.)))) samples;
     ctx##.font := Js.string Plot.label_font;
@@ -361,20 +361,32 @@ let horizon_sweep_chart samples ~active =
     ctx##.textAlign := Js.string "center";
     let bar_width = min 23. (group *. 0.3) in
     let bar color center = function
-      | Some (fit : Accuracy.longest_horizon_fit) ->
-        let py = y (Accuracy.orbits fit.fit_horizon) in
+      | Some horizon ->
+        let py = y (Accuracy.orbits horizon) in
         ctx##.fillStyle := Js.string color;
         ctx##fillRect (n (center -. bar_width *. 0.5)) (n py) (n bar_width) (n (bottom -. py))
       | None ->
         ctx##.strokeStyle := Js.string color;
         ctx##.lineWidth := n 2.;
         Plot.line ctx (center -. 4.) bottom (center +. 4.) bottom in
-    Array.iteri (fun index (sample : Accuracy.eccentricity_horizon_sample) ->
+    Array.iteri (fun index (shape, leapfrog, rk4) ->
       let x = center index in
-      bar sweep_color (x -. bar_width *. 0.65) sample.leapfrog_longest;
-      bar rk4_color (x +. bar_width *. 0.65) sample.rk4_longest;
+      bar sweep_color (x -. bar_width *. 0.65) leapfrog;
+      bar rk4_color (x +. bar_width *. 0.65) rk4;
       ctx##.fillStyle := Js.string reference_color;
-      label (Accuracy.shape_key sample.shape) x (height -. 10.)) samples)
+      label (Accuracy.shape_key shape) x (height -. 10.)) samples)
+
+let horizon_sweep_chart samples ~active =
+  let horizon = Option.map (fun (fit : Accuracy.longest_horizon_fit) -> fit.fit_horizon) in
+  let rows = Array.map (fun (row : Accuracy.eccentricity_horizon_sample) ->
+    row.shape, horizon row.leapfrog_longest, horizon row.rk4_longest) samples in
+  draw_horizon_bars "accuracy-horizon-sweep-chart" rows ~active
+
+let share_horizon_sweep_chart samples ~active =
+  let horizon = Option.map (fun (fit : Accuracy.longest_share_fit) -> fit.fit_length) in
+  let rows = Array.map (fun (row : Accuracy.eccentricity_share_horizon_sample) ->
+    row.shape, horizon row.leapfrog_longest_share, horizon row.rk4_longest_share) samples in
+  draw_horizon_bars "accuracy-share-horizon-sweep-chart" rows ~active
 
 let crossing_chart samples ~active =
   Plot.draw_on "accuracy-crossing-chart" (fun ctx width height ->

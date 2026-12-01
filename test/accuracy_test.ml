@@ -1268,3 +1268,52 @@ let () =
     require (Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some 115 })
       "the run-length CSV should preserve every limit and the chosen horizon replay"
   | _ -> failwith "invalid share horizon row"
+
+let () =
+  let setup = { Accuracy.default with shape = High_eccentricity; resolution = Steps_240; horizon = Four_orbits
+    ; solver = Rk4; metric = Kepler_phase; kepler_component = Radial_component
+    ; component_tolerance_km = Some 2e6; max_above_percent = Some 50.; force_budget = Some 3840L } in
+  let studies = Accuracy.share_horizon_studies (Accuracy.create_kepler_work_cache ()) ~component:setup.kepler_component ~limit:2e6 in
+  let plans maximum force_limit = Array.map (fun (shape, study) ->
+    shape, Accuracy.share_horizon_plan study ~maximum ~force_limit) studies in
+  let compare maximum force_limit =
+    let details = plans maximum force_limit in
+    let summary = Accuracy.longest_share_by_eccentricity details in
+    require (Array.map (fun (sample : Accuracy.eccentricity_share_horizon_sample) -> sample.shape) summary
+             = [| Circle; Mild_ellipse; Eccentric; High_eccentricity |])
+      "the share overview should retain the four tested eccentricities in order";
+    Array.iteri (fun index (row : Accuracy.eccentricity_share_horizon_sample) ->
+      let shape, plan = details.(index) in
+      let longest select = Array.fold_left (fun best (sample : Accuracy.share_horizon_sample) ->
+        let fit : Accuracy.share_horizon_fit = select sample in
+        if fit.share_outcome = Within_share_limits then Some (sample.share_length, fit.share_choice) else best) None plan in
+      let chosen = Option.map (fun (fit : Accuracy.longest_share_fit) -> fit.fit_length, fit.fit_choice) in
+      require (row.shape = shape
+               && chosen row.leapfrog_longest_share = longest (fun sample -> sample.leapfrog_share_horizon)
+               && chosen row.rk4_longest_share = longest (fun sample -> sample.rk4_share_horizon))
+        "each overview fit should preserve the longest qualifying decision and its least work") summary;
+    summary in
+  let demo = compare 50. 3840L and lower = compare 50. 3839L in
+  require ((Option.get demo.(3).leapfrog_longest_share).fit_length = One_orbit
+           && (Option.get demo.(3).rk4_longest_share).fit_length = Four_orbits
+           && (Option.get lower.(3).rk4_longest_share).fit_length = One_orbit
+           && (Option.get (compare 43.125 3840L).(3).rk4_longest_share).fit_length = Four_orbits
+           && (Option.get (compare 43.124 3840L).(3).rk4_longest_share).fit_length = One_orbit)
+    "the overview should use the exact share and work limits inclusively";
+  let none = compare 100. 119L in
+  require (Array.for_all (fun (row : Accuracy.eccentricity_share_horizon_sample) ->
+    Option.is_none row.leapfrog_longest_share && Option.is_none row.rk4_longest_share) none)
+    "no candidate above cap should be promoted into a longest fit";
+  let export setup maximum rows = Accuracy_csv.render_longest_share_horizons setup ~limit:2e6 ~maximum rows
+    |> String.trim |> String.split_on_char '\n' |> List.map (fun line -> String.split_on_char ',' (String.trim line)) in
+  let lines = export setup 50. demo and blank = export { setup with force_budget = Some 119L } 100. none in
+  require (List.length lines = 9 && List.for_all (fun row -> List.length row = 18) lines
+           && List.for_all (fun row -> List.length row = 18 && List.nth row 8 = "no_tested_fit"
+             && List.nth row 12 = "119" && List.nth row 17 = "") (List.tl blank))
+    "the export should keep the limits in all eight rows and leave missing replay data blank";
+  match List.nth lines 8 with
+  | [ "0.8"; "4"; "rk4"; "240"; "3840"; "radial"; "2000000"; "50"; "within_limits"; "207"; "480"; "43.125"
+    ; "3840"; "true"; "first_crossing"; "115"; "selected_step"; query ] ->
+    require (Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some 115 })
+      "the exported longest fit should preserve the original detailed replay"
+  | _ -> failwith "invalid longest share fit row"

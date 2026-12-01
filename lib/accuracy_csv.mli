@@ -58,3 +58,7 @@ val render_share_target :
 (** Export both solvers' decisions and replay links for the tested lengths. *)
 val render_share_horizons :
   Accuracy.setup -> limit:float -> maximum:float -> Accuracy.share_horizon_sample array -> string
+
+(** Export each longest fit or the missing fit under the three shared limits. *)
+val render_longest_share_horizons :
+  Accuracy.setup -> limit:float -> maximum:float -> Accuracy.eccentricity_share_horizon_sample array -> string

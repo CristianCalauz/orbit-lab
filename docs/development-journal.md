@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare longest share fits across eccentricities
+
+In `v1.68.0`, the Kepler planner applies the same error tolerance, percentage target, and force cap to every tested eccentricity. The overview and detailed table share the same decisions. The measured trajectories and shares are reused when the cap, target, or active eccentricity changes. Each bar uses the longest qualifying run and opens its first crossing or peak from the table. The CSV retains the exact measured intervals and distinguishes a missing fit.
+
+With a 2 million km radial tolerance, a 50% target, and a 3,840-evaluation cap, both solvers fit eight orbits at eccentricities 0 and 0.3. At 0.6 the longest fits are four orbits for leapfrog and eight for RK4. At 0.8 they are one and four. Native tests compared each fit to the detailed decisions and checked the exact cap and share boundaries. Edge restored every replay and reproduced the export offline. A follow-up could compare how those longest fits change as the share target becomes stricter.
+
 ## 2026-12-01 Compare run lengths under a share target and work cap
 
 In `v1.67.0`, the Kepler planner compares 1, 4, and 8 orbits under one percentage target, error tolerance, and force cap. For each solver and length it selects the cheapest tested run meeting both limits. When every affordable run misses the target, it shows the smallest share it found under the cap. When the cap covers no candidate, it shows the cheapest tested run with an explicit work-cap label. The chart marks the share target and omits bars for runs above the work cap.

@@ -746,6 +746,9 @@ let share_horizon_study cache ~shape ~component ~limit =
   Array.map (fun (horizon, leapfrog, rk4) -> horizon, Array.map measure leapfrog, Array.map measure rk4)
     (kepler_horizon_study cache ~shape)
 
+let share_horizon_studies cache ~component ~limit =
+  Array.map (fun shape -> shape, share_horizon_study cache ~shape ~component ~limit) supported_shapes
+
 let share_horizon_plan study ~maximum ~force_limit =
   if not (valid_share maximum) || force_limit <= 0L then invalid_arg "The share and work cap must be valid";
   let fit horizon runs =
@@ -758,12 +761,23 @@ let share_horizon_plan study ~maximum ~force_limit =
   Array.map (fun (horizon, leapfrog, rk4) ->
     { share_length = horizon; leapfrog_share_horizon = fit horizon leapfrog; rk4_share_horizon = fit horizon rk4 }) study
 
-let longest_share_horizon samples solver =
+type longest_share_fit = { fit_length : horizon; fit_choice : exposure_breakpoint }
+
+let longest_share_fit samples solver =
   Array.fold_left (fun best sample ->
     let fit = match solver with Leapfrog -> sample.leapfrog_share_horizon | Rk4 -> sample.rk4_share_horizon in
     if fit.share_outcome = Within_share_limits
-       && Option.fold ~none:true ~some:(fun previous -> orbits sample.share_length > orbits previous) best
-    then Some sample.share_length else best) None samples
+       && Option.fold ~none:true ~some:(fun previous -> orbits sample.share_length > orbits previous.fit_length) best
+    then Some { fit_length = sample.share_length; fit_choice = fit.share_choice } else best) None samples
+
+let longest_share_horizon samples solver = Option.map (fun fit -> fit.fit_length) (longest_share_fit samples solver)
+
+type eccentricity_share_horizon_sample =
+  { shape : shape; leapfrog_longest_share : longest_share_fit option; rk4_longest_share : longest_share_fit option }
+
+let longest_share_by_eccentricity plans =
+  Array.map (fun (shape, results) ->
+    { shape; leapfrog_longest_share = longest_share_fit results Leapfrog; rk4_longest_share = longest_share_fit results Rk4 }) plans
 
 type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
 type eccentricity_horizon_sample =

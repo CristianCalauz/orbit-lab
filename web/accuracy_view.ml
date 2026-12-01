@@ -108,7 +108,7 @@ let append_work_result row ~component ~context ~solver ~run ~meets ~label ~open_
   add row cell;
   cell
 
-let append_share_result row ~horizon ~component ~solver ~context ~status ~notes
+let append_share_result row ~horizon ~component ~solver ~context ~status ~notes ?length_label
     (point : Accuracy.exposure_breakpoint) ~open_replay =
   let run = point.work_run and exposure = point.work_exposure in
   let replay = Accuracy.exposure_replay ~component run exposure in
@@ -128,12 +128,15 @@ let append_share_result row ~horizon ~component ~solver ~context ~status ~notes
   attribute button "type" "button";
   attribute button "class" "button small";
   attribute button "aria-label" (Printf.sprintf "Open %s at %s and %s%s" name context target column);
-  text button (Printf.sprintf "%d evals" run.evaluations);
+  let button_text, work = match length_label with
+    | None -> Printf.sprintf "%d evals" run.evaluations, Printf.sprintf "%d steps per orbit" run.steps
+    | Some label -> label, Printf.sprintf "%d steps · %d evals" run.steps run.evaluations in
+  text button button_text;
   on button Dom_html.Event.click (fun _ -> open_replay resolution replay.frame);
   add content button;
   let share = detail (Printf.sprintf "%.3f%% above" (Accuracy.exposure_percent ~horizon exposure)) in
   attribute share "title" (Printf.sprintf "%d of %d saved intervals" exposure.above_intervals (Accuracy.intervals horizon));
-  ignore (detail (Printf.sprintf "%d steps per orbit" run.steps));
+  ignore (detail work);
   List.iter (fun note -> attribute (detail note) "data-share-status" "") notes;
   add cell content;
   add row cell
@@ -160,6 +163,7 @@ let start (setup : Accuracy.setup) =
   let share_target_results = ref [||] in
   let share_horizon_cache = ref None in
   let share_horizon_results = ref [||] in
+  let share_horizon_sweep_results = ref [||] in
   let horizon_sweep_results = ref [||] in
   let turnaround_cache = ref None in
   let forward_last () = Accuracy.intervals (!selection).horizon in
@@ -264,8 +268,10 @@ let start (setup : Accuracy.setup) =
       || Option.is_none (!selection).force_budget);
     hide "accuracy-force-exposure" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
     hide "accuracy-share-target" (not (kepler_phase ()));
-    hide "accuracy-share-horizons" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
-      || Option.is_none (!selection).max_above_percent || Option.is_none (!selection).force_budget);
+    let hide_share_horizons = not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
+      || Option.is_none (!selection).max_above_percent || Option.is_none (!selection).force_budget in
+    hide "accuracy-share-horizons" hide_share_horizons;
+    hide "accuracy-share-horizon-sweep" hide_share_horizons;
     hide "accuracy-tolerance-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
     attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
   in
@@ -738,6 +744,10 @@ let start (setup : Accuracy.setup) =
     | Some maximum when kepler_phase () && Array.length !share_horizon_results > 0 ->
       Accuracy_plot.share_horizon_chart !share_horizon_results ~active:(!selection).horizon ~maximum
     | _ -> ()
+  in
+  let draw_share_horizon_sweep () =
+    if kepler_phase () && Array.length !share_horizon_sweep_results > 0 then
+      Accuracy_plot.share_horizon_sweep_chart !share_horizon_sweep_results ~active:(!selection).shape
   in
   let component_error_label = function
     | Accuracy.Total -> "Total position error"
@@ -1253,22 +1263,26 @@ let start (setup : Accuracy.setup) =
     let table = get "accuracy-share-horizon-rows" in
     text table "";
     share_horizon_results := [||];
+    share_horizon_sweep_results := [||];
     match setup.component_tolerance_km, setup.max_above_percent, setup.force_budget with
     | Some limit, Some maximum, Some force_limit ->
       hide "accuracy-share-horizons" false;
+      hide "accuracy-share-horizon-sweep" false;
       let component = setup.kepler_component in
       let shape = setup.shape and eccentricity = Accuracy.shape_key setup.shape in
-      let key = shape, component, limit in
-      let study = match !share_horizon_cache with
-        | Some (cached, study) when cached = key -> study
+      let key = component, limit in
+      let studies = match !share_horizon_cache with
+        | Some (cached, studies) when cached = key -> studies
         | _ ->
-          let study = Accuracy.share_horizon_study work_cache ~shape ~component ~limit in
-          share_horizon_cache := Some (key, study);
-          study in
-      let results = Accuracy.share_horizon_plan study ~maximum ~force_limit in
+          let studies = Accuracy.share_horizon_studies work_cache ~component ~limit in
+          share_horizon_cache := Some (key, studies);
+          studies in
+      let plans = Array.map (fun (shape, study) -> shape, Accuracy.share_horizon_plan study ~maximum ~force_limit) studies in
+      let _, results = Array.find_opt (fun (candidate, _) -> candidate = shape) plans |> Option.get in
       share_horizon_results := results;
-      set "accuracy-share-horizon-context" (Printf.sprintf "Eccentricity %s · %s · %s tolerance · %s%% target · %Ld eval cap"
-        eccentricity (component_error_label component) (tolerance_label limit) (Accuracy.budget_key maximum) force_limit);
+      let context = Printf.sprintf "%s · %s tolerance · %s%% target · %Ld eval cap"
+        (component_error_label component) (tolerance_label limit) (Accuracy.budget_key maximum) force_limit in
+      set "accuracy-share-horizon-context" (Printf.sprintf "Eccentricity %s · %s" eccentricity context);
       let longest solver = match Accuracy.longest_share_horizon results solver with
         | None -> "no tested fit"
         | Some horizon ->
@@ -1300,8 +1314,46 @@ let start (setup : Accuracy.setup) =
         add_result Accuracy.Leapfrog sample.leapfrog_share_horizon;
         add_result Accuracy.Rk4 sample.rk4_share_horizon;
         add table row) results;
-      draw_share_horizons ()
-    | _ -> hide "accuracy-share-horizons" true
+      draw_share_horizons ();
+      render_share_horizon_sweep context (Accuracy.longest_share_by_eccentricity plans)
+    | _ ->
+      hide "accuracy-share-horizons" true;
+      hide "accuracy-share-horizon-sweep" true
+  and render_share_horizon_sweep context results =
+    let setup = !selection in
+    share_horizon_sweep_results := results;
+    set "accuracy-share-horizon-sweep-context" context;
+    let table = get "accuracy-share-horizon-sweep-rows" in
+    text table "";
+    Array.iter (fun (sample : Accuracy.eccentricity_share_horizon_sample) ->
+      let row = Dom_html.createTr document and heading = Dom_html.createTh document in
+      let eccentricity = Accuracy.shape_key sample.shape in
+      attribute heading "scope" "row";
+      text heading eccentricity;
+      if sample.shape = setup.shape then attribute row "data-current" "";
+      add row heading;
+      let add_result solver = function
+        | None ->
+          let cell = Dom_html.createTd document in
+          attribute cell "data-no-fit" "";
+          text cell "No tested fit";
+          add row cell
+        | Some (fit : Accuracy.longest_share_fit) ->
+          let horizon = fit.fit_length in
+          let count = Accuracy.orbits horizon in
+          let label = Printf.sprintf "%d %s" count (if count = 1 then "orbit" else "orbits") in
+          let context = Printf.sprintf "eccentricity %s over %s" eccentricity label in
+          let open_replay resolution frame =
+            open_kepler_peak ~horizon sample.shape solver resolution frame;
+            render_eccentricity_panel ();
+            render_component_planner ();
+            (get "accuracy-playhead")##focus in
+          append_share_result row ~horizon ~component:setup.kepler_component ~solver ~context
+            ~status:"within_limits" ~notes:[] ~length_label:label fit.fit_choice ~open_replay in
+      add_result Accuracy.Leapfrog sample.leapfrog_longest_share;
+      add_result Accuracy.Rk4 sample.rk4_longest_share;
+      add table row) results;
+    draw_share_horizon_sweep ()
   in
   let recalculate () =
     match Accuracy.shape_of_key (get_select "accuracy-shape"),
@@ -1567,6 +1619,14 @@ let start (setup : Accuracy.setup) =
       download_csv ~link_id:"accuracy-share-horizon-download" ~filename
         (Accuracy_csv.render_share_horizons setup ~limit ~maximum !share_horizon_results)
     | _ -> ());
+  click "accuracy-share-horizon-sweep-export" (fun () ->
+    let setup = !selection in
+    match setup.component_tolerance_km, setup.max_above_percent, setup.force_budget with
+    | Some limit, Some maximum, Some _ when kepler_phase () ->
+      let filename = Printf.sprintf "orbit-lab-longest-share-horizons-%s.csv" (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-share-horizon-sweep-download" ~filename
+        (Accuracy_csv.render_longest_share_horizons setup ~limit ~maximum !share_horizon_sweep_results)
+    | _ -> ());
   click "accuracy-turnaround-export" (fun () ->
     Option.iter (fun (samples, _) ->
       let setup = !selection in
@@ -1578,7 +1638,7 @@ let start (setup : Accuracy.setup) =
   on Dom_html.window Dom_html.Event.resize (fun _ ->
     render (); render_sweep (); render_turnaround_selection (); render_eccentricity_panel ();
     draw_tolerance_curve (); draw_horizon_sweep (); draw_crossings (); draw_exposure_sweep ();
-    draw_force_exposure (); draw_share_target (); draw_share_horizons ());
+    draw_force_exposure (); draw_share_target (); draw_share_horizons (); draw_share_horizon_sweep ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       let last = last_frame () and stride = Accuracy.intervals_per_orbit in

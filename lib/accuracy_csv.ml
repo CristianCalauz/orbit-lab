@@ -352,3 +352,21 @@ let render_share_horizons (setup : Accuracy.setup) ~limit ~maximum samples =
     write sample.share_length Accuracy.Leapfrog sample.leapfrog_share_horizon;
     write sample.share_length Accuracy.Rk4 sample.rk4_share_horizon) samples;
   Buffer.contents output
+
+let render_longest_share_horizons (setup : Accuracy.setup) ~limit ~maximum samples =
+  let output = Buffer.create 4096 in
+  Buffer.add_string output share_target_header;
+  let cap = Option.fold ~none:"" ~some:Int64.to_string setup.force_budget in
+  let component = Accuracy.position_component_key setup.kepler_component in
+  let write shape solver (fit : Accuracy.longest_share_fit option) =
+    match fit with
+    | Some fit ->
+      write_share_target output { setup with horizon = fit.fit_length } ~limit ~maximum ~shape ~solver
+        ~status:"within_limits" fit.fit_choice
+    | None ->
+      Printf.bprintf output "%s,,%s,,,%s,%.17g,%.17g,no_tested_fit,,,,%s,,,,,\r\n"
+        (Accuracy.shape_key shape) (Accuracy.solver_key solver) component limit maximum cap in
+  Array.iter (fun (sample : Accuracy.eccentricity_share_horizon_sample) ->
+    write sample.shape Accuracy.Leapfrog sample.leapfrog_longest_share;
+    write sample.shape Accuracy.Rk4 sample.rk4_longest_share) samples;
+  Buffer.contents output

@@ -244,11 +244,19 @@ type share_horizon_sample =
 
 val share_horizon_outcome_key : share_horizon_outcome -> string
 val share_horizon_study : kepler_work_cache -> shape:shape -> component:position_component -> limit:float -> share_horizon_study
+val share_horizon_studies : kepler_work_cache -> component:position_component -> limit:float -> (shape * share_horizon_study) array
 
 (** Choose the least affordable work meeting the share at each tested length.
     If none fits, use the smallest affordable share or the cheapest run above the cap. *)
 val share_horizon_plan : share_horizon_study -> maximum:float -> force_limit:int64 -> share_horizon_sample array
 val longest_share_horizon : share_horizon_sample array -> solver -> horizon option
+
+type longest_share_fit = { fit_length : horizon; fit_choice : exposure_breakpoint }
+type eccentricity_share_horizon_sample =
+  { shape : shape; leapfrog_longest_share : longest_share_fit option; rk4_longest_share : longest_share_fit option }
+
+(** Keep each longest qualifying decision and its least tested work. *)
+val longest_share_by_eccentricity : (shape * share_horizon_sample array) array -> eccentricity_share_horizon_sample array
 
 type longest_horizon_fit = { fit_horizon : horizon; fit_run : component_work_sample }
 type eccentricity_horizon_sample =
