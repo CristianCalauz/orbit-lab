@@ -898,6 +898,10 @@ Run the 532-body benchmark from the Project page and download the result as a CS
 
 Redraw the orbit and telemetry canvases when their sizes change and skip redundant DOM updates during playback. Compare the 532-body benchmark with v1.108. Verify resizing while paused, selecting a body on the resized canvas, and seeking from the resized telemetry chart.
 
-### v1.110 · Keep replay time under browser load (current)
+### v1.110 · Keep replay time under browser load
 
 Advance the sandbox playhead from elapsed foreground time at 1×, 2×, or 4×. Verify catch-up after stalls, waiting at the last ready frame, pause and resume, and playback at the end of the timeline. [Playback benchmark](docs/browser-benchmark.md#playback-under-main-thread-stalls)
+
+### v1.111 · Cache the orbit grid during replay (current)
+
+Reuse the grid and scale bar until the canvas size, pixel ratio, or view scale changes. Compare the 532-body replay with v1.110 and check the orbit canvas across camera modes, scrubbing, and resizing. [Grid benchmark](docs/browser-benchmark.md#orbit-grid-reuse)

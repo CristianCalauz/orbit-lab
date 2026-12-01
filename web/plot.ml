@@ -106,7 +106,7 @@ let stroke_path ctx ~first ~last position =
   ctx##stroke
 
 let grid ctx view =
-  let cx, cy = screen view view.center in
+  let cx = view.width *. 0.5 and cy = view.height *. 0.5 in
   ctx##.strokeStyle := Js.string "#233241";
   ctx##.lineWidth := n 1.;
   let target = 48. /. view.scale in
@@ -136,6 +136,20 @@ let grid ctx view =
     else Printf.sprintf "%g AU" interval
   in
   ctx##fillText (Js.string label) (n 18.) (n (y -. 8.))
+
+let grid_key = ref None
+
+let draw_grid view ~pixel_ratio ~width ~height =
+  let key = view.width, view.height, view.scale, pixel_ratio in
+  if !grid_key <> Some key then (
+    let layer = Dom_html.getElementById_coerce "orbit-grid" Dom_html.CoerceTo.canvas |> Option.get in
+    if layer##.width <> width then layer##.width := width;
+    if layer##.height <> height then layer##.height := height;
+    let ctx = layer##getContext Dom_html._2d_ in
+    ctx##setTransform (n pixel_ratio) (n 0.) (n 0.) (n pixel_ratio) (n 0.) (n 0.);
+    ctx##clearRect (n 0.) (n 0.) (n view.width) (n view.height);
+    grid ctx view;
+    grid_key := Some key)
 
 let trail ctx view (replay : Session.replay) ~first ~bases ~experiment body selected =
   let position frame =
@@ -275,12 +289,12 @@ let draw model =
         last_draw := Some (canvas, sample, view, pixel_ratio, model.selected, model.trails, experiment);
         let width = int_of_float (view.width *. pixel_ratio) in
         let height = int_of_float (view.height *. pixel_ratio) in
+        draw_grid view ~pixel_ratio ~width ~height;
         if width <> canvas##.width then canvas##.width := width;
         if height <> canvas##.height then canvas##.height := height;
         let ctx = canvas##getContext Dom_html._2d_ in
         ctx##setTransform (n pixel_ratio) (n 0.) (n 0.) (n pixel_ratio) (n 0.) (n 0.);
         ctx##clearRect (n 0.) (n 0.) (n view.width) (n view.height);
-        grid ctx view;
         (match experiment, model.rotation, view.rotation with
          | Session.Lagrange, Some pair, Some _ -> equilibrium_points ctx view ~reverse:(pair.primary = Lagrange.secondary_id)
          | Session.Flyby, _, _ -> flyby_guides ctx view sample.bodies

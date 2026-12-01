@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Cache the orbit grid during replay
+
+In `v1.111.0`, the orbit renderer keeps the grid and scale bar on their own canvas until the dimensions, pixel ratio, or view scale change. An early version copied a cached bitmap into each playback frame. The separate layer lets the browser composite the grid, bodies, and trails directly.
+
+Across five 532-body Edge runs per build at 4× page CPU throttling, median grid paints during the three-second sample fell from 75 to zero. Median display frame interval p95 fell from 66.7 to 33.4 ms, with substantial variation across individual runs.
+
+Edge verified layer alignment across 12 setup, replay, camera, zoom, and resize states, including fractional pixel ratios. In the composited comparisons, fewer than 0.4% of pixels changed in any state and the largest color channel change was 3 out of 255. The tests also covered body selection, the rotating camera after mergers, shared replay links, and the offline solver. [Grid benchmark](browser-benchmark.md#orbit-grid-reuse)
+
 ## 2026-12-01 Keep replay time under browser load
 
 In `v1.110.0`, the sandbox advances its timeline using elapsed foreground time in 33 ms steps. The playhead can catch up in one display frame after a brief stall. Waiting for solver data, pausing, and leaving the tab reset the clock so the timeline starts fresh when playback can resume.

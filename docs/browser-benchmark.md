@@ -53,6 +53,19 @@ The comparison used the 532-body belt at 1× in headless Edge 158 at 390 × 844 
 
 The saved-frame advance rate measures how far the playhead moved per second. Each observed playhead change can advance several saved frames during catch-up. The equivalent pace without stalls is about 30.3 saved frames per second at 1×.
 
+## Orbit grid reuse
+
+Orbit Lab v1.111.0 keeps the grid and scale bar on their own canvas behind the moving bodies and trails. A change to the canvas dimensions, device pixel ratio, or view scale redraws the grid. The browser composites the two layers.
+
+The 532-body comparison used headless Edge 158 at 390 × 844 CSS pixels with 4× page CPU throttling. Each row reports medians from five fresh sessions. The order within each pair of builds alternated. During each three-second sample, the test counted scale bar draws and observed playhead changes. It also recorded the duration of animation callbacks that moved the playhead.
+
+| Build | Grid paints | Playhead changes | Playback frame interval p95 | Saved frames advanced per second | Median animation callback |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| v1.110.0 | 75 | 74 | 66.7 ms | 30.2 | 8.0 ms |
+| v1.111.0 | 0 | 89 | 33.4 ms | 30.5 | 7.6 ms |
+
+The cached grid uses one additional canvas sized to the orbit view. Per-run display p95 values ranged from 16.8 to 83.3 ms in v1.110.0 and 33.3 to 133.3 ms in v1.111.0. A physical phone run is still pending.
+
 ## Run on a phone
 
 Open **Run the browser benchmark** from the site's Project page, or open `index.html?benchmark=1` in a local build. Press **Run benchmark** to start a fresh 532-body Large asteroid belt replay at 1× speed with trails enabled. Keep the tab visible and leave the replay controls alone until the run finishes.
