@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Switch between mixed and layered recipes
+
+In `v1.124.0`, **Recipe format** converts layers to their material shares and seeds exact two-material layers with the denser ingredient in the core. A single-material recipe starts with the same material on both sides of an equal mass split. For mixtures with more than two ingredients, the editor suggests the two largest ingredients and leaves the core share for the user to set. Both drafts stay available until the dialog closes.
+
+Native tests checked the initial shares, invalid edits, and field settings after conversion. Edge checked CSV and radius parity for Strata, reopen through a setup file, and an explicit core share for a three-material mix. Flattening Strata kept its 25 µT illustrative field and cleared the dynamo assumptions that applied to its core.
+
 ## 2026-12-01 Edit a body's saved composition
 
 In `v1.123.0`, **Edit composition** opens a setup dialog with the selected body's saved recipe and a live radius and density estimate. Saving updates the recipe and radius at the body's current mass and starting trajectory. The placement check uses the new radius against neighboring bodies. The next run starts with the new radius for collision detection.

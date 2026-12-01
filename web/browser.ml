@@ -173,6 +173,8 @@ let render_layers ?(prefix = "") draft =
     Option.iter (fun layers -> set (prefix ^ "layer-core-radius") (core_radius layers)) (Materials.layers recipe);
     Some recipe
 
+let sizing_key = function Manual -> "manual" | Recipe -> "recipe" | Layered -> "layered"
+
 let render_recipe_editor model =
   let dialog : Dom_html.dialogElement Js.t = Js.Unsafe.coerce (get "recipe-editor") in
   let open_ = Js.to_bool dialog##.open_ in
@@ -182,6 +184,9 @@ let render_recipe_editor model =
     let draft = edit.recipe_draft in
     let layered = draft.sizing = Layered in
     set "recipe-editor-title" ("Edit composition for " ^ draft.name);
+    set_select "edit-sizing" (sizing_key draft.sizing);
+    let settings = Body_properties.magnetism model.system edit.target in
+    hide "edit-core-note" (layered || Option.is_none settings.core);
     hide "edit-recipe-fields" layered;
     disable "edit-recipe-fields" layered;
     hide "edit-layer-fields" (not layered);
@@ -191,8 +196,6 @@ let render_recipe_editor model =
     hide "recipe-editor-error" (Option.is_none edit.recipe_error);
     Option.iter (set "recipe-editor-error") edit.recipe_error;
     if not open_ then dialog##showModal
-
-let sizing_key = function Manual -> "manual" | Recipe -> "recipe" | Layered -> "layered"
 
 let period_label years =
   let days = years *. 365.25 in
@@ -947,6 +950,11 @@ let bind ~model dispatch =
   bind_material_inputs ~prefix:"edit-" (fun (field, value) -> dispatch (Change_recipe (field, value)));
   let core_share = input "edit-core-share" in
   on core_share Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Core_share, Js.to_string core_share##.value)));
+  on (select "edit-sizing") Dom_html.Event.change (fun _ ->
+    match get_select "edit-sizing" with
+    | "layered" -> dispatch (Set_recipe_sizing Layered)
+    | "recipe" -> dispatch (Set_recipe_sizing Recipe)
+    | _ -> ());
   click "edit-recipe" (fun () -> dispatch Open_recipe_editor);
   click "recipe-editor-cancel" (fun () -> dispatch Close_recipe_editor);
   on (get "recipe-editor") (Dom_html.Event.make "cancel")

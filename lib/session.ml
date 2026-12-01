@@ -31,7 +31,12 @@ type draft =
 
 type replay =
   { track : Replay.t; index : int; sample : sample; playing : bool; requested : (int * int) option }
-type recipe_edit = { target : int; recipe_draft : draft; recipe_error : string option }
+type recipe_edit =
+  { target : int
+  ; recipe_draft : draft
+  ; other_mode_ready : bool
+  ; recipe_error : string option
+  }
 type mode = Setup | Replay of replay
 type experiment = Sandbox | Lagrange | Flyby
 
@@ -63,6 +68,7 @@ type action =
   | Toggle_form
   | Use_recipe
   | Open_recipe_editor
+  | Set_recipe_sizing of sizing
   | Change_recipe of field * string
   | Save_recipe
   | Close_recipe_editor
@@ -357,21 +363,40 @@ let reusable_recipe model =
   | Some _ as recipe when kind <> Scenario.Tracer && Scenario.can_add model.system kind -> recipe
   | _ -> None
 
+let percentage parts = Printf.sprintf "%g" (float_of_int parts /. 100.)
+
+let mixed_draft draft recipe =
+  let ingredients = Materials.ingredients recipe in
+  let percentages = List.map (fun ingredient ->
+    let parts = Option.value (List.assoc_opt ingredient ingredients) ~default:0 in
+    ingredient, percentage parts)
+    Materials.catalog
+  in
+  { draft with sizing = Recipe; percentages }
+
 let draft_with_recipe draft recipe =
-  let percentage parts = Printf.sprintf "%g" (float_of_int parts /. 100.) in
   match Materials.layers recipe with
   | Some layers ->
     { draft with sizing = Layered; core = layers.core; mantle = layers.mantle
     ; core_share = percentage layers.core_share
     }
-  | None ->
-    let ingredients = Materials.ingredients recipe in
-    let percentages = List.map (fun ingredient ->
-      let parts = Option.value (List.assoc_opt ingredient ingredients) ~default:0 in
-      ingredient, percentage parts)
-      Materials.catalog
+  | None -> mixed_draft draft recipe
+
+let layered_draft draft recipe =
+  let ingredients =
+    Materials.ingredients recipe |> List.stable_sort (fun (_, a) (_, b) -> Int.compare b a)
+  in
+  match ingredients with
+  | [ material, _ ] -> { draft with sizing = Layered; core = material; mantle = material; core_share = "50" }
+  | (first, first_parts) :: (second, second_parts) :: remaining ->
+    let core, mantle, parts =
+      if (Materials.describe first).density >= (Materials.describe second).density
+      then first, second, first_parts
+      else second, first, second_parts
     in
-    { draft with sizing = Recipe; percentages }
+    let core_share = if remaining = [] then percentage parts else "" in
+    { draft with sizing = Layered; core; mantle; core_share }
+  | [] -> { draft with sizing = Layered; core_share = "" }
 
 let use_recipe model =
   match reusable_recipe model with
@@ -387,8 +412,27 @@ let open_recipe_editor model =
   | Some recipe, Some body when not (is_tracer body) ->
     let recipe_draft = draft_with_recipe model.draft recipe in
     let recipe_draft = { recipe_draft with name = body.name; mass = Printf.sprintf "%.17g" body.mass } in
-    { model with recipe_edit = Some { target = body.id; recipe_draft; recipe_error = None } }
+    { model with recipe_edit = Some { target = body.id; recipe_draft; other_mode_ready = false; recipe_error = None } }
   | _ -> model
+
+let set_recipe_sizing model edit sizing =
+  let draft = edit.recipe_draft in
+  if sizing = Manual || sizing = draft.sizing then model
+  else
+    let recipe_draft =
+      if edit.other_mode_ready then { draft with sizing }
+      else
+        let recipe =
+          match draft_composition draft with
+          | Ok recipe -> Some recipe
+          | Error _ -> List.assoc_opt edit.target model.system.recipes
+        in
+        match recipe with
+        | Some recipe ->
+          if sizing = Layered then layered_draft draft recipe else mixed_draft draft recipe
+        | None -> { draft with sizing }
+    in
+    { model with recipe_edit = Some { edit with recipe_draft; other_mode_ready = true; recipe_error = None } }
 
 let save_recipe model edit =
   let result =
@@ -504,6 +548,8 @@ let update model action =
   | Toggle_form, Setup -> { model with form_open = not model.form_open; error = None }
   | Use_recipe, Setup -> use_recipe model
   | Open_recipe_editor, Setup when Option.is_none model.recipe_edit -> open_recipe_editor model
+  | Set_recipe_sizing sizing, Setup ->
+    Option.fold ~none:model ~some:(fun edit -> set_recipe_sizing model edit sizing) model.recipe_edit
   | Change_recipe ((Percentage _ | Core | Mantle | Core_share) as field, value), Setup ->
     (match model.recipe_edit with
      | Some edit ->

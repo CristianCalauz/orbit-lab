@@ -114,7 +114,39 @@ let test_edit_overlap () =
     |> apply (Change_recipe (Percentage Nickel, "100")) |> apply Save_recipe in
   require (repaired.recipe_edit = None && repaired.initial.bodies.(0).radius < first.radius
     && repaired.initial.bodies.(1) == close_neighbor)
-    "a smaller replacement should save without changing the neighbor"
+    "a smaller replacement should save without changing the neighbor";
+  let layered = repaired |> apply Open_recipe_editor |> apply (Set_recipe_sizing Layered) in
+  let draft = (Option.get layered.recipe_edit).recipe_draft in
+  require (draft.core = Nickel && draft.mantle = Nickel && draft.core_share = "50")
+    "a pure material should fill both layers with an initial equal split"
+
+let test_convert_mix () =
+  let open Session in
+  let apply action model = update model action in
+  let draft model = (Option.get model.recipe_edit).recipe_draft in
+  let source = update (make Scenario.Composition_demo) (Select 2) in
+  let layered = source |> apply Open_recipe_editor |> apply (Set_recipe_sizing Layered) in
+  let layers = draft layered in
+  require (layers.core = Iron && layers.mantle = Silicon && layers.core_share = "10")
+    "the denser ingredient should start in the core with its original mass share";
+  let saved = update layered Save_recipe in
+  require (saved.initial.bodies = source.initial.bodies) "an exact conversion should reproduce the starting radius";
+  let modified = layered |> apply (Change_recipe (Core_share, "26.1")) |> apply (Set_recipe_sizing Recipe) in
+  require (List.assoc Iron (draft modified).percentages = "10" && List.assoc Silicon (draft modified).percentages = "90")
+    "switching back should recover the original mixed draft";
+  require ((draft (update modified (Set_recipe_sizing Layered))).core_share = "26.1")
+    "switching again should recover the edited layer draft";
+  let many = make Scenario.Solar |> apply (Set_sizing Recipe) |> apply Add in
+  let many_edit = many |> apply Open_recipe_editor |> apply (Change_recipe (Percentage Iron, "60"))
+    |> apply (Set_recipe_sizing Layered) in
+  require ((draft many_edit).core = Iron && (draft many_edit).mantle = Silicon
+    && (draft many_edit).core_share = "")
+    "a many-material mix should suggest two materials and require a core share";
+  let rejected = update many_edit Save_recipe in
+  require (rejected.system == many.system && Option.is_some (Option.get rejected.recipe_edit).recipe_error)
+    "a many-material conversion should not save before the user chooses the share";
+  require (List.assoc Iron (draft (update rejected (Set_recipe_sizing Recipe))).percentages = "60")
+    "the invalid original input should stay available when returning to the mixed draft"
 
 let () =
   test_calculation ();
@@ -122,4 +154,5 @@ let () =
   test_session ();
   test_preset ();
   test_reuse ();
-  test_edit_overlap ()
+  test_edit_overlap ();
+  test_convert_mix ()

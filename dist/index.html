@@ -589,6 +589,13 @@
             <dialog id="recipe-editor" class="recipe-editor" aria-labelledby="recipe-editor-title">
               <form id="recipe-editor-form" class="recipe-editor-form" novalidate>
                 <h3 id="recipe-editor-title" tabindex="-1" autofocus>Edit composition</h3>
+                <label class="field">Recipe format
+                  <select id="edit-sizing">
+                    <option value="recipe">Mixed recipe</option>
+                    <option value="layered">Core + mantle</option>
+                  </select>
+                </label>
+                <p id="edit-core-note" class="field-note" hidden>Saving a mixed recipe clears the core's dynamo assumptions.</p>
                 <fieldset id="edit-recipe-fields" class="recipe-fields" hidden disabled>
                   <legend>Composition by mass (%)</legend>
                   <div id="edit-recipe-inputs" class="field-pair"></div>

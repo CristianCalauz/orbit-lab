@@ -315,11 +315,9 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
 
 let replace_recipe current ~id recipe =
   match List.assoc_opt id current.recipes, Array.find_opt (fun body -> body.id = id) current.bodies with
-  | Some previous, Some body when not (is_tracer body) ->
+  | Some _, Some body when not (is_tracer body) ->
     let radius = radius_of_size ~mass:body.mass (Composition recipe) in
-    if Option.is_some (Materials.layers previous) <> Option.is_some (Materials.layers recipe) then
-      Error "The edited recipe must use the body's current sizing mode."
-    else if not (valid_radius radius) then
+    if not (valid_radius radius) then
       Error "Body radius must be between 1e-10 and 0.05 AU."
     else (
       let neighbor = Array.find_opt (fun other ->
@@ -330,7 +328,16 @@ let replace_recipe current ~id recipe =
       | None ->
         let bodies = Array.map (fun other -> if other.id = id then { body with radius } else other) current.bodies in
         let recipes = List.map (fun (key, saved) -> key, if key = id then recipe else saved) current.recipes in
-        Ok { current with bodies; recipes })
+        let magnetism =
+          if Option.is_some (Materials.layers recipe) then current.magnetism
+          else List.filter_map (fun (key, settings) ->
+            if key <> id then Some (key, settings)
+            else
+              let settings = { settings with Magnetism.core = None } in
+              if settings = Magnetism.none then None else Some (key, settings))
+            current.magnetism
+        in
+        Ok { current with bodies; recipes; magnetism })
   | _ -> Error "This body has no starting recipe to edit."
 
 let remove current ~id =

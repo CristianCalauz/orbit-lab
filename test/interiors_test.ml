@@ -114,9 +114,30 @@ let test_edit_layers () =
   let replay = update saved Start in
   require (update replay Open_recipe_editor == replay) "recipes are edited through setup"
 
+let test_convert_layers () =
+  let open Session in
+  let apply action model = update model action in
+  let source = make Scenario.Interior_demo |> apply (Select 1) in
+  let flat = source |> apply Open_recipe_editor |> apply (Set_recipe_sizing Recipe) |> apply Save_recipe in
+  let original_recipe = List.assoc 1 source.system.recipes in
+  let flat_recipe = List.assoc 1 flat.system.recipes in
+  let settings = List.assoc 1 flat.system.magnetism in
+  require (Materials.layers flat_recipe = None && Materials.ingredients flat_recipe = Materials.ingredients original_recipe)
+    "flattening should copy the exact material percentages";
+  require (flat.initial.bodies = source.initial.bodies) "flattening should retain mass, radius and trajectory";
+  require (settings.core = None && Magnetism.surface_strength settings.field = Some 25.)
+    "flattening should clear the layer-specific assumptions while retaining the dipole";
+  let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact:false (shared_setup flat))) in
+  require (restored.system.recipes = flat.system.recipes && restored.system.magnetism = flat.system.magnetism)
+    "converted recipe and magnetism should round-trip through a setup file";
+  let layered = flat |> apply Open_recipe_editor |> apply (Set_recipe_sizing Layered) |> apply Save_recipe in
+  require (List.assoc 1 layered.system.recipes = original_recipe && List.assoc 1 layered.system.magnetism = settings)
+    "restoring exact layers should preserve the saved field and leave dynamo assumptions unset"
+
 let () =
   test_layers ();
   test_field ();
   test_session ();
   test_reuse_layers ();
-  test_edit_layers ()
+  test_edit_layers ();
+  test_convert_layers ()
