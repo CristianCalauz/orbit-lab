@@ -284,6 +284,12 @@ val compare_share_work_by_eccentricity :
 val compare_share_work_by_length :
   (shape * share_horizon_study) array -> share_target_pair -> (horizon * eccentricity_share_cost array) array
 
+type share_cost_cap_counts = { within_cap : int; over_cap : int; missing_fits : int }
+
+(** Count stricter outcomes for Leapfrog and RK4 across the supplied grid. With no cap, only missing fits are counted. *)
+val summarize_share_cost_caps :
+  force_cap:int64 option -> (horizon * eccentricity_share_cost array) array -> share_cost_cap_counts * share_cost_cap_counts
+
 type share_cost_ranking = Added_evaluations | Percentage_increase
 type share_cost_increase = { extra_evaluations : int; baseline_evaluations : int }
 

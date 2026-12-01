@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Summarize cap status across all runs
+
+In `v1.86.0`, **Work cap across all runs** summarizes the full 24-case grid. It counts stricter fits within the cap, fits over the cap, and cases with no tested fit for each solver. Exact-cap matches count as within the cap. With the cap cleared, the summary still reports missing fits. Changing the chart slice, filter, or measure leaves the overall counts intact.
+
+For the radial comparison from 100% to 50%, a cap of 3,840 evaluations puts 20 results within the cap, two above it, and two without a stricter fit. Leapfrog accounts for nine, one, and two respectively, while RK4 accounts for eleven, one, and zero. Increasing the cap to 3,841 moves one Leapfrog result within it. Native tests checked individual counts at five cap settings. Edge checked the summary against the full CSV, linked cap inputs, saved links, offline behavior, and mobile layout. A follow-up could link each total to the matching cases across all runs.
+
 ## 2026-12-01 Export visible solver results
 
 In `v1.85.0`, **Download visible results CSV** exports exactly the matching solver cells in the current comparison view. It carries the cap report's columns, with blank cap and margin fields when the missing-fit filter runs without a cap. Replay links restore the selected view, measure, filter, and cap. The original exports retain their scopes.

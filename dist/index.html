@@ -1712,6 +1712,22 @@
               <button id="accuracy-share-cost-export" class="button small" type="button">Download comparison CSV</button>
               <a id="accuracy-share-cost-download" hidden download></a>
             </div>
+            <section id="accuracy-share-cost-cap-summary" class="panel inspector-panel" aria-labelledby="accuracy-share-cost-cap-summary-title">
+              <div class="side-heading">
+                <h3 id="accuracy-share-cost-cap-summary-title">Work cap across all runs</h3>
+                <a class="button small" href="#accuracy-share-cost-force">Edit cap</a>
+              </div>
+              <p id="accuracy-share-cost-cap-summary-context" class="field-note"></p>
+              <p id="accuracy-share-cost-cap-summary-cap" class="field-note accuracy-eccentricity-work" role="status"></p>
+              <table class="accuracy-table accuracy-share-cost-cap-summary-table" aria-describedby="accuracy-share-cost-cap-summary-cap">
+                <thead><tr><th scope="col">Solver</th><th scope="col">Within cap</th><th scope="col">Over cap</th><th scope="col">No tested fit</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Leapfrog</th><td id="accuracy-share-cost-cap-summary-leapfrog-within" data-cap-summary="within"></td><td id="accuracy-share-cost-cap-summary-leapfrog-over" data-cap-summary="over"></td><td id="accuracy-share-cost-cap-summary-leapfrog-missing"></td></tr>
+                  <tr><th scope="row">RK4</th><td id="accuracy-share-cost-cap-summary-rk4-within" data-cap-summary="within"></td><td id="accuracy-share-cost-cap-summary-rk4-over" data-cap-summary="over"></td><td id="accuracy-share-cost-cap-summary-rk4-missing"></td></tr>
+                </tbody>
+                <tfoot><tr><th scope="row">Total</th><td id="accuracy-share-cost-cap-summary-total-within" data-cap-summary="within"></td><td id="accuracy-share-cost-cap-summary-total-over" data-cap-summary="over"></td><td id="accuracy-share-cost-cap-summary-total-missing"></td></tr></tfoot>
+              </table>
+            </section>
             <section id="accuracy-share-cost-summary" aria-labelledby="accuracy-share-cost-summary-title">
               <div id="accuracy-share-cost-relative" class="side-heading">
                 <h3 id="accuracy-share-cost-summary-title">Share-cost highlights</h3>

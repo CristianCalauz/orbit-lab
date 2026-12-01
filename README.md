@@ -152,6 +152,8 @@ Switch **Compare by** to **Share target** to see the minimum work each solver ne
 
 Enter a **Work cap** to see how many evaluations each stricter fit has to spare or needs. An equal count is marked **At cap**. The cap is shared with the other work planners, and the detail and both overview tables update together. Clearing the cap leaves the target comparison available.
 
+**Work cap across all runs** counts the stricter outcomes for Leapfrog, RK4, and both solvers combined across the full 24-case grid. Within-cap totals include exact matches. The missing-fit counts remain available with a blank cap, and the summary stays complete when you filter or change the overview slice.
+
 Use **Stricter fit** to focus either overview on solver results within the cap, over the cap, or with no tested fit. Equality counts as within the cap. The missing-fit filter works without a cap. A row stays visible when either solver matches, and the other solver's cell is blank. Saved setup links retain the filter, while CSV downloads cover the scopes named on their buttons.
 
 **Share-cost highlights** shows each solver's largest increase across all four eccentricities and three run lengths, including ties at a positive maximum. The missing-fit list shows which cases have a baseline fit only and which miss both targets. Select a case to open its detailed comparison and keep the target pair and current cap.
@@ -758,6 +760,10 @@ Export all 24 decisions with the selected work cap, signed stricter margins, and
 
 Filter the chart and table per solver. Verify equality, missing fits, empty results, cap edits, saved filters, and the complete CSV exports.
 
-### v1.85 · Export visible solver results (current)
+### v1.85 · Export visible solver results
 
 Download matching solver cells from either comparison view. Verify exact margins, saved filters, blank caps, empty results, and the original download scopes.
+
+### v1.86 · Summarize cap status across all runs (current)
+
+Count stricter fits within and over the cap and missing fits by solver across the full grid. Verify exact-cap equality, blank caps, filter independence, and agreement with the cap CSV.

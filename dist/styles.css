@@ -376,6 +376,14 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 #accuracy-share-cost input[aria-invalid="true"] { border-color: #ff9d9d; }
 #accuracy-share-cost-cap-status:empty, #accuracy-share-cost-sweep-cap:empty { display: none; }
 #accuracy-share-cost-filter-status:empty { display: none; }
+#accuracy-share-cost-cap-summary { margin-top: 1rem; }
+#accuracy-share-cost-cap-summary h3 { margin: 0; font-size: 0.95rem; }
+#accuracy-share-cost-cap-summary .side-heading { margin-bottom: 0.45rem; }
+.accuracy-share-cost-cap-summary-table { table-layout: fixed; }
+.accuracy-share-cost-cap-summary-table tfoot { border-top: 1px solid var(--border); }
+.accuracy-share-cost-cap-summary-table tfoot td, .accuracy-share-cost-cap-summary-table tfoot th { font-weight: 700; }
+.accuracy-share-cost-cap-summary-table [data-cap-summary="within"] { color: var(--accent); }
+.accuracy-share-cost-cap-summary-table [data-cap-summary="over"] { color: #ffb186; }
 .accuracy-share-cost-cap-margin { display: block; color: var(--muted); font-size: 0.75rem; overflow-wrap: anywhere; }
 .accuracy-share-cost-cap-margin[data-cap-balance="spare"] { color: var(--accent); }
 .accuracy-share-cost-cap-margin[data-cap-balance="short"] { color: #ffb186; }

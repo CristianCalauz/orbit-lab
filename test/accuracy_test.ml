@@ -1870,6 +1870,16 @@ let () =
     let query = Scanf.sscanf cell "%S" Fun.id |> String.split_on_char '#' |> List.hd in
     Option.get (Accuracy.from_query query) in
   let regular = Accuracy_csv.render_share_work_cost_grid setup ~limit targets data |> rows in
+  let counts (row : Accuracy.share_cost_cap_counts) = row.within_cap, row.over_cap, row.missing_fits in
+  List.iter (fun (cap, expected) ->
+    let leapfrog, rk4 = Accuracy.summarize_share_cost_caps ~force_cap:cap data in
+    require ((counts leapfrog, counts rk4) = expected)
+      "the cap summary should count each solver across all lengths and eccentricities")
+    [ Some 3840L, ((9, 1, 2), (11, 1, 0))
+    ; Some 3841L, ((10, 0, 2), (11, 1, 0))
+    ; Some 15360L, ((10, 0, 2), (12, 0, 0))
+    ; Some 1L, ((0, 10, 2), (0, 12, 0))
+    ; None, ((0, 0, 2), (0, 0, 0)) ];
   List.iter (fun force_cap ->
     let exported = Accuracy_csv.render_share_work_cost_grid ~force_cap setup ~limit targets data |> rows in
     let header = List.hd exported in

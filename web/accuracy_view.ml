@@ -275,6 +275,7 @@ let start (setup : Accuracy.setup) =
   let share_cost_baseline_id = "accuracy-share-cost-baseline" in
   let share_cost_stricter_id = "accuracy-share-cost-stricter" in
   let share_cost_summary_fragment = "#accuracy-share-cost-summary" in
+  let share_cost_cap_summary_fragment = "#accuracy-share-cost-cap-summary" in
   let share_cost_relative_fragment = "#accuracy-share-cost-relative" in
   let share_cost_rank_id = "accuracy-share-cost-ranking" in
   let share_cost_sweep_measure_id = "accuracy-share-cost-sweep-measure" in
@@ -527,7 +528,9 @@ let start (setup : Accuracy.setup) =
     if !sharing then (
       let fragment =
         if kepler_phase () && Option.is_some (!selection).component_tolerance_km then
-          if !share_cost_filter <> Accuracy.All_results && Option.is_some (!selection).share_targets then visible_share_cost_suffix ()
+          if location_fragment () = share_cost_cap_summary_fragment && Option.is_some (!selection).share_targets then
+            share_cost_cap_summary_fragment
+          else if !share_cost_filter <> Accuracy.All_results && Option.is_some (!selection).share_targets then visible_share_cost_suffix ()
           else if !share_cost_ranking = Accuracy.Percentage_increase && Option.is_some (!selection).share_targets then
             if !cost_by_length then "&" ^ relative_cost_query ^ "=percent" ^ Accuracy_csv.share_cost_length_fragment
             else if location_fragment () = Accuracy_csv.share_cost_sweep_fragment
@@ -1705,6 +1708,7 @@ let start (setup : Accuracy.setup) =
         Option.iter (fun (sample : Accuracy.eccentricity_share_cost) ->
           append_solver Leapfrog sample.leapfrog_cost;
           append_solver Rk4 sample.rk4_cost) (share_cost_for_shape setup.shape (share_cost_for_length horizon));
+        render_share_cost_cap_summary ~limit targets;
         render_share_cost_summary ~limit targets;
         render_share_cost_sweep ~limit targets) setup.share_targets) setup.component_tolerance_km
   and open_share_cost_detail horizon shape solver =
@@ -1712,6 +1716,30 @@ let start (setup : Accuracy.setup) =
     render_eccentricity_panel ();
     render_component_planner ();
     (get "accuracy-share-cost-title")##focus
+  and render_share_cost_cap_summary ~limit (targets : Accuracy.share_target_pair) =
+    let setup = !selection in
+    let force_cap = setup.force_budget in
+    let leapfrog, rk4 = Accuracy.summarize_share_cost_caps ~force_cap !share_cost_results in
+    let total : Accuracy.share_cost_cap_counts =
+      { within_cap = leapfrog.within_cap + rk4.within_cap
+      ; over_cap = leapfrog.over_cap + rk4.over_cap
+      ; missing_fits = leapfrog.missing_fits + rk4.missing_fits } in
+    let count = Array.fold_left (fun count (_, samples) -> count + 2 * Array.length samples) 0 !share_cost_results in
+    let context = Printf.sprintf "%s%% to %s%% · %s · %s tolerance · %d solver results"
+      (Accuracy.budget_key targets.baseline_target) (Accuracy.budget_key targets.stricter_target)
+      (component_error_label setup.kepler_component) (tolerance_label limit) count in
+    set "accuracy-share-cost-cap-summary-context" context;
+    set "accuracy-share-cost-cap-summary-cap" (Option.fold ~none:"Set a work cap to compare the available fits."
+      ~some:(Printf.sprintf "Work cap %Ld evals") force_cap);
+    let render_row name (counts : Accuracy.share_cost_cap_counts) =
+      let prefix = "accuracy-share-cost-cap-summary-" ^ name in
+      let count_under_cap count = if Option.is_some force_cap then string_of_int count else "—" in
+      set (prefix ^ "-within") (count_under_cap counts.within_cap);
+      set (prefix ^ "-over") (count_under_cap counts.over_cap);
+      set (prefix ^ "-missing") (string_of_int counts.missing_fits) in
+    render_row "leapfrog" leapfrog;
+    render_row "rk4" rk4;
+    render_row "total" total
   and render_share_cost_summary ~limit (targets : Accuracy.share_target_pair) =
     let component = (!selection).kepler_component in
     set "accuracy-share-cost-summary-context" (Printf.sprintf "%s%% to %s%% · %s · %s tolerance"

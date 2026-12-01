@@ -829,6 +829,21 @@ let compare_share_work_by_eccentricity studies ~horizon targets =
 let compare_share_work_by_length studies targets =
   Array.map (fun horizon -> horizon, compare_share_work_by_eccentricity studies ~horizon targets) kepler_horizons
 
+type share_cost_cap_counts = { within_cap : int; over_cap : int; missing_fits : int }
+
+let summarize_share_cost_caps ~force_cap comparisons =
+  let add counts result =
+    match stricter_work_cap_margin ~force_cap result with
+    | Some margin when margin >= 0L -> { counts with within_cap = counts.within_cap + 1 }
+    | Some _ -> { counts with over_cap = counts.over_cap + 1 }
+    | None when Option.is_none result.stricter_run -> { counts with missing_fits = counts.missing_fits + 1 }
+    | None -> counts in
+  let empty = { within_cap = 0; over_cap = 0; missing_fits = 0 } in
+  Array.fold_left (fun counts (_, samples) ->
+    Array.fold_left (fun (leapfrog, rk4) sample ->
+      add leapfrog sample.leapfrog_cost, add rk4 sample.rk4_cost) counts samples)
+    (empty, empty) comparisons
+
 type share_cost_ranking = Added_evaluations | Percentage_increase
 type share_cost_increase = { extra_evaluations : int; baseline_evaluations : int }
 
