@@ -751,6 +751,9 @@ let start (setup : Accuracy.setup) =
           let disagreement_rows = get "accuracy-replay-disagreement-rows" in
           text disagreement_rows "";
           hide "accuracy-replay-disagreements" (Option.is_none disagreements);
+          let no_disagreements = match disagreements with Some ([], []) | None -> true | _ -> false in
+          hide "accuracy-replay-disagreement-windows" no_disagreements;
+          disable "accuracy-replay-disagreement-export" no_disagreements;
           Option.iter (fun (primary_windows, comparison_windows) ->
             let add_windows name id windows =
               let count = List.fold_left (fun count (window : Accuracy.tolerance_disagreement) ->
@@ -774,8 +777,7 @@ let start (setup : Accuracy.setup) =
                 add_boundary "end boundary" window.end_frame;
                 add disagreement_rows row) windows in
             add_windows "Primary" "accuracy-replay-disagreement-primary" primary_windows;
-            add_windows "Comparison" "accuracy-replay-disagreement-comparison" comparison_windows;
-            hide "accuracy-replay-disagreement-windows" (primary_windows = [] && comparison_windows = [])) disagreements;
+            add_windows "Comparison" "accuracy-replay-disagreement-comparison" comparison_windows) disagreements;
           let add_exposure rows name id limit (exposure : Accuracy.tolerance_exposure) =
             set id (Printf.sprintf "%s %s · %d of %d intervals above"
               name (tolerance_label limit) exposure.above_intervals last);
@@ -2605,6 +2607,18 @@ let start (setup : Accuracy.setup) =
         (Accuracy.solver_key setup.solver) (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-replay-crossings-download" ~filename
         (Accuracy_csv.render_replay_crossings ?half_step setup ~primary ~comparison exposures)
+    | _ -> ());
+  click "accuracy-replay-disagreement-export" (fun () ->
+    let setup = snapshot () in
+    match setup.component_tolerance_km, !cap_compare_tolerance, !replay_crossings_cache with
+    | Some primary, Some comparison, Some (key, _, _, Some ((primary_windows, comparison_windows) as disagreements))
+      when kepler_phase () && key = replay_crossings_key setup primary comparison
+           && (primary_windows <> [] || comparison_windows <> []) ->
+      let filename = Printf.sprintf "orbit-lab-replay-disagreements-e%s-%d-orbits-%d-%s-%s.csv"
+        (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.steps setup.resolution)
+        (Accuracy.solver_key setup.solver) (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-replay-disagreement-download" ~filename
+        (Accuracy_csv.render_replay_disagreements setup ~primary ~comparison disagreements)
     | _ -> ());
   click "accuracy-phase-export" (fun () ->
     match !phase_cache with

@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export replay tolerance disagreements
+
+In `v1.98.0`, **Download disagreements CSV** exports one row per highlighted window. Each row records both tolerance values, both step counts, which run alone exceeded the limit, and the duration in intervals and days. The start and exclusive end each have a link that restores the comparison at the saved frame.
+
+The four-orbit RK4 example exports nine primary windows and seven comparison windows. Native tests checked the durations and boundary links, including a window ending at the final frame. Edge verified all rows against the raw replay export and reproduced identical files from the exported links offline. It also checked edited tolerances, agreeing tracks, and the mobile layout. A follow-up could compare how disagreement changes as the selected resolution increases.
+
 ## 2026-12-01 Highlight tolerance disagreements between replay steps
 
 In `v1.97.0`, purple bands on the aligned replay charts mark intervals when only one trajectory is above tolerance. The summary counts these intervals for each limit. A boundary table identifies the run above tolerance and lets readers jump to either end of each window. The final saved frame can close a window. A crossing at that frame alone contributes zero intervals.

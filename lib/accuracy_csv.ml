@@ -430,6 +430,10 @@ let share_cost_compare_tolerance_suffix = function
   | Some limit -> "&" ^ share_cost_compare_tolerance_key ^ "=" ^ Accuracy.budget_key limit
   | None -> ""
 
+let replay_boundary_query (setup : Accuracy.setup) ~suffix frame =
+  let query = kepler_peak_query setup ~shape:setup.shape ~solver:setup.solver ~resolution:setup.resolution ~frame in
+  "\"" ^ query ^ suffix ^ "\""
+
 let render_replay_crossings ?half_step (setup : Accuracy.setup) ~primary ~comparison selected =
   let output = Buffer.create 4096 in
   Buffer.add_string output "eccentricity,reference_orbits,solver,steps_per_orbit,error_component,primary_tolerance_km,comparison_tolerance_km,tolerance_track,excursion,status,above_intervals,above_days,track_above_intervals,total_intervals,crossing_frame,crossing_elapsed_days,crossing_error_km,crossing_setup_query,return_frame,return_elapsed_days,return_error_km,return_setup_query\r\n";
@@ -438,9 +442,8 @@ let render_replay_crossings ?half_step (setup : Accuracy.setup) ~primary ~compar
   let suffix = share_cost_compare_tolerance_suffix (Some comparison)
     ^ replay_half_step_suffix (Option.is_some half_step) ^ replay_crossings_fragment in
   let event_fields (sample : Accuracy.phase_sample) =
-    let query = kepler_peak_query setup ~shape:setup.shape ~solver:setup.solver ~resolution:setup.resolution ~frame:sample.frame in
     [ string_of_int sample.frame; Printf.sprintf "%.17g" (Accuracy.elapsed_days sample.frame)
-    ; Printf.sprintf "%.17g" sample.value; "\"" ^ query ^ suffix ^ "\"" ] in
+    ; Printf.sprintf "%.17g" sample.value; replay_boundary_query setup ~suffix sample.frame ] in
   let write steps track (exposure : Accuracy.tolerance_exposure) =
     List.iteri (fun index (event : Accuracy.tolerance_excursion) ->
       let status, recovery = match event.recovery with
@@ -456,6 +459,29 @@ let render_replay_crossings ?half_step (setup : Accuracy.setup) ~primary ~compar
     write steps "comparison" comparison_run in
   write_run steps selected;
   Option.iter (write_run (2 * steps)) half_step;
+  Buffer.contents output
+
+let render_replay_disagreements (setup : Accuracy.setup) ~primary ~comparison (primary_windows, comparison_windows) =
+  let output = Buffer.create 4096 in
+  Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,selected_steps_per_orbit,half_steps_per_orbit,primary_tolerance_km,comparison_tolerance_km,tolerance_track,window,above_replay,interval_count,duration_days,total_intervals,start_frame,start_elapsed_days,start_setup_query,end_frame_exclusive,end_elapsed_days,end_setup_query\r\n";
+  let setup = { setup with component_tolerance_km = Some primary } in
+  let steps = Accuracy.steps setup.resolution in
+  let suffix = share_cost_compare_tolerance_suffix (Some comparison) ^ replay_half_step_suffix true ^ replay_crossings_fragment in
+  let boundary frame =
+    Printf.sprintf "%d,%.17g,%s" frame (Accuracy.elapsed_days frame) (replay_boundary_query setup ~suffix frame) in
+  let write track windows =
+    List.iteri (fun index (window : Accuracy.tolerance_disagreement) ->
+      let above = match window.above with
+        | Accuracy.Selected_step_above -> "selected_step"
+        | Accuracy.Half_step_above -> "half_step" in
+      let count = window.end_frame - window.start_frame in
+      Printf.bprintf output "%s,%d,%s,%s,%d,%d,%.17g,%.17g,%s,%d,%s,%d,%.17g,%d,%s,%s\r\n"
+        (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.solver_key setup.solver)
+        (Accuracy.position_component_key setup.kepler_component) steps (2 * steps) primary comparison track (index + 1)
+        above count (Accuracy.elapsed_days count) (Accuracy.intervals setup.horizon)
+        (boundary window.start_frame) (boundary window.end_frame)) windows in
+  write "primary" primary_windows;
+  write "comparison" comparison_windows;
   Buffer.contents output
 
 type share_cost_caps = Replay_caps | Comparison_cap of int64 option

@@ -1085,9 +1085,10 @@ let () =
       Array.fill actual window.start_frame (window.end_frame - window.start_frame) (Some window.above);
       window.end_frame, Some window.above) (0, None) windows in
     require (actual = Array.init total_intervals expected)
-      "each highlighted interval should match the difference between the two raw replay readings" in
-  verify_disagreements 2e6 primary fine_primary;
-  verify_disagreements 1e6 comparison fine_comparison;
+      "each highlighted interval should match the difference between the two raw replay readings";
+    windows in
+  let primary_windows = verify_disagreements 2e6 primary fine_primary in
+  let comparison_windows = verify_disagreements 1e6 comparison fine_comparison in
   require (compare primary primary = [])
     "identical exposures should have no disagreement";
   let excursion frame interval_count : Accuracy.tolerance_excursion =
@@ -1107,10 +1108,11 @@ let () =
   ignore (check Accuracy.Transverse_component 2e6 1e6);
   let setup = { setup with metric = Accuracy.Kepler_phase; kepler_component = Radial_component
     ; component_tolerance_km = Some 2e6; force_budget = Some 3840L; frame = Some 42 } in
-  let report ?half_step primary_limit comparison_limit exposures =
-    Accuracy_csv.render_replay_crossings ?half_step setup ~primary:primary_limit ~comparison:comparison_limit exposures
-    |> String.trim |> String.split_on_char '\n'
+  let csv_rows contents =
+    String.trim contents |> String.split_on_char '\n'
     |> List.map (fun line -> String.split_on_char ',' (String.trim line) |> Array.of_list) in
+  let report ?half_step primary_limit comparison_limit exposures =
+    csv_rows (Accuracy_csv.render_replay_crossings ?half_step setup ~primary:primary_limit ~comparison:comparison_limit exposures) in
   let events steps track (exposure : Accuracy.tolerance_exposure) =
     List.mapi (fun index event -> steps, track, index + 1, exposure.above_intervals, event) exposure.excursions in
   let expected = events "120" "primary" primary @ events "120" "comparison" comparison in
@@ -1146,7 +1148,51 @@ let () =
   check_rows expected;
   check_rows ~half_step:(fine_primary, fine_comparison)
     (expected @ events "240" "primary" fine_primary @ events "240" "comparison" fine_comparison);
-  require (List.length (report 1e12 1e12 (empty, same)) = 1) "an empty crossing report should only have the header"
+  require (List.length (report 1e12 1e12 (empty, same)) = 1) "an empty crossing report should only have the header";
+  let disagreement_rows primary comparison windows =
+    csv_rows (Accuracy_csv.render_replay_disagreements setup ~primary ~comparison windows) in
+  let check_windows ~primary ~comparison primary_windows comparison_windows =
+    let rows = disagreement_rows primary comparison (primary_windows, comparison_windows) in
+    let header = List.hd rows in
+    require (Array.length header = 20 && header.(16) = "start_setup_query"
+             && header.(17) = "end_frame_exclusive" && header.(19) = "end_setup_query")
+      "the report should identify the exclusive end and include both boundary links";
+    let expected_rows track = List.mapi (fun index window -> track, index + 1, window) in
+    let expected = expected_rows "primary" primary_windows @ expected_rows "comparison" comparison_windows in
+    let suffix = Accuracy_csv.share_cost_compare_tolerance_suffix (Some comparison)
+      ^ Accuracy_csv.replay_half_step_suffix true ^ Accuracy_csv.replay_crossings_fragment in
+    List.iter2 (fun (track, index, (window : Accuracy.tolerance_disagreement)) row ->
+      let above = match window.above with
+        | Selected_step_above -> "selected_step"
+        | Half_step_above -> "half_step" in
+      let count = window.end_frame - window.start_frame in
+      require (Array.length row = 20 && Array.sub row 0 6 = [| "0.8"; "4"; "rk4"; "radial"; "120"; "240" |]
+               && float_of_string row.(6) = primary && float_of_string row.(7) = comparison
+               && row.(8) = track && int_of_string row.(9) = index && row.(10) = above
+               && int_of_string row.(11) = count && float_of_string row.(12) = Accuracy.elapsed_days count
+               && int_of_string row.(13) = total_intervals)
+        "each disagreement row should preserve the replay setup, track, direction and duration";
+      let check_boundary offset frame =
+        let query = Scanf.sscanf row.(offset + 2) "%S" Fun.id in
+        let search = List.hd (String.split_on_char '#' query) in
+        require (int_of_string row.(offset) = frame && float_of_string row.(offset + 1) = Accuracy.elapsed_days frame
+                 && String.ends_with ~suffix query
+                 && Accuracy.from_query search = Some { setup with component_tolerance_km = Some primary; frame = Some frame })
+          "the exported boundary link should restore both tolerances and the exact saved frame" in
+      check_boundary 14 window.start_frame;
+      check_boundary 17 window.end_frame) expected (List.tl rows) in
+  check_windows ~primary:2e6 ~comparison:1e6 primary_windows comparison_windows;
+  check_windows ~primary:2e6 ~comparison:1e12 primary_windows [];
+  check_windows ~primary:1e12 ~comparison:1e12 [] [];
+  let last_interval_error (run : Accuracy.run) =
+    abs_float (Materials.kilometers run.readings.(total_intervals - 1).radial_error) in
+  let limit = (last_interval_error result.coarse +. last_interval_error result.fine) /. 2. in
+  let selected, _ = check Accuracy.Radial_component limit 1e12 in
+  let half_step, _ = check ~half_step:true Accuracy.Radial_component limit 1e12 in
+  let windows = verify_disagreements limit selected half_step in
+  require ((List.hd (List.rev windows)).end_frame = total_intervals)
+    "the report fixture should include a window that ends at the final saved frame";
+  check_windows ~primary:limit ~comparison:1e12 windows []
 
 let () =
   let cache = Accuracy.create_kepler_work_cache () in

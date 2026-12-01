@@ -95,6 +95,12 @@ val render_replay_crossings :
   ?half_step:(Accuracy.tolerance_exposure * Accuracy.tolerance_exposure) ->
   Accuracy.setup -> primary:float -> comparison:float -> Accuracy.tolerance_exposure * Accuracy.tolerance_exposure -> string
 
+(** Export every disagreement for both tolerance tracks, with links to the inclusive
+    start and exclusive end frames. *)
+val render_replay_disagreements :
+  Accuracy.setup -> primary:float -> comparison:float ->
+  Accuracy.tolerance_disagreement list * Accuracy.tolerance_disagreement list -> string
+
 (** Export both comparisons, measured intervals and feasible replay links. *)
 val render_share_work_comparison :
   Accuracy.setup -> limit:float -> Accuracy.share_target_pair ->

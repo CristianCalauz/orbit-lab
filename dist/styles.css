@@ -364,6 +364,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-replay-crossing-table th:first-child { width: 34%; }
 .accuracy-replay-crossing-table th, .accuracy-replay-crossing-table td { overflow-wrap: anywhere; white-space: normal; }
 .accuracy-replay-crossing-table button { max-width: 100%; padding-inline: 0.35rem; white-space: normal; }
+.accuracy-replay-disagreement-heading { margin-top: 0.75rem; }
+#accuracy-replay-crossings .accuracy-replay-disagreement-heading h3 { margin: 0; }
 .accuracy-replay-disagreement-table th:first-child { width: 26%; }
 .accuracy-replay-disagreement-table td:nth-child(2) { font-family: inherit; }
 .accuracy-exposure-table { table-layout: fixed; }

@@ -1242,7 +1242,11 @@
           </section>
           <p class="field-note accuracy-replay-crossing-key">Thick segments mark time above tolerance. Open dots mark returns.</p>
           <section id="accuracy-replay-disagreements" aria-labelledby="accuracy-replay-disagreements-title" hidden>
-            <h3 id="accuracy-replay-disagreements-title">Tolerance disagreements</h3>
+            <div class="side-heading accuracy-replay-disagreement-heading">
+              <h3 id="accuracy-replay-disagreements-title">Tolerance disagreements</h3>
+              <button id="accuracy-replay-disagreement-export" class="button small" type="button" disabled>Download disagreements CSV</button>
+              <a id="accuracy-replay-disagreement-download" hidden download></a>
+            </div>
             <div class="compare-legend">
               <span><i class="accuracy-disagreement-band" aria-hidden="true"></i> Only one replay is above</span>
               <span id="accuracy-replay-disagreement-primary"></span>
