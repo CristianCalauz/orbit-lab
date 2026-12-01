@@ -108,7 +108,21 @@ let append_work_result row ~component ~context ~solver ~run ~meets ~label ~open_
   add row cell;
   cell
 
-let append_share_result row ~horizon ~component ~solver ~context ~status ~notes ?(action = "Open") ?length_label
+let append_share_cap_margin parent margin =
+  let note = Dom_html.createSpan document in
+  let status, label =
+    if margin = 0L then "exact", "At cap"
+    else
+      let enough = margin > 0L in
+      let count = if enough then margin else Int64.neg margin in
+      let status, relation = if enough then "spare", "to spare" else "short", "short" in
+      status, Printf.sprintf "%Ld eval%s %s" count (if count = 1L then "" else "s") relation in
+  attribute note "class" "accuracy-share-cost-cap-margin";
+  attribute note "data-cap-balance" status;
+  text note label;
+  add parent note
+
+let append_share_result row ~horizon ~component ~solver ~context ~status ~notes ?(action = "Open") ?length_label ?cap_margin
     (point : Accuracy.exposure_breakpoint) ~open_replay =
   let run = point.work_run and exposure = point.work_exposure in
   let replay = Accuracy.exposure_replay ~component run exposure in
@@ -138,6 +152,7 @@ let append_share_result row ~horizon ~component ~solver ~context ~status ~notes 
   attribute share "title" (Printf.sprintf "%d of %d saved intervals" exposure.above_intervals (Accuracy.intervals horizon));
   ignore (detail work);
   List.iter (fun note -> attribute (detail note) "data-share-status" "") notes;
+  Option.iter (append_share_cap_margin content) cap_margin;
   add cell content;
   add row cell
 
@@ -254,6 +269,8 @@ let start (setup : Accuracy.setup) =
   let linked_horizon_ids = [ share_cap_horizon_id; requirements_horizon_id; "accuracy-share-cost-horizon" ] in
   let horizon_tolerance_id = "accuracy-horizon-tolerance" in
   let horizon_force_id = "accuracy-horizon-force" in
+  let share_cost_force_id = "accuracy-share-cost-force" in
+  let force_input_ids = [ force_id; horizon_force_id; share_cost_force_id ] in
   let max_above_id = "accuracy-max-above" in
   let share_cost_baseline_id = "accuracy-share-cost-baseline" in
   let share_cost_stricter_id = "accuracy-share-cost-stricter" in
@@ -808,10 +825,7 @@ let start (setup : Accuracy.setup) =
     set_input tolerance_id value;
     set_input horizon_tolerance_id value
   in
-  let set_force_inputs value =
-    set_input force_id value;
-    set_input horizon_force_id value
-  in
+  let set_force_inputs value = List.iter (fun id -> set_input id value) force_input_ids in
   let tolerance_curve_key (setup : Accuracy.setup) = setup.shape, setup.horizon, setup.kepler_component in
   let draw_tolerance_curve () =
     let setup = !selection in
@@ -1613,6 +1627,9 @@ let start (setup : Accuracy.setup) =
     (get "accuracy-playhead")##focus
   and render_share_cost () =
     let setup = !selection in
+    let invalid_cap = Option.is_none setup.force_budget && budget_text share_cost_force_id <> "" in
+    attribute (get share_cost_force_id) "aria-invalid" (string_of_bool invalid_cap);
+    set "accuracy-share-cost-cap-status" (if invalid_cap then "Enter a positive whole number of force evaluations." else "");
     let table = get "accuracy-share-cost-rows" in
     text table "";
     text (get "accuracy-share-cost-sweep-rows") "";
@@ -1634,7 +1651,7 @@ let start (setup : Accuracy.setup) =
           attribute heading "scope" "row";
           text heading (if solver = Accuracy.Leapfrog then "Leapfrog" else "RK4");
           add row heading;
-          let append_fit name maximum = function
+          let append_fit name maximum ?cap_margin = function
             | None ->
               let cell = Dom_html.createTd document in
               attribute cell "data-result" "no_tested_fit";
@@ -1646,9 +1663,10 @@ let start (setup : Accuracy.setup) =
               let open_replay resolution frame =
                 open_share_work_replay ~horizon setup.shape solver resolution frame cap maximum in
               append_share_result row ~horizon ~component ~solver ~context ~status:"meets_share" ~notes:[]
-                ~action:(Printf.sprintf "Apply %Ld force evaluations and open" cap) point ~open_replay in
+                ~action:(Printf.sprintf "Apply %Ld force evaluations and open" cap) ?cap_margin point ~open_replay in
           append_fit "baseline" targets.baseline_target result.baseline_run;
-          append_fit "stricter" targets.stricter_target result.stricter_run;
+          let cap_margin = Accuracy.stricter_work_cap_margin ~force_cap:setup.force_budget result in
+          append_fit "stricter" targets.stricter_target ?cap_margin result.stricter_run;
           let extra = Dom_html.createTd document in
           text extra (match result.additional_evaluations with
             | Some work when work > 0 -> Printf.sprintf "+%d" work
@@ -1728,6 +1746,8 @@ let start (setup : Accuracy.setup) =
       (component_error_label setup.kepler_component) (tolerance_label limit) in
     let context = if by_length then "Eccentricity " ^ Accuracy.shape_key setup.shape ^ " · " ^ label else label in
     set "accuracy-share-cost-sweep-context" context;
+    set "accuracy-share-cost-sweep-cap" (Option.fold ~none:""
+      ~some:(Printf.sprintf "Work cap %Ld evals · Compared with the stricter fit") setup.force_budget);
     set "accuracy-share-cost-sweep-title" ((if relative then "Percentage increase by " else "Additional work by ") ^ adjective);
     set "accuracy-share-cost-sweep-label" (if by_length then "Orbits" else "Eccentricity");
     set "accuracy-share-cost-sweep-note" (Printf.sprintf "Select %s to inspect both targets and open available replays."
@@ -1768,6 +1788,7 @@ let start (setup : Accuracy.setup) =
          | None ->
            attribute cell "data-result" "no_tested_fit";
            text cell (if Option.is_some result.baseline_run then "Stricter target has no fit" else "Neither target has a fit"));
+        Option.iter (append_share_cap_margin cell) (Accuracy.stricter_work_cap_margin ~force_cap:setup.force_budget result);
         add row cell in
       append_delta sample.leapfrog_cost;
       append_delta sample.rk4_cost;
@@ -1964,13 +1985,13 @@ let start (setup : Accuracy.setup) =
     render_sweep ();
     render_share ());
   let change_force id =
-    let other = if id = force_id then horizon_force_id else force_id in
-    set_input other (Js.to_string (input id)##.value);
+    let value = Js.to_string (input id)##.value in
+    List.iter (fun target -> if target <> id then set_input target value) force_input_ids;
     selection := { !selection with force_budget = Accuracy.force_budget_of_key (budget_text id) };
     render_sweep ();
     render_horizon_planner ();
     render_share () in
-  List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ -> change_force id)) [ force_id; horizon_force_id ];
+  List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ -> change_force id)) force_input_ids;
   let show_replay solver resolution =
     set_select "accuracy-solver" (Accuracy.solver_key solver);
     set_select "accuracy-steps" (string_of_int (Accuracy.steps resolution));

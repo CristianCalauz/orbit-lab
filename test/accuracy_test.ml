@@ -1835,4 +1835,13 @@ let () =
            && percent long.(3).rk4_cost = Some 300.
            && percent long.(0).rk4_cost = Some 0.
            && percent long.(3).leapfrog_cost = None)
-    "chart values should use the baseline denominator and distinguish zero from an unavailable comparison"
+    "chart values should use the baseline denominator and distinguish zero from an unavailable comparison";
+  let margin cap cost = Accuracy.stricter_work_cap_margin ~force_cap:cap cost in
+  require (margin (Some 3840L) short.(3).leapfrog_cost = Some 2879L
+           && margin (Some 3840L) long.(1).rk4_cost = Some 0L
+           && margin (Some 3840L) long.(2).leapfrog_cost = Some (-1L)
+           && margin (Some 3840L) long.(3).rk4_cost = Some (-11520L)
+           && margin (Some 3840L) long.(3).leapfrog_cost = None
+           && margin None long.(3).rk4_cost = None
+           && margin (Some Int64.max_int) long.(3).rk4_cost = Some (Int64.sub Int64.max_int 15360L))
+    "work cap margins should use the stricter fit and preserve exact surplus, equality, shortfall, and absence"

@@ -794,6 +794,11 @@ let required_work_at_target points ~horizon ~maximum =
 type share_work_comparison =
   { baseline_run : exposure_breakpoint option; stricter_run : exposure_breakpoint option; additional_evaluations : int option }
 
+let stricter_work_cap_margin ~force_cap comparison =
+  match force_cap, comparison.stricter_run with
+  | Some cap, Some point -> Some (Int64.sub cap (Int64.of_int point.work_run.evaluations))
+  | _ -> None
+
 let compare_share_work curves ~horizon targets =
   let compare points =
     let baseline_run = required_work_at_target points ~horizon ~maximum:targets.baseline_target in

@@ -261,6 +261,9 @@ val required_work_at_target : exposure_breakpoint array -> horizon:horizon -> ma
 type share_work_comparison =
   { baseline_run : exposure_breakpoint option; stricter_run : exposure_breakpoint option; additional_evaluations : int option }
 
+(** Return the cap minus the stricter fit's work when both values are available. *)
+val stricter_work_cap_margin : force_cap:int64 option -> share_work_comparison -> int64 option
+
 (** Compare the two inclusive targets without applying the current cap. *)
 val compare_share_work :
   exposure_breakpoint array * exposure_breakpoint array -> horizon:horizon -> share_target_pair ->

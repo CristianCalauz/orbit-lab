@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare stricter fits against the work cap
+
+In `v1.82.0`, the share-cost planner shows the current cap minus the stricter fit's required evaluations. The detailed comparison and both overview tables display the same exact margin. The local cap input is linked to the other work planners, and clicking a replay updates all three inputs. The CSV keeps the measured fits and replay caps.
+
+With a cap of 3,840 evaluations and targets of 100% and 50%, the eccentricity 0.8 RK4 run is exactly at the cap for four orbits and 11,520 evaluations short for eight. Over eight orbits at eccentricity 0.6, Leapfrog needs 3,841 evaluations, a shortfall of one. Native tests checked signed margins and the largest supported cap. Edge verified linked inputs, blank and invalid caps, exact replays, the offline CSV, and the mobile layout. A follow-up could offer a cap-specific export for these margins.
+
 ## 2026-12-01 Export percentage increases in solver work
 
 In `v1.81.0`, each share-cost CSV adds `force_evaluation_increase_percent` after the replay fields. The exporter uses the same baseline denominator as the chart and writes enough digits to recover the calculated value. Equal work produces a numeric zero. When either fit is missing, the percentage cell is empty.

@@ -54,10 +54,10 @@
           <h2 id="experiments-title">Experiments</h2>
           <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=8&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;baselineAbovePct=100&amp;stricterAbovePct=50&amp;budgetForce=3840&amp;frame=25&amp;shareCostMetric=percent#accuracy-share-cost-by-length">
             <img src="assets/orbit-accuracy.webp" width="1224" height="486" loading="lazy"
-              alt="The percentage chart shows RK4 work increasing by 100 percent over one and four orbits and by 300 percent over eight.">
+              alt="At a cap of 3,840 evaluations, the RK4 stricter fit uses the full cap over four orbits and needs 11,520 more evaluations over eight.">
             <div>
-              <h3>Compare how much stricter targets cost</h3>
-              <p>Compare extra evaluations and percentage increases, then export both with the work counts and replay links.</p>
+              <h3>See which stricter fits stay within a work cap</h3>
+              <p>Compare solver work across orbit shapes and run lengths. See the evaluations to spare or the exact shortfall.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

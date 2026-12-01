@@ -1693,9 +1693,13 @@
             <label class="field">Stricter target (%)
               <input id="accuracy-share-cost-stricter" type="text" inputmode="decimal" placeholder="1" aria-describedby="accuracy-share-cost-status">
             </label>
+            <label class="field">Work cap (evaluations)
+              <input id="accuracy-share-cost-force" type="text" inputmode="numeric" placeholder="3840" aria-describedby="accuracy-share-cost-cap-status">
+            </label>
             <div>
               <p id="accuracy-share-cost-context" class="field-note"></p>
               <p id="accuracy-share-cost-status" class="field-note" role="status"></p>
+              <p id="accuracy-share-cost-cap-status" class="field-note" role="status"></p>
             </div>
           </div>
           <div id="accuracy-share-cost-results" hidden>
@@ -1784,6 +1788,7 @@
                   <a class="button small" href="#accuracy-share-cost">Edit targets</a>
                 </div>
                 <p id="accuracy-share-cost-sweep-context" class="field-note accuracy-eccentricity-work"></p>
+                <p id="accuracy-share-cost-sweep-cap" class="field-note accuracy-eccentricity-work"></p>
                 <table class="accuracy-table accuracy-share-cost-sweep-table">
                   <thead><tr><th id="accuracy-share-cost-sweep-label" scope="col">Eccentricity</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>
                   <tbody id="accuracy-share-cost-sweep-rows"></tbody>

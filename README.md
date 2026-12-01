@@ -150,6 +150,8 @@ Switch **Compare by** to **Share target** to see the minimum work each solver ne
 
 **Cost of a stricter share target** compares the least tested work at two percentages for the current eccentricity, run length, and error tolerance. It searches all tested resolutions regardless of the current cap. Enter a baseline and a stricter target at or below it. Extra evaluations are shown when both targets have a tested fit. Choose a fit to apply its exact cap and target and replay the run. The two comparison inputs stay in place and travel with setup links.
 
+Enter a **Work cap** to see how many evaluations each stricter fit has to spare or needs. An equal count is marked **At cap**. The cap is shared with the other work planners, and the detail and both overview tables update together. Clearing the cap leaves the target comparison available.
+
 **Share-cost highlights** shows each solver's largest increase across all four eccentricities and three run lengths, including ties at a positive maximum. The missing-fit list shows which cases have a baseline fit only and which miss both targets. Select a case to open its detailed comparison and keep the target pair and current cap.
 
 Use **Rank by** to switch between **Extra evaluations** and **Percentage increase**. The percentage is the added evaluations divided by baseline evaluations, multiplied by 100. Each winning case shows its baseline and stricter work counts. The ranking compares exact ratios before rounding the display, and saved setup links retain the selected view.
@@ -734,6 +736,10 @@ Compare the absolute and percentage increases across the full grid. Verify exact
 
 Use the same measure in the chart, table, and highlights. Verify both comparison views, zero values, missing fits, saved chart links, and agreement with the exported counts.
 
-### v1.81 · Export percentage increases in solver work (current)
+### v1.81 · Export percentage increases in solver work
 
 Include the percentage in each share-cost CSV. Verify fractional values, zero, missing fits, stable replay fields, and agreement across all four export scopes.
+
+### v1.82 · Compare stricter fits against the work cap (current)
+
+Show exact spare evaluations and shortfalls for stricter fits. Verify equality, one-evaluation boundaries, missing fits, linked cap controls, and replay updates.
