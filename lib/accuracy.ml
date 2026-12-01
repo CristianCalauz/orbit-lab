@@ -663,6 +663,33 @@ let replay_tolerance_exposures ?(half_step = false) (result : result) ~component
     Materials.kilometers (Option.get (error_value metric reading))) run.readings in
   measure_exposure ~limit:primary result.reference values, measure_exposure ~limit:comparison result.reference values
 
+type replay_step_above = Selected_step_above | Half_step_above
+type tolerance_disagreement = { start_frame : int; end_frame : int; above : replay_step_above }
+
+let tolerance_disagreements ~total_intervals selected half_step =
+  let mark exposure =
+    let above = Array.make total_intervals false in
+    List.iter (fun excursion ->
+      Array.fill above excursion.crossing.frame excursion.interval_count true) exposure.excursions;
+    above in
+  let selected = mark selected and half_step = mark half_step in
+  let disagreement frame =
+    match selected.(frame), half_step.(frame) with
+    | true, false -> Some Selected_step_above
+    | false, true -> Some Half_step_above
+    | _ -> None in
+  let rec boundary above frame =
+    if frame < total_intervals && disagreement frame = Some above then boundary above (frame + 1)
+    else frame in
+  let rec collect windows frame =
+    if frame = total_intervals then List.rev windows
+    else match disagreement frame with
+      | None -> collect windows (frame + 1)
+      | Some above ->
+        let end_frame = boundary above (frame + 1) in
+        collect ({ start_frame = frame; end_frame; above } :: windows) end_frame in
+  collect [] 0
+
 let horizon_exposure ~component ~limit fit =
   if fit.outcome = Above_work_cap then None else Some (run_exposure ~component ~limit fit.run)
 

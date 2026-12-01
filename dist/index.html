@@ -1221,7 +1221,7 @@
           </div>
           <p id="accuracy-replay-crossings-context" class="field-note"></p>
           <label class="accuracy-replay-crossing-toggle">
-            <input id="accuracy-replay-crossings-compare" type="checkbox" aria-controls="accuracy-replay-crossings-half"> Compare half-step replay
+            <input id="accuracy-replay-crossings-compare" type="checkbox" aria-controls="accuracy-replay-crossings-half accuracy-replay-disagreements"> Compare half-step replay
           </label>
           <h3 id="accuracy-replay-crossings-selected-title" hidden></h3>
           <canvas id="accuracy-replay-crossings-chart" role="img"
@@ -1241,6 +1241,21 @@
             </div>
           </section>
           <p class="field-note accuracy-replay-crossing-key">Thick segments mark time above tolerance. Open dots mark returns.</p>
+          <section id="accuracy-replay-disagreements" aria-labelledby="accuracy-replay-disagreements-title" hidden>
+            <h3 id="accuracy-replay-disagreements-title">Tolerance disagreements</h3>
+            <div class="compare-legend">
+              <span><i class="accuracy-disagreement-band" aria-hidden="true"></i> Only one replay is above</span>
+              <span id="accuracy-replay-disagreement-primary"></span>
+              <span id="accuracy-replay-disagreement-comparison"></span>
+            </div>
+            <details id="accuracy-replay-disagreement-windows">
+              <summary>Jump to disagreement boundaries</summary>
+              <table class="accuracy-table accuracy-replay-crossing-table accuracy-replay-disagreement-table">
+                <thead><tr><th scope="col">Tolerance</th><th scope="col">Replay above</th><th scope="col">From</th><th scope="col" title="End boundary, exclusive">Until</th></tr></thead>
+                <tbody id="accuracy-replay-disagreement-rows"></tbody>
+              </table>
+            </details>
+          </section>
           <details id="accuracy-replay-crossings-events">
             <summary id="accuracy-replay-crossings-events-summary">Jump to crossings and returns</summary>
             <table class="accuracy-table accuracy-replay-crossing-table">

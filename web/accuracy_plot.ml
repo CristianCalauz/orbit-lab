@@ -406,7 +406,7 @@ let exposure_track ctx ~x ~last color y (exposure : Accuracy.tolerance_exposure)
       marker ctx "#0d1620" 2.5 (x sample.frame, y);
       ctx##stroke) excursion.recovery) exposure.excursions
 
-let replay_crossing_chart id (primary, comparison) ~last ~frame =
+let replay_crossing_chart id (primary, comparison) ~disagreements ~last ~frame =
   Plot.draw_on id (fun ctx width height ->
     let left = 28. and right = width -. 28. and top = 10. and bottom = height -. 24. in
     let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
@@ -423,8 +423,17 @@ let replay_crossing_chart id (primary, comparison) ~last ~frame =
       ctx##fillText (Js.string (Printf.sprintf "%.0f d" (Accuracy.elapsed_days sample))) (n tick) (n (height -. 7.))
     done;
     let band = (bottom -. top) /. 2. in
-    exposure_track ctx ~x ~last fine_color (top +. 0.5 *. band) primary;
-    exposure_track ctx ~x ~last sweep_color (top +. 1.5 *. band) comparison;
+    let primary_y = top +. 0.5 *. band and comparison_y = top +. 1.5 *. band in
+    let highlight y =
+      ctx##.fillStyle := Js.string "rgba(196, 166, 255, 0.45)";
+      List.iter (fun (window : Accuracy.tolerance_disagreement) ->
+        let start = x window.start_frame in
+        ctx##fillRect (n start) (n (y -. 9.)) (n (x window.end_frame -. start)) (n 18.)) in
+    Option.iter (fun (primary, comparison) ->
+      highlight primary_y primary;
+      highlight comparison_y comparison) disagreements;
+    exposure_track ctx ~x ~last fine_color primary_y primary;
+    exposure_track ctx ~x ~last sweep_color comparison_y comparison;
     path ctx ~last:1 "#efb477" [| 4.; 4. |]
       (fun index -> Some (x frame, if index = 0 then top else bottom)))
 

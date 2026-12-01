@@ -1065,6 +1065,39 @@ let () =
     first, second in
   let primary, comparison = check Accuracy.Radial_component 2e6 1e6 in
   let fine_primary, fine_comparison = check ~half_step:true Accuracy.Radial_component 2e6 1e6 in
+  let total_intervals = Accuracy.intervals setup.horizon in
+  let compare = Accuracy.tolerance_disagreements ~total_intervals in
+  let verify_disagreements limit selected half_step =
+    let metric = Accuracy.component_metric Accuracy.Radial_component in
+    let above (run : Accuracy.run) frame =
+      abs_float (Materials.kilometers (Option.get (Accuracy.error_value metric run.readings.(frame)))) > limit in
+    let expected frame = match above result.coarse frame, above result.fine frame with
+      | true, false -> Some Accuracy.Selected_step_above
+      | false, true -> Some Accuracy.Half_step_above
+      | _ -> None in
+    let windows = compare selected half_step in
+    let actual = Array.make total_intervals None in
+    let _ = List.fold_left (fun (last_frame, last_above) (window : Accuracy.tolerance_disagreement) ->
+      require (window.start_frame >= last_frame && window.end_frame > window.start_frame
+               && window.end_frame <= total_intervals
+               && (window.start_frame > last_frame || Some window.above <> last_above))
+        "disagreements should be ordered, nonempty and grouped by the run that is above";
+      Array.fill actual window.start_frame (window.end_frame - window.start_frame) (Some window.above);
+      window.end_frame, Some window.above) (0, None) windows in
+    require (actual = Array.init total_intervals expected)
+      "each highlighted interval should match the difference between the two raw replay readings" in
+  verify_disagreements 2e6 primary fine_primary;
+  verify_disagreements 1e6 comparison fine_comparison;
+  require (compare primary primary = [])
+    "identical exposures should have no disagreement";
+  let excursion frame interval_count : Accuracy.tolerance_excursion =
+    { crossing = { frame; angle = 0.; value = 1. }; recovery = None; interval_count } in
+  let selected : Accuracy.tolerance_exposure = { excursions = [excursion 0 2; excursion 6 0]; above_intervals = 2 } in
+  let half_step : Accuracy.tolerance_exposure = { excursions = [excursion 2 4]; above_intervals = 4 } in
+  require (Accuracy.tolerance_disagreements ~total_intervals:6 selected half_step =
+    [ { start_frame = 0; end_frame = 2; above = Selected_step_above }
+    ; { start_frame = 2; end_frame = 6; above = Half_step_above } ])
+    "adjoining disagreements should split when the above run changes and skip a terminal crossing";
   require (primary.above_intervals < comparison.above_intervals)
     "a tighter limit should expose more intervals on the same replay";
   let swapped, base = check Accuracy.Radial_component 1e6 2e6 in

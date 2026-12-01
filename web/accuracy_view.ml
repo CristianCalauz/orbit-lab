@@ -714,14 +714,18 @@ let start (setup : Accuracy.setup) =
       hide "accuracy-replay-crossings" false;
       let key = replay_crossings_key setup primary comparison in
       let last = last_frame () in
-      let exposures, half_step = match !replay_crossings_cache with
-        | Some (cached, exposures, half_step) when cached = key -> exposures, half_step
+      let exposures, half_step, disagreements = match !replay_crossings_cache with
+        | Some (cached, exposures, half_step, disagreements) when cached = key -> exposures, half_step, disagreements
         | _ ->
           let exposures = Accuracy.replay_tolerance_exposures !result ~component:setup.kepler_component ~primary ~comparison in
           let half_step = if !show_replay_half_step then
               Some (Accuracy.replay_tolerance_exposures ~half_step:true !result ~component:setup.kepler_component ~primary ~comparison)
             else None in
-          replay_crossings_cache := Some (key, exposures, half_step);
+          let disagreements = Option.map (fun (half_primary, half_comparison) ->
+            let selected_primary, selected_comparison = exposures in
+            let compare = Accuracy.tolerance_disagreements ~total_intervals:last in
+            compare selected_primary half_primary, compare selected_comparison half_comparison) half_step in
+          replay_crossings_cache := Some (key, exposures, half_step, disagreements);
           let orbits = Accuracy.orbits setup.horizon in
           let steps = Accuracy.steps setup.resolution in
           let step_label = if Option.is_some half_step then "" else Printf.sprintf " · %d steps per orbit" steps in
@@ -734,6 +738,44 @@ let start (setup : Accuracy.setup) =
           hide "accuracy-replay-crossings-half" (Option.is_none half_step);
           set "accuracy-replay-crossings-events-summary" (if Option.is_some half_step
             then "Jump to selected-step crossings and returns" else "Jump to crossings and returns");
+          let add_jump cell label frame =
+            let button = Dom_html.createButton document in
+            attribute button "type" "button";
+            attribute button "class" "button small";
+            attribute button "aria-label" (Printf.sprintf "Jump to %s at frame %d" label frame);
+            text button (Printf.sprintf "%.1f d" (Accuracy.elapsed_days frame));
+            on button Dom_html.Event.click (fun _ ->
+              share_replay_crossings := true;
+              seek frame);
+            add cell button in
+          let disagreement_rows = get "accuracy-replay-disagreement-rows" in
+          text disagreement_rows "";
+          hide "accuracy-replay-disagreements" (Option.is_none disagreements);
+          Option.iter (fun (primary_windows, comparison_windows) ->
+            let add_windows name id windows =
+              let count = List.fold_left (fun count (window : Accuracy.tolerance_disagreement) ->
+                count + window.end_frame - window.start_frame) 0 windows in
+              set id (Printf.sprintf "%s · %d of %d intervals differ" name count last);
+              List.iter (fun (window : Accuracy.tolerance_disagreement) ->
+                let row = Dom_html.createTr document and heading = Dom_html.createTh document in
+                attribute heading "scope" "row";
+                text heading name;
+                add row heading;
+                let above = Dom_html.createTd document in
+                text above (match window.above with
+                  | Accuracy.Selected_step_above -> "Selected step"
+                  | Accuracy.Half_step_above -> "Half step");
+                add row above;
+                let add_boundary label frame =
+                  let cell = Dom_html.createTd document in
+                  add_jump cell (String.lowercase_ascii name ^ " disagreement " ^ label) frame;
+                  add row cell in
+                add_boundary "start" window.start_frame;
+                add_boundary "end boundary" window.end_frame;
+                add disagreement_rows row) windows in
+            add_windows "Primary" "accuracy-replay-disagreement-primary" primary_windows;
+            add_windows "Comparison" "accuracy-replay-disagreement-comparison" comparison_windows;
+            hide "accuracy-replay-disagreement-windows" (primary_windows = [] && comparison_windows = [])) disagreements;
           let add_exposure rows name id limit (exposure : Accuracy.tolerance_exposure) =
             set id (Printf.sprintf "%s %s · %d of %d intervals above"
               name (tolerance_label limit) exposure.above_intervals last);
@@ -747,15 +789,7 @@ let start (setup : Accuracy.setup) =
                 (match sample with
                  | None -> text cell "Still above at end"
                  | Some (point : Accuracy.phase_sample) ->
-                   let button = Dom_html.createButton document in
-                   attribute button "type" "button";
-                   attribute button "class" "button small";
-                   attribute button "aria-label" (Printf.sprintf "Jump to %s %s at frame %d" (String.lowercase_ascii name) event point.frame);
-                   text button (Printf.sprintf "%.1f d" (Accuracy.elapsed_days point.frame));
-                   on button Dom_html.Event.click (fun _ ->
-                     share_replay_crossings := true;
-                     seek point.frame);
-                   add cell button);
+                   add_jump cell (String.lowercase_ascii name ^ " " ^ event) point.frame);
                 add row cell in
               add_event "crossing" (Some excursion.crossing);
               add_event "return" excursion.recovery;
@@ -776,8 +810,8 @@ let start (setup : Accuracy.setup) =
               text (get "accuracy-replay-crossings-half-rows") "";
               true in
           disable "accuracy-replay-crossings-export" (selected_empty && half_empty);
-          exposures, half_step in
-      let draw id exposures = Accuracy_plot.replay_crossing_chart id exposures ~last ~frame:!frame in
+          exposures, half_step, disagreements in
+      let draw id exposures = Accuracy_plot.replay_crossing_chart id exposures ~disagreements ~last ~frame:!frame in
       draw "accuracy-replay-crossings-chart" exposures;
       Option.iter (draw "accuracy-replay-crossings-half-chart") half_step
     | _ -> hide "accuracy-replay-crossings" true
@@ -2564,7 +2598,7 @@ let start (setup : Accuracy.setup) =
   click "accuracy-replay-crossings-export" (fun () ->
     let setup = snapshot () in
     match setup.component_tolerance_km, !cap_compare_tolerance, !replay_crossings_cache with
-    | Some primary, Some comparison, Some (key, exposures, half_step)
+    | Some primary, Some comparison, Some (key, exposures, half_step, _)
       when kepler_phase () && key = replay_crossings_key setup primary comparison ->
       let filename = Printf.sprintf "orbit-lab-replay-crossings-e%s-%d-orbits-%d-%s-%s.csv"
         (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.steps setup.resolution)

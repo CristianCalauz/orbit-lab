@@ -318,6 +318,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .compare-legend .accuracy-rk4-line { border-top-color: #fa97be; }
 .compare-legend .accuracy-budget-line { border-top: 2px dashed #c4a6ff; }
 .compare-legend .accuracy-force-line { border-top: 2px dashed #efb477; }
+.compare-legend .accuracy-disagreement-band { border: 0; height: 0.7rem; background: rgba(196, 166, 255, 0.45); }
 #accuracy-reduction, #accuracy-fine-label { color: var(--accent); }
 #accuracy-coarse-label { color: #ffd27f; }
 .accuracy-table { width: 100%; margin-top: 0.55rem; border-collapse: collapse; font-size: 0.82rem; }
@@ -363,6 +364,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-replay-crossing-table th:first-child { width: 34%; }
 .accuracy-replay-crossing-table th, .accuracy-replay-crossing-table td { overflow-wrap: anywhere; white-space: normal; }
 .accuracy-replay-crossing-table button { max-width: 100%; padding-inline: 0.35rem; white-space: normal; }
+.accuracy-replay-disagreement-table th:first-child { width: 26%; }
+.accuracy-replay-disagreement-table td:nth-child(2) { font-family: inherit; }
 .accuracy-exposure-table { table-layout: fixed; }
 .accuracy-exposure-table th:first-child { width: 27%; }
 .accuracy-exposure-table .accuracy-component-plan-run { grid-template-columns: minmax(0, 1fr); }

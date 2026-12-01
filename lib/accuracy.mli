@@ -199,6 +199,13 @@ type tolerance_exposure = { excursions : tolerance_excursion list; above_interva
 val replay_tolerance_exposures : ?half_step:bool -> result -> component:position_component -> primary:float -> comparison:float ->
   tolerance_exposure * tolerance_exposure
 
+type replay_step_above = Selected_step_above | Half_step_above
+type tolerance_disagreement = { start_frame : int; end_frame : int; above : replay_step_above }
+
+(** Compare exposures measured over the same saved intervals. Consecutive
+    intervals with the same run above are grouped. End frames are exclusive. *)
+val tolerance_disagreements : total_intervals:int -> tolerance_exposure -> tolerance_exposure -> tolerance_disagreement list
+
 (** Each excursion starts at the first saved error above the tolerance and ends
     at the next sample within tolerance or the final saved frame. An excursion
     that begins at the final frame has zero duration. Unaffordable runs return [None]. *)

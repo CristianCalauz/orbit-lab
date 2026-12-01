@@ -172,6 +172,8 @@ With both tolerances and a work cap set, **Cases that change cap status** lists 
 
 Turn on **Compare half-step replay** to show both tolerances on the finer trajectory. Both charts use the same elapsed-time axis and playhead. The comparison stays open in shared links, and the CSV includes both trajectories when shown. Use `steps_per_orbit` to identify the trajectory that produced each row.
 
+Purple bands mark intervals where only one trajectory is above a tolerance. **Tolerance disagreements** counts those intervals for each limit. Open **Jump to disagreement boundaries** to see which run was above and seek either boundary. The end marks the first frame outside that window. **Share this frame** preserves the boundary and both trajectories.
+
 **Download changed cases CSV** exports the displayed rows with both tolerances, statuses, work counts, the shared cap, and the share targets. Missing fits leave their work cells blank. Append the row's `setup_query` to `index.html` to reopen the comparison at that case. A shorter run opens at its last frame when the saved playhead falls beyond it.
 
 Use **Stricter fit** to focus either overview on solver results within the cap, over the cap, or with no tested fit. Equality counts as within the cap. The missing-fit filter works without a cap. A row stays visible when either solver matches, and the other solver's cell is blank. Saved setup links retain the filter, while CSV downloads cover the scopes named on their buttons.
@@ -824,6 +826,10 @@ Plot the two tolerances on the selected-step replay with a shared playhead. Veri
 
 Export exact excursion durations, crossing and return data, and setup links for both tracks. Verify signed errors, open excursions, empty tracks, edited settings, and offline round trips.
 
-### v1.96 · Compare crossings at the selected and half step (current)
+### v1.96 · Compare crossings at the selected and half step
 
 Show both tolerance tracks for each trajectory on a shared time axis. Verify exact excursions, playhead alignment, and combined exports and setup links.
+
+### v1.97 · Highlight tolerance disagreements between replay steps (current)
+
+Highlight intervals where one trajectory alone is above each limit. Count the affected intervals, identify the run above tolerance, and verify jumps and shared links at the boundaries against the raw replay.

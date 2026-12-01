@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Highlight tolerance disagreements between replay steps
+
+In `v1.97.0`, purple bands on the aligned replay charts mark intervals when only one trajectory is above tolerance. The summary counts these intervals for each limit. A boundary table identifies the run above tolerance and lets readers jump to either end of each window. The final saved frame can close a window. A crossing at that frame alone contributes zero intervals.
+
+The four-orbit RK4 replay disagrees on 244 of 480 intervals at 2 million km and 169 at 1 million km. At 2 million km, the half-step trajectory alone is above for two of those intervals. At 1 million km, it is alone above for one. Native tests and Edge checked the windows against the raw replay. Edge also checked the chart bands, keyboard navigation, offline links, and layout at 320 px. A follow-up could export the windows and their boundary links.
+
 ## 2026-12-01 Compare crossings at the selected and half step
 
 In `v1.96.0`, **Compare half-step replay** shows the same two tolerances on the finer trajectory. Both charts share the elapsed-time axis and playhead. With the comparison open, the CSV includes both trajectories and identifies each row by its step count. Replay and CSV links restore the comparison and exact frame.
