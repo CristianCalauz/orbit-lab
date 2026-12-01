@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Probe the equatorial field
+
+In `v1.131.0`, the Inspector samples the illustrative dipole from one to four body radii. The probe marker runs along the equator of the cutaway and the readout includes physical distance. It starts at two radii and keeps the chosen distance across body selection and replay.
+
+Edge verified Strata's 25 µT surface reading, 3.125 µT at two radii, and 0.3906 µT at four. The checks covered keyboard range endpoints, the marker position, the 320 px layout, replay, and a manually sized body with a dipole.
+
 ## 2026-12-01 Edit magnetic field settings
 
 In `v1.130.0`, **Edit body → Magnetic field** loads the saved illustrative dipole and previews the strength at two radii. A layered draft also shows which dynamo inputs are present based on the core checkboxes and spin. Choosing **Unspecified** clears the dipole while retaining the layered core assumptions.

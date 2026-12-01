@@ -508,6 +508,7 @@
                   <span id="mantle-key"><i class="mantle-key"></i>Mantle</span>
                   <span id="core-key"><i class="core-key"></i>Core</span>
                   <span id="dipole-key"><i class="dipole-key"></i>Dipole field lines</span>
+                  <span id="field-probe-key" hidden><i class="field-probe-key"></i>Field probe</span>
                 </figcaption>
               </figure>
               <dl id="layer-stats" class="stats-grid">
@@ -515,9 +516,17 @@
                 <div class="stat"><dt>Mantle</dt><dd id="selected-mantle"></dd></div>
                 <div class="stat"><dt>Core radius</dt><dd id="selected-core-radius"></dd></div>
               </dl>
-              <dl id="dipole-stats" class="stats-grid">
-                <div class="stat"><dt>At 2 body radii from center (equator)</dt><dd id="selected-field-two"></dd></div>
-              </dl>
+              <div id="dipole-stats" class="field-probe" hidden>
+                <div class="field-probe-label">
+                  <label for="field-probe-distance">Equatorial probe distance</label>
+                  <span id="field-probe-ratio" aria-hidden="true"></span>
+                </div>
+                <input id="field-probe-distance" type="range" min="1" max="4" step="0.05" value="2">
+                <dl class="stats-grid">
+                  <div class="stat"><dt>From center</dt><dd id="field-probe-length"></dd></div>
+                  <div class="stat"><dt>Equatorial field</dt><dd id="field-probe-strength"></dd></div>
+                </dl>
+              </div>
               <p id="dynamo-status" class="field-note"></p>
             </section>
             <details id="orbit-inspector" class="orbit-inspector">

@@ -4,15 +4,15 @@ open Orbit
 let last_view = ref None
 let n = Js.number_of_float
 
-let draw ~layers ~dipole =
-  let view = Some (layers, dipole) in
+let draw ~layers ~probe =
+  let view = Some (layers, probe) in
   if !last_view <> view then (
     last_view := view;
     let canvas = Dom_html.getElementById_coerce "interior-canvas" Dom_html.CoerceTo.canvas |> Option.get in
     let ctx = canvas##getContext Dom_html._2d_ in
     let width = float_of_int canvas##.width and height = float_of_int canvas##.height in
     let cx = width /. 2. and cy = height /. 2. in
-    let radius = if dipole then 39. else 57. in
+    let radius = if Option.is_some probe then 37.5 else 57. in
     let disc size color edge =
       ctx##beginPath;
       ctx##arc (n cx) (n cy) (n size) (n 0.) (n (2. *. Float.pi)) Js._false;
@@ -27,7 +27,7 @@ let draw ~layers ~dipole =
     Option.iter
       (fun layers -> disc (radius *. Materials.core_radius_fraction layers) "#e3ad64" "#f9d08e")
       layers;
-    if dipole then (
+    Option.iter (fun ratio ->
       (* The meridional dipole field lines obey r = L sin²(theta). *)
       let trace side scale =
         let extent = radius *. scale in
@@ -43,4 +43,18 @@ let draw ~layers ~dipole =
         ctx##stroke
       in
       ctx##.strokeStyle := Js.string "#93d0ff";
-      List.iter (fun scale -> trace 1. scale; trace (-1.) scale) [ 1.45; 2.1; 2.8 ]))
+      List.iter (fun scale -> trace 1. scale; trace (-1.) scale) [ 1.45; 2.1; 2.8 ];
+      let x = cx +. radius *. ratio in
+      ctx##.strokeStyle := Js.string "#79f2c1";
+      ctx##.globalAlpha := n 0.5;
+      ctx##beginPath;
+      ctx##moveTo (n (cx +. radius)) (n cy);
+      ctx##lineTo (n x) (n cy);
+      ctx##stroke;
+      ctx##.globalAlpha := n 1.;
+      ctx##.fillStyle := Js.string "#79f2c1";
+      ctx##.strokeStyle := Js.string "#0d1722";
+      ctx##beginPath;
+      ctx##arc (n x) (n cy) (n 4.) (n 0.) (n (2. *. Float.pi)) Js._false;
+      ctx##fill;
+      ctx##stroke) probe)

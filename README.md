@@ -86,6 +86,8 @@ Choose **Layered world** to inspect a planet's iron core, forsterite mantle, and
 
 In setup, open **Edit body → Magnetic field** to adjust a body's illustrative field and preview the strength at two body radii from the center. Choose **Unspecified** to clear the dipole. For layered bodies, edit the core assumptions in the same section and check the dynamo status with the draft's spin.
 
+In the Inspector's **Interior & field** panel, move **Equatorial probe distance** to sample the field from one to four body radii from the center. The marker follows the slider, and the readout gives the physical distance and strength. Use the probe in setup or at a saved replay frame. On **Layered world**, Strata reads 25 µT at the surface and 3.125 µT at two radii.
+
 ## Build
 
 The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static site, and all calculations run on the device. The [opam manifest](orbit-lab.opam) pins the compiler and direct build dependencies used for the release.
@@ -1006,6 +1008,10 @@ Set the spin period and direction in setup. Verify cancellation, bounds, station
 
 Set and preview the surface marker's initial angle in degrees. Verify angle wrapping, a stationary marker, the Inspector at later replay frames, and setup-file reload.
 
-### v1.130 · Edit magnetic field settings (current)
+### v1.130 · Edit magnetic field settings
 
 Edit or clear an existing body's illustrative dipole and see the field at two radii. Verify positive-strength validation, layered core controls, the Inspector and CSV readouts, and setup-file reload.
+
+### v1.131 · Probe the equatorial field (current)
+
+Sample the illustrative dipole at one to four body radii in the Inspector. Verify the field and distance readouts, the cutaway marker, keyboard access, and replay.

@@ -444,7 +444,9 @@ let render_interior model body recipe =
   let settings = Body_properties.magnetism model.system body.id in
   let layers = Option.bind recipe Materials.layers in
   let strength = Magnetism.surface_strength settings.field in
-  let layered = Option.is_some layers and dipole = Option.is_some strength in
+  let probe = Option.map (fun _ ->
+    Option.value (float_of_string_opt (Js.to_string (input "field-probe-distance")##.value)) ~default:2.) strength in
+  let layered = Option.is_some layers and dipole = Option.is_some probe in
   hide "field-stat" (is_tracer body);
   set "selected-field"
     (match strength with None -> "Unspecified" | Some value -> numeric value ^ " µT · illustrative");
@@ -453,10 +455,11 @@ let render_interior model body recipe =
     hide "mantle-key" (not layered);
     hide "core-key" (not layered);
     hide "dipole-key" (not dipole);
+    hide "field-probe-key" (not dipole);
     hide "layer-stats" (not layered);
     hide "dynamo-status" (not layered);
     hide "dipole-stats" (not dipole);
-    Interior_plot.draw ~layers ~dipole;
+    Interior_plot.draw ~layers ~probe;
     Option.iter
       (fun (layers : Materials.layers) ->
         let layer ingredient share = (Materials.describe ingredient).name ^ " · " ^ percent share ^ " by mass" in
@@ -465,8 +468,14 @@ let render_interior model body recipe =
         set "selected-core-radius" (core_radius layers);
         set "dynamo-status" (dynamo_status ~rotating:(body.spin <> 0.) settings.core))
       layers;
-    Option.iter (fun value -> set "selected-field-two" (numeric value ^ " µT"))
-      (Magnetism.equatorial_at ~radius_ratio:2. settings.field))
+    Option.iter (fun radius_ratio ->
+      let ratio = numeric radius_ratio ^ (if radius_ratio = 1. then " radius" else " radii") in
+      set "field-probe-ratio" ratio;
+      attribute (input "field-probe-distance") "aria-valuetext" (ratio ^ " from center");
+      set "field-probe-length" (length (body.radius *. radius_ratio));
+      Option.iter (fun value -> set "field-probe-strength" (numeric value ^ " µT"))
+        (Magnetism.equatorial_at ~radius_ratio settings.field))
+      probe)
 
 type body_type = Body_kind of Scenario.kind | Massless_probe | Merger_remnant
 
@@ -1022,6 +1031,11 @@ let bind_material_inputs ?(prefix = "") change =
 
 let bind ~model dispatch =
   handler := dispatch;
+  on (input "field-probe-distance") Dom_html.Event.input (fun _ ->
+    let state = model () in
+    Option.iter (fun body ->
+      render_interior state body (List.assoc_opt body.id state.system.recipes))
+      (Array.find_opt (fun body -> body.id = state.selected) (current state).bodies));
   bind_material_inputs (fun (field, value) -> dispatch (Change (field, value)));
   bind_material_inputs ~prefix:"edit-" (fun (field, value) -> dispatch (Change_recipe (field, value)));
   let core_share = input "edit-core-share" in
