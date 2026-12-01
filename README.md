@@ -158,6 +158,8 @@ Use **Rank by** to switch between **Extra evaluations** and **Percentage increas
 
 Switch **Compare by** to **Run length** to see the same comparison for 1, 4, and 8 orbits at a fixed eccentricity. Select a run length to see its two detailed fits. The replay keeps the current frame or moves to the last frame of a shorter run.
 
+Use **Measure** to display **Percentage increase** for each row and on the chart axis. The highlights and chart share this setting. A zero percentage still marks two fits with equal work, and a missing fit keeps its own label. Saved chart links retain both the measure and the comparison view. CSVs provide the baseline and stricter evaluation counts used in the calculation.
+
 **Required work by run length** compares the minimum tested evaluations that meet the same tolerance and share target at 1, 4, and 8 orbits. The optional work cap is marked on the chart when it falls within the plotted range. Select a fit to apply its required cap and open the replay. When all tested resolutions miss the target, **Closest tested** opens the run with the smallest measured share and keeps the current cap.
 
 **Required work by eccentricity** compares those caps across all four tested orbit shapes at a common run length. Choose 1, 4, or 8 orbits to change the comparison and replay together. Both solvers use the same error component, tolerance, and share target.
@@ -722,6 +724,10 @@ Export all 24 decisions from the same target pair. Verify exact agreement with t
 
 Summarize the complete comparison for each solver. Verify the positive maxima and ties, cases with zero added work, both missing-fit outcomes, and links to the detailed comparison.
 
-### v1.79 · Rank work increases relative to baseline (current)
+### v1.79 · Rank work increases relative to baseline
 
 Compare the absolute and percentage increases across the full grid. Verify exact ratio ties, the underlying evaluation counts, missing cases, and saved links for both views.
+
+### v1.80 · Chart percentage increases for every comparison (current)
+
+Use the same measure in the chart, table, and highlights. Verify both comparison views, zero values, missing fits, saved chart links, and agreement with the exported counts.

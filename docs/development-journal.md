@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Chart percentage increases for every comparison
+
+In `v1.80.0`, **Measure** switches the comparison chart and table between extra evaluations and percentage increase. It stays in sync with **Rank by** in the highlights. Both dimensions use the same baseline denominator. The chart and table distinguish zero from a missing fit, and saved chart links keep the measure and dimension. CSVs retain the exact evaluation counts.
+
+At eccentricity 0.8 and a 2 million km radial tolerance, tightening from 100% to 50% increases RK4's work by 100% over one and four orbits and 300% over eight. Leapfrog's one-orbit increase is about 694.21%, with the stricter fit missing over four and eight orbits. Native tests checked the denominator, zero, and missing fit. Edge checked both chart views against the full CSV, saved links, offline behavior, and mobile layout. A follow-up could include the calculated percentage directly in the exports.
+
 ## 2026-12-01 Rank work increases relative to baseline
 
 In `v1.79.0`, **Rank by** switches the highlights between added evaluations and percentage increase. The percentage uses the baseline work as its denominator. The ranking compares integer ratios before rounding the displayed percentage, so exact ties retain every case. Each relative result shows both evaluation counts, and the saved link restores the ranking.

@@ -558,13 +558,13 @@ let force_exposure_chart curves ~horizon ~force_budget =
 let share_cap_curve_chart curves ~horizon ~force_budget ~target ~by_target =
   draw_work_curves "accuracy-share-cap-curve-chart" curves ~horizon ~force_budget ~target ~by_target
 
-let draw_required_work_bars id samples ~active ~fallback_maximum ~force_budget =
+let draw_work_bars id samples ~active ~fallback_maximum ~force_budget ~tick_label =
   Plot.draw_on id (fun ctx width height ->
     let left = 43. and right = width -. 27. and top = 13. and bottom = height -. 33. in
     let maximum = Array.fold_left (fun work (_, leapfrog, rk4) ->
-      max work (max (Option.value leapfrog ~default:0) (Option.value rk4 ~default:0))) 0 samples in
-    let maximum = if maximum = 0 then fallback_maximum else maximum in
-    let spacing = float_of_int maximum /. 4. in
+      max work (max (Option.value leapfrog ~default:0.) (Option.value rk4 ~default:0.))) 0. samples in
+    let maximum = if maximum = 0. then fallback_maximum else maximum in
+    let spacing = maximum /. 4. in
     let unit = 10. ** floor (log10 spacing) in
     let tick_step = max 1. (ceil (spacing /. unit) *. unit) in
     let x work = left +. (right -. left) *. work /. (4. *. tick_step) in
@@ -583,7 +583,7 @@ let draw_required_work_bars id samples ~active ~fallback_maximum ~force_budget =
       let work = tick_step *. float_of_int index in
       let px = x work in
       Plot.line ctx px top px bottom;
-      ctx##fillText (Js.string (distance_tick work)) (n px) (n (height -. 10.))
+      ctx##fillText (Js.string (tick_label work)) (n px) (n (height -. 10.))
     done;
     ctx##.textAlign := Js.string "right";
     Array.iteri (fun index (label, leapfrog, rk4) ->
@@ -591,9 +591,9 @@ let draw_required_work_bars id samples ~active ~fallback_maximum ~force_budget =
       ctx##.fillStyle := Js.string reference_color;
       ctx##fillText (Js.string label) (n (left -. 10.)) (n (center +. 4.));
       let bar color y = function
-        | Some 0 -> marker ctx color 3. (left, y)
+        | Some 0. -> marker ctx color 3. (left, y)
         | Some work ->
-          let width = x (float_of_int work) -. left in
+          let width = x work -. left in
           ctx##.fillStyle := Js.string color;
           ctx##fillRect (n left) (n (y -. 4.)) (n width) (n 8.)
         | None ->
@@ -611,6 +611,11 @@ let draw_required_work_bars id samples ~active ~fallback_maximum ~force_budget =
         Plot.set_dash ctx [| 4.; 4. |];
         Plot.line ctx px top px bottom;
         Plot.set_dash ctx [||])) force_budget)
+
+let draw_required_work_bars id samples ~active ~fallback_maximum ~force_budget =
+  let rows = Array.map (fun (label, leapfrog, rk4) ->
+    label, Option.map float_of_int leapfrog, Option.map float_of_int rk4) samples in
+  draw_work_bars id rows ~active ~fallback_maximum:(float_of_int fallback_maximum) ~force_budget ~tick_label:distance_tick
 
 let required_work (fit : Accuracy.share_fit) =
   if fit.meets_share then Some fit.chosen.work_run.evaluations else None
@@ -634,11 +639,16 @@ let share_eccentricity_requirements_chart samples ~active ~horizon ~force_budget
   draw_required_work_bars "accuracy-eccentricity-requirements-chart" rows ~active:(Accuracy.shape_key active)
     ~fallback_maximum:(Accuracy.force_evaluations Accuracy.Rk4 horizon 960) ~force_budget
 
-let share_cost_sweep_chart samples ~active =
+let share_cost_sweep_chart samples ~active ~rank_by =
+  let measure = match rank_by with
+    | Accuracy.Added_evaluations -> fun (cost : Accuracy.share_work_comparison) -> Option.map float_of_int cost.additional_evaluations
+    | Accuracy.Percentage_increase -> fun cost -> Option.map Accuracy.share_cost_percent (Accuracy.share_cost_increase cost) in
   let rows = Array.map (fun (label, (row : Accuracy.eccentricity_share_cost)) ->
-    label, row.leapfrog_cost.additional_evaluations, row.rk4_cost.additional_evaluations) samples in
-  draw_required_work_bars "accuracy-share-cost-sweep-chart" rows ~active
-    ~fallback_maximum:4 ~force_budget:None
+    label, measure row.leapfrog_cost, measure row.rk4_cost) samples in
+  let fallback_maximum, tick_label = match rank_by with
+    | Accuracy.Added_evaluations -> 4., distance_tick
+    | Accuracy.Percentage_increase -> 100., Printf.sprintf "%.0f%%" in
+  draw_work_bars "accuracy-share-cost-sweep-chart" rows ~active ~fallback_maximum ~force_budget:None ~tick_label
 
 let share_horizon_curve_chart (leapfrog, rk4) ~target =
   Plot.draw_on "accuracy-share-horizon-curve-chart" (fun ctx width height ->

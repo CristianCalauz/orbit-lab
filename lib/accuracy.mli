@@ -278,6 +278,10 @@ val compare_share_work_by_length :
 
 type share_cost_ranking = Added_evaluations | Percentage_increase
 type share_cost_increase = { extra_evaluations : int; baseline_evaluations : int }
+
+val share_cost_increase : share_work_comparison -> share_cost_increase option
+val share_cost_percent : share_cost_increase -> float
+
 type share_cost_summary =
   { largest_increase : share_cost_increase option
   ; largest_cases : ((horizon * shape) * share_cost_increase) list

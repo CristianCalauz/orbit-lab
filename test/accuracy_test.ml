@@ -1818,4 +1818,11 @@ let () =
   let _, relative_ties = Accuracy.summarize_share_costs ~rank_by:Percentage_increase short_runs in
   require (relative_ties.largest_cases =
     [ (Accuracy.One_orbit, High_eccentricity), work 480 480; (Accuracy.Four_orbits, High_eccentricity), work 1920 1920 ])
-    "different work counts at the same exact ratio should tie"
+    "different work counts at the same exact ratio should tie";
+  let _, short = data.(0) and _, long = data.(2) in
+  let percent cost = Option.map Accuracy.share_cost_percent (Accuracy.share_cost_increase cost) in
+  require (percent short.(3).leapfrog_cost = Some (100. *. 840. /. 121.)
+           && percent long.(3).rk4_cost = Some 300.
+           && percent long.(0).rk4_cost = Some 0.
+           && percent long.(3).leapfrog_cost = None)
+    "chart values should use the baseline denominator and distinguish zero from an unavailable comparison"

@@ -1749,6 +1749,12 @@
                       <option value="length">Run length</option>
                     </select>
                   </label>
+                  <label class="field accuracy-sweep-control">Measure
+                    <select id="accuracy-share-cost-sweep-measure">
+                      <option value="absolute">Extra evaluations</option>
+                      <option value="relative">Percentage increase</option>
+                    </select>
+                  </label>
                   <label id="accuracy-share-cost-horizon-control" class="field accuracy-sweep-control">Run length
                     <select id="accuracy-share-cost-horizon">
                       <option value="1">1 orbit</option>
@@ -1770,7 +1776,7 @@
                   </div>
                 </div>
                 <canvas id="accuracy-share-cost-sweep-chart" role="img" aria-label="Additional force evaluations needed for the stricter target for each solver and eccentricity. A dot indicates zero added work. A dash indicates a missing fit."></canvas>
-                <p class="field-note accuracy-sweep-axis">Extra force evaluations · Dot marks zero · Dash marks a missing fit</p>
+                <p id="accuracy-share-cost-sweep-axis" class="field-note accuracy-sweep-axis">Extra force evaluations · Dot marks zero · Dash marks a missing fit</p>
               </section>
               <section class="panel inspector-panel" aria-labelledby="accuracy-share-cost-sweep-results-title">
                 <div class="side-heading">

@@ -817,6 +817,16 @@ let compare_share_work_by_length studies targets =
 
 type share_cost_ranking = Added_evaluations | Percentage_increase
 type share_cost_increase = { extra_evaluations : int; baseline_evaluations : int }
+
+let share_cost_increase cost =
+  match cost.baseline_run, cost.additional_evaluations with
+  | Some baseline, Some extra_evaluations ->
+    Some { extra_evaluations; baseline_evaluations = baseline.work_run.evaluations }
+  | _ -> None
+
+let share_cost_percent work =
+  100. *. float_of_int work.extra_evaluations /. float_of_int work.baseline_evaluations
+
 type share_cost_summary =
   { largest_increase : share_cost_increase option
   ; largest_cases : ((horizon * shape) * share_cost_increase) list
@@ -834,10 +844,9 @@ let summarize_share_costs ?(rank_by = Added_evaluations) comparisons =
   let summarize pick =
     let paired, missing = List.partition_map (fun (location, sample) ->
       let cost = pick sample in
-      match cost.baseline_run, cost.additional_evaluations with
-      | Some baseline, Some extra_evaluations ->
-        Either.Left (location, { extra_evaluations; baseline_evaluations = baseline.work_run.evaluations })
-      | _ -> Either.Right (location, Option.is_some cost.baseline_run)) cases in
+      match share_cost_increase cost with
+      | Some work -> Either.Left (location, work)
+      | None -> Either.Right (location, Option.is_some cost.baseline_run)) cases in
     let largest_increase = List.fold_left (fun largest (_, work) ->
       match largest with Some best when compare work best <= 0 -> largest | _ -> Some work) None paired in
     let largest_cases = match largest_increase with

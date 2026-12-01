@@ -260,12 +260,17 @@ let start (setup : Accuracy.setup) =
   let share_cost_summary_fragment = "#accuracy-share-cost-summary" in
   let share_cost_relative_fragment = "#accuracy-share-cost-relative" in
   let share_cost_rank_id = "accuracy-share-cost-ranking" in
+  let share_cost_sweep_measure_id = "accuracy-share-cost-sweep-measure" in
   let work_curve_view_id = "accuracy-work-curve-view" in
   let work_by_share_fragment = "#accuracy-work-by-share" in
   let location_fragment () = Js.to_string Dom_html.window##.location##.hash in
   let work_by_share = ref (location_fragment () = work_by_share_fragment) in
+  let relative_cost_query = "shareCostMetric" in
+  let relative_cost_link =
+    List.assoc_opt relative_cost_query (Query.parse (Js.to_string Dom_html.window##.location##.search)) = Some "percent" in
   let share_cost_ranking = ref
-    (if location_fragment () = share_cost_relative_fragment then Accuracy.Percentage_increase else Accuracy.Added_evaluations) in
+    (if location_fragment () = share_cost_relative_fragment || relative_cost_link
+     then Accuracy.Percentage_increase else Accuracy.Added_evaluations) in
   let cost_sweep_view_id = "accuracy-share-cost-view" in
   let cost_by_length = ref (location_fragment () = Accuracy_csv.share_cost_length_fragment) in
   let snapshot () = { !selection with frame = Some !frame } in
@@ -486,8 +491,12 @@ let start (setup : Accuracy.setup) =
     if !sharing then (
       let fragment =
         if kepler_phase () && Option.is_some (!selection).component_tolerance_km then
-          if !share_cost_ranking = Accuracy.Percentage_increase && Option.is_some (!selection).share_targets
-          then share_cost_relative_fragment
+          if !share_cost_ranking = Accuracy.Percentage_increase && Option.is_some (!selection).share_targets then
+            if !cost_by_length then "&" ^ relative_cost_query ^ "=percent" ^ Accuracy_csv.share_cost_length_fragment
+            else if location_fragment () = Accuracy_csv.share_cost_sweep_fragment
+                 || location_fragment () = Accuracy_csv.share_cost_length_fragment then
+              "&" ^ relative_cost_query ^ "=percent" ^ Accuracy_csv.share_cost_sweep_fragment
+            else share_cost_relative_fragment
           else if (location_fragment () = share_cost_summary_fragment || location_fragment () = share_cost_relative_fragment)
                && Option.is_some (!selection).share_targets
           then share_cost_summary_fragment
@@ -882,7 +891,7 @@ let start (setup : Accuracy.setup) =
       let active = share_cost_label setup.horizon setup.shape in
       let rows = Array.map (fun (horizon, (sample : Accuracy.eccentricity_share_cost)) ->
         share_cost_label horizon sample.shape, sample) (share_cost_sweep_rows setup) in
-      Accuracy_plot.share_cost_sweep_chart rows ~active) in
+      Accuracy_plot.share_cost_sweep_chart rows ~active ~rank_by:!share_cost_ranking) in
   let requirements_for_shape shape =
     Array.find_opt (fun (candidate, _) -> candidate = shape) !share_requirements_results
     |> Option.fold ~none:[||] ~some:snd in
@@ -1687,7 +1696,7 @@ let start (setup : Accuracy.setup) =
         | None -> "No paired fits"
         | Some work when relative ->
           if work.extra_evaluations = 0 then "0%"
-          else Printf.sprintf "+%.2f%%" (100. *. float_of_int work.extra_evaluations /. float_of_int work.baseline_evaluations)
+          else Printf.sprintf "+%.2f%%" (Accuracy.share_cost_percent work)
         | Some work ->
           if work.extra_evaluations = 0 then "0 extra evals" else Printf.sprintf "+%d evals" work.extra_evaluations in
       let paired = get (prefix ^ "-largest-cases") and misses = get (prefix ^ "-missing-cases") in
@@ -1710,20 +1719,24 @@ let start (setup : Accuracy.setup) =
   and render_share_cost_sweep ~limit (targets : Accuracy.share_target_pair) =
     let setup = !selection in
     let table = get "accuracy-share-cost-sweep-rows" in
+    text table "";
     let by_length = !cost_by_length in
+    let relative = !share_cost_ranking = Accuracy.Percentage_increase in
     let adjective = if by_length then "run length" else "eccentricity" in
     let label = Printf.sprintf "%s%% to %s%% · %s · %s tolerance"
       (Accuracy.budget_key targets.baseline_target) (Accuracy.budget_key targets.stricter_target)
       (component_error_label setup.kepler_component) (tolerance_label limit) in
     let context = if by_length then "Eccentricity " ^ Accuracy.shape_key setup.shape ^ " · " ^ label else label in
     set "accuracy-share-cost-sweep-context" context;
-    set "accuracy-share-cost-sweep-title" ("Additional work by " ^ adjective);
+    set "accuracy-share-cost-sweep-title" ((if relative then "Percentage increase by " else "Additional work by ") ^ adjective);
     set "accuracy-share-cost-sweep-label" (if by_length then "Orbits" else "Eccentricity");
     set "accuracy-share-cost-sweep-note" (Printf.sprintf "Select %s to inspect both targets and open available replays."
       (if by_length then "a run length" else "an eccentricity"));
     set "accuracy-share-cost-sweep-export" (Printf.sprintf "Download %s comparison CSV" adjective);
+    let quantity = if relative then "Percentage increase over baseline work" else "Extra force evaluations" in
+    set "accuracy-share-cost-sweep-axis" (quantity ^ " · Dot marks zero · Dash marks a missing fit");
     attribute (get "accuracy-share-cost-sweep-chart") "aria-label"
-      (Printf.sprintf "Additional force evaluations for the stricter target by solver and %s. A dot marks zero. A dash marks a missing fit." adjective);
+      (Printf.sprintf "%s for the stricter target by solver and %s. A dot marks zero. A dash marks a missing fit." quantity adjective);
     hide "accuracy-share-cost-horizon-control" by_length;
     hide "accuracy-share-cost-shape-control" (not by_length);
     Array.iter (fun (horizon, (sample : Accuracy.eccentricity_share_cost)) ->
@@ -1745,10 +1758,13 @@ let start (setup : Accuracy.setup) =
       add row heading;
       let append_delta (result : Accuracy.share_work_comparison) =
         let cell = Dom_html.createTd document in
-        (match result.additional_evaluations with
+        (match Accuracy.share_cost_increase result with
+         | Some work when relative ->
+           text cell (if work.extra_evaluations = 0 then "0%" else Printf.sprintf "+%.2f%%" (Accuracy.share_cost_percent work));
+           attribute cell "title" (Printf.sprintf "%d → %d evals" work.baseline_evaluations
+             (work.baseline_evaluations + work.extra_evaluations))
          | Some work ->
-           let label = if work = 0 then "0 evals" else Printf.sprintf "+%d evals" work in
-           text cell label
+           text cell (if work.extra_evaluations = 0 then "0 evals" else Printf.sprintf "+%d evals" work.extra_evaluations)
          | None ->
            attribute cell "data-result" "no_tested_fit";
            text cell (if Option.is_some result.baseline_run then "Stricter target has no fit" else "Neither target has a fit"));
@@ -1851,11 +1867,15 @@ let start (setup : Accuracy.setup) =
   set_cost_sweep_view !cost_by_length;
   let set_share_cost_ranking ranking =
     share_cost_ranking := ranking;
-    set_select share_cost_rank_id (if ranking = Accuracy.Percentage_increase then "relative" else "absolute") in
+    let value = if ranking = Accuracy.Percentage_increase then "relative" else "absolute" in
+    set_select share_cost_rank_id value;
+    set_select share_cost_sweep_measure_id value in
   let refresh_share_cost_ranking ranking =
     set_share_cost_ranking ranking;
     (match (!selection).component_tolerance_km, (!selection).share_targets with
-     | Some limit, Some targets when kepler_phase () -> render_share_cost_summary ~limit targets
+     | Some limit, Some targets when kepler_phase () ->
+       render_share_cost_summary ~limit targets;
+       render_share_cost_sweep ~limit targets
      | _ -> ());
     render_share () in
   set_share_cost_ranking !share_cost_ranking;
@@ -1867,8 +1887,9 @@ let start (setup : Accuracy.setup) =
     set_cost_sweep_view (get_select cost_sweep_view_id = "length");
     if kepler_phase () then render_share_cost ();
     render_share ());
-  on (get share_cost_rank_id) Dom_html.Event.change (fun _ ->
-    refresh_share_cost_ranking (if get_select share_cost_rank_id = "relative" then Accuracy.Percentage_increase else Added_evaluations));
+  List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ ->
+    refresh_share_cost_ranking (if get_select id = "relative" then Accuracy.Percentage_increase else Added_evaluations)))
+    [ share_cost_rank_id; share_cost_sweep_measure_id ];
   on Dom_html.window Dom_html.Event.hashchange (fun _ ->
     let fragment = location_fragment () in
     if fragment = work_by_share_fragment || fragment = "#accuracy-share-cap-curve" then (
