@@ -1681,6 +1681,35 @@
             </div>
           </section>
         </div>
+        <section id="accuracy-share-cost" class="panel inspector-panel" aria-labelledby="accuracy-share-cost-title" hidden>
+          <div class="side-heading">
+            <h2 id="accuracy-share-cost-title">Cost of a stricter share target</h2>
+            <a class="button small" href="#accuracy-horizon-planner">Edit limits</a>
+          </div>
+          <div class="accuracy-budget-controls">
+            <label class="field">Baseline target (%)
+              <input id="accuracy-share-cost-baseline" type="text" inputmode="decimal" placeholder="50" aria-describedby="accuracy-share-cost-status">
+            </label>
+            <label class="field">Stricter target (%)
+              <input id="accuracy-share-cost-stricter" type="text" inputmode="decimal" placeholder="1" aria-describedby="accuracy-share-cost-status">
+            </label>
+            <div>
+              <p id="accuracy-share-cost-context" class="field-note"></p>
+              <p id="accuracy-share-cost-status" class="field-note" role="status"></p>
+            </div>
+          </div>
+          <div id="accuracy-share-cost-results" hidden>
+            <table class="accuracy-table accuracy-share-cost-table">
+              <thead><tr><th scope="col">Solver</th><th scope="col">Baseline</th><th scope="col">Stricter</th><th scope="col">Extra evals</th></tr></thead>
+              <tbody id="accuracy-share-cost-rows"></tbody>
+            </table>
+            <p class="field-note accuracy-excursion-note">Choose a result to apply its target and cap and open its replay.</p>
+            <div class="accuracy-export">
+              <button id="accuracy-share-cost-export" class="button small" type="button">Download comparison CSV</button>
+              <a id="accuracy-share-cost-download" hidden download></a>
+            </div>
+          </div>
+        </section>
         <div id="accuracy-share-requirements" class="accuracy-grid" hidden>
           <section class="panel space" aria-labelledby="accuracy-share-requirements-title">
             <div class="space-toolbar">

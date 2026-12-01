@@ -9,11 +9,12 @@ type error_metric =
 type return_view = Position_mismatch | Error_growth
 type phase_view = Selected_step | Half_step | Matched_work
 type position_component = Total | Radial_component | Transverse_component
+type share_target_pair = private { baseline_target : float; stricter_target : float }
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
   ; phase_view : phase_view; kepler_component : position_component; component_tolerance_km : float option
-  ; max_above_percent : float option
+  ; max_above_percent : float option; share_targets : share_target_pair option
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 val default : setup
@@ -48,6 +49,7 @@ val component_metric : position_component -> error_metric
 val budget_of_key : string -> float option
 val budget_key : float -> string
 val share_percent_of_key : string -> float option
+val share_target_pair : baseline:float -> stricter:float -> share_target_pair option
 val force_budget_of_key : string -> int64 option
 val intervals_per_orbit : int
 val intervals : horizon -> int
@@ -255,6 +257,14 @@ val share_work_thresholds :
 
 (** Select the cheapest fit on a frontier in increasing share order. *)
 val required_work_at_target : exposure_breakpoint array -> horizon:horizon -> maximum:float -> exposure_breakpoint option
+
+type share_work_comparison =
+  { baseline_run : exposure_breakpoint option; stricter_run : exposure_breakpoint option; additional_evaluations : int option }
+
+(** Compare the two inclusive targets without applying the current cap. *)
+val compare_share_work :
+  exposure_breakpoint array * exposure_breakpoint array -> horizon:horizon -> share_target_pair ->
+  share_work_comparison * share_work_comparison
 
 type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }
 

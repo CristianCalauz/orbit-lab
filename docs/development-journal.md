@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare the cost of tightening a share target
+
+In `v1.74.0`, the Accuracy lab compares a baseline share target with a stricter one. Both use the same eccentricity, run length, component, and tolerance. It selects the least tested work at each target and subtracts the two work counts when both qualify. Selecting a fit applies its target and cap to the replay while preserving the pair. CSV links carry the exact targets, saved interval counts, and replay settings.
+
+Over eight orbits at eccentricity 0.8 with a 2 million km radial tolerance, tightening the target from 50% to 1% raises RK4's required work from 15,360 to 30,720 evaluations. Leapfrog has no tested fit at either target. Changing the baseline to 100% makes a 961-evaluation Leapfrog run available. Native tests checked missing fits, equal targets, and the exact 11-of-960 interval boundary. Edge checked both replay columns, saved links, offline CSV, and the narrow layout. A follow-up could compare the added work across eccentricities.
+
 ## 2026-12-01 Chart required work by share target
 
 In `v1.73.0`, **Compare by** switches the work and share chart between a force cap and a share target. The share-target view orders the same strict improvements from the strictest tested target to the most permissive. Every step includes its exact sampled threshold. The current-target summary shows the required work or when no tested fit exists, and each table button applies the threshold and cap before opening the replay. Setup and CSV links retain the view.

@@ -364,6 +364,15 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 #accuracy-share-cap-curve-current { color: #efb477; }
 #accuracy-share-cap-curve-fit:empty { display: none; }
 #accuracy-share-cap-curve button { max-width: 100%; white-space: normal; }
+#accuracy-share-cost-status:empty { display: none; }
+.accuracy-share-cost-table { table-layout: fixed; }
+.accuracy-share-cost-table th:first-child { width: 19%; }
+.accuracy-share-cost-table th:last-child { width: 22%; }
+.accuracy-share-cost-table td { vertical-align: top; white-space: normal; }
+.accuracy-share-cost-table .accuracy-component-plan-run { grid-template-columns: minmax(0, 1fr); }
+.accuracy-share-cost-table button { max-width: 100%; white-space: normal; }
+.accuracy-share-cost-table [data-result="no_tested_fit"] { color: var(--muted); }
+#accuracy-share-cost input[aria-invalid="true"] { border-color: #ff9d9d; }
 #accuracy-share-requirements-chart, #accuracy-eccentricity-requirements-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
 #accuracy-share-requirements, #accuracy-eccentricity-requirements { align-items: start; }
 #accuracy-share-target-results { margin-top: 1rem; align-items: start; }

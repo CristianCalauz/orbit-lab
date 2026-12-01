@@ -11,11 +11,12 @@ type error_metric =
 type return_view = Position_mismatch | Error_growth
 type phase_view = Selected_step | Half_step | Matched_work
 type position_component = Total | Radial_component | Transverse_component
+type share_target_pair = { baseline_target : float; stricter_target : float }
 type setup =
   { shape : shape; resolution : resolution; horizon : horizon; solver : solver; metric : error_metric
   ; axis : convergence_axis; objective : objective; round_trip : bool; return_view : return_view; turnaround : int option
   ; phase_view : phase_view; kepler_component : position_component; component_tolerance_km : float option
-  ; max_above_percent : float option
+  ; max_above_percent : float option; share_targets : share_target_pair option
   ; budget_km : float option; force_budget : int64 option; frame : int option }
 
 let intervals_per_orbit = 120
@@ -36,7 +37,7 @@ let default =
   { shape = Eccentric; resolution = Steps_120; horizon = One_orbit; solver = Leapfrog; metric = Distance
   ; axis = Steps_per_orbit; objective = Position_error; round_trip = false; return_view = Position_mismatch; turnaround = None
   ; phase_view = Selected_step; kepler_component = Total; component_tolerance_km = None; max_above_percent = None
-  ; budget_km = None; force_budget = None; frame = None }
+  ; share_targets = None; budget_km = None; force_budget = None; frame = None }
 
 let axis_key = function Steps_per_orbit -> "steps" | Force_evaluations -> "force"
 let axis_of_key = function "force" -> Force_evaluations | _ -> Steps_per_orbit
@@ -115,6 +116,11 @@ let share_percent_of_key value =
   | Some number when valid_share number -> Some number
   | _ -> None
 
+let share_target_pair ~baseline ~stricter =
+  if valid_share baseline && valid_share stricter && stricter <= baseline then
+    Some { baseline_target = baseline; stricter_target = stricter }
+  else None
+
 let force_budget_of_key value =
   let value = String.trim value in
   if String.for_all (function '0' .. '9' -> true | _ -> false) value then
@@ -148,6 +154,11 @@ let query setup =
   let base = match setup.max_above_percent with
     | Some value when not setup.round_trip && setup.metric = Kepler_phase && valid_share value ->
       base ^ "&maxAbovePct=" ^ budget_key value
+    | _ -> base in
+  let base = match setup.share_targets with
+    | Some targets when not setup.round_trip && setup.metric = Kepler_phase ->
+      base ^ "&baselineAbovePct=" ^ budget_key targets.baseline_target
+        ^ "&stricterAbovePct=" ^ budget_key targets.stricter_target
     | _ -> base in
   let base =
     let turnaround = turnaround_frame setup in
@@ -193,6 +204,10 @@ let from_query search =
       | _, _, Some "radial" -> Radial
       | _, _, Some "transverse" -> Transverse
       | _ -> Distance in
+    let share_targets =
+      match metric, read "baselineAbovePct" share_percent_of_key, read "stricterAbovePct" share_percent_of_key with
+      | Kepler_phase, Some baseline, Some stricter -> share_target_pair ~baseline ~stricter
+      | _ -> None in
     Some { shape = Option.value (read "eccentricity" shape_of_key) ~default:default.shape
          ; resolution = Option.value (read "steps" resolution_of_key) ~default:default.resolution
          ; horizon
@@ -211,6 +226,7 @@ let from_query search =
            else Total
          ; component_tolerance_km = if metric = Kepler_phase then read "componentTolKm" budget_of_key else None
          ; max_above_percent = if metric = Kepler_phase then read "maxAbovePct" share_percent_of_key else None
+         ; share_targets
          ; budget_km = read "budgetKm" budget_of_key
          ; force_budget = read "budgetForce" force_budget_of_key
          ; frame }
@@ -773,6 +789,20 @@ let share_work_thresholds (leapfrog, rk4) =
 let required_work_at_target points ~horizon ~maximum =
   Array.fold_left (fun selected point ->
     if exposure_percent ~horizon point.work_exposure <= maximum then Some point else selected) None points
+
+type share_work_comparison =
+  { baseline_run : exposure_breakpoint option; stricter_run : exposure_breakpoint option; additional_evaluations : int option }
+
+let compare_share_work curves ~horizon targets =
+  let compare points =
+    let baseline_run = required_work_at_target points ~horizon ~maximum:targets.baseline_target in
+    let stricter_run = required_work_at_target points ~horizon ~maximum:targets.stricter_target in
+    let additional_evaluations = match baseline_run, stricter_run with
+      | Some baseline, Some stricter -> Some (stricter.work_run.evaluations - baseline.work_run.evaluations)
+      | _ -> None in
+    { baseline_run; stricter_run; additional_evaluations } in
+  let leapfrog, rk4 = share_work_thresholds curves in
+  compare leapfrog, compare rk4
 
 type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }
 

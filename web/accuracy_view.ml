@@ -253,6 +253,8 @@ let start (setup : Accuracy.setup) =
   let horizon_tolerance_id = "accuracy-horizon-tolerance" in
   let horizon_force_id = "accuracy-horizon-force" in
   let max_above_id = "accuracy-max-above" in
+  let share_cost_baseline_id = "accuracy-share-cost-baseline" in
+  let share_cost_stricter_id = "accuracy-share-cost-stricter" in
   let work_curve_view_id = "accuracy-work-curve-view" in
   let work_by_share_fragment = "#accuracy-work-by-share" in
   let location_fragment () = Js.to_string Dom_html.window##.location##.hash in
@@ -340,6 +342,7 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-share-horizon-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
       || Option.is_none (!selection).force_budget);
     hide "accuracy-share-cap-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
+    hide "accuracy-share-cost" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
     let hide_requirements = not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
       || Option.is_none (!selection).max_above_percent in
     hide "accuracy-share-requirements" hide_requirements;
@@ -472,8 +475,11 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-share-box" (not !sharing);
     attribute (get "accuracy-share") "aria-expanded" (string_of_bool !sharing);
     if !sharing then (
-      let fragment = if !work_by_share && kepler_phase () && Option.is_some (!selection).component_tolerance_km
-        then work_by_share_fragment else "" in
+      let fragment =
+        if kepler_phase () && Option.is_some (!selection).component_tolerance_km then
+          if location_fragment () = Accuracy_csv.share_cost_fragment then Accuracy_csv.share_cost_fragment
+          else if !work_by_share then work_by_share_fragment else ""
+        else "" in
       let url = Share_link.absolute (Accuracy.query (snapshot ()) ^ fragment) in
       if Js.to_string (input "accuracy-url")##.value <> url then set "accuracy-share-status" "";
       set_input "accuracy-url" url)
@@ -1041,6 +1047,7 @@ let start (setup : Accuracy.setup) =
       render_share_horizons ();
       render_share_horizon_curve ();
       render_share_cap_curve ();
+      render_share_cost ();
       render_share_requirements ();
       let table = get "accuracy-horizon-plan-rows" in
       text table "";
@@ -1548,18 +1555,63 @@ let start (setup : Accuracy.setup) =
           explain "Leapfrog" leapfrog ^ " · " ^ explain "RK4" rk4
         | _ -> "" in
       set "accuracy-share-cap-curve-fit" current_fit;
-      let open_replay solver resolution frame cap maximum =
-        selection := { !selection with force_budget = Some cap; max_above_percent = Some maximum };
-        set_force_inputs (Int64.to_string cap);
-        set_input max_above_id (Accuracy.budget_key maximum);
-        open_kepler_peak ~horizon shape solver resolution frame;
-        render_eccentricity_panel ();
-        render_component_planner ();
-        (get "accuracy-playhead")##focus in
       let action cap percent = Printf.sprintf "Apply %Ld force evaluations and a %s percent target" cap (Accuracy.budget_key percent) in
       render_work_curve_rows ~by_target (get "accuracy-share-cap-curve-rows") setup
-        ~format_share:(Printf.sprintf "%.3f%%") ~action ~open_replay points;
+        ~format_share:(Printf.sprintf "%.3f%%") ~action ~open_replay:(open_share_work_replay ~horizon shape) points;
       draw_share_cap_curve ()) setup.component_tolerance_km
+  and open_share_work_replay ~horizon shape solver resolution frame cap maximum =
+    selection := { !selection with force_budget = Some cap; max_above_percent = Some maximum };
+    set_force_inputs (Int64.to_string cap);
+    set_input max_above_id (Accuracy.budget_key maximum);
+    open_kepler_peak ~horizon shape solver resolution frame;
+    render_eccentricity_panel ();
+    render_component_planner ();
+    (get "accuracy-playhead")##focus
+  and render_share_cost () =
+    let setup = !selection in
+    let table = get "accuracy-share-cost-rows" in
+    text table "";
+    hide "accuracy-share-cost" (Option.is_none setup.component_tolerance_km);
+    hide "accuracy-share-cost-results" (Option.is_none setup.share_targets);
+    match !share_cap_curve_cache, setup.component_tolerance_km with
+    | Some (key, curves), Some limit when key = force_exposure_key setup ->
+      let horizon = setup.horizon and component = setup.kepler_component in
+      let count = Accuracy.orbits horizon in
+      set "accuracy-share-cost-context" (Printf.sprintf "Eccentricity %s · %d %s · %s · %s tolerance"
+        (Accuracy.shape_key setup.shape) count (if count = 1 then "orbit" else "orbits")
+        (component_error_label component) (tolerance_label limit));
+      Option.iter (fun (targets : Accuracy.share_target_pair) ->
+        let leapfrog, rk4 = Accuracy.compare_share_work curves ~horizon targets in
+        let append_solver solver (result : Accuracy.share_work_comparison) =
+          let row = Dom_html.createTr document and heading = Dom_html.createTh document in
+          attribute heading "scope" "row";
+          text heading (if solver = Accuracy.Leapfrog then "Leapfrog" else "RK4");
+          add row heading;
+          let append_fit name maximum = function
+            | None ->
+              let cell = Dom_html.createTd document in
+              attribute cell "data-result" "no_tested_fit";
+              text cell "No tested fit";
+              add row cell
+            | Some (point : Accuracy.exposure_breakpoint) ->
+              let cap = Int64.of_int point.work_run.evaluations in
+              let context = Printf.sprintf "the %s target of %s percent" name (Accuracy.budget_key maximum) in
+              let open_replay resolution frame =
+                open_share_work_replay ~horizon setup.shape solver resolution frame cap maximum in
+              append_share_result row ~horizon ~component ~solver ~context ~status:"meets_share" ~notes:[]
+                ~action:(Printf.sprintf "Apply %Ld force evaluations and open" cap) point ~open_replay in
+          append_fit "baseline" targets.baseline_target result.baseline_run;
+          append_fit "stricter" targets.stricter_target result.stricter_run;
+          let extra = Dom_html.createTd document in
+          text extra (match result.additional_evaluations with
+            | Some work when work > 0 -> Printf.sprintf "+%d" work
+            | Some _ -> "0"
+            | None -> "—");
+          add row extra;
+          add table row in
+        append_solver Leapfrog leapfrog;
+        append_solver Rk4 rk4) setup.share_targets
+    | _ -> ()
   and render_share_requirements () =
     let setup = !selection in
     let table = get "accuracy-share-requirements-rows" in
@@ -1671,6 +1723,31 @@ let start (setup : Accuracy.setup) =
   set_input budget_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.budget_km);
   set_force_inputs (Option.fold ~none:"" ~some:Int64.to_string setup.force_budget);
   set_tolerance_inputs (Option.fold ~none:"" ~some:Accuracy.budget_key setup.component_tolerance_km);
+  let update_share_cost () =
+    let baseline_text = budget_text share_cost_baseline_id and stricter_text = budget_text share_cost_stricter_id in
+    let baseline = Accuracy.share_percent_of_key baseline_text and stricter = Accuracy.share_percent_of_key stricter_text in
+    let invalid_baseline = baseline_text <> "" && Option.is_none baseline in
+    let invalid_stricter = stricter_text <> "" && Option.is_none stricter in
+    let reversed = match baseline, stricter with Some first, Some second -> second > first | _ -> false in
+    attribute (get share_cost_baseline_id) "aria-invalid" (string_of_bool invalid_baseline);
+    attribute (get share_cost_stricter_id) "aria-invalid" (string_of_bool (invalid_stricter || reversed));
+    set "accuracy-share-cost-status"
+      (if invalid_baseline || invalid_stricter then "Enter percentages between 0 and 100."
+       else if reversed then "The stricter target must be at or below the baseline."
+       else if Option.is_none baseline || Option.is_none stricter then "Enter both targets to compare required work."
+       else "");
+    let share_targets = match baseline, stricter with
+      | Some baseline, Some stricter -> Accuracy.share_target_pair ~baseline ~stricter
+      | _ -> None in
+    selection := { !selection with share_targets };
+    if kepler_phase () then render_share_cost ();
+    render_share () in
+  Option.iter (fun (targets : Accuracy.share_target_pair) ->
+    set_input share_cost_baseline_id (Accuracy.budget_key targets.baseline_target);
+    set_input share_cost_stricter_id (Accuracy.budget_key targets.stricter_target)) setup.share_targets;
+  update_share_cost ();
+  List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ -> update_share_cost ()))
+    [ share_cost_baseline_id; share_cost_stricter_id ];
   set_input max_above_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.max_above_percent);
   on (input max_above_id) Dom_html.Event.input (fun _ ->
     selection := { !selection with max_above_percent = Accuracy.share_percent_of_key (budget_text max_above_id) };
@@ -1942,6 +2019,16 @@ let start (setup : Accuracy.setup) =
         (Accuracy.position_component_key setup.kepler_component) in
       download_csv ~link_id:"accuracy-share-requirements-download" ~filename
         (Accuracy_csv.render_share_horizon_requirements setup ~limit ~maximum (requirements_for_shape setup.shape))
+    | _ -> ());
+  click "accuracy-share-cost-export" (fun () ->
+    let setup = !selection in
+    match !share_cap_curve_cache, setup.component_tolerance_km, setup.share_targets with
+    | Some (key, curves), Some limit, Some targets when kepler_phase () && key = force_exposure_key setup ->
+      let filename = Printf.sprintf "orbit-lab-share-cost-e%s-%d-orbits-%s.csv" (Accuracy.shape_key setup.shape)
+        (Accuracy.orbits setup.horizon) (Accuracy.position_component_key setup.kepler_component) in
+      let results = Accuracy.compare_share_work curves ~horizon:setup.horizon targets in
+      download_csv ~link_id:"accuracy-share-cost-download" ~filename
+        (Accuracy_csv.render_share_work_comparison setup ~limit targets results)
     | _ -> ());
   click "accuracy-eccentricity-requirements-export" (fun () ->
     let setup = !selection in

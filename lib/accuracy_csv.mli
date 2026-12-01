@@ -78,3 +78,10 @@ val render_share_horizon_requirements :
 (** Export the required work and exact replay for all tested shapes and lengths. *)
 val render_share_requirements_by_eccentricity :
   Accuracy.setup -> limit:float -> maximum:float -> (Accuracy.shape * Accuracy.share_horizon_requirement array) array -> string
+
+val share_cost_fragment : string
+
+(** Export both comparisons, measured intervals and feasible replay links. *)
+val render_share_work_comparison :
+  Accuracy.setup -> limit:float -> Accuracy.share_target_pair ->
+  Accuracy.share_work_comparison * Accuracy.share_work_comparison -> string

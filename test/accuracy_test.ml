@@ -1588,3 +1588,64 @@ let () =
                       ; resolution = shown; force_budget = expected_cap; frame = Some (int_of_string frame) })
           "every exported row should restore its shape, length, work cap, and frame"
       | _ -> failwith "invalid required cap comparison row") rows) [ None; Some 3840L ]
+
+let () =
+  let component = Accuracy.Radial_component and limit = 2e6 and horizon = Accuracy.Eight_orbits in
+  let cache = Accuracy.create_kepler_work_cache () in
+  let study shape = Accuracy.share_horizon_study cache ~shape ~component ~limit in
+  let frontier = Accuracy.share_cap_curve (study High_eccentricity) ~horizon in
+  let targets baseline stricter = Option.get (Accuracy.share_target_pair ~baseline ~stricter) in
+  let compare baseline stricter = Accuracy.compare_share_work frontier ~horizon (targets baseline stricter) in
+  let work = Option.map (fun (point : Accuracy.exposure_breakpoint) -> point.work_run.evaluations) in
+  let leapfrog, rk4 = compare 50. 1. in
+  require (leapfrog.baseline_run = None && leapfrog.stricter_run = None && leapfrog.additional_evaluations = None
+           && work rk4.baseline_run = Some 15360 && work rk4.stricter_run = Some 30720
+           && rk4.additional_evaluations = Some 15360)
+    "the comparison should report the difference only when both targets have tested fits";
+  let leapfrog_relaxed, rk4_relaxed = compare 100. 50. in
+  require (work leapfrog_relaxed.baseline_run = Some 961 && leapfrog_relaxed.stricter_run = None
+           && leapfrog_relaxed.additional_evaluations = None && rk4_relaxed.additional_evaluations = Some 11520)
+    "a baseline-only fit should retain its work and have no delta";
+  let exact = 100. *. 11. /. 960. in
+  require ((snd (compare 50. exact)).additional_evaluations = Some 0
+           && (snd (compare 50. (Float.next_after exact neg_infinity))).additional_evaluations = Some 15360
+           && (snd (compare 50. 50.)).additional_evaluations = Some 0)
+    "the comparison should include exact boundaries and equal targets";
+  let circular = Accuracy.share_cap_curve (study Circle) ~horizon in
+  let circular_lf, circular_rk4 = Accuracy.compare_share_work circular ~horizon (targets 100. 0.) in
+  require (circular_lf.additional_evaluations = Some 0 && circular_rk4.additional_evaluations = Some 0)
+    "a plateau should cost zero additional work";
+  require (Accuracy.share_target_pair ~baseline:50. ~stricter:51. = None
+           && Accuracy.share_target_pair ~baseline:infinity ~stricter:0. = None
+           && Accuracy.share_target_pair ~baseline:50. ~stricter:(-1.) = None)
+    "a pair should require finite, ordered percentages";
+  let targets = targets 50. 1. in
+  let setup = { Accuracy.default with shape = High_eccentricity; horizon; metric = Kepler_phase
+    ; kepler_component = component; component_tolerance_km = Some limit; share_targets = Some targets
+    ; force_budget = Some 3840L } in
+  require (Accuracy.from_query (Accuracy.query setup) = Some setup
+           && Accuracy.from_query (Accuracy.query { setup with share_targets = None } ^ "&baselineAbovePct=50") =
+                Some { setup with share_targets = None }
+           && Accuracy.from_query (Accuracy.query { setup with share_targets = None } ^ "&baselineAbovePct=50&stricterAbovePct=60") =
+                Some { setup with share_targets = None })
+    "setup links should restore a valid pair and ignore incomplete or reversed targets";
+  let csv = Accuracy_csv.render_share_work_comparison setup ~limit targets (leapfrog, rk4) in
+  let lines = String.split_on_char '\n' (String.trim csv) |> List.map (fun line -> String.split_on_char ',' (String.trim line)) in
+  match lines with
+  | [ header; missing;
+      [ "0.8"; "8"; "rk4"; "radial"; "2000000"; "50"; "1"; "960"; "both_fit"; "15360"
+      ; "480"; "15360"; "11"; "836"; "selected_step"; baseline
+      ; "960"; "30720"; "0"; "957"; "half_step"; stricter ] ] ->
+    require (List.length header = 22 && List.length missing = 22 && List.nth missing 8 = "neither_tested_fit"
+             && List.for_all ((=) "") (List.filteri (fun i _ -> i > 8) missing))
+      "unavailable fits should keep their CSV work and replay fields empty";
+    let check quoted maximum cap frame =
+      match Scanf.sscanf quoted "%S" Fun.id |> String.split_on_char '#' with
+      | [ query; "accuracy-share-cost" ] ->
+        require (Accuracy.from_query query = Some { setup with solver = Rk4; resolution = Steps_480
+          ; max_above_percent = Some maximum; force_budget = Some cap; frame = Some frame })
+          "each replay should apply its limit and cap and preserve the target pair"
+      | _ -> failwith "missing share comparison replay fragment" in
+    check baseline 50. 15360L 836;
+    check stricter 1. 30720L 957
+  | _ -> failwith "invalid stricter share comparison CSV"
