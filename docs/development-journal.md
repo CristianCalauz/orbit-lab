@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Show both tolerance crossings on a replay
+
+In `v1.94.0`, selecting a changed case opens **Replay tolerance crossings**. The tracks use the same selected-step trajectory and playhead. Each crossing or return can jump to its saved frame, and shared links carry both limits and the playhead.
+
+For the four-orbit RK4 example at 120 steps per orbit, the 1 million km radial tolerance is first crossed at frame 15 and the 2 million km tolerance at frame 25. The replay spends 462 and 447 of 480 intervals above those limits respectively. Native tests checked exact crossing and return frames against the saved trajectory. Edge matched both tracks to the replay CSV and verified keyboard jumps, offline links, edited settings, and mobile layout. A follow-up could export the crossing and return rows from both tracks.
+
 ## 2026-12-01 Export cases that change cap status
 
 In `v1.93.0`, **Download changed cases CSV** records the rows visible at the shared work cap. Each row includes both tolerances, their cap statuses, and the exact evaluations for available fits. Its setup query selects the case and preserves the comparison. For shorter runs, the query clips the current playhead to the last frame.

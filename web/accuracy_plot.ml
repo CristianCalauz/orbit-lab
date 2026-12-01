@@ -388,6 +388,46 @@ let share_horizon_sweep_chart samples ~active =
     row.shape, horizon row.leapfrog_longest_share, horizon row.rk4_longest_share) samples in
   draw_horizon_bars "accuracy-share-horizon-sweep-chart" rows ~active
 
+let exposure_track ctx ~x ~last color y (exposure : Accuracy.tolerance_exposure) =
+  ctx##.strokeStyle := Js.string color;
+  ctx##.globalAlpha := n 0.55;
+  ctx##.lineWidth := n 1.;
+  Plot.line ctx (x 0) y (x last) y;
+  ctx##.globalAlpha := n 1.;
+  List.iter (fun (excursion : Accuracy.tolerance_excursion) ->
+    let start = x excursion.crossing.frame in
+    let finish = x (excursion.crossing.frame + excursion.interval_count) in
+    ctx##.lineWidth := n 5.;
+    Plot.line ctx start y finish y;
+    marker ctx color 2.5 (start, y)) exposure.excursions;
+  ctx##.lineWidth := n 2.;
+  List.iter (fun (excursion : Accuracy.tolerance_excursion) ->
+    Option.iter (fun (sample : Accuracy.phase_sample) ->
+      marker ctx "#0d1620" 2.5 (x sample.frame, y);
+      ctx##stroke) excursion.recovery) exposure.excursions
+
+let replay_crossing_chart (primary, comparison) ~last ~frame =
+  Plot.draw_on "accuracy-replay-crossings-chart" (fun ctx width height ->
+    let left = 28. and right = width -. 28. and top = 10. and bottom = height -. 24. in
+    let x index = left +. (right -. left) *. float_of_int index /. float_of_int last in
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.textAlign := Js.string "center";
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.lineWidth := n 1.;
+    let sections = if last = Accuracy.intervals_per_orbit then 2 else 4 in
+    for index = 0 to sections do
+      let sample = index * last / sections in
+      let tick = x sample in
+      Plot.line ctx tick top tick bottom;
+      ctx##fillText (Js.string (Printf.sprintf "%.0f d" (Accuracy.elapsed_days sample))) (n tick) (n (height -. 7.))
+    done;
+    let band = (bottom -. top) /. 2. in
+    exposure_track ctx ~x ~last fine_color (top +. 0.5 *. band) primary;
+    exposure_track ctx ~x ~last sweep_color (top +. 1.5 *. band) comparison;
+    path ctx ~last:1 "#efb477" [| 4.; 4. |]
+      (fun index -> Some (x frame, if index = 0 then top else bottom)))
+
 let crossing_chart samples ~active =
   Plot.draw_on "accuracy-crossing-chart" (fun ctx width height ->
     let left = 34. and right = width -. 18. and top = 12. and bottom = height -. 32. in
@@ -413,25 +453,7 @@ let crossing_chart samples ~active =
       let center = top +. (float_of_int index +. 0.5) *. spacing in
       ctx##.fillStyle := Js.string reference_color;
       ctx##fillText (Js.string (string_of_int (Accuracy.orbits horizon))) (n (left -. 10.)) (n (center +. 4.));
-      let line color y = function
-        | None -> ()
-        | Some (exposure : Accuracy.tolerance_exposure) ->
-          ctx##.strokeStyle := Js.string color;
-          ctx##.globalAlpha := n 0.55;
-          ctx##.lineWidth := n 1.;
-          Plot.line ctx left y (x (Accuracy.intervals horizon)) y;
-          ctx##.globalAlpha := n 1.;
-          List.iter (fun (excursion : Accuracy.tolerance_excursion) ->
-            let start = x excursion.crossing.frame in
-            let finish = x (excursion.crossing.frame + excursion.interval_count) in
-            ctx##.lineWidth := n 5.;
-            Plot.line ctx start y finish y;
-            marker ctx color 2.5 (start, y)) exposure.excursions;
-          ctx##.lineWidth := n 2.;
-          List.iter (fun (excursion : Accuracy.tolerance_excursion) ->
-            Option.iter (fun (sample : Accuracy.phase_sample) ->
-              marker ctx "#0d1620" 2.5 (x sample.frame, y);
-              ctx##stroke) excursion.recovery) exposure.excursions in
+      let line color y = Option.iter (exposure_track ctx ~x ~last:(Accuracy.intervals horizon) color y) in
       line sweep_color (center -. 8.) leapfrog;
       line rk4_color (center +. 8.) rk4) samples)
 

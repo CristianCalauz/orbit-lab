@@ -636,26 +636,31 @@ let horizon_crossing ~component ~limit fit =
 type tolerance_excursion = { crossing : phase_sample; recovery : phase_sample option; interval_count : int }
 type tolerance_exposure = { excursions : tolerance_excursion list; above_intervals : int }
 
-let run_exposure ~component ~limit run =
-  match run_crossing ~component ~limit run with
-  | None -> { excursions = []; above_intervals = 0 }
-  | Some first ->
-    let history = run.history in
-    let values = component_history component history in
-    let last = Array.length values - 1 in
-    let sample frame = kepler_sample history.reference frame values.(frame) in
-    let rec boundary above frame =
-      if frame <= last && (abs_float values.(frame) > limit) = above then boundary above (frame + 1) else frame in
-    let rec collect crossing excursions above_intervals =
-      let end_frame = boundary true (crossing.frame + 1) in
+let measure_exposure ~limit reference values =
+  let last = Array.length values - 1 in
+  let sample frame = kepler_sample reference frame values.(frame) in
+  let rec boundary above frame =
+    if frame <= last && (abs_float values.(frame) > limit) = above then boundary above (frame + 1) else frame in
+  let rec collect next excursions above_intervals =
+    if next > last then { excursions = List.rev excursions; above_intervals }
+    else
+      let crossing = sample next in
+      let end_frame = boundary true (next + 1) in
       let recovery = if end_frame <= last then Some (sample end_frame) else None in
-      let interval_count = min end_frame last - crossing.frame in
-      let excursions = { crossing; recovery; interval_count } :: excursions in
-      let above_intervals = above_intervals + interval_count in
-      let next = boundary false end_frame in
-      if next <= last then collect (sample next) excursions above_intervals
-      else { excursions = List.rev excursions; above_intervals } in
-    collect first [] 0
+      let interval_count = min end_frame last - next in
+      collect (boundary false end_frame) ({ crossing; recovery; interval_count } :: excursions)
+        (above_intervals + interval_count) in
+  collect (boundary false 0) [] 0
+
+let run_exposure ~component ~limit run =
+  if component_magnitude component run <= limit then { excursions = []; above_intervals = 0 }
+  else measure_exposure ~limit run.history.reference (component_history component run.history)
+
+let replay_tolerance_exposures (result : result) ~component ~primary ~comparison =
+  let metric = component_metric component in
+  let values = Array.map (fun reading ->
+    Materials.kilometers (Option.get (error_value metric reading))) result.coarse.readings in
+  measure_exposure ~limit:primary result.reference values, measure_exposure ~limit:comparison result.reference values
 
 let horizon_exposure ~component ~limit fit =
   if fit.outcome = Above_work_cap then None else Some (run_exposure ~component ~limit fit.run)

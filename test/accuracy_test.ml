@@ -1036,6 +1036,42 @@ let () =
   | _ -> failwith "invalid excursion CSV row"
 
 let () =
+  let setup = { Accuracy.default with shape = High_eccentricity; horizon = Four_orbits
+    ; solver = Rk4; resolution = Steps_120 } in
+  let result = Accuracy.compare setup in
+  let check component primary comparison =
+    let first, second = Accuracy.replay_tolerance_exposures result ~component ~primary ~comparison in
+    let metric = Accuracy.component_metric component in
+    let values = Array.map (fun reading ->
+      Materials.kilometers (Option.get (Accuracy.error_value metric reading))) result.coarse.readings in
+    let last = Array.length values - 1 in
+    let verify limit (exposure : Accuracy.tolerance_exposure) =
+      let above index = abs_float values.(index) > limit in
+      let starts = ref [] and returns = ref [] and intervals = ref 0 in
+      Array.iteri (fun index _ ->
+        if above index then (
+          if index < last then incr intervals;
+          if index = 0 || not (above (index - 1)) then starts := index :: !starts)
+        else if index > 0 && above (index - 1) then returns := index :: !returns) values;
+      let crossing_frames = List.map (fun (event : Accuracy.tolerance_excursion) -> event.crossing.frame) exposure.excursions in
+      let return_frames = List.filter_map (fun (event : Accuracy.tolerance_excursion) ->
+        Option.map (fun (sample : Accuracy.phase_sample) -> sample.frame) event.recovery) exposure.excursions in
+      require (crossing_frames = List.rev !starts && return_frames = List.rev !returns
+               && exposure.above_intervals = !intervals)
+        "both replay tolerance tracks should match saved frames and interval counts on the selected-step run" in
+    verify primary first;
+    verify comparison second;
+    first, second in
+  let primary, comparison = check Accuracy.Radial_component 2e6 1e6 in
+  require (primary.above_intervals < comparison.above_intervals)
+    "a tighter limit should expose more intervals on the same replay";
+  let swapped, base = check Accuracy.Radial_component 1e6 2e6 in
+  require (swapped = comparison && base = primary) "swapping tolerances should swap the two tracks";
+  let empty, same = check Accuracy.Radial_component 1e12 1e12 in
+  require (empty.excursions = [] && same = empty) "a tolerance above the peak should have no events";
+  ignore (check Accuracy.Transverse_component 2e6 1e6)
+
+let () =
   let cache = Accuracy.create_kepler_work_cache () in
   let setup = { Accuracy.default with horizon = Four_orbits; solver = Leapfrog; resolution = Steps_240
     ; metric = Kepler_phase; kepler_component = Radial_component; component_tolerance_km = Some 2e6; force_budget = Some 1920L } in

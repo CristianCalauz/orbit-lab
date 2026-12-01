@@ -290,6 +290,9 @@ let start (setup : Accuracy.setup) =
   let work_curve_view_id = "accuracy-work-curve-view" in
   let work_by_share_fragment = "#accuracy-work-by-share" in
   let location_fragment () = Js.to_string Dom_html.window##.location##.hash in
+  let replay_crossings_fragment = "#accuracy-replay-crossings" in
+  let share_replay_crossings = ref (location_fragment () = replay_crossings_fragment) in
+  let replay_crossings_cache = ref None in
   let work_by_share = ref (location_fragment () = work_by_share_fragment) in
   let relative_cost_query = "shareCostMetric" in
   let relative_cost_link =
@@ -345,6 +348,10 @@ let start (setup : Accuracy.setup) =
   let snapshot () = { !selection with frame = Some !frame } in
   let growth_view () = (!selection).round_trip && (!selection).return_view = Accuracy.Error_growth in
   let kepler_phase () = not (!selection).round_trip && (!selection).metric = Accuracy.Kepler_phase in
+  let component_error_label = function
+    | Accuracy.Total -> "Total position error"
+    | Accuracy.Radial_component -> "Radial error"
+    | Accuracy.Transverse_component -> "Transverse error" in
   let signed_kepler () = kepler_phase () && (!selection).kepler_component <> Accuracy.Total in
   let phase_visible () = growth_view () || kepler_phase () in
   let phase_key () =
@@ -559,14 +566,16 @@ let start (setup : Accuracy.setup) =
     attribute (get "accuracy-share") "aria-expanded" (string_of_bool !sharing);
     if !sharing then (
       let compare_tolerance =
-        if kepler_phase () && Option.is_some (!selection).component_tolerance_km && Option.is_some (!selection).share_targets
+        if kepler_phase () && Option.is_some (!selection).component_tolerance_km
         then !cap_compare_tolerance else None in
       let fragment =
         if kepler_phase () && Option.is_some (!selection).component_tolerance_km then (
-          match !cap_cases with
+          if !share_replay_crossings && Option.is_some compare_tolerance then replay_crossings_fragment
+          else match !cap_cases with
           | Some (filter, solver) when Option.is_some (!selection).share_targets ->
             cap_cases_suffix filter solver
-          | _ when location_fragment () = share_cost_cap_changes_fragment && Option.is_some compare_tolerance ->
+          | _ when location_fragment () = share_cost_cap_changes_fragment && Option.is_some compare_tolerance
+                   && Option.is_some (!selection).share_targets ->
             share_cost_cap_changes_fragment
           | _ when (location_fragment () = share_cost_cap_curve_fragment || Option.is_some compare_tolerance)
                    && Option.is_some (!selection).share_targets ->
@@ -623,7 +632,7 @@ let start (setup : Accuracy.setup) =
         draw "accuracy-phase-rk4-chart" rk4.cycles (if forward then shared else rk4.magnitude))
     | _ -> ()
   in
-  let render () =
+  let rec render () =
     let metric = replay_metric !selection in
     let retrace = if (!selection).round_trip then Some (return_pass ()) else None in
     let render_run suffix (run : Accuracy.run) =
@@ -684,12 +693,64 @@ let start (setup : Accuracy.setup) =
     render_share ();
     Accuracy_plot.orbit !result ~retrace ~frame:!frame;
     Accuracy_plot.error_chart !result ~metric ~return_view:(!selection).return_view ~retrace ~frame:!frame;
-    draw_phase_chart ()
-  in
-  let seek index =
+    draw_phase_chart ();
+    render_replay_crossings ()
+  and seek index =
     playing := false;
     frame := max 0 (min index (last_frame ()));
     render ()
+  and render_replay_crossings () =
+    let setup = !selection in
+    match setup.component_tolerance_km, !cap_compare_tolerance with
+    | Some primary, Some comparison when kepler_phase () ->
+      hide "accuracy-replay-crossings" false;
+      let key = setup.shape, setup.horizon, setup.resolution, setup.solver, setup.kepler_component, primary, comparison in
+      let last = last_frame () in
+      let exposures = match !replay_crossings_cache with
+        | Some (cached, exposures) when cached = key -> exposures
+        | _ ->
+          let exposures = Accuracy.replay_tolerance_exposures !result ~component:setup.kepler_component ~primary ~comparison in
+          replay_crossings_cache := Some (key, exposures);
+          let orbits = Accuracy.orbits setup.horizon in
+          set "accuracy-replay-crossings-context" (Printf.sprintf "%s · Eccentricity %s · %d %s · %d steps per orbit · %s"
+            (cap_solver_name (Some setup.solver)) (Accuracy.shape_key setup.shape) orbits
+            (if orbits = 1 then "orbit" else "orbits") (Accuracy.steps setup.resolution)
+            (component_error_label setup.kepler_component));
+          let rows = get "accuracy-replay-crossings-rows" in
+          text rows "";
+          let add_exposure name id limit (exposure : Accuracy.tolerance_exposure) =
+            set id (Printf.sprintf "%s %s · %d of %d intervals above"
+              name (tolerance_label limit) exposure.above_intervals last);
+            List.iter (fun (excursion : Accuracy.tolerance_excursion) ->
+              let row = Dom_html.createTr document and heading = Dom_html.createTh document in
+              attribute heading "scope" "row";
+              text heading name;
+              add row heading;
+              let add_event event sample =
+                let cell = Dom_html.createTd document in
+                (match sample with
+                 | None -> text cell "Still above at end"
+                 | Some (point : Accuracy.phase_sample) ->
+                   let button = Dom_html.createButton document in
+                   attribute button "type" "button";
+                   attribute button "class" "button small";
+                   attribute button "aria-label" (Printf.sprintf "Jump to %s %s at frame %d" (String.lowercase_ascii name) event point.frame);
+                   text button (Printf.sprintf "%.1f d" (Accuracy.elapsed_days point.frame));
+                   on button Dom_html.Event.click (fun _ ->
+                     share_replay_crossings := true;
+                     seek point.frame);
+                   add cell button);
+                add row cell in
+              add_event "crossing" (Some excursion.crossing);
+              add_event "return" excursion.recovery;
+              add rows row) exposure.excursions in
+          let base, comparison_run = exposures in
+          add_exposure "Primary" "accuracy-replay-crossings-primary" primary base;
+          add_exposure "Comparison" "accuracy-replay-crossings-comparison" comparison comparison_run;
+          hide "accuracy-replay-crossings-events" (base.excursions = [] && comparison_run.excursions = []);
+          exposures in
+      Accuracy_plot.replay_crossing_chart exposures ~last ~frame:!frame
+    | _ -> hide "accuracy-replay-crossings" true
   in
   let update_phase_step_labels () =
     let count = Accuracy.steps (!selection).resolution in
@@ -1048,10 +1109,6 @@ let start (setup : Accuracy.setup) =
   let share_horizon_study ~shape ~component ~limit =
     share_horizon_studies ~component ~limit
     |> Array.find_opt (fun (candidate, _) -> candidate = shape) |> Option.get |> snd in
-  let component_error_label = function
-    | Accuracy.Total -> "Total position error"
-    | Accuracy.Radial_component -> "Radial error"
-    | Accuracy.Transverse_component -> "Transverse error" in
   let rec render_eccentricity_panel () =
     if kepler_phase () then (
       let setup = !selection in
@@ -1796,12 +1853,13 @@ let start (setup : Accuracy.setup) =
         render_share_cost_cap_summary ~limit targets;
         render_share_cost_summary ~limit targets;
         render_share_cost_sweep ~limit targets) setup.share_targets) setup.component_tolerance_km
-  and open_share_cost_detail horizon shape solver =
+  and open_share_cost_detail ?(crossings = false) horizon shape solver =
+    if crossings then share_replay_crossings := true;
     open_kepler_peak ~horizon shape solver (!selection).resolution !frame;
     render_eccentricity_panel ();
     render_component_planner ();
-    (get "accuracy-share-cost-title")##focus
-  and append_share_cost_case_button cell horizon shape solver =
+    (get (if crossings then "accuracy-replay-crossings-title" else "accuracy-share-cost-title"))##focus
+  and append_share_cost_case_button ?crossings cell horizon shape solver =
     let name = cap_solver_name (Some solver) in
     let orbits = Accuracy.orbits horizon in
     let button = Dom_html.createButton document in
@@ -1810,7 +1868,7 @@ let start (setup : Accuracy.setup) =
     attribute button "aria-label" (Printf.sprintf "Inspect %s at eccentricity %s over %d %s"
       name (Accuracy.shape_key shape) orbits (if orbits = 1 then "orbit" else "orbits"));
     text button name;
-    on button Dom_html.Event.click (fun _ -> open_share_cost_detail horizon shape solver);
+    on button Dom_html.Event.click (fun _ -> open_share_cost_detail ?crossings horizon shape solver);
     add cell button
   and render_share_cost_cap_summary ~limit (targets : Accuracy.share_target_pair) =
     let setup = !selection in
@@ -1961,7 +2019,7 @@ let start (setup : Accuracy.setup) =
     List.iter (fun (change : Accuracy.share_cost_cap_change) ->
       let row = Dom_html.createTr document and heading = Dom_html.createTh document in
       attribute heading "scope" "row";
-      append_share_cost_case_button heading change.change_horizon change.change_shape change.change_solver;
+      append_share_cost_case_button ~crossings:true heading change.change_horizon change.change_shape change.change_solver;
       let location = Dom_html.createSpan document in
       attribute location "class" "accuracy-cap-change-detail";
       let orbits = Accuracy.orbits change.change_horizon in
@@ -2316,6 +2374,7 @@ let start (setup : Accuracy.setup) =
     (match (!selection).component_tolerance_km, (!selection).share_targets with
      | Some limit, Some targets when kepler_phase () -> render_share_cost_cap_steps ~limit targets
      | _ -> ());
+    render_replay_crossings ();
     render_share ());
   let update_share_cost () =
     let baseline_text = budget_text share_cost_baseline_id and stricter_text = budget_text share_cost_stricter_id in
@@ -2354,6 +2413,7 @@ let start (setup : Accuracy.setup) =
     set_input other (Js.to_string (input id)##.value);
     selection := { !selection with component_tolerance_km = Accuracy.budget_of_key (budget_text id) };
     render_component_planner ();
+    render_replay_crossings ();
     render_share () in
   List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ -> change_tolerance id)) [ tolerance_id; horizon_tolerance_id ];
   let change_shape id =
