@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=240&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;budgetForce=3840&amp;frame=115#accuracy-share-horizon-sweep">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="552" loading="lazy"
-              alt="Both solvers fit eight orbits at eccentricities 0 and 0.3. At 0.8, leapfrog fits one and RK4 fits four under the same limits.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=240&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;budgetForce=3840&amp;frame=115#accuracy-share-horizon-curve">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="555" loading="lazy"
+              alt="RK4 reaches four orbits at a 43.125 percent share target and eight at 95.625 percent under the same evaluation cap.">
             <div>
-              <h3>Compare the longest fits across eccentricities</h3>
-              <p>Compare each solver's longest tested run under the same share target and work cap. Open any fit at its first crossing or peak.</p>
+              <h3>Find the share target for a longer run</h3>
+              <p>Hold the work cap fixed and see the exact target where each solver advances to a longer tested run.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Chart longest fits across share targets
+
+In `v1.69.0`, the Kepler planner finds the smallest affordable share for each tested run length. It keeps a threshold only if that length becomes the longest fit at that percentage. The chart and table reuse the detailed planner's measured shares. Each button and CSV link applies the exact percentage and opens the least-work fit at that transition.
+
+At eccentricity 0.8 with a 2 million km radial tolerance and a cap of 3,840 evaluations, RK4 reaches four orbits at 43.125% and eight at 95.625%. Leapfrog reaches four at 91.250% and eight at about 97.917%. Native tests checked the exact boundaries and plateaus across the four eccentricities, including tied zero-share transitions. Edge restored every replay, reproduced the CSV offline, and verified the narrow layout. A follow-up could show how these thresholds move as the force cap changes.
+
 ## 2026-12-01 Compare longest share fits across eccentricities
 
 In `v1.68.0`, the Kepler planner applies the same error tolerance, percentage target, and force cap to every tested eccentricity. The overview and detailed table share the same decisions. The measured trajectories and shares are reused when the cap, target, or active eccentricity changes. Each bar uses the longest qualifying run and opens its first crossing or peak from the table. The CSV retains the exact measured intervals and distinguishes a missing fit.

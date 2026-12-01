@@ -62,3 +62,7 @@ val render_share_horizons :
 (** Export each longest fit or the missing fit under the three shared limits. *)
 val render_longest_share_horizons :
   Accuracy.setup -> limit:float -> maximum:float -> Accuracy.eccentricity_share_horizon_sample array -> string
+
+(** Export each exact target where the longest tested fit changes. *)
+val render_share_horizon_curve :
+  Accuracy.setup -> limit:float -> Accuracy.share_horizon_breakpoint array * Accuracy.share_horizon_breakpoint array -> string

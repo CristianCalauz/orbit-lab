@@ -252,6 +252,11 @@ val share_horizon_plan : share_horizon_study -> maximum:float -> force_limit:int
 val longest_share_horizon : share_horizon_sample array -> solver -> horizon option
 
 type longest_share_fit = { fit_length : horizon; fit_choice : exposure_breakpoint }
+type share_horizon_breakpoint = { minimum_percent : float; qualified : longest_share_fit }
+
+(** Exact inclusive share thresholds where each solver's longest fit changes. *)
+val share_horizon_curve : share_horizon_study -> force_limit:int64 -> share_horizon_breakpoint array * share_horizon_breakpoint array
+
 type eccentricity_share_horizon_sample =
   { shape : shape; leapfrog_longest_share : longest_share_fit option; rk4_longest_share : longest_share_fit option }
 

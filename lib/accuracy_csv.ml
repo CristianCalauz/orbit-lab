@@ -311,8 +311,11 @@ let render_force_exposure (setup : Accuracy.setup) ~limit (leapfrog, rk4) =
   Array.iter (write Accuracy.Rk4) rk4;
   Buffer.contents output
 
-let share_target_header =
-  "eccentricity,reference_orbits,solver,steps_per_orbit,force_evaluations,error_component,tolerance_km,max_above_percent,status,above_intervals,total_intervals,above_percent,force_cap,within_cap,replay_target,forward_frame,replay_column,setup_query\r\n"
+let share_header_for target_column =
+  Printf.sprintf "eccentricity,reference_orbits,solver,steps_per_orbit,force_evaluations,error_component,tolerance_km,%s,status,above_intervals,total_intervals,above_percent,force_cap,within_cap,replay_target,forward_frame,replay_column,setup_query\r\n"
+    target_column
+
+let share_target_header = share_header_for "max_above_percent"
 
 let write_share_target output (setup : Accuracy.setup) ~limit ~maximum ~shape ~solver ~status (point : Accuracy.exposure_breakpoint) =
   let component = setup.kepler_component and horizon = setup.horizon in
@@ -369,4 +372,15 @@ let render_longest_share_horizons (setup : Accuracy.setup) ~limit ~maximum sampl
   Array.iter (fun (sample : Accuracy.eccentricity_share_horizon_sample) ->
     write sample.shape Accuracy.Leapfrog sample.leapfrog_longest_share;
     write sample.shape Accuracy.Rk4 sample.rk4_longest_share) samples;
+  Buffer.contents output
+
+let render_share_horizon_curve (setup : Accuracy.setup) ~limit (leapfrog, rk4) =
+  let output = Buffer.create 4096 in
+  Buffer.add_string output (share_header_for "minimum_share_target_percent");
+  let write solver (point : Accuracy.share_horizon_breakpoint) =
+    let fit = point.qualified in
+    write_share_target output { setup with horizon = fit.fit_length } ~limit ~maximum:point.minimum_percent
+      ~shape:setup.shape ~solver ~status:"within_limits" fit.fit_choice in
+  Array.iter (write Accuracy.Leapfrog) leapfrog;
+  Array.iter (write Accuracy.Rk4) rk4;
   Buffer.contents output

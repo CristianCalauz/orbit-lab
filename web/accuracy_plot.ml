@@ -585,6 +585,46 @@ let share_target_chart samples ~active ~horizon =
       bar sweep_color (center -. 7.) row.leapfrog_share;
       bar rk4_color (center +. 7.) row.rk4_share) samples)
 
+let share_horizon_curve_chart (leapfrog, rk4) ~target =
+  Plot.draw_on "accuracy-share-horizon-curve-chart" (fun ctx width height ->
+    let left = 42. and right = width -. 22. and top = 21. and bottom = height -. 33. in
+    let x percent = left +. (right -. left) *. percent /. 100. in
+    let y horizon = bottom -. (bottom -. top) *. float_of_int horizon /. 8. in
+    let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+    ctx##.font := Js.string Plot.label_font;
+    ctx##.lineWidth := n 1.;
+    ctx##.strokeStyle := Js.string "#2b3a49";
+    ctx##.fillStyle := Js.string reference_color;
+    ctx##.textAlign := Js.string "right";
+    List.iter (fun count ->
+      let py = y count in
+      Plot.line ctx left py right py;
+      label (string_of_int count) (left -. 8.) (py +. 4.)) [ 0; 1; 4; 8 ];
+    ctx##.textAlign := Js.string "center";
+    List.iter (fun percent ->
+      let px = x (float_of_int percent) in
+      Plot.line ctx px top px bottom;
+      label (Printf.sprintf "%d%%" percent) px (height -. 10.)) [ 0; 25; 50; 75; 100 ];
+    Option.iter (fun percent ->
+      let px = x percent in
+      ctx##.strokeStyle := Js.string "#efb477";
+      Plot.set_dash ctx [| 4.; 4. |];
+      Plot.line ctx px top px bottom;
+      Plot.set_dash ctx [||]) target;
+    let series color dash points =
+      let length = Array.length points in
+      let plot (point : Accuracy.share_horizon_breakpoint) =
+        x point.minimum_percent, y (Accuracy.orbits point.qualified.fit_length) in
+      let step index =
+        let point = index / 2 in
+        let px, py = plot points.(point) in
+        if index mod 2 = 0 then Some (px, py)
+        else Some ((if point + 1 = length then right else fst (plot points.(point + 1))), py) in
+      if length > 0 then path ctx ~last:(2 * length - 1) color dash step;
+      Array.iter (fun point -> marker ctx color 3.5 (plot point)) points in
+    series sweep_color [||] leapfrog;
+    series rk4_color [| 6.; 4. |] rk4)
+
 let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~selected_steps ~budget_km ~force_budget =
   Plot.draw_on "accuracy-convergence" (fun ctx width height ->
     let last = Array.length samples - 1 in

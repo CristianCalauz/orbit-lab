@@ -716,12 +716,15 @@ let share_work_study cache ~horizon ~component ~limit =
 type share_fit = { chosen : exposure_breakpoint; meets_share : bool }
 type eccentricity_share_sample = { shape : shape; leapfrog_share : share_fit; rk4_share : share_fit }
 
+let smallest_share first rest =
+  List.fold_left (fun best point ->
+    if point.work_exposure.above_intervals < best.work_exposure.above_intervals then point else best) first rest
+
 let select_share ~horizon ~maximum runs =
   match Array.find_opt (fun point -> exposure_percent ~horizon point.work_exposure <= maximum) runs with
   | Some chosen -> { chosen; meets_share = true }
   | None ->
-    let chosen = Array.fold_left (fun best point ->
-      if point.work_exposure.above_intervals < best.work_exposure.above_intervals then point else best) runs.(0) runs in
+    let chosen = smallest_share runs.(0) (Array.to_list runs) in
     { chosen; meets_share = false }
 
 let share_target_plan study ~maximum =
@@ -749,10 +752,13 @@ let share_horizon_study cache ~shape ~component ~limit =
 let share_horizon_studies cache ~component ~limit =
   Array.map (fun shape -> shape, share_horizon_study cache ~shape ~component ~limit) supported_shapes
 
+let affordable_share_runs force_limit runs =
+  Array.to_list runs |> List.filter (fun point -> Int64.of_int point.work_run.evaluations <= force_limit)
+
 let share_horizon_plan study ~maximum ~force_limit =
   if not (valid_share maximum) || force_limit <= 0L then invalid_arg "The share and work cap must be valid";
   let fit horizon runs =
-    let affordable = Array.to_list runs |> List.filter (fun point -> Int64.of_int point.work_run.evaluations <= force_limit) in
+    let affordable = affordable_share_runs force_limit runs in
     match affordable with
     | [] -> { share_choice = runs.(0); share_outcome = Above_share_work_cap }
     | _ ->
@@ -771,6 +777,25 @@ let longest_share_fit samples solver =
     then Some { fit_length = sample.share_length; fit_choice = fit.share_choice } else best) None samples
 
 let longest_share_horizon samples solver = Option.map (fun fit -> fit.fit_length) (longest_share_fit samples solver)
+
+type share_horizon_breakpoint = { minimum_percent : float; qualified : longest_share_fit }
+
+let share_horizon_curve study ~force_limit =
+  if force_limit <= 0L then invalid_arg "The work cap must be positive";
+  let changes select =
+    (* Visit the longest horizons first. A shorter one only has a plateau if
+       it qualifies at a strictly smaller target than every longer one. *)
+    let add (horizon, leapfrog, rk4) points =
+      match affordable_share_runs force_limit (select leapfrog rk4) with
+      | [] -> points
+      | first :: rest ->
+        let choice = smallest_share first rest in
+        let minimum_percent = exposure_percent ~horizon choice.work_exposure in
+        match points with
+        | next :: _ when minimum_percent >= next.minimum_percent -> points
+        | _ -> { minimum_percent; qualified = { fit_length = horizon; fit_choice = choice } } :: points in
+    Array.fold_right add study [] |> Array.of_list in
+  changes (fun leapfrog _ -> leapfrog), changes (fun _ rk4 -> rk4)
 
 type eccentricity_share_horizon_sample =
   { shape : shape; leapfrog_longest_share : longest_share_fit option; rk4_longest_share : longest_share_fit option }

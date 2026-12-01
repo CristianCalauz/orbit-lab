@@ -1317,3 +1317,66 @@ let () =
     require (Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) = Some { setup with frame = Some 115 })
       "the exported longest fit should preserve the original detailed replay"
   | _ -> failwith "invalid longest share fit row"
+
+let () =
+  let setup = { Accuracy.default with shape = High_eccentricity; resolution = Steps_240; horizon = Four_orbits
+    ; solver = Rk4; metric = Kepler_phase; kepler_component = Radial_component
+    ; component_tolerance_km = Some 2e6; max_above_percent = Some 50.; force_budget = Some 3840L } in
+  let studies = Accuracy.share_horizon_studies (Accuracy.create_kepler_work_cache ()) ~component:setup.kepler_component ~limit:2e6 in
+  let verify study force_limit =
+    let curves = Accuracy.share_horizon_curve study ~force_limit in
+    let verify_solver solver points =
+      let details maximum = Accuracy.share_horizon_plan study ~maximum ~force_limit in
+      let check maximum =
+        let predicted = Array.fold_left (fun horizon (point : Accuracy.share_horizon_breakpoint) ->
+          if point.minimum_percent <= maximum then Some point.qualified.fit_length else horizon) None points in
+        require (predicted = Accuracy.longest_share_horizon (details maximum) solver)
+          "each plateau should match the detailed planner at the same exact share target" in
+      List.iter check [ 0.; 0.001; 25.; 50.; 75.; 99.999; 100. ];
+      Array.iteri (fun index (point : Accuracy.share_horizon_breakpoint) ->
+        let fit = point.qualified in
+        let sample = Array.find_opt (fun (row : Accuracy.share_horizon_sample) -> row.share_length = fit.fit_length)
+          (details point.minimum_percent) |> Option.get in
+        let chosen = if solver = Accuracy.Leapfrog then sample.leapfrog_share_horizon else sample.rk4_share_horizon in
+        require (chosen.share_outcome = Within_share_limits && chosen.share_choice = fit.fit_choice
+                 && point.minimum_percent = Accuracy.exposure_percent ~horizon:fit.fit_length fit.fit_choice.work_exposure
+                 && Int64.of_int fit.fit_choice.work_run.evaluations <= force_limit)
+          "each transition should preserve the least-work choice at its inclusive threshold";
+        check point.minimum_percent;
+        if point.minimum_percent > 0. then (
+          let below = Float.next_after point.minimum_percent neg_infinity in
+          check below;
+          require (Accuracy.longest_share_horizon (details below) solver <> Some fit.fit_length)
+            "the next smaller threshold should leave that horizon unavailable");
+        if index > 0 then (
+          let previous = points.(index - 1) in
+          require (previous.minimum_percent < point.minimum_percent
+                   && Accuracy.orbits previous.qualified.fit_length < Accuracy.orbits fit.fit_length)
+            "thresholds and orbit counts should increase strictly";
+          check (0.5 *. (point.minimum_percent +. previous.minimum_percent)))) points in
+    verify_solver Leapfrog (fst curves);
+    verify_solver Rk4 (snd curves);
+    curves in
+  Array.iter (fun (_, study) -> List.iter (fun cap -> ignore (verify study cap)) [ 119L; 3839L; 3840L; 30720L ]) studies;
+  let _, circle = studies.(0) and _, eccentric = studies.(3) in
+  let circle_leapfrog, circle_rk4 = verify circle 3840L in
+  require (Array.length circle_leapfrog = 1 && Array.length circle_rk4 = 1
+           && circle_leapfrog.(0).qualified.fit_length = Eight_orbits && circle_rk4.(0).minimum_percent = 0.)
+    "equally affordable zero-share horizons should retain only the longest";
+  let leapfrog, rk4 = verify eccentric 3840L in
+  let _, lower = verify eccentric 3839L in
+  require (Array.length leapfrog = 3 && Array.length rk4 = 3 && Array.length lower = 2
+           && rk4.(1).minimum_percent = 43.125 && rk4.(2).minimum_percent = 95.625)
+    "the high-eccentricity curve should expose exact transitions and omit over-cap horizons";
+  let csv = Accuracy_csv.render_share_horizon_curve setup ~limit:2e6 (leapfrog, rk4) in
+  let lines = String.split_on_char '\n' (String.trim csv) |> List.map (fun line -> String.split_on_char ',' (String.trim line)) in
+  require (List.length lines = 7 && List.for_all (fun row -> List.length row = 18) lines
+           && List.nth (List.hd lines) 7 = "minimum_share_target_percent")
+    "the export should identify the exact breakpoint targets";
+  match List.nth lines 5 with
+  | [ "0.8"; "4"; "rk4"; "240"; "3840"; "radial"; "2000000"; "43.125"; "within_limits"; "207"; "480"; "43.125"
+    ; "3840"; "true"; "first_crossing"; "115"; "selected_step"; query ] ->
+    require (Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) =
+             Some { setup with frame = Some 115; max_above_percent = Some 43.125 })
+      "the CSV link should apply the exact threshold and preserve the cap and replay"
+  | _ -> failwith "invalid longest-fit threshold row"
