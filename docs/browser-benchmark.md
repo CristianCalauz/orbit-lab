@@ -107,6 +107,23 @@ The comparison used headless Edge 158 at 390 × 844 CSS pixels with 4× page CPU
 
 These timings cover the handlers on an emulated phone viewport. The preset change also updates the editor and draws the starting orbits.
 
+## Magnetic probe and pinned comparison
+
+The v1.144.0 benchmark used headless Edge 158 on Windows on an AMD Ryzen 7 9800X3D. It used a 390 × 844 emulated viewport and 4× page CPU throttling. Each build ran in five fresh sessions, with the build order and the open versus closed order alternating. Both builds used the worker on the 532-body Large asteroid belt with a 25 µT illustrative field added to Giant.
+
+Each run pinned two body radii and set the live probe to three. Steady playback started at saved frame 600 and ran for three seconds at 1× with the latitude comparison either open in view or collapsed. A separate paused test stepped latitude from −90° to +90° in 3° increments and timed the slider handler.
+
+| Build | Comparison | Playback frame interval p95 | Saved frames advanced per second | Median playback callback | Median latitude handler |
+| --- | --- | ---: | ---: | ---: | ---: |
+| v1.143.0 | Closed | 16.8 ms | 30.2 | 4.3 ms | 0.9 ms |
+| v1.143.0 | Open | 16.8 ms | 30.2 | 4.3 ms | 2.0 ms |
+| v1.144.0 | Closed | 16.8 ms | 30.2 | 4.4 ms | 1.1 ms |
+| v1.144.0 | Open | 16.8 ms | 30.2 | 4.3 ms | 2.0 ms |
+
+Each cell reports the median of the five per-run measurements. Both builds recorded zero clears of the cutaway, strength chart, and inclination chart during steady playback. With the comparison open, the latitude-handler medians ranged from 1.6 to 3.1 ms for v1.143.0 and from 1.6 to 2.9 ms for v1.144.0.
+
+v1.144.0 computes the fixed cutaway curves once and reuses the two latitude sweeps while each distance and field strength are fixed. Counting sine calls separately across five warm latitude updates gave 617 per update before and seven after. Canvas checksums agreed for the cutaway and both charts at five probe positions across all runs.
+
 ## Run on a phone
 
 Open **Run the browser benchmark** from the site's Project page, or open `index.html?benchmark=1` in a local build. Press **Run benchmark** to start a fresh 532-body Large asteroid belt replay at 1× speed with trails enabled. Keep the tab visible and leave the replay controls alone until the run finishes.

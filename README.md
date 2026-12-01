@@ -1088,6 +1088,10 @@ Divide the live field strength by the pinned strength at the same latitude. Veri
 
 Restore the probe, pin, and latitude panel from setup files and links. Verify saved replay frames, legacy defaults, malformed probe data, and share-panel refresh after changes.
 
-### v1.143 · Export the pinned comparison (current)
+### v1.143 · Export the pinned comparison
 
 Download both strengths and the current-to-pinned ratio at every latitude. Verify the snapshot frame, both distances, the selected probe, replay and saved-link access, and blank cells for unavailable readings.
+
+### v1.144 · Reuse magnetic probe curves (current)
+
+Measure the pinned comparison on the 532-body belt and reuse the cutaway and sweep points between probe updates. Verify the rendered curves, probe controls, and steady replay. [Browser benchmark](docs/browser-benchmark.md#magnetic-probe-and-pinned-comparison)

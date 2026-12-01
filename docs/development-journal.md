@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Reuse magnetic probe curves
+
+In `v1.144.0`, the cutaway builds its field lines once and the latitude chart reuses sampled strengths for the live and pinned distances. In the 532-body belt, an open comparison recorded zero magnetic canvas clears during steady playback. Moving the probe latitude still draws its marker, with seven sine calls per update compared with 617 previously.
+
+The five-run medians for the open comparison were 16.8 ms for the playback frame interval p95 and 2.0 ms for the slider handler on both builds. All five sampled views had matching canvas checksums. [Browser benchmark](browser-benchmark.md#magnetic-probe-and-pinned-comparison)
+
 ## 2026-12-01 Export the pinned comparison
 
 In `v1.143.0`, **Download comparison CSV** saves the current and pinned sweep in one file. Each of the 181 rows includes both distances, strengths, and the same current-to-pinned ratio calculation the Inspector uses. The file records the frame and marks the probe latitude. Missing strengths and unavailable ratios leave their own cells blank.

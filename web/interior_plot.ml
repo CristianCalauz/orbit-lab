@@ -11,6 +11,19 @@ let n = Js.number_of_float
 let probe_radius = 30.
 let canvas () = Dom_html.getElementById_coerce "interior-canvas" Dom_html.CoerceTo.canvas |> Option.get
 
+(* The meridional dipole field lines obey r = L sin²(theta). Their shape
+   is fixed in the cutaway, and the opposite side mirrors these offsets. *)
+let dipole_curves = lazy (
+  List.map (fun scale ->
+    let extent = probe_radius *. scale in
+    let start = asin (sqrt (probe_radius /. extent)) in
+    Array.init 61 (fun step ->
+      let theta = start +. (Float.pi -. (2. *. start)) *. float_of_int step /. 60. in
+      let sine = sin theta in
+      let r = extent *. sine *. sine in
+      r *. sine, r *. cos theta))
+    [ 1.45; 2.1; 2.8; 3.6 ])
+
 let probe_at canvas ~client_x ~client_y =
   let rect = canvas##getBoundingClientRect in
   let width = Js.float_of_number rect##.width and height = Js.float_of_number rect##.height in
@@ -57,22 +70,18 @@ let draw ~layers ~probe ~left ~direction =
       ctx##moveTo (n cx) (n (cy +. radius));
       ctx##lineTo (n cx) (n (cy +. 4. *. radius));
       ctx##stroke;
-      (* The meridional dipole field lines obey r = L sin²(theta). *)
-      let trace side scale =
-        let extent = radius *. scale in
-        let start = asin (sqrt (radius /. extent)) in
+      let trace side offsets =
         ctx##beginPath;
-        for step = 0 to 60 do
-          let theta = start +. (Float.pi -. (2. *. start)) *. float_of_int step /. 60. in
-          let sine = sin theta in
-          let r = extent *. sine *. sine in
-          let x = n (cx +. (side *. r *. sine)) and y = n (cy -. (r *. cos theta)) in
-          if step = 0 then ctx##moveTo x y else ctx##lineTo x y
+        let x, y = offsets.(0) in
+        ctx##moveTo (n (cx +. side *. x)) (n (cy -. y));
+        for step = 1 to Array.length offsets - 1 do
+          let x, y = offsets.(step) in
+          ctx##lineTo (n (cx +. side *. x)) (n (cy -. y))
         done;
         ctx##stroke
       in
       ctx##.strokeStyle := Js.string "#93d0ff";
-      List.iter (fun scale -> trace 1. scale; trace (-1.) scale) [ 1.45; 2.1; 2.8; 3.6 ];
+      List.iter (fun offsets -> trace 1. offsets; trace (-1.) offsets) (Lazy.force dipole_curves);
       let angle = latitude_degrees *. Float.pi /. 180. in
       let side = if left then -1. else 1. in
       let dx = side *. radius *. cos angle and dy = -.radius *. sin angle in
@@ -174,6 +183,21 @@ let latitude_x latitude = (latitude +. 90.) /. 180.
 let latitude_ticks = [ 0., "90°S"; 0.25, "45°S"; 0.5, "0°"; 0.75, "45°N"; 1., "90°N" ]
 let sampled_latitudes = List.init 61 (fun step -> float_of_int (step * 3 - 90))
 
+let current_curve = ref None
+let pinned_curve = ref None
+
+let latitude_strengths cache field radius_ratio =
+  match !cache with
+  | Some (saved_field, saved_radius, points) when saved_field = field && saved_radius = radius_ratio -> points
+  | _ ->
+    let points = List.filter_map (fun latitude_degrees ->
+      Magnetism.strength_at ~radius_ratio ~latitude_degrees field
+      |> Option.map (fun strength -> latitude_degrees, strength))
+      sampled_latitudes
+    in
+    cache := Some (field, radius_ratio, points);
+    points
+
 let latitude_sweep ~radius_ratio ~magnitude field =
   let equator = Magnetism.equatorial_at ~radius_ratio field in
   let pole = Magnetism.strength_at ~radius_ratio ~latitude_degrees:90. field in
@@ -200,21 +224,19 @@ let draw_latitude_profile ~field ~latitude_degrees ~current ~reference =
         if midpoint > low && midpoint < high then [ 0., high; y midpoint, midpoint; 1., low ]
         else [ 0., high; 1., low ]
       in
-      let curve sweep =
-        let points = sampled_latitudes
-          |> List.filter_map (fun latitude_degrees ->
-            Magnetism.strength_at ~radius_ratio:sweep.radius_ratio ~latitude_degrees field
-            |> Option.map (point latitude_degrees))
+      let curve cache sweep =
+        let points = latitude_strengths cache field sweep.radius_ratio
+          |> List.map (fun (latitude, strength) -> point latitude strength)
         in
         points, point latitude_degrees sweep.magnitude
       in
       let points, marker =
-        match Option.map curve current with
+        match Option.map (curve current_curve) current with
         | Some (points, marker) -> points, Some marker
         | None -> [], None
       in
       draw_field_chart ~canvas_id:"field-latitude-canvas" ~x_ticks:latitude_ticks
-        ~y_ticks:(strength_labels strength_ticks) ~points ~marker ~reference:(Option.map curve reference))
+        ~y_ticks:(strength_labels strength_ticks) ~points ~marker ~reference:(Option.map (curve pinned_curve) reference))
 
 let inclination_point latitude angle = latitude_x latitude, (90. -. angle) /. 180.
 
