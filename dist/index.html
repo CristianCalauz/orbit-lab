@@ -654,6 +654,31 @@
                   <p id="edit-orientation-hint" class="field-note">0° points right. Positive angles turn counterclockwise.</p>
                   <p id="edit-orientation-error" class="recipe-total" aria-live="polite" hidden></p>
                 </fieldset>
+                <details id="edit-magnetic-fields" class="magnetic-fields">
+                  <summary>Magnetic field</summary>
+                  <div class="magnetic-inputs">
+                    <label class="field">Field model
+                      <select id="edit-field-mode">
+                        <option value="unspecified">Unspecified</option>
+                        <option value="dipole">Illustrative dipole</option>
+                      </select>
+                    </label>
+                    <label id="edit-dipole-input" class="field" hidden>
+                      Surface equator strength (µT)
+                      <input id="edit-field-strength" type="number" step="any" inputmode="decimal" disabled>
+                    </label>
+                    <dl id="edit-field-preview" hidden>
+                      <div class="stat"><dt>At 2 body radii from center (equator)</dt><dd id="edit-field-two"></dd></div>
+                    </dl>
+                    <fieldset id="edit-core-options" class="core-options" hidden disabled>
+                      <legend>Dynamo assumptions</legend>
+                      <label><input id="edit-core-liquid" type="checkbox"> Core is a conducting liquid</label>
+                      <label><input id="edit-core-convection" type="checkbox"> Core is convecting</label>
+                      <p id="edit-dynamo-preview" class="field-note" hidden></p>
+                    </fieldset>
+                  </div>
+                </details>
+                <p id="edit-field-error" class="error" role="alert" hidden></p>
                 <p id="recipe-editor-error" class="error" role="alert" hidden></p>
                 <div class="recipe-editor-buttons">
                   <button id="recipe-editor-cancel" type="button" class="button">Cancel</button>

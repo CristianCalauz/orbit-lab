@@ -272,6 +272,44 @@ let test_orientation_edit () =
     |> apply Open_recipe_editor |> apply Save_recipe in
   require (legacy_model.initial.bodies.(1).phase = legacy.phase) "an untouched imported orientation should retain its exact phase"
 
+let test_magnetic_edit () =
+  let open Session in
+  let apply action model = update model action in
+  let change field value = apply (Change_recipe (field, value)) in
+  let source = make Scenario.Interior_demo |> apply (Select 1) in
+  let edit = update source Open_recipe_editor in
+  let draft = (Option.get edit.recipe_edit).recipe_draft in
+  require (draft.dipole && float_of_string draft.field_strength = 25.
+    && draft.core_assumptions.conducting_liquid && draft.core_assumptions.convection)
+    "the editor should prefill saved dipole and dynamo assumptions";
+  let invalid = edit |> change Field_strength "0" |> apply Save_recipe in
+  require (invalid.system == source.system && Option.is_some (Option.get invalid.recipe_edit).recipe_error)
+    "an invalid field edit should leave the source system intact";
+  let pending = edit |> change Field_strength "64" |> change Conducting_liquid "false" in
+  require ((update pending Close_recipe_editor).system == source.system) "cancel should discard the magnetic edit";
+  let saved = update pending Save_recipe in
+  let settings = List.assoc 1 saved.system.magnetism in
+  require (saved.initial = source.initial && saved.system.recipes = source.system.recipes
+    && Magnetism.surface_strength settings.field = Some 64.
+    && Magnetism.equatorial_at ~radius_ratio:2. settings.field = Some 8.
+    && Magnetism.missing_conditions ~rotating:true settings.core = [ "conducting liquid" ])
+    "a magnetic edit should update the field and assumptions on the same starting body";
+  let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact:false (shared_setup saved))) in
+  require (restored.system.magnetism = saved.system.magnetism) "magnetic edits should round-trip through the setup file";
+  let cleared = saved |> apply Open_recipe_editor |> change Field_mode "unspecified" |> apply Save_recipe in
+  let cleared_settings = List.assoc 1 cleared.system.magnetism in
+  require (cleared_settings.field = Magnetism.unspecified && cleared_settings.core = settings.core)
+    "clearing the dipole should retain saved layered core assumptions";
+  let manual = make Scenario.Solar |> apply (Select 1) in
+  let assigned = manual |> apply Open_recipe_editor |> change Field_mode "dipole"
+    |> change Field_strength "32" |> apply Save_recipe in
+  let field = List.assoc 1 assigned.system.magnetism in
+  require (Magnetism.surface_strength field.field = Some 32. && field.core = None)
+    "a manually sized body should accept an illustrative field";
+  let cleared = assigned |> apply Open_recipe_editor |> change Field_mode "unspecified" |> apply Save_recipe in
+  require (cleared.system.magnetism = manual.system.magnetism)
+    "clearing the field from a manually sized body should remove the empty magnetic record"
+
 let () =
   test_layers ();
   test_field ();
@@ -283,4 +321,5 @@ let () =
   test_recipe_mass_edit ();
   test_spin_edit ();
   test_merger_spin_edit ();
-  test_orientation_edit ()
+  test_orientation_edit ();
+  test_magnetic_edit ()

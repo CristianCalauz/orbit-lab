@@ -321,7 +321,7 @@ let orbit_preview model =
   let estimate = Orbit_shape.estimate shape ~primary_mass:primary.mass ~mass ~distance in
   Ok (shape, angle, primary.name, estimate)
 
-let draft_magnetism draft =
+let draft_magnetism ?(keep_empty_core = true) draft =
   if draft.kind = Scenario.Tracer then Ok Magnetism.none
   else
     let* field =
@@ -332,7 +332,10 @@ let draft_magnetism draft =
         | Some field -> Ok field
         | None -> Error "Enter a surface field strength greater than 0 µT."
     in
-    Ok { Magnetism.field; core = if draft.sizing = Layered then Some draft.core_assumptions else None }
+    let assumptions = draft.core_assumptions in
+    let has_assumptions = keep_empty_core || assumptions.conducting_liquid || assumptions.convection in
+    let core = if draft.sizing = Layered && has_assumptions then Some assumptions else None in
+    Ok { Magnetism.field; core }
 
 let set_system model (system : Scenario.system) =
   { model with system; timeline = Scenario.timeline model.preset system
@@ -448,12 +451,17 @@ let open_recipe_editor model =
         let percentages = List.map (fun material -> material, "") Materials.catalog in
         { draft with percentages; core_share = "" }
     in
+    let settings = Body_properties.magnetism model.system body.id in
+    let strength = Magnetism.surface_strength settings.field in
     let period = spin_hours body.spin in
     let recipe_draft =
       { draft with name = body.name; mass = Printf.sprintf "%.17g" body.mass
       ; radius = Printf.sprintf "%.17g" body.radius
       ; spin_hours = if Float.is_finite period then Printf.sprintf "%.17g" period else ""
       ; clockwise = body.spin < 0.
+      ; dipole = Option.is_some strength
+      ; field_strength = Option.fold ~none:draft.field_strength ~some:(Printf.sprintf "%.17g") strength
+      ; core_assumptions = Option.value settings.core ~default:draft.core_assumptions
       }
     in
     let prepared_formats = if draft.sizing = Manual then [] else [ draft.sizing ] in
@@ -494,7 +502,9 @@ let save_recipe model edit =
     let* mass, size = draft_body edit.recipe_draft in
     let* spin = edited_spin edit in
     let* phase = edited_orientation edit in
-    Scenario.set_body_properties model.system ~id:edit.target ~mass ~spin ~phase size
+    let saved = Body_properties.magnetism model.system edit.target in
+    let* magnetism = draft_magnetism ~keep_empty_core:(Option.is_some saved.core) edit.recipe_draft in
+    Scenario.set_body_properties model.system ~id:edit.target ~mass ~spin ~phase ~magnetism size
   in
   match result with
   | Ok system ->
@@ -607,7 +617,8 @@ let update model action =
      | None -> model)
   | Set_recipe_sizing sizing, Setup ->
     Option.fold ~none:model ~some:(fun edit -> set_recipe_sizing model edit sizing) model.recipe_edit
-  | Change_recipe ((Mass | Radius | Spin_hours | Spin_direction | Percentage _ | Core | Mantle | Core_share) as field, value), Setup ->
+  | Change_recipe ((Mass | Radius | Spin_hours | Spin_direction | Percentage _ | Core | Mantle | Core_share
+                   | Field_mode | Field_strength | Conducting_liquid | Convection) as field, value), Setup ->
     (match model.recipe_edit with
      | Some edit ->
        let recipe_draft = edit_draft edit.recipe_draft field value in

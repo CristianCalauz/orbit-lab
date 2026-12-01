@@ -175,6 +175,33 @@ let render_layers ?(prefix = "") draft =
 
 let sizing_key = function Manual -> "manual" | Recipe -> "recipe" | Layered -> "layered"
 
+let dynamo_status ~rotating core =
+  match Magnetism.missing_conditions ~rotating core with
+  | [] -> "Dynamo inputs present · conducting liquid and convection assumed, body rotating."
+  | missing -> "Dynamo inputs missing · " ^ String.concat ", " missing ^ "."
+
+let render_field_editor draft spin =
+  let layered = draft.sizing = Layered in
+  set_select "edit-field-mode" (if draft.dipole then "dipole" else "unspecified");
+  set_input "edit-field-strength" draft.field_strength;
+  hide "edit-dipole-input" (not draft.dipole);
+  disable "edit-field-strength" (not draft.dipole);
+  hide "edit-core-options" (not layered);
+  disable "edit-core-options" (not layered);
+  set_checked "edit-core-liquid" draft.core_assumptions.conducting_liquid;
+  set_checked "edit-core-convection" draft.core_assumptions.convection;
+  hide "edit-dynamo-preview" (not layered || Result.is_error spin);
+  if layered then Result.iter (fun rate ->
+    set "edit-dynamo-preview" (dynamo_status ~rotating:(rate <> 0.) (Some draft.core_assumptions))) spin;
+  let magnetism = draft_magnetism draft in
+  let field_at_two = Option.bind (Result.to_option magnetism) (fun settings ->
+    Magnetism.equatorial_at ~radius_ratio:2. settings.Magnetism.field) in
+  hide "edit-field-preview" (Option.is_none field_at_two);
+  Option.iter (fun field -> set "edit-field-two" (numeric field ^ " µT")) field_at_two;
+  hide "edit-field-error" (Result.is_ok magnetism);
+  (match magnetism with Error message -> set "edit-field-error" message | Ok _ -> ());
+  Result.is_ok magnetism
+
 let render_recipe_editor model =
   let dialog : Dom_html.dialogElement Js.t = Js.Unsafe.coerce (get "recipe-editor") in
   let open_ = Js.to_bool dialog##.open_ in
@@ -239,7 +266,9 @@ let render_recipe_editor model =
      | Ok phase ->
        attribute (get "edit-orientation-preview") "style"
          (Printf.sprintf "--orientation: %.8fdeg" (-. (orientation_degrees phase))));
-    disable "recipe-editor-save" (not valid || Option.is_none mass || Result.is_error spin || Result.is_error orientation);
+    let field_valid = render_field_editor draft spin in
+    disable "recipe-editor-save" (not valid || Option.is_none mass || Result.is_error spin
+      || Result.is_error orientation || not field_valid);
     hide "recipe-editor-error" (Option.is_none edit.recipe_error);
     Option.iter (set "recipe-editor-error") edit.recipe_error;
     if not open_ then dialog##showModal
@@ -434,12 +463,7 @@ let render_interior model body recipe =
         set "selected-core" (layer layers.core layers.core_share);
         set "selected-mantle" (layer layers.mantle (10_000 - layers.core_share));
         set "selected-core-radius" (core_radius layers);
-        let status =
-          match Magnetism.missing_conditions ~rotating:(body.spin <> 0.) settings.core with
-          | [] -> "Dynamo inputs present · conducting liquid and convection assumed, body rotating."
-          | missing -> "Dynamo inputs missing · " ^ String.concat ", " missing ^ "."
-        in
-        set "dynamo-status" status)
+        set "dynamo-status" (dynamo_status ~rotating:(body.spin <> 0.) settings.core))
       layers;
     Option.iter (fun value -> set "selected-field-two" (numeric value ^ " µT"))
       (Magnetism.equatorial_at ~radius_ratio:2. settings.field))
@@ -1012,6 +1036,15 @@ let bind ~model dispatch =
     dispatch (Change_recipe (Spin_direction, get_select "edit-spin-direction")));
   let orientation = input "edit-orientation" in
   on orientation Dom_html.Event.input (fun _ -> dispatch (Change_orientation (Js.to_string orientation##.value)));
+  on (select "edit-field-mode") Dom_html.Event.change (fun _ ->
+    dispatch (Change_recipe (Field_mode, get_select "edit-field-mode")));
+  let strength = input "edit-field-strength" in
+  on strength Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Field_strength, Js.to_string strength##.value)));
+  List.iter (fun (id, field) ->
+    let checkbox = input id in
+    on checkbox Dom_html.Event.change (fun _ ->
+      dispatch (Change_recipe (field, string_of_bool (Js.to_bool checkbox##.checked)))))
+    [ "edit-core-liquid", Conducting_liquid; "edit-core-convection", Convection ];
   on (select "edit-sizing") Dom_html.Event.change (fun _ ->
     match get_select "edit-sizing" with
     | "manual" -> dispatch (Set_recipe_sizing Manual)

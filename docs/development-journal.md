@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Edit magnetic field settings
+
+In `v1.130.0`, **Edit body → Magnetic field** loads the saved illustrative dipole and previews the strength at two radii. A layered draft also shows which dynamo inputs are present based on the core checkboxes and spin. Choosing **Unspecified** clears the dipole while retaining the layered core assumptions.
+
+Native tests checked field validation, cancel, adding and clearing a dipole on a manually sized body, and saving layered assumptions. Edge verified the 320 px layout, Strata's 64 µT surface field and 8 µT preview, the CSV output, and setup-file reload.
+
 ## 2026-12-01 Set a body's starting orientation
 
 In `v1.129.0`, **Starting orientation** in **Edit body** previews the surface marker and saves its starting angle. The Inspector reads the angle at the current frame in simulation coordinates. A stationary body displays the marker when selected or when it has a saved nonzero orientation.

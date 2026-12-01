@@ -272,6 +272,10 @@ let orbit_primary current ~parent ~radius ~distance ~phase =
       Error "Increase the starting distance so the new body starts clear of its primary."
     | Some primary -> Ok primary
 
+let magnetism_for_recipe recipe (settings : Magnetism.settings) =
+  if Option.is_some (Option.bind recipe Materials.layers) then settings
+  else { settings with core = None }
+
 let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (planet : planet) =
   let bodies = current.bodies in
   let name = String.trim planet.name in
@@ -306,15 +310,14 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
         in
         let settings =
           if tracer then Magnetism.none
-          else if Option.is_some (Option.bind recipe Materials.layers) then magnetism
-          else { magnetism with core = None }
+          else magnetism_for_recipe recipe magnetism
         in
         let magnetism =
           if settings = Magnetism.none then current.magnetism else (id, settings) :: current.magnetism
         in
         Ok (system ~recipes ~magnetism ~kinds:((id, planet.kind) :: current.kinds) updated)
 
-let set_body_properties current ~id ~mass ~spin ~phase size =
+let set_body_properties current ~id ~mass ~spin ~phase ~magnetism size =
   match Array.find_opt (fun body -> body.id = id) current.bodies with
   | Some body when not (is_tracer body) && not (valid_mass mass) ->
     Error "Mass must be between 1e-15 and 5 M☉."
@@ -334,26 +337,21 @@ let set_body_properties current ~id ~mass ~spin ~phase size =
       | Some other -> Error ("The new radius would overlap " ^ other.name ^ " at the starting frame.")
       | None ->
         let bodies = Array.map (fun other -> if other.id = id then { body with mass; radius; spin; phase } else other) current.bodies in
+        let recipe = match size with Radius _ -> None | Composition recipe -> Some recipe in
         let recipes =
-          match size with
-          | Radius _ -> List.remove_assoc id current.recipes
-          | Composition recipe ->
+          match recipe with
+          | None -> List.remove_assoc id current.recipes
+          | Some recipe ->
             if List.mem_assoc id current.recipes then
               List.map (fun (key, saved) -> key, if key = id then recipe else saved) current.recipes
             else (id, recipe) :: current.recipes
         in
-        let layered = match size with
-          | Composition recipe -> Option.is_some (Materials.layers recipe)
-          | Radius _ -> false
-        in
+        let settings = magnetism_for_recipe recipe magnetism in
         let magnetism =
-          if layered then current.magnetism
-          else List.filter_map (fun (key, settings) ->
-            if key <> id then Some (key, settings)
-            else
-              let settings = { settings with Magnetism.core = None } in
-              if settings = Magnetism.none then None else Some (key, settings))
-            current.magnetism
+          if settings = Magnetism.none then List.remove_assoc id current.magnetism
+          else if List.mem_assoc id current.magnetism then
+            List.map (fun (key, saved) -> key, if key = id then settings else saved) current.magnetism
+          else (id, settings) :: current.magnetism
         in
         Ok { current with bodies; recipes; magnetism })
   | _ -> Error "Only a massive body in the starting system can be edited."

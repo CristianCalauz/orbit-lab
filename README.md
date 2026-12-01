@@ -84,6 +84,8 @@ Choose **Eccentric orbits** to compare a clockwise ellipse with a counterclockwi
 
 Choose **Layered world** to inspect a planet's iron core, forsterite mantle, and dipole field. To build your own, select **Core + mantle** under **Sizing**, choose each material, and enter the core's share of the mass. In **Magnetic field**, choose **Illustrative dipole** and enter the strength at the surface equator in microteslas.
 
+In setup, open **Edit body → Magnetic field** to adjust a body's illustrative field and preview the strength at two body radii from the center. Choose **Unspecified** to clear the dipole. For layered bodies, edit the core assumptions in the same section and check the dynamo status with the draft's spin.
+
 ## Build
 
 The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static site, and all calculations run on the device. The [opam manifest](orbit-lab.opam) pins the compiler and direct build dependencies used for the release.
@@ -1000,6 +1002,10 @@ Preview density for a manual radius and radius for a recipe as mass changes. Ver
 
 Set the spin period and direction in setup. Verify cancellation, bounds, stationary bodies, setup-file reload, and the effect on a merger remnant.
 
-### v1.129 · Set a body's starting orientation (current)
+### v1.129 · Set a body's starting orientation
 
 Set and preview the surface marker's initial angle in degrees. Verify angle wrapping, a stationary marker, the Inspector at later replay frames, and setup-file reload.
+
+### v1.130 · Edit magnetic field settings (current)
+
+Edit or clear an existing body's illustrative dipole and see the field at two radii. Verify positive-strength validation, layered core controls, the Inspector and CSV readouts, and setup-file reload.

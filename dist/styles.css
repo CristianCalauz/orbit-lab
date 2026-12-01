@@ -205,6 +205,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .magnetic-fields, .orbit-fields { padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: 0.58rem; }
 .magnetic-fields summary, .orbit-fields summary { cursor: pointer; font-size: 0.875rem; }
 .magnetic-inputs { display: grid; gap: 0.6rem; margin-top: 0.6rem; }
+.magnetic-inputs > .core-options { min-width: 0; margin: 0; padding: 0.6rem; border: 1px solid var(--border); border-radius: 0.45rem; }
+.magnetic-inputs > .core-options legend { padding: 0 0.3rem; }
 .orbit-inputs { display: grid; gap: 0.6rem; margin-top: 0.65rem; }
 .orbit-inputs .field-pair { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
 .orbit-inputs select { font-size: 0.875rem; }
