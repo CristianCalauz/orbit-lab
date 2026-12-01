@@ -94,9 +94,32 @@ let test_reuse () =
   let capped = { capped with system = { capped.system with recipes = [ capped.selected, mix ] } } in
   require (update capped Use_recipe == capped) "a full massive system should block recipe reuse"
 
+let test_edit_overlap () =
+  let open Session in
+  let preset = Scenario.Impact_demo in
+  let initial = Scenario.initial preset in
+  let first = initial.bodies.(0) and second = initial.bodies.(1) in
+  let expanded = radius_au ~mass:first.mass (recipe [ Carbon, 10_000 ]) in
+  let gap = second.radius +. (first.radius +. expanded) /. 2. in
+  let close_neighbor = { second with position = { first.position with x = first.position.x +. gap } } in
+  let source = make_system preset { initial with bodies = [| first; close_neighbor |] } in
+  let apply action model = update model action in
+  let edited = source |> apply (Select first.id) |> apply Open_recipe_editor
+    |> apply (Change_recipe (Percentage Iron, "0")) |> apply (Change_recipe (Percentage Nickel, "0"))
+    |> apply (Change_recipe (Percentage Carbon, "100")) |> apply Save_recipe in
+  require (edited.system == source.system && edited.initial == source.initial
+    && (Option.get edited.recipe_edit).recipe_error = Some "The new radius would overlap Silica at the starting frame.")
+    "an overlapping radius should keep the old body and show an editor error";
+  let repaired = edited |> apply (Change_recipe (Percentage Carbon, "0"))
+    |> apply (Change_recipe (Percentage Nickel, "100")) |> apply Save_recipe in
+  require (repaired.recipe_edit = None && repaired.initial.bodies.(0).radius < first.radius
+    && repaired.initial.bodies.(1) == close_neighbor)
+    "a smaller replacement should save without changing the neighbor"
+
 let () =
   test_calculation ();
   test_validation ();
   test_session ();
   test_preset ();
-  test_reuse ()
+  test_reuse ();
+  test_edit_overlap ()

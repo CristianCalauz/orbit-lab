@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Edit a body's saved composition
+
+In `v1.123.0`, **Edit composition** opens a setup dialog with the selected body's saved recipe and a live radius and density estimate. Saving updates the recipe and radius at the body's current mass and starting trajectory. The placement check uses the new radius against neighboring bodies. The next run starts with the new radius for collision detection.
+
+Native tests checked the body ID, trajectory, magnetic settings, planned maneuvers, and overlap rejection. Edge verified Escape and focus return at 320 px, saving with another Add body draft open, correcting a rejected mixed edit, and round-tripping the revised Strata recipe and radius through a setup file.
+
 ## 2026-12-01 Reuse an existing body's material recipe
 
 In `v1.122.0`, **Use recipe in Add body** fills the draft from a selected body's starting recipe. Mixed recipes restore each ingredient, including zeros for unused ingredients. Layered recipes restore the two materials and core mass share. The draft remains the source for the new body's orbit, spin, and magnetic settings.

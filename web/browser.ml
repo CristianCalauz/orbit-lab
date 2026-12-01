@@ -131,8 +131,8 @@ let render_elemental_preview recipe =
         last_elemental_preview := recipe))
       recipe)
 
-let render_recipe draft =
-  List.iter (fun (element, value) -> set_input (recipe_input_id element) value) draft.percentages;
+let render_recipe ?(prefix = "") draft =
+  List.iter (fun (element, value) -> set_input (prefix ^ recipe_input_id element) value) draft.percentages;
   let recipe = draft_recipe draft in
   let status =
     match recipe with
@@ -144,36 +144,53 @@ let render_recipe draft =
     | Error Materials.Invalid_percentage -> "Use 0–100%, with up to two decimal places."
     | Error Materials.Repeated_element -> "Each ingredient can appear once."
   in
-  let output = get "recipe-total" in
+  let output = get (prefix ^ "recipe-total") in
   if (Js.Opt.to_option output##.textContent |> Option.map Js.to_string) <> Some status
   then text output status;
   attribute output "data-valid" (string_of_bool (Result.is_ok recipe));
-  hide "recipe-estimate" (Result.is_error recipe);
+  hide (prefix ^ "recipe-estimate") (Result.is_error recipe);
   match recipe with
   | Error _ -> None
   | Ok recipe ->
-    set "recipe-density" (density (Materials.density recipe));
-    set "recipe-radius" (estimated_radius draft recipe);
+    set (prefix ^ "recipe-density") (density (Materials.density recipe));
+    set (prefix ^ "recipe-radius") (estimated_radius draft recipe);
     Some recipe
 
-let render_layers draft =
-  set_select "core-material" (Materials.key draft.core);
-  set_select "mantle-material" (Materials.key draft.mantle);
-  set_input "core-share" draft.core_share;
-  set_checked "core-liquid" draft.core_assumptions.conducting_liquid;
-  set_checked "core-convection" draft.core_assumptions.convection;
+let render_layers ?(prefix = "") draft =
+  set_select (prefix ^ "core-material") (Materials.key draft.core);
+  set_select (prefix ^ "mantle-material") (Materials.key draft.mantle);
+  set_input (prefix ^ "core-share") draft.core_share;
   let recipe = draft_layers draft in
-  hide "layer-error" (Result.is_ok recipe);
-  hide "layer-estimate" (Result.is_error recipe);
+  hide (prefix ^ "layer-error") (Result.is_ok recipe);
+  hide (prefix ^ "layer-estimate") (Result.is_error recipe);
   match recipe with
   | Error error ->
-    set "layer-error" error;
+    set (prefix ^ "layer-error") error;
     None
   | Ok recipe ->
-    set "layer-density" (density (Materials.density recipe));
-    set "layer-radius" (estimated_radius draft recipe);
-    Option.iter (fun layers -> set "layer-core-radius" (core_radius layers)) (Materials.layers recipe);
+    set (prefix ^ "layer-density") (density (Materials.density recipe));
+    set (prefix ^ "layer-radius") (estimated_radius draft recipe);
+    Option.iter (fun layers -> set (prefix ^ "layer-core-radius") (core_radius layers)) (Materials.layers recipe);
     Some recipe
+
+let render_recipe_editor model =
+  let dialog : Dom_html.dialogElement Js.t = Js.Unsafe.coerce (get "recipe-editor") in
+  let open_ = Js.to_bool dialog##.open_ in
+  match model.recipe_edit with
+  | None -> if open_ then dialog##close
+  | Some edit ->
+    let draft = edit.recipe_draft in
+    let layered = draft.sizing = Layered in
+    set "recipe-editor-title" ("Edit composition for " ^ draft.name);
+    hide "edit-recipe-fields" layered;
+    disable "edit-recipe-fields" layered;
+    hide "edit-layer-fields" (not layered);
+    disable "edit-layer-fields" (not layered);
+    let recipe = if layered then render_layers ~prefix:"edit-" draft else render_recipe ~prefix:"edit-" draft in
+    disable "recipe-editor-save" (Option.is_none recipe);
+    hide "recipe-editor-error" (Option.is_none edit.recipe_error);
+    Option.iter (set "recipe-editor-error") edit.recipe_error;
+    if not open_ then dialog##showModal
 
 let sizing_key = function Manual -> "manual" | Recipe -> "recipe" | Layered -> "layered"
 
@@ -244,7 +261,10 @@ let render_form model setup =
     disable "layer-fields" (not using_layers);
     hide "draft-elemental-composition" (not (using_recipe || using_layers));
     if using_recipe then render_elemental_preview (render_recipe draft)
-    else if using_layers then render_elemental_preview (render_layers draft);
+    else if using_layers then (
+      set_checked "core-liquid" draft.core_assumptions.conducting_liquid;
+      set_checked "core-convection" draft.core_assumptions.convection;
+      render_elemental_preview (render_layers draft));
     set_select "field-mode" (if draft.dipole then "dipole" else "unspecified");
     hide "dipole-input" (not using_dipole);
     disable "field-strength" (not using_dipole);
@@ -431,6 +451,7 @@ let render_inspector model (sample : sample) ~experiment setup =
      then "large-drift" else "");
   let body = Array.find_opt (fun body -> body.id = model.selected) sample.bodies in
   hide "elemental-composition" (Option.fold ~none:true ~some:is_tracer body);
+  hide "recipe-actions" (Option.is_none (Session.editable_recipe model));
   hide "reuse-recipe" (Option.is_none (Session.reusable_recipe model));
   Option.iter
     (fun body ->
@@ -877,6 +898,7 @@ let render model =
         attribute (snd (Lazy.force row.elements)) "aria-pressed" (string_of_bool selected))
       !body_rows;
   render_form model setup;
+  render_recipe_editor model;
   render_timeline model sample setup;
   render_inspector model sample ~experiment setup;
   render_lagrange model sample (experiment = Lagrange);
@@ -884,8 +906,8 @@ let render model =
   render_impacts model;
   Plot.draw model
 
-let bind_material_inputs dispatch =
-  let container = get "recipe-inputs" in
+let bind_material_inputs ?(prefix = "") change =
+  let container = get (prefix ^ "recipe-inputs") in
   List.iter
     (fun element ->
       let material = Materials.describe element in
@@ -894,19 +916,20 @@ let bind_material_inputs dispatch =
       attribute label "class" "field";
       attribute label "title" (material.symbol ^ " · Solid reference density " ^ density material.density);
       text label material.name;
-      attribute field "id" (recipe_input_id element);
+      attribute field "id" (prefix ^ recipe_input_id element);
       attribute field "type" "number";
       attribute field "inputmode" "decimal";
       attribute field "min" "0";
       attribute field "max" "100";
       attribute field "step" "any";
       on field Dom_html.Event.input
-        (fun _ -> dispatch (Change (Percentage element, Js.to_string field##.value)));
+        (fun _ -> change (Percentage element, Js.to_string field##.value));
       add label field;
       add container label)
     Materials.catalog;
   List.iter
     (fun (id, field) ->
+      let id = prefix ^ id in
       let menu = select id in
       List.iter
         (fun ingredient ->
@@ -915,12 +938,21 @@ let bind_material_inputs dispatch =
           text option (Materials.describe ingredient).name;
           add menu option)
         Materials.catalog;
-      on menu Dom_html.Event.change (fun _ -> dispatch (Change (field, get_select id))))
+      on menu Dom_html.Event.change (fun _ -> change (field, get_select id)))
     [ "core-material", Core; "mantle-material", Mantle ]
 
 let bind ~model dispatch =
   handler := dispatch;
-  bind_material_inputs dispatch;
+  bind_material_inputs (fun (field, value) -> dispatch (Change (field, value)));
+  bind_material_inputs ~prefix:"edit-" (fun (field, value) -> dispatch (Change_recipe (field, value)));
+  let core_share = input "edit-core-share" in
+  on core_share Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Core_share, Js.to_string core_share##.value)));
+  click "edit-recipe" (fun () -> dispatch Open_recipe_editor);
+  click "recipe-editor-cancel" (fun () -> dispatch Close_recipe_editor);
+  on (get "recipe-editor") (Dom_html.Event.make "cancel")
+    (fun event -> Dom.preventDefault event; dispatch Close_recipe_editor);
+  on (get "recipe-editor-form") Dom_html.Event.submit
+    (fun event -> Dom.preventDefault event; dispatch Save_recipe);
   let search = input "body-search" in
   on search Dom_html.Event.input (fun _ -> render_body_filters ());
   on (select "body-type-filter") Dom_html.Event.change (fun _ -> render_body_filters ());

@@ -64,6 +64,8 @@ To build a planet from elements and minerals, open **Add body**, select **Compos
 
 To build a variant of an existing recipe, select a composed body in setup and choose **Use recipe in Add body** in the Inspector. A mixed recipe fills the ingredient percentages. A layered recipe fills the core, mantle, and core mass share. Use the draft to set the new body's mass, orbit, rotation, and field, then choose **Place body**.
 
+To revise that body directly, choose **Edit composition** in the Inspector during setup. Edit the ingredient percentages or the core and mantle and review the estimated radius and density. **Save composition** applies the recipe and radius to the selected body at its existing mass and starting orbit. The editor flags a radius that would overlap another body.
+
 Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. **Large asteroid belt** demonstrates 32 massive bodies and 500 tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
 
 Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
@@ -960,6 +962,10 @@ Show a proportional bar and labeled percentages for the selected massive body. V
 
 Show the resulting elemental shares while editing mixed and layered recipes. Check validation, keyboard access, and agreement with the Inspector and CSV after placement.
 
-### v1.122 · Reuse an existing body's material recipe (current)
+### v1.122 · Reuse an existing body's material recipe
 
 Use a mixed or layered recipe from the Inspector as the starting point for another body. Check exact shares, an open draft's other inputs, keyboard focus, placement, and system capacity.
+
+### v1.123 · Edit a body's saved composition (current)
+
+Update a mixed or layered recipe in setup and recalculate the radius at the existing mass. Check canceled edits, starting overlap validation, keyboard access, stable starting state, and setup-file round trips.

@@ -260,7 +260,13 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .interior-key i.dipole-key { height: 2px; width: 0.9rem; border-radius: 0; background: #93d0ff; }
 #field-stat, #layer-stats .stat:last-child, #dipole-stats .stat { grid-column: 1 / -1; }
 .body-recipe { margin-top: 0.75rem; }
-.recipe-reuse { margin-top: 0.55rem; }
+.recipe-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.55rem; }
+.recipe-editor { width: 26rem; max-width: calc(100% - 1.25rem); max-height: calc(100% - 1.25rem); padding: 0.9rem; overflow: auto; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); color: #edf2f7; }
+.recipe-editor::backdrop { background: #080e16bb; }
+.recipe-editor-form { display: grid; gap: 0.8rem; }
+.recipe-editor-form h3 { overflow-wrap: anywhere; font-size: 1.04rem; }
+.recipe-editor-form h3:focus { outline: none; }
+.recipe-editor-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 .field { color: var(--muted); display: grid; min-width: 0; gap: 0.28rem; font-size: 0.875rem; }
 .field-pair, .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
 .field-note { font-size: 0.875rem; line-height: 1.5; color: var(--muted); }

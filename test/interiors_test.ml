@@ -81,8 +81,42 @@ let test_reuse_layers () =
   require (placed.selected <> 1 && List.assoc placed.selected placed.system.recipes = recipe)
     "placing the draft should save the copied recipe on the new body"
 
+let test_edit_layers () =
+  let open Session in
+  let source = update (make Scenario.Interior_demo) (Select 1) in
+  let before = source.initial.bodies.(1) in
+  let maneuver : Physics.maneuver = { frame = 30; body_id = before.id; delta = { x = 0.1; y = 0. } } in
+  let source = { source with maneuvers = [ maneuver ]; undo_velocity = Some (before.id, before.velocity) } in
+  let source = update (update source Toggle_form) (Change (Name, "Pending planet")) in
+  let edit = update source Open_recipe_editor in
+  let invalid = update (update edit (Change_recipe (Core_share, "0"))) Save_recipe in
+  require (invalid.system == source.system && Option.is_some (Option.get invalid.recipe_edit).recipe_error)
+    "invalid layer edits should keep the starting system";
+  let changed = update edit (Change_recipe (Core_share, "44.25")) in
+  let canceled = update changed Close_recipe_editor in
+  require (canceled.system == source.system && canceled.recipe_edit = None) "cancel should discard the edit";
+  let saved = update changed Save_recipe in
+  let after = saved.initial.bodies.(1) in
+  let recipe = List.assoc after.id saved.system.recipes in
+  require (saved.recipe_edit = None && saved.form_open && saved.draft == source.draft)
+    "saving should close the editor and preserve the independent Add body draft";
+  require ((Option.get (Materials.layers recipe)).core_share = 4425
+    && close after.radius (Materials.radius_au ~mass:before.mass recipe)
+    && after.radius <> before.radius && { after with radius = before.radius } = before)
+    "saving a recipe should update radius on the same body and starting trajectory";
+  require (saved.system.magnetism = source.system.magnetism && saved.timeline = source.timeline
+    && saved.maneuvers = source.maneuvers && saved.undo_velocity = source.undo_velocity)
+    "saving composition should retain magnetic settings, timeline and planned velocity changes";
+  let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact:false (shared_setup saved))) in
+  require (restored.system.bodies = saved.system.bodies && restored.system.recipes = saved.system.recipes
+    && restored.system.magnetism = saved.system.magnetism && restored.maneuvers = saved.maneuvers)
+    "shared setup files should round-trip the edited recipe and radius";
+  let replay = update saved Start in
+  require (update replay Open_recipe_editor == replay) "recipes are edited through setup"
+
 let () =
   test_layers ();
   test_field ();
   test_session ();
-  test_reuse_layers ()
+  test_reuse_layers ();
+  test_edit_layers ()

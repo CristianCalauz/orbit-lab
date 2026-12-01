@@ -31,6 +31,7 @@ type draft =
 
 type replay =
   { track : Replay.t; index : int; sample : sample; playing : bool; requested : (int * int) option }
+type recipe_edit = { target : int; recipe_draft : draft; recipe_error : string option }
 type mode = Setup | Replay of replay
 type experiment = Sandbox | Lagrange | Flyby
 
@@ -45,6 +46,7 @@ type t =
   ; mode : mode
   ; draft : draft
   ; form_open : bool
+  ; recipe_edit : recipe_edit option
   ; error : string option
   ; undo_velocity : (int * vector) option
   ; speed : int
@@ -60,6 +62,10 @@ type action =
   | Select of int
   | Toggle_form
   | Use_recipe
+  | Open_recipe_editor
+  | Change_recipe of field * string
+  | Save_recipe
+  | Close_recipe_editor
   | Set_sizing of sizing
   | Set_kind of Scenario.kind
   | Change of field * string
@@ -143,6 +149,7 @@ let make_system preset (system : Scenario.system) =
   ; mode = Setup
   ; draft = default_draft ~kind:(if lunar then Scenario.Moon else Scenario.Planet) bodies
   ; form_open = false
+  ; recipe_edit = None
   ; error = None
   ; undo_velocity = None
   ; speed = 1
@@ -230,19 +237,22 @@ let draft_layers draft =
   in
   Result.map_error (fun _ -> "Enter a core mass greater than 0% and less than 100%, with up to two decimal places.") layers
 
+let draft_composition draft =
+  if draft.sizing = Layered then draft_layers draft
+  else
+    match draft_recipe draft with
+    | Ok recipe -> Ok recipe
+    | Error (Materials.Total _) -> Error "Composition must total 100% by mass."
+    | Error Materials.Invalid_percentage ->
+      Error "Enter 0–100% for each ingredient, with up to two decimal places."
+    | Error Materials.Repeated_element -> Error "Each ingredient can appear once in the recipe."
+
 let draft_size draft =
   match draft.sizing with
   | Manual ->
     let* radius = parse_number "body radius" draft.radius in
     Ok (Scenario.Radius radius)
-  | Layered -> Result.map (fun recipe -> Scenario.Composition recipe) (draft_layers draft)
-  | Recipe ->
-    match draft_recipe draft with
-    | Ok recipe -> Ok (Scenario.Composition recipe)
-    | Error (Materials.Total _) -> Error "Composition must total 100% by mass."
-    | Error Materials.Invalid_percentage ->
-      Error "Enter 0–100% for each ingredient, with up to two decimal places."
-    | Error Materials.Repeated_element -> Error "Each ingredient can appear once in the recipe."
+  | Layered | Recipe -> Result.map (fun recipe -> Scenario.Composition recipe) (draft_composition draft)
 
 let draft_body draft =
   if draft.kind = Scenario.Tracer then Ok (0., Scenario.Radius 0.)
@@ -336,14 +346,32 @@ let recipe_target_kind model =
   | Scenario.Tracer when not model.form_open -> Scenario.Planet
   | kind -> kind
 
-let reusable_recipe model =
+let editable_recipe model =
   match model.mode with
   | Replay _ -> None
-  | Setup ->
-    let kind = recipe_target_kind model in
-    match List.assoc_opt model.selected model.system.recipes with
-    | Some _ as recipe when kind <> Scenario.Tracer && Scenario.can_add model.system kind -> recipe
-    | _ -> None
+  | Setup -> List.assoc_opt model.selected model.system.recipes
+
+let reusable_recipe model =
+  let kind = recipe_target_kind model in
+  match editable_recipe model with
+  | Some _ as recipe when kind <> Scenario.Tracer && Scenario.can_add model.system kind -> recipe
+  | _ -> None
+
+let draft_with_recipe draft recipe =
+  let percentage parts = Printf.sprintf "%g" (float_of_int parts /. 100.) in
+  match Materials.layers recipe with
+  | Some layers ->
+    { draft with sizing = Layered; core = layers.core; mantle = layers.mantle
+    ; core_share = percentage layers.core_share
+    }
+  | None ->
+    let ingredients = Materials.ingredients recipe in
+    let percentages = List.map (fun ingredient ->
+      let parts = Option.value (List.assoc_opt ingredient ingredients) ~default:0 in
+      ingredient, percentage parts)
+      Materials.catalog
+    in
+    { draft with sizing = Recipe; percentages }
 
 let use_recipe model =
   match reusable_recipe model with
@@ -351,24 +379,27 @@ let use_recipe model =
   | Some recipe ->
     let kind = recipe_target_kind model in
     let model = if model.draft.kind = kind then model else change_kind model kind in
-    let draft = model.draft in
-    let percentage parts = Printf.sprintf "%g" (float_of_int parts /. 100.) in
-    let draft =
-      match Materials.layers recipe with
-      | Some layers ->
-        { draft with sizing = Layered; core = layers.core; mantle = layers.mantle
-        ; core_share = percentage layers.core_share
-        }
-      | None ->
-        let ingredients = Materials.ingredients recipe in
-        let percentages = List.map (fun ingredient ->
-          let parts = Option.value (List.assoc_opt ingredient ingredients) ~default:0 in
-          ingredient, percentage parts)
-          Materials.catalog
-        in
-        { draft with sizing = Recipe; percentages }
-    in
+    let draft = draft_with_recipe model.draft recipe in
     { model with draft; form_open = true; error = None }
+
+let open_recipe_editor model =
+  match editable_recipe model, Array.find_opt (fun body -> body.id = model.selected) model.initial.bodies with
+  | Some recipe, Some body when not (is_tracer body) ->
+    let recipe_draft = draft_with_recipe model.draft recipe in
+    let recipe_draft = { recipe_draft with name = body.name; mass = Printf.sprintf "%.17g" body.mass } in
+    { model with recipe_edit = Some { target = body.id; recipe_draft; recipe_error = None } }
+  | _ -> model
+
+let save_recipe model edit =
+  let result =
+    let* recipe = draft_composition edit.recipe_draft in
+    Scenario.replace_recipe model.system ~id:edit.target recipe
+  in
+  match result with
+  | Ok system ->
+    (* Gravity and the timeline use the same starting masses and trajectories. *)
+    { model with system; initial = initial_sample system.bodies; recipe_edit = None }
+  | Error message -> { model with recipe_edit = Some { edit with recipe_error = Some message } }
 
 let submit model =
   let draft = model.draft in
@@ -434,7 +465,7 @@ let start_run ?requested model =
   let track = Replay.create ~maneuvers:model.maneuvers ~duration ~intervals ~recipes:model.system.recipes model.initial in
   let playing = Option.is_none requested in
   let requested = match requested with Some (0, _) -> None | _ -> requested in
-  replay { model with form_open = false; error = None }
+  replay { model with form_open = false; recipe_edit = None; error = None }
     { track; index = 0; sample = model.initial; playing; requested }
 
 let schedule_maneuver model run reference direction delta_km_s =
@@ -472,6 +503,15 @@ let update model action =
   | Select id, _ -> if id = model.selected then model else { model with selected = id }
   | Toggle_form, Setup -> { model with form_open = not model.form_open; error = None }
   | Use_recipe, Setup -> use_recipe model
+  | Open_recipe_editor, Setup when Option.is_none model.recipe_edit -> open_recipe_editor model
+  | Change_recipe ((Percentage _ | Core | Mantle | Core_share) as field, value), Setup ->
+    (match model.recipe_edit with
+     | Some edit ->
+       let recipe_draft = edit_draft edit.recipe_draft field value in
+       { model with recipe_edit = Some { edit with recipe_draft; recipe_error = None } }
+     | None -> model)
+  | Save_recipe, Setup -> Option.fold ~none:model ~some:(save_recipe model) model.recipe_edit
+  | Close_recipe_editor, Setup when Option.is_some model.recipe_edit -> { model with recipe_edit = None }
   | Set_sizing sizing, Setup -> { model with draft = { model.draft with sizing }; error = None }
   | Set_kind kind, Setup -> change_kind model kind
   | Change (field, value), Setup -> { model with draft = edit_draft model.draft field value; error = None }

@@ -488,7 +488,10 @@
             <dl id="selected-recipe" class="body-recipe" hidden>
               <div class="stat"><dt>Composition by mass</dt><dd id="selected-ingredients"></dd></div>
             </dl>
-            <button id="reuse-recipe" type="button" class="button small recipe-reuse" aria-controls="planet-form" hidden>Use recipe in Add body</button>
+            <div id="recipe-actions" class="recipe-actions" hidden>
+              <button id="edit-recipe" type="button" class="button small" aria-haspopup="dialog" aria-controls="recipe-editor">Edit composition</button>
+              <button id="reuse-recipe" type="button" class="button small" aria-controls="planet-form" hidden>Use recipe in Add body</button>
+            </div>
             <details id="elemental-composition" class="elemental-composition" hidden>
               <summary>Elemental breakdown</summary>
               <div class="elemental-content">
@@ -583,6 +586,39 @@
             <button id="remove-body" type="button" class="button remove" hidden>Remove body</button>
             <dl class="diagnostic"><dt title="Percent change in total energy from the initial frame, after accounting for impacts and maneuvers">Energy drift</dt><dd id="energy-drift"></dd></dl>
             <p id="overlap" class="field-note" hidden></p>
+            <dialog id="recipe-editor" class="recipe-editor" aria-labelledby="recipe-editor-title">
+              <form id="recipe-editor-form" class="recipe-editor-form" novalidate>
+                <h3 id="recipe-editor-title" tabindex="-1" autofocus>Edit composition</h3>
+                <fieldset id="edit-recipe-fields" class="recipe-fields" hidden disabled>
+                  <legend>Composition by mass (%)</legend>
+                  <div id="edit-recipe-inputs" class="field-pair"></div>
+                  <output id="edit-recipe-total" class="recipe-total" aria-live="polite"></output>
+                  <dl id="edit-recipe-estimate" class="stats-grid" hidden>
+                    <div class="stat"><dt>Estimated density</dt><dd id="edit-recipe-density"></dd></div>
+                    <div class="stat"><dt>Estimated radius</dt><dd id="edit-recipe-radius"></dd></div>
+                  </dl>
+                </fieldset>
+                <fieldset id="edit-layer-fields" class="recipe-fields" hidden disabled>
+                  <legend>Core and mantle</legend>
+                  <div class="field-pair">
+                    <label class="field">Core material<select id="edit-core-material"></select></label>
+                    <label class="field">Mantle material<select id="edit-mantle-material"></select></label>
+                  </div>
+                  <label class="field">Core mass (%)<input id="edit-core-share" type="number" step="any" inputmode="decimal"></label>
+                  <output id="edit-layer-error" class="recipe-total" aria-live="polite" hidden></output>
+                  <dl id="edit-layer-estimate" class="stats-grid" hidden>
+                    <div class="stat"><dt>Estimated density</dt><dd id="edit-layer-density"></dd></div>
+                    <div class="stat"><dt>Estimated radius</dt><dd id="edit-layer-radius"></dd></div>
+                    <div class="stat"><dt>Core radius</dt><dd id="edit-layer-core-radius"></dd></div>
+                  </dl>
+                </fieldset>
+                <p id="recipe-editor-error" class="error" role="alert" hidden></p>
+                <div class="recipe-editor-buttons">
+                  <button id="recipe-editor-cancel" type="button" class="button">Cancel</button>
+                  <button id="recipe-editor-save" type="submit" class="button primary">Save composition</button>
+                </div>
+              </form>
+            </dialog>
           </section>
         </aside>
       </main>
