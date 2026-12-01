@@ -21,6 +21,7 @@ type setup =
 
 let intervals_per_orbit = 120
 let orbits = function One_orbit -> 1 | Four_orbits -> 4 | Eight_orbits -> 8
+let kepler_horizons = [| One_orbit; Four_orbits; Eight_orbits |]
 let horizon_of_key = function "1" -> Some One_orbit | "4" -> Some Four_orbits | "8" -> Some Eight_orbits | _ -> None
 let intervals horizon = intervals_per_orbit * orbits horizon
 let turnaround_frame (setup : setup) =
@@ -662,7 +663,7 @@ let horizon_exposure ~component ~limit fit =
 let kepler_horizon_study cache ~shape =
   Array.map (fun horizon ->
     let leapfrog, rk4 = kepler_work_for_shape cache ~horizon shape in
-    horizon, leapfrog, rk4) [| One_orbit; Four_orbits; Eight_orbits |]
+    horizon, leapfrog, rk4) kepler_horizons
 
 let horizon_fit_for_limits ~component ~limit ~force_limit =
   if not (valid_budget limit) || force_limit <= 0L then invalid_arg "Tolerance and force cap must be positive";
@@ -810,6 +811,9 @@ let compare_share_work_by_eccentricity studies ~horizon targets =
   Array.map (fun (shape, study) ->
     let leapfrog_cost, rk4_cost = compare_share_work (share_cap_curve study ~horizon) ~horizon targets in
     { shape; leapfrog_cost; rk4_cost }) studies
+
+let compare_share_work_by_length studies targets =
+  Array.map (fun horizon -> horizon, compare_share_work_by_eccentricity studies ~horizon targets) kepler_horizons
 
 type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }
 

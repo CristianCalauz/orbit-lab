@@ -635,9 +635,9 @@ let share_eccentricity_requirements_chart samples ~active ~horizon ~force_budget
     ~fallback_maximum:(Accuracy.force_evaluations Accuracy.Rk4 horizon 960) ~force_budget
 
 let share_cost_sweep_chart samples ~active =
-  let rows = Array.map (fun (row : Accuracy.eccentricity_share_cost) ->
-    Accuracy.shape_key row.shape, row.leapfrog_cost.additional_evaluations, row.rk4_cost.additional_evaluations) samples in
-  draw_required_work_bars "accuracy-share-cost-sweep-chart" rows ~active:(Accuracy.shape_key active)
+  let rows = Array.map (fun (label, (row : Accuracy.eccentricity_share_cost)) ->
+    label, row.leapfrog_cost.additional_evaluations, row.rk4_cost.additional_evaluations) samples in
+  draw_required_work_bars "accuracy-share-cost-sweep-chart" rows ~active
     ~fallback_maximum:4 ~force_budget:None
 
 let share_horizon_curve_chart (leapfrog, rk4) ~target =

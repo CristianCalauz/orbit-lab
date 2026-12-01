@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare the added work across run lengths
+
+In `v1.76.0`, **Compare by** switches the added-work chart and table between eccentricity and run length. Both views and the detailed comparison use the same measured decisions. Selecting an orbit count opens its detail and clamps the playhead if the shorter run ends before the current frame. The run-length CSV captures both solvers at all three lengths and keeps the selected eccentricity and target pair.
+
+At eccentricity 0.8 with a 2 million km radial tolerance, tightening the target from 100% to 50% adds 480 RK4 evaluations after one orbit, 1,920 after four, and 11,520 after eight. Leapfrog needs 840 extra evaluations over one orbit and has no tested fit at the stricter target for the longer runs. Native tests checked the decisions and exact exported replays against the detailed comparison. Edge verified both views, all ten available replay links in the example, offline export, and the narrow layout. A follow-up could combine all tested eccentricities and run lengths in one export.
+
 ## 2026-12-01 Compare the added work across eccentricities
 
 In `v1.75.0`, the Accuracy lab compares the cost of tightening the same share target across all four tested eccentricities. Each solver gets a bar for extra work, a dot for zero, or a dash for a missing fit. Both tables use the same measured runs and target decisions. Selecting an eccentricity opens its detailed comparison at the same replay time, and the run-length selector updates both views.

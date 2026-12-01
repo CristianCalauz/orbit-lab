@@ -272,6 +272,10 @@ type eccentricity_share_cost = { shape : shape; leapfrog_cost : share_work_compa
 val compare_share_work_by_eccentricity :
   (shape * share_horizon_study) array -> horizon:horizon -> share_target_pair -> eccentricity_share_cost array
 
+(** Group share costs by run length, with all eccentricities for each length. *)
+val compare_share_work_by_length :
+  (shape * share_horizon_study) array -> share_target_pair -> (horizon * eccentricity_share_cost array) array
+
 type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }
 
 (** Find the minimum required work at each tested length, or the closest tested share. *)

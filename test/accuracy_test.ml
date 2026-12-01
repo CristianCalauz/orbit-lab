@@ -1701,3 +1701,47 @@ let () =
       ; max_above_percent = Some 50.; share_targets = Some targets; force_budget = Some 3841L; frame = Some 220 })
       "a cross-shape link should restore the row eccentricity, target pair and replay"
   | _ -> failwith "invalid eccentricity cost sweep CSV row"
+
+let () =
+  let cache = Accuracy.create_kepler_work_cache () in
+  let component = Accuracy.Radial_component and limit = 2e6 in
+  let studies = Accuracy.share_horizon_studies cache ~component ~limit in
+  let targets = Option.get (Accuracy.share_target_pair ~baseline:100. ~stricter:50.) in
+  let data = Accuracy.compare_share_work_by_length studies targets in
+  let lengths = [ Accuracy.One_orbit; Four_orbits; Eight_orbits ] in
+  require (Array.to_list (Array.map fst data) = lengths) "the comparison should keep the three supported orbit counts in order";
+  Array.iter (fun (horizon, samples) ->
+    require (samples = Accuracy.compare_share_work_by_eccentricity studies ~horizon targets)
+      "switching comparison axes should preserve the same solver decisions") data;
+  let rows = Array.map (fun (horizon, samples) ->
+    let selected : Accuracy.eccentricity_share_cost = samples.(3) in
+    horizon, selected) data in
+  require (Array.to_list (Array.map (fun (_, (row : Accuracy.eccentricity_share_cost)) ->
+    row.leapfrog_cost.additional_evaluations, row.rk4_cost.additional_evaluations) rows)
+    = [ Some 840, Some 480; None, Some 1920; None, Some 11520 ])
+    "the eccentric reference orbit should distinguish the extra work and missing fits across all lengths";
+  let setup = { Accuracy.default with shape = High_eccentricity; horizon = Eight_orbits; metric = Kepler_phase
+    ; kepler_component = component; component_tolerance_km = Some limit; share_targets = Some targets } in
+  let csv = Accuracy_csv.render_share_work_cost_lengths setup ~limit targets rows in
+  let split csv = csv |> String.trim |> String.split_on_char '\n' |> List.map String.trim |> List.tl in
+  let without_fragments line =
+    String.split_on_char ',' line |> List.map (fun field ->
+      match String.index_opt field '#' with
+      | Some anchor -> String.sub field 0 anchor ^ "\""
+      | None -> field) in
+  let records = split csv in
+  let expected = Array.to_list rows |> List.concat_map (fun (horizon, (row : Accuracy.eccentricity_share_cost)) ->
+    Accuracy_csv.render_share_work_comparison { setup with horizon } ~limit targets (row.leapfrog_cost, row.rk4_cost)
+    |> split |> List.map without_fragments) in
+  require (List.length records = 6 && List.map without_fragments records = expected)
+    "the run-length export should include the exact six selected-shape rows";
+  match String.split_on_char ',' (List.nth records 3) with
+  | [ "0.8"; "4"; "rk4"; "radial"; "2000000"; "100"; "50"; "480"; "both_fit"; "1920"
+    ; "120"; "1920"; _; _; _; _; "240"; "3840"; "207"; "115"; "selected_step"; replay ] ->
+    (match Scanf.sscanf replay "%S" Fun.id |> String.split_on_char '#' with
+     | [ query; "accuracy-share-cost-by-length" ] ->
+       require (Accuracy.from_query query = Some { setup with horizon = Four_orbits; solver = Rk4; resolution = Steps_240
+         ; max_above_percent = Some 50.; force_budget = Some 3840L; frame = Some 115 })
+         "the export should restore the four-orbit replay and preserve both targets"
+     | _ -> failwith "missing run-length comparison fragment")
+  | _ -> failwith "invalid run-length cost comparison CSV row"
