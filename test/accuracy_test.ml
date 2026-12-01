@@ -1069,7 +1069,43 @@ let () =
   require (swapped = comparison && base = primary) "swapping tolerances should swap the two tracks";
   let empty, same = check Accuracy.Radial_component 1e12 1e12 in
   require (empty.excursions = [] && same = empty) "a tolerance above the peak should have no events";
-  ignore (check Accuracy.Transverse_component 2e6 1e6)
+  ignore (check Accuracy.Transverse_component 2e6 1e6);
+  let setup = { setup with metric = Accuracy.Kepler_phase; kepler_component = Radial_component
+    ; component_tolerance_km = Some 2e6; force_budget = Some 3840L; frame = Some 42 } in
+  let report primary_limit comparison_limit exposures =
+    Accuracy_csv.render_replay_crossings setup ~primary:primary_limit ~comparison:comparison_limit exposures
+    |> String.trim |> String.split_on_char '\n'
+    |> List.map (fun line -> String.split_on_char ',' (String.trim line) |> Array.of_list) in
+  let rows = report 2e6 1e6 (primary, comparison) in
+  let events track (exposure : Accuracy.tolerance_exposure) =
+    List.mapi (fun index event -> track, index + 1, exposure.above_intervals, event) exposure.excursions in
+  let expected = events "primary" primary @ events "comparison" comparison in
+  require (List.length rows = List.length expected + 1 && Array.length (List.hd rows) = 22
+           && (List.hd rows).(17) = "crossing_setup_query" && (List.hd rows).(21) = "return_setup_query")
+    "the CSV should export one row per replay excursion";
+  List.iter2 (fun (track, index, intervals, (event : Accuracy.tolerance_excursion)) row ->
+    let status = if Option.is_some event.recovery then "recovered" else "open_at_end" in
+    require (Array.length row = 22 && Array.sub row 0 11 =
+      [| "0.8"; "4"; "rk4"; "120"; "radial"; "2000000"; "1000000"; track; string_of_int index; status;
+         string_of_int event.interval_count |]
+      && float_of_string row.(11) = Accuracy.elapsed_days event.interval_count
+      && int_of_string row.(12) = intervals && row.(13) = "480")
+      "the CSV should preserve both tolerances, excursion durations, and track counts";
+    let check_event offset (sample : Accuracy.phase_sample) =
+      let query = Scanf.sscanf row.(offset + 3) "%S" Fun.id in
+      let search = List.hd (String.split_on_char '#' query) in
+      require (int_of_string row.(offset) = sample.frame
+        && float_of_string row.(offset + 1) = Accuracy.elapsed_days sample.frame
+        && float_of_string row.(offset + 2) = sample.value
+        && String.ends_with ~suffix:("&capCompareTolKm=1000000" ^ Accuracy_csv.replay_crossings_fragment) query
+        && Accuracy.from_query search = Some { setup with frame = Some sample.frame })
+        "event data and links should preserve the signed error and exact replay frame" in
+    check_event 14 event.crossing;
+    match event.recovery with
+    | Some sample -> check_event 18 sample
+    | None -> require (Array.sub row 18 4 = [| ""; ""; ""; "" |])
+        "an open excursion has no return values or link") expected (List.tl rows);
+  require (List.length (report 1e12 1e12 (empty, same)) = 1) "an empty crossing report should only have the header"
 
 let () =
   let cache = Accuracy.create_kepler_work_cache () in

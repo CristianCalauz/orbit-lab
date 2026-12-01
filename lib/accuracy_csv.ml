@@ -421,11 +421,36 @@ let share_cost_sweep_fragment = "#accuracy-share-cost-sweep"
 let share_cost_length_fragment = "#accuracy-share-cost-by-length"
 let share_cost_cap_curve_fragment = "#accuracy-share-cost-cap-curve"
 let share_cost_cap_changes_fragment = "#accuracy-share-cost-cap-changes"
+let replay_crossings_fragment = "#accuracy-replay-crossings"
 let share_cost_compare_tolerance_key = "capCompareTolKm"
 
 let share_cost_compare_tolerance_suffix = function
   | Some limit -> "&" ^ share_cost_compare_tolerance_key ^ "=" ^ Accuracy.budget_key limit
   | None -> ""
+
+let render_replay_crossings (setup : Accuracy.setup) ~primary ~comparison (primary_run, comparison_run) =
+  let output = Buffer.create 4096 in
+  Buffer.add_string output "eccentricity,reference_orbits,solver,steps_per_orbit,error_component,primary_tolerance_km,comparison_tolerance_km,tolerance_track,excursion,status,above_intervals,above_days,track_above_intervals,total_intervals,crossing_frame,crossing_elapsed_days,crossing_error_km,crossing_setup_query,return_frame,return_elapsed_days,return_error_km,return_setup_query\r\n";
+  let setup = { setup with component_tolerance_km = Some primary } in
+  let steps = Accuracy.steps setup.resolution in
+  let suffix = share_cost_compare_tolerance_suffix (Some comparison) ^ replay_crossings_fragment in
+  let event_fields (sample : Accuracy.phase_sample) =
+    let query = kepler_peak_query setup ~shape:setup.shape ~solver:setup.solver ~resolution:setup.resolution ~frame:sample.frame in
+    [ string_of_int sample.frame; Printf.sprintf "%.17g" (Accuracy.elapsed_days sample.frame)
+    ; Printf.sprintf "%.17g" sample.value; "\"" ^ query ^ suffix ^ "\"" ] in
+  let write track (exposure : Accuracy.tolerance_exposure) =
+    List.iteri (fun index (event : Accuracy.tolerance_excursion) ->
+      let status, recovery = match event.recovery with
+        | Some sample -> "recovered", event_fields sample
+        | None -> "open_at_end", [ ""; ""; ""; "" ] in
+      Printf.bprintf output "%s,%d,%s,%d,%s,%.17g,%.17g,%s,%d,%s,%d,%.17g,%d,%d,%s\r\n"
+        (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.solver_key setup.solver)
+        steps (Accuracy.position_component_key setup.kepler_component) primary comparison track (index + 1) status
+        event.interval_count (Accuracy.elapsed_days event.interval_count) exposure.above_intervals (Accuracy.intervals setup.horizon)
+        (String.concat "," (event_fields event.crossing @ recovery))) exposure.excursions in
+  write "primary" primary_run;
+  write "comparison" comparison_run;
+  Buffer.contents output
 
 type share_cost_caps = Replay_caps | Comparison_cap of int64 option
 

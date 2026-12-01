@@ -290,7 +290,7 @@ let start (setup : Accuracy.setup) =
   let work_curve_view_id = "accuracy-work-curve-view" in
   let work_by_share_fragment = "#accuracy-work-by-share" in
   let location_fragment () = Js.to_string Dom_html.window##.location##.hash in
-  let replay_crossings_fragment = "#accuracy-replay-crossings" in
+  let replay_crossings_fragment = Accuracy_csv.replay_crossings_fragment in
   let share_replay_crossings = ref (location_fragment () = replay_crossings_fragment) in
   let replay_crossings_cache = ref None in
   let work_by_share = ref (location_fragment () = work_by_share_fragment) in
@@ -632,6 +632,8 @@ let start (setup : Accuracy.setup) =
         draw "accuracy-phase-rk4-chart" rk4.cycles (if forward then shared else rk4.magnitude))
     | _ -> ()
   in
+  let replay_crossings_key (setup : Accuracy.setup) primary comparison =
+    setup.shape, setup.horizon, setup.resolution, setup.solver, setup.kepler_component, primary, comparison in
   let rec render () =
     let metric = replay_metric !selection in
     let retrace = if (!selection).round_trip then Some (return_pass ()) else None in
@@ -704,7 +706,7 @@ let start (setup : Accuracy.setup) =
     match setup.component_tolerance_km, !cap_compare_tolerance with
     | Some primary, Some comparison when kepler_phase () ->
       hide "accuracy-replay-crossings" false;
-      let key = setup.shape, setup.horizon, setup.resolution, setup.solver, setup.kepler_component, primary, comparison in
+      let key = replay_crossings_key setup primary comparison in
       let last = last_frame () in
       let exposures = match !replay_crossings_cache with
         | Some (cached, exposures) when cached = key -> exposures
@@ -747,7 +749,9 @@ let start (setup : Accuracy.setup) =
           let base, comparison_run = exposures in
           add_exposure "Primary" "accuracy-replay-crossings-primary" primary base;
           add_exposure "Comparison" "accuracy-replay-crossings-comparison" comparison comparison_run;
-          hide "accuracy-replay-crossings-events" (base.excursions = [] && comparison_run.excursions = []);
+          let empty = base.excursions = [] && comparison_run.excursions = [] in
+          hide "accuracy-replay-crossings-events" empty;
+          disable "accuracy-replay-crossings-export" empty;
           exposures in
       Accuracy_plot.replay_crossing_chart exposures ~last ~frame:!frame
     | _ -> hide "accuracy-replay-crossings" true
@@ -2525,6 +2529,17 @@ let start (setup : Accuracy.setup) =
     let contents = if setup.round_trip then Accuracy_csv.render_retrace setup !result (return_pass ())
       else Accuracy_csv.render setup !result in
     download_csv ~link_id:"accuracy-download" ~filename contents);
+  click "accuracy-replay-crossings-export" (fun () ->
+    let setup = snapshot () in
+    match setup.component_tolerance_km, !cap_compare_tolerance, !replay_crossings_cache with
+    | Some primary, Some comparison, Some (key, exposures)
+      when kepler_phase () && key = replay_crossings_key setup primary comparison ->
+      let filename = Printf.sprintf "orbit-lab-replay-crossings-e%s-%d-orbits-%d-%s-%s.csv"
+        (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon) (Accuracy.steps setup.resolution)
+        (Accuracy.solver_key setup.solver) (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-replay-crossings-download" ~filename
+        (Accuracy_csv.render_replay_crossings setup ~primary ~comparison exposures)
+    | _ -> ());
   click "accuracy-phase-export" (fun () ->
     match !phase_cache with
     | Some (key, Matched_phase matched, _) when phase_visible () && key = phase_key () ->

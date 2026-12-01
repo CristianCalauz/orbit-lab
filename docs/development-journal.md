@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export both replay crossing tracks
+
+In `v1.95.0`, **Download crossings CSV** records each excursion on the selected-step replay. The report includes both tolerances, duration in intervals and days, and the signed errors and setup links for each crossing and return. Open excursions keep their return fields blank.
+
+The saved four-orbit RK4 replay exports five primary and three comparison excursions. Two remain above their tolerance at the last frame. Native tests checked the exact data and setup URLs for every event. Edge verified edited settings, one-track and empty states, mobile layout, and a return link that reproduced the same CSV offline. A follow-up could compare these excursions between the selected and half-step trajectories.
+
 ## 2026-12-01 Show both tolerance crossings on a replay
 
 In `v1.94.0`, selecting a changed case opens **Replay tolerance crossings**. The tracks use the same selected-step trajectory and playhead. Each crossing or return can jump to its saved frame, and shared links carry both limits and the playhead.

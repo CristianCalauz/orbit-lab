@@ -1213,7 +1213,11 @@
         <section id="accuracy-replay-crossings" class="panel inspector-panel" aria-labelledby="accuracy-replay-crossings-title" hidden>
           <div class="side-heading">
             <h2 id="accuracy-replay-crossings-title" tabindex="-1">Replay tolerance crossings</h2>
-            <a href="#accuracy-share-cost-cap-compare-tolerance">Edit comparison tolerance</a>
+            <div class="accuracy-replay-crossing-actions">
+              <a href="#accuracy-share-cost-cap-compare-tolerance">Edit comparison tolerance</a>
+              <button id="accuracy-replay-crossings-export" class="button small" type="button" disabled>Download crossings CSV</button>
+              <a id="accuracy-replay-crossings-download" hidden download></a>
+            </div>
           </div>
           <p id="accuracy-replay-crossings-context" class="field-note"></p>
           <canvas id="accuracy-replay-crossings-chart" role="img"

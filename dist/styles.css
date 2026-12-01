@@ -351,6 +351,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-crossing-table button { max-width: 100%; text-align: center; white-space: normal; }
 #accuracy-replay-crossings .side-heading { flex-wrap: wrap; gap: 0.35rem 0.8rem; margin-bottom: 0.35rem; }
 #accuracy-replay-crossings .side-heading a { color: var(--accent); font-size: 0.8125rem; }
+.accuracy-replay-crossing-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem 0.8rem; }
 #accuracy-replay-crossings-chart { display: block; width: 100%; height: clamp(6rem, 13vw, 9rem); margin: 0.6rem 0; background: #0d1620; }
 #accuracy-replay-crossings-events { margin-top: 0.8rem; }
 #accuracy-replay-crossings-events summary { cursor: pointer; font-weight: 600; }

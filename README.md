@@ -168,6 +168,8 @@ With both tolerances and a work cap set, **Cases that change cap status** lists 
 
 **Replay tolerance crossings** measures both limits on the selected-step trajectory. The tracks share the replay playhead and show time above each tolerance. Open **Jump to crossings and returns** to seek an exact saved frame. **Share this frame** restores the case, both tolerances, and the selected crossing or return, including offline.
 
+**Download crossings CSV** exports one row per excursion, with the tolerance track, signed errors, exact frames, and measured time above each limit. Append a row's `crossing_setup_query` or `return_setup_query` to `index.html` to reopen that frame with both tolerances. Excursions that remain above tolerance have blank return fields.
+
 **Download changed cases CSV** exports the displayed rows with both tolerances, statuses, work counts, the shared cap, and the share targets. Missing fits leave their work cells blank. Append the row's `setup_query` to `index.html` to reopen the comparison at that case. A shorter run opens at its last frame when the saved playhead falls beyond it.
 
 Use **Stricter fit** to focus either overview on solver results within the cap, over the cap, or with no tested fit. Equality counts as within the cap. The missing-fit filter works without a cap. A row stays visible when either solver matches, and the other solver's cell is blank. Saved setup links retain the filter, while CSV downloads cover the scopes named on their buttons.
@@ -812,6 +814,10 @@ Match results by solver, eccentricity, and run length. Show cap-status changes a
 
 Export the displayed changes with both tolerances, exact work, and links to the selected cases. Verify empty comparisons, full-range caps, shorter replay lengths, and offline round trips.
 
-### v1.94 · Show both tolerance crossings on a replay (current)
+### v1.94 · Show both tolerance crossings on a replay
 
 Plot the two tolerances on the selected-step replay with a shared playhead. Verify exact crossing and return frames, component and resolution edits, empty tracks, and saved links.
+
+### v1.95 · Export both replay crossing tracks (current)
+
+Export exact excursion durations, crossing and return data, and setup links for both tracks. Verify signed errors, open excursions, empty tracks, edited settings, and offline round trips.
