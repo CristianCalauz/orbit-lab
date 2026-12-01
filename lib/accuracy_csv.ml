@@ -384,3 +384,15 @@ let render_share_horizon_curve (setup : Accuracy.setup) ~limit (leapfrog, rk4) =
   Array.iter (write Accuracy.Leapfrog) leapfrog;
   Array.iter (write Accuracy.Rk4) rk4;
   Buffer.contents output
+
+let render_share_cap_curve (setup : Accuracy.setup) ~limit (leapfrog, rk4) =
+  let output = Buffer.create 4096 in
+  Buffer.add_string output (share_header_for "minimum_share_target_percent");
+  let write solver (point : Accuracy.exposure_breakpoint) =
+    let cap = Int64.of_int point.work_run.evaluations in
+    let maximum = Accuracy.exposure_percent ~horizon:setup.horizon point.work_exposure in
+    write_share_target output { setup with force_budget = Some cap } ~limit ~maximum
+      ~shape:setup.shape ~solver ~status:"within_limits" point in
+  Array.iter (write Accuracy.Leapfrog) leapfrog;
+  Array.iter (write Accuracy.Rk4) rk4;
+  Buffer.contents output

@@ -144,6 +144,8 @@ Enter a **Maximum peak magnitude** in kilometers to find the least work each sol
 
 **Longest run by share target** holds the eccentricity, error tolerance, and work cap fixed. Each solver's curve starts at its first tested fit and steps when a longer run becomes possible. The table lists the exact inclusive percentage and least tested work at each transition. Select a threshold to apply it and open the replay. The curve is available with an error tolerance and work cap, and the marker follows any selected share target.
 
+**Minimum share by work cap** compares the smallest measured share each solver can achieve as the cap increases. Choose 1, 4, or 8 orbits in the chart. Each solver's curve steps only when spending more evaluations lowers its best measured share. The markers follow the selected cap and share target. Select a table row to apply both exact values and open the corresponding replay.
+
 **Final position error by turnaround** compares eight evenly spaced turnarounds across the full forward run at the two displayed step sizes. The dashed line marks the current turnaround. Choose a time in the table to jump to the end of its return and inspect the velocity error alongside the position error.
 
 The star and planet start at periapsis on a 1 AU orbit. The reference uses the unsoftened two-body Kepler equation to compute a cycle of 120 positions. Each repetition adds 120 saved intervals. Both solvers use the same 0.000001 AU gravitational softening. Extending the run preserves the step size and the positions at earlier frames. Position error is the star-relative distance from the reference at the same time. Peak energy drift is the largest absolute energy change relative to the initial energy magnitude, measured at the saved frames. [JPL on Keplerian positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [REBOUND on the leapfrog method](https://rebound.hanno-rein.de/integrators/leapfrog/)
@@ -191,6 +193,8 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 **Download longest runs CSV** gives each eccentricity and solver a row. A fit records its exact length, sampled share, work, and replay. Rows marked `no_tested_fit` keep the common limits and leave the run fields empty.
 
 **Download share thresholds CSV** records each change in the longest tested run, including its exact `minimum_share_target_percent`, work, saved interval counts, and replay link. A link applies that threshold to the shared planner.
+
+**Download work and share CSV** records each strict improvement in the minimum sampled share for the selected run length and eccentricity. Replay links apply the recorded share target and force cap together.
 
 **Download longest-fit CSV** exports one row per eccentricity and solver under the shared limits. Each fit records its signed peak, replay column, and setup link. Rows marked `no_tested_fit` record the limits and leave the run fields empty.
 
@@ -648,6 +652,10 @@ Check all tested orbit counts against a shared percentage target and force cap. 
 
 Apply the shared limits to all four eccentricities. Verify that each displayed fit matches the detailed plan, and preserve exact work, interval counts, and replays in the export.
 
-### v1.69 · Chart longest fits across share targets (current)
+### v1.69 · Chart longest fits across share targets
 
 Find the exact share thresholds where the longest tested run changes. Verify inclusive boundaries, tied thresholds, available work, and replay links at the transitions.
+
+### v1.70 · Chart minimum share across work caps (current)
+
+Compare each solver's strict improvements in time above tolerance across tested work counts. Verify exact interval shares, equal-share plateaus, and replay links covering both limits.

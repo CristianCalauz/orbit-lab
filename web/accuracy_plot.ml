@@ -495,8 +495,8 @@ let share_horizon_chart samples ~active ~maximum =
     string_of_int (Accuracy.orbits horizon), share horizon row.leapfrog_share_horizon, share horizon row.rk4_share_horizon) samples in
   draw_share_bars "accuracy-share-horizon-chart" rows ~active:(string_of_int (Accuracy.orbits active)) ~maximum:(Some maximum)
 
-let force_exposure_chart (leapfrog, rk4) ~horizon ~force_budget =
-  Plot.draw_on "accuracy-force-exposure-chart" (fun ctx width height ->
+let draw_work_curves id (leapfrog, rk4) ~horizon ~force_budget ~target =
+  Plot.draw_on id (fun ctx width height ->
     let base = Accuracy.force_evaluations Accuracy.Rk4 horizon 120 / 4 in
     let left = 50. and right = width -. 26. and top = 17. and bottom = height -. 33. in
     let log_work work = log (work /. float_of_int base) /. log 2. in
@@ -518,6 +518,12 @@ let force_exposure_chart (leapfrog, rk4) ~horizon ~force_budget =
       Plot.line ctx px top px bottom;
       label (distance_tick (float_of_int (base lsl power))) px (height -. 10.)
     done;
+    Option.iter (fun percent ->
+      let py = y percent in
+      ctx##.strokeStyle := Js.string "#c4a6ff";
+      Plot.set_dash ctx [| 3.; 3. |];
+      Plot.line ctx left py right py;
+      Plot.set_dash ctx [||]) target;
     Option.iter (fun cap ->
       let logarithm = log_work (Int64.to_float cap) in
       if logarithm >= -0.15 && logarithm <= 5.15 then (
@@ -539,6 +545,12 @@ let force_exposure_chart (leapfrog, rk4) ~horizon ~force_budget =
       Array.iter (fun point -> marker ctx color 3.5 (plot point)) points in
     series sweep_color [||] leapfrog;
     series rk4_color [| 6.; 4. |] rk4)
+
+let force_exposure_chart curves ~horizon ~force_budget =
+  draw_work_curves "accuracy-force-exposure-chart" curves ~horizon ~force_budget ~target:None
+
+let share_cap_curve_chart curves ~horizon ~force_budget ~target =
+  draw_work_curves "accuracy-share-cap-curve-chart" curves ~horizon ~force_budget ~target
 
 let share_target_chart samples ~active ~horizon =
   Plot.draw_on "accuracy-share-target-chart" (fun ctx width height ->

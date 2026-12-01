@@ -1380,3 +1380,59 @@ let () =
              Some { setup with frame = Some 115; max_above_percent = Some 43.125 })
       "the CSV link should apply the exact threshold and preserve the cap and replay"
   | _ -> failwith "invalid longest-fit threshold row"
+
+let () =
+  let setup = { Accuracy.default with shape = High_eccentricity; resolution = Steps_120; horizon = Eight_orbits
+    ; solver = Rk4; metric = Kepler_phase; kepler_component = Radial_component
+    ; component_tolerance_km = Some 2e6; max_above_percent = Some 50.; force_budget = Some 1L } in
+  let cache = Accuracy.create_kepler_work_cache () in
+  let study = Accuracy.share_horizon_study cache ~shape:setup.shape ~component:setup.kepler_component ~limit:2e6 in
+  List.iter (fun horizon ->
+    let verify solver points =
+      let total = Accuracy.intervals horizon in
+      let sweep = Accuracy.sweep ~solver ~horizon setup.shape in
+      let runs = List.map (fun steps ->
+        let resolution = Accuracy.resolution_to_show steps in
+        let forward = Accuracy.comparison sweep resolution in
+        let run = if Accuracy.steps resolution = steps then forward.coarse else forward.fine in
+        let count = ref 0 in
+        for frame = 0 to total - 1 do
+          if abs_float (Materials.kilometers run.readings.(frame).radial_error) > 2e6 then incr count
+        done;
+        Accuracy.force_evaluations solver horizon steps, !count) [ 120; 240; 480; 960 ] in
+      let check cap =
+        let affordable = List.filter (fun (work, _) -> work <= cap) runs in
+        let expected = List.nth_opt (List.stable_sort (fun (_, a) (_, b) -> Int.compare a b) affordable) 0 in
+        let actual = Array.fold_left (fun best (point : Accuracy.exposure_breakpoint) ->
+          let work = point.work_run.evaluations in
+          if work <= cap then Some (work, point.work_exposure.above_intervals) else best) None points in
+        require (actual = expected) "each cap should use the smallest affordable measured share with ties favoring less work" in
+      List.iter (fun (work, _) -> List.iter check [ work - 1; work; work + 1 ]) runs;
+      check 50000;
+      Array.iteri (fun index (point : Accuracy.exposure_breakpoint) ->
+        if index > 0 then (
+          let previous = points.(index - 1) in
+          require (previous.work_run.evaluations < point.work_run.evaluations
+                   && previous.work_exposure.above_intervals > point.work_exposure.above_intervals)
+            "higher work should be exported only when it strictly lowers the share")) points in
+    let leapfrog, rk4 = Accuracy.share_cap_curve study ~horizon in
+    verify Leapfrog leapfrog;
+    verify Rk4 rk4) [ Accuracy.One_orbit; Four_orbits; Eight_orbits ];
+  let circle = Accuracy.share_horizon_study cache ~shape:Circle ~component:setup.kepler_component ~limit:2e6 in
+  let circle_leapfrog, circle_rk4 = Accuracy.share_cap_curve circle ~horizon:Eight_orbits in
+  require (Array.length circle_leapfrog = 1 && Array.length circle_rk4 = 1
+           && circle_leapfrog.(0).work_exposure.above_intervals = 0 && circle_rk4.(0).work_exposure.above_intervals = 0)
+    "work increases that preserve a zero share should keep the first point";
+  let leapfrog, rk4 = Accuracy.share_cap_curve study ~horizon:setup.horizon in
+  let csv = Accuracy_csv.render_share_cap_curve setup ~limit:2e6 (leapfrog, rk4) in
+  let lines = String.split_on_char '\n' (String.trim csv) |> List.map (fun line -> String.split_on_char ',' (String.trim line)) in
+  require (List.length lines = 1 + Array.length leapfrog + Array.length rk4
+           && List.for_all (fun row -> List.length row = 18) lines)
+    "the CSV should contain the exact cap and minimum share for each improvement";
+  match List.nth lines (1 + Array.length leapfrog) with
+  | [ "0.8"; "8"; "rk4"; "120"; "3840"; "radial"; "2000000"; "95.625"; "within_limits"; "918"; "960"; "95.625"
+    ; "3840"; "true"; "first_crossing"; "25"; "selected_step"; query ] ->
+    require (Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) =
+             Some { setup with frame = Some 25; max_above_percent = Some 95.625; force_budget = Some 3840L })
+      "the replay query should apply both exact limits at the selected point"
+  | _ -> failwith "invalid work and share curve row"

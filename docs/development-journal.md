@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Chart minimum share across work caps
+
+In `v1.70.0`, the Kepler planner shows how each solver's smallest measured share above tolerance changes as the force cap grows. For each tested run length, it retains the first affordable run and each strict improvement, with ties favoring less work. The chart displays the selected share target and cap. Each row applies the exact pair of values and opens its replay, and its CSV retains the sampled interval count.
+
+At eccentricity 0.8 over eight orbits with a 2 million km radial tolerance, RK4 spends 918 of 960 intervals above tolerance at 3,840 evaluations, 11 at 15,360, and zero at 30,720. Leapfrog's smallest tested share is 817 of 960 intervals at 7,681 evaluations. Native tests compared the curves to exhaustive scans at and around the tested work counts. Edge verified both limits, both replay columns, the linked run-length selector, and the offline CSV. A follow-up could show the first cap meeting a share target for all three run lengths together.
+
 ## 2026-12-01 Chart longest fits across share targets
 
 In `v1.69.0`, the Kepler planner finds the smallest affordable share for each tested run length. It keeps a threshold only if that length becomes the longest fit at that percentage. The chart and table reuse the detailed planner's measured shares. Each button and CSV link applies the exact percentage and opens the least-work fit at that transition.

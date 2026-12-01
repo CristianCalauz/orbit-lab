@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=240&amp;orbits=4&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;budgetForce=3840&amp;frame=115#accuracy-share-horizon-curve">
-            <img src="assets/orbit-accuracy.webp" width="1260" height="555" loading="lazy"
-              alt="RK4 reaches four orbits at a 43.125 percent share target and eight at 95.625 percent under the same evaluation cap.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=8&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;budgetForce=3840&amp;frame=25#accuracy-share-cap-curve">
+            <img src="assets/orbit-accuracy.webp" width="1260" height="652" loading="lazy"
+              alt="For eight orbits, RK4's minimum measured share falls from 95.625 percent at 3,840 evaluations to 1.146 percent at 15,360.">
             <div>
-              <h3>Find the share target for a longer run</h3>
-              <p>Hold the work cap fixed and see the exact target where each solver advances to a longer tested run.</p>
+              <h3>See when more work reduces orbital error</h3>
+              <p>Compare the lowest measured time above tolerance at each work cap. Pick a threshold to apply both limits and replay the run.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

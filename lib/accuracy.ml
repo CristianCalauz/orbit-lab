@@ -755,6 +755,15 @@ let share_horizon_studies cache ~component ~limit =
 let affordable_share_runs force_limit runs =
   Array.to_list runs |> List.filter (fun point -> Int64.of_int point.work_run.evaluations <= force_limit)
 
+let share_cap_curve study ~horizon =
+  let _, leapfrog, rk4 = Array.find_opt (fun (length, _, _) -> length = horizon) study |> Option.get in
+  let changes runs =
+    let add points point = match points with
+      | previous :: _ when previous.work_exposure.above_intervals <= point.work_exposure.above_intervals -> points
+      | _ -> point :: points in
+    Array.fold_left add [] runs |> List.rev |> Array.of_list in
+  changes leapfrog, changes rk4
+
 let share_horizon_plan study ~maximum ~force_limit =
   if not (valid_share maximum) || force_limit <= 0L then invalid_arg "The share and work cap must be valid";
   let fit horizon runs =

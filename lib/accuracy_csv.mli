@@ -66,3 +66,7 @@ val render_longest_share_horizons :
 (** Export each exact target where the longest tested fit changes. *)
 val render_share_horizon_curve :
   Accuracy.setup -> limit:float -> Accuracy.share_horizon_breakpoint array * Accuracy.share_horizon_breakpoint array -> string
+
+(** Export the exact cap and share at each measurable improvement. *)
+val render_share_cap_curve :
+  Accuracy.setup -> limit:float -> Accuracy.exposure_breakpoint array * Accuracy.exposure_breakpoint array -> string
