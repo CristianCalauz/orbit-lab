@@ -1195,6 +1195,35 @@ let () =
   check_windows ~primary:limit ~comparison:1e12 windows []
 
 let () =
+  let verify (setup : Accuracy.setup) ~primary ~comparison =
+    let sweep = Accuracy.sweep ~solver:setup.solver ~horizon:setup.horizon setup.shape in
+    let measure = Accuracy.replay_disagreement_sweep sweep ~component:setup.kepler_component in
+    let samples = measure ~primary ~comparison in
+    let intervals = Accuracy.intervals setup.horizon in
+    let metric = Accuracy.component_metric setup.kepler_component in
+    let above (run : Accuracy.run) frame limit =
+      abs_float (Materials.kilometers (Option.get (Accuracy.error_value metric run.readings.(frame)))) > limit in
+    List.iter2 (fun resolution (row : Accuracy.replay_disagreement_sample) ->
+      let result = Accuracy.compare { setup with resolution } in
+      let count limit =
+        let differing = ref 0 in
+        for frame = 0 to intervals - 1 do
+          if above result.coarse frame limit <> above result.fine frame limit then incr differing
+        done;
+        !differing in
+      require (row.resolution = resolution && row.primary_intervals = count primary
+               && row.comparison_intervals = count comparison)
+        "each sweep row should match the corresponding pair of forward replays for both limits")
+      [ Accuracy.Steps_120; Steps_240; Steps_480 ] samples;
+    require (List.for_all (fun (row : Accuracy.replay_disagreement_sample) ->
+      row.primary_intervals = 0 && row.comparison_intervals = 0) (measure ~primary:1e12 ~comparison:1e12))
+      "the sweep should report zero intervals for every pair when both limits are above the peaks" in
+  verify { Accuracy.default with shape = High_eccentricity; horizon = Four_orbits; solver = Rk4
+    ; kepler_component = Radial_component } ~primary:2e6 ~comparison:1e6;
+  verify { Accuracy.default with shape = Mild_ellipse; horizon = Eight_orbits; solver = Leapfrog
+    ; kepler_component = Transverse_component } ~primary:1e5 ~comparison:5e5
+
+let () =
   let cache = Accuracy.create_kepler_work_cache () in
   let setup = { Accuracy.default with horizon = Four_orbits; solver = Leapfrog; resolution = Steps_240
     ; metric = Kepler_phase; kepler_component = Radial_component; component_tolerance_km = Some 2e6; force_budget = Some 1920L } in

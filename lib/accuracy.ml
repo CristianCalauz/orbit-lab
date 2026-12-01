@@ -95,6 +95,7 @@ let shape_of_key = function
 
 let step_counts = [| 120; 240; 480; 960 |]
 let resolution_index = function Steps_120 -> 0 | Steps_240 -> 1 | Steps_480 -> 2
+let resolutions = [ Steps_120; Steps_240; Steps_480 ]
 let steps resolution = step_counts.(resolution_index resolution)
 let resolution_of_key = function "120" -> Some Steps_120 | "240" -> Some Steps_240 | "480" -> Some Steps_480 | _ -> None
 let resolution_to_show steps = Option.value (resolution_of_key (string_of_int steps)) ~default:Steps_480
@@ -656,12 +657,15 @@ let run_exposure ~component ~limit run =
   if component_magnitude component run <= limit then { excursions = []; above_intervals = 0 }
   else measure_exposure ~limit run.history.reference (component_history component run.history)
 
-let replay_tolerance_exposures ?(half_step = false) (result : result) ~component ~primary ~comparison =
+let measure_replay_tolerances reference (run : run) ~component ~primary ~comparison =
   let metric = component_metric component in
-  let run = if half_step then result.fine else result.coarse in
   let values = Array.map (fun reading ->
     Materials.kilometers (Option.get (error_value metric reading))) run.readings in
-  measure_exposure ~limit:primary result.reference values, measure_exposure ~limit:comparison result.reference values
+  measure_exposure ~limit:primary reference values, measure_exposure ~limit:comparison reference values
+
+let replay_tolerance_exposures ?(half_step = false) (result : result) ~component ~primary ~comparison =
+  let run = if half_step then result.fine else result.coarse in
+  measure_replay_tolerances result.reference run ~component ~primary ~comparison
 
 type replay_step_above = Selected_step_above | Half_step_above
 type tolerance_disagreement = { start_frame : int; end_frame : int; above : replay_step_above }
@@ -689,6 +693,22 @@ let tolerance_disagreements ~total_intervals selected half_step =
         let end_frame = boundary above (frame + 1) in
         collect ({ start_frame = frame; end_frame; above } :: windows) end_frame in
   collect [] 0
+
+let disagreement_interval_count windows =
+  List.fold_left (fun count window -> count + window.end_frame - window.start_frame) 0 windows
+
+type replay_disagreement_sample =
+  { resolution : resolution; primary_intervals : int; comparison_intervals : int }
+
+let replay_disagreement_sweep sweep ~component ~primary ~comparison =
+  let exposures = Array.map (fun run ->
+    measure_replay_tolerances sweep.reference_orbit run ~component ~primary ~comparison) sweep.runs in
+  let total_intervals = intervals sweep.horizon in
+  let count selected half_step = disagreement_interval_count (tolerance_disagreements ~total_intervals selected half_step) in
+  List.map (fun resolution ->
+    let index = resolution_index resolution in
+    let first, second = exposures.(index) and half_first, half_second = exposures.(index + 1) in
+    { resolution; primary_intervals = count first half_first; comparison_intervals = count second half_second }) resolutions
 
 let horizon_exposure ~component ~limit fit =
   if fit.outcome = Above_work_cap then None else Some (run_exposure ~component ~limit fit.run)

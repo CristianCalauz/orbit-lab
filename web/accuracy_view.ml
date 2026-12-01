@@ -297,6 +297,7 @@ let start (setup : Accuracy.setup) =
     List.assoc_opt Accuracy_csv.replay_half_step_key (Query.parse (Js.to_string Dom_html.window##.location##.search))
     = Some "1") in
   let replay_crossings_cache = ref None in
+  let disagreement_sweep_cache = ref None in
   let work_by_share = ref (location_fragment () = work_by_share_fragment) in
   let relative_cost_query = "shareCostMetric" in
   let relative_cost_link =
@@ -637,9 +638,32 @@ let start (setup : Accuracy.setup) =
         draw "accuracy-phase-rk4-chart" rk4.cycles (if forward then shared else rk4.magnitude))
     | _ -> ()
   in
+  let replay_tolerance_key (setup : Accuracy.setup) primary comparison =
+    setup.shape, setup.horizon, setup.solver, setup.kepler_component, primary, comparison in
   let replay_crossings_key (setup : Accuracy.setup) primary comparison =
-    setup.shape, setup.horizon, setup.resolution, setup.solver, setup.kepler_component, primary, comparison,
-    !show_replay_half_step in
+    replay_tolerance_key setup primary comparison, setup.resolution, !show_replay_half_step in
+  let disagreement_resolution_id resolution =
+    Printf.sprintf "accuracy-replay-resolution-%d" (Accuracy.steps resolution) in
+  let render_disagreement_sweep (setup : Accuracy.setup) ~primary ~comparison ~last =
+    let key = replay_tolerance_key setup primary comparison in
+    if !disagreement_sweep_cache <> Some key then (
+      let set_count id count =
+        set id (Printf.sprintf "%d / %d" count last);
+        let share = 100. *. float_of_int count /. float_of_int last in
+        attribute (get id) "style" (Printf.sprintf "--interval-share:%.6f%%" share) in
+      let sweep = fst (study_pair ()) in
+      List.iter (fun (row : Accuracy.replay_disagreement_sample) ->
+        let id = disagreement_resolution_id row.resolution in
+        set_count (id ^ "-primary") row.primary_intervals;
+        set_count (id ^ "-comparison") row.comparison_intervals)
+        (Accuracy.replay_disagreement_sweep sweep ~component:setup.kepler_component ~primary ~comparison);
+      disagreement_sweep_cache := Some key);
+    List.iter (fun resolution ->
+      let id = disagreement_resolution_id resolution in
+      let current = resolution = setup.resolution in
+      flag id "data-current" current;
+      attribute (get (id ^ "-open")) "aria-current" (string_of_bool current)) Accuracy.resolutions
+  in
   let rec render () =
     let metric = replay_metric !selection in
     let retrace = if (!selection).round_trip then Some (return_pass ()) else None in
@@ -755,9 +779,9 @@ let start (setup : Accuracy.setup) =
           hide "accuracy-replay-disagreement-windows" no_disagreements;
           disable "accuracy-replay-disagreement-export" no_disagreements;
           Option.iter (fun (primary_windows, comparison_windows) ->
+            render_disagreement_sweep setup ~primary ~comparison ~last;
             let add_windows name id windows =
-              let count = List.fold_left (fun count (window : Accuracy.tolerance_disagreement) ->
-                count + window.end_frame - window.start_frame) 0 windows in
+              let count = Accuracy.disagreement_interval_count windows in
               set id (Printf.sprintf "%s · %d of %d intervals differ" name count last);
               List.iter (fun (window : Accuracy.tolerance_disagreement) ->
                 let row = Dom_html.createTr document and heading = Dom_html.createTh document in
@@ -2509,6 +2533,12 @@ let start (setup : Accuracy.setup) =
   click force_replay_id (fun () ->
     Option.iter (fun (sample : Accuracy.work_sample) ->
       show_replay sample.solver (Accuracy.resolution_to_show sample.steps)) !force_choice);
+  List.iter (fun resolution ->
+    click (disagreement_resolution_id resolution ^ "-open") (fun () ->
+      share_replay_crossings := true;
+      set_select "accuracy-steps" (string_of_int (Accuracy.steps resolution));
+      recalculate ();
+      (get "accuracy-replay-crossings-title")##focus)) Accuracy.resolutions;
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ -> recalculate ()))
     [ "accuracy-shape"; "accuracy-steps"; "accuracy-horizon"; "accuracy-solver" ];
   List.iter (fun id -> on (get id) Dom_html.Event.change (fun _ ->

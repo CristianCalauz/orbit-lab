@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare tolerance disagreements by resolution
+
+In `v1.99.0`, the replay shows the number and share of saved intervals where each step-size pair disagrees. It measures the existing four trajectories once per tolerance change and reuses the counts when selecting a pair. The selected pair opens at the current playhead with the same tolerances.
+
+In the four-orbit RK4 example, the 120/240, 240/480, and 480/960 pairs disagree on 244, 207, and 0 of 480 intervals at 2 million km. At 1 million km, the counts are 169, 295, and 0. Native tests counted differences directly from replay samples for both solvers. Edge checked every row against the raw CSV, plus keyboard selection, edited settings, offline links, and the mobile layout. A follow-up could pair the interval counts with the force evaluations each resolution needs.
+
 ## 2026-12-01 Export replay tolerance disagreements
 
 In `v1.98.0`, **Download disagreements CSV** exports one row per highlighted window. Each row records both tolerance values, both step counts, which run alone exceeded the limit, and the duration in intervals and days. The start and exclusive end each have a link that restores the comparison at the saved frame.

@@ -21,6 +21,7 @@ val default : setup
 val eccentricity : shape -> float
 val shape_key : shape -> string
 val shape_of_key : string -> shape option
+val resolutions : resolution list
 val steps : resolution -> int
 val resolution_of_key : string -> resolution option
 val resolution_to_show : int -> resolution
@@ -205,6 +206,16 @@ type tolerance_disagreement = { start_frame : int; end_frame : int; above : repl
 (** Compare exposures measured over the same saved intervals. Consecutive
     intervals with the same run above are grouped. End frames are exclusive. *)
 val tolerance_disagreements : total_intervals:int -> tolerance_exposure -> tolerance_exposure -> tolerance_disagreement list
+
+val disagreement_interval_count : tolerance_disagreement list -> int
+
+type replay_disagreement_sample =
+  { resolution : resolution; primary_intervals : int; comparison_intervals : int }
+
+(** Count the intervals where adjacent step sizes disagree for both limits.
+    The sweep supplies four existing trajectories for three resolution pairs. *)
+val replay_disagreement_sweep : sweep -> component:position_component -> primary:float -> comparison:float ->
+  replay_disagreement_sample list
 
 (** Each excursion starts at the first saved error above the tolerance and ends
     at the next sample within tolerance or the final saved frame. An excursion
