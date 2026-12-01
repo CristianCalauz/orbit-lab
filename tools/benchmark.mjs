@@ -6,8 +6,12 @@ import { cpus, platform } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-const [browserPath, directory = "dist", preset = "large-belt"] = process.argv.slice(2);
-if (!browserPath) throw new Error("Usage: node tools/benchmark.mjs path-to-chromium [directory] [preset]");
+const [browserPath, directory = "dist", preset = "large-belt", profile = "desktop", throttle = "1"] = process.argv.slice(2);
+const rate = Number(throttle);
+if (!browserPath || !["desktop", "mobile"].includes(profile) || !Number.isFinite(rate) || rate < 1) {
+  throw new Error("Usage: node tools/benchmark.mjs path-to-chromium [directory] [preset] [desktop|mobile] [cpu-throttle-rate]");
+}
+const viewport = profile === "mobile" ? "390x844" : "1440x960";
 
 const assets = new Map([
   ["/", ["index.html", "text/html"]],
@@ -91,6 +95,10 @@ try {
   await retry(async () => {
     if (!await evaluate('document.getElementById("body-list")?.children.length > 0')) throw new Error("App did not load");
   });
+  if (profile === "mobile") {
+    await call("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  }
+  if (rate > 1) await call("Emulation.setCPUThrottlingRate", { rate });
   const result = await evaluate(`(async () => {
     const id = (key) => document.getElementById(key);
     const scenario = id("scenario");
@@ -139,7 +147,7 @@ try {
       replayBytes: summary?.replayBytes ?? null,
     };
   })()`);
-  console.log(JSON.stringify({ cpu: cpus()[0]?.model, platform: platform(), viewport: "1440x960", ...result }, null, 2));
+  console.log(JSON.stringify({ cpu: cpus()[0]?.model, platform: platform(), profile, viewport, cpuThrottleRate: rate, ...result }, null, 2));
 } finally {
   socket?.close();
   browser.kill();

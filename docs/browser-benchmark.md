@@ -15,11 +15,29 @@ The large belt's worker spent 1,130.7 ms generating and packing eight years of m
 
 The v1.0.0 run includes live telemetry and collision detection. Its worker spent 1,162.2 ms generating and packing the same eight-year timeline.
 
+## Mobile viewport and CPU throttling
+
+The v1.107.0 measurements used headless Edge 158 on Windows on an AMD Ryzen 7 9800X3D. Each profile ran the 532-body large asteroid belt three times in fresh browser sessions. The runs alternated between profiles. The table reports the median for each metric, including the median of the three per-run playback p95 values.
+
+| Profile | Page CPU throttling | First playback frame | Full replay available | Playback frame interval p95 | Saved frames advanced per second |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop 1440 × 960 | 1× | 99.8 ms | 2,063.7 ms | 16.8 ms | 30.2 |
+| Emulated mobile 390 × 844 | 1× | 85.8 ms | 1,843.3 ms | 16.7 ms | 30.2 |
+| Emulated mobile 390 × 844 | 4× | 386.1 ms | 2,488.1 ms | 150.0 ms | 11.6 |
+
+All nine runs used the Web Worker and reported a 15.61 MiB replay buffer. Under 4× throttling, the three playback p95 values ranged from 133.3 to 216.6 ms. These are desktop browser emulation measurements. A physical phone run will capture device-specific rendering and CPU behavior.
+
+## Reproduce the benchmark
+
 To repeat the measurement, build the static assets, then run the benchmark with Node.js 22 or later and a local Chromium or Edge executable.
 
 ```sh
 node tools/benchmark.mjs "/path/to/chromium" dist belt
 node tools/benchmark.mjs "/path/to/chromium" dist large-belt
+node tools/benchmark.mjs "/path/to/chromium" dist large-belt mobile 1
+node tools/benchmark.mjs "/path/to/chromium" dist large-belt mobile 4
 ```
+
+The `mobile` profile uses a 390 × 844 CSS-pixel viewport at device scale factor 1. The last argument sets the DevTools page CPU throttling rate. The default is 1× with a 1440 × 960 desktop window.
 
 For a baseline, export the `dist` assets from the `v0.3.0` tag into a separate directory and pass that path with the `belt` preset. The script runs a temporary loopback server and keeps the temporary browser profile in the ignored `.qa` directory.

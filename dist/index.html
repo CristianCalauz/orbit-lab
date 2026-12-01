@@ -1292,7 +1292,11 @@
               </div>
               <p id="accuracy-replay-solver-context" class="field-note"></p>
               <p id="accuracy-replay-solver-limits" class="field-note"></p>
-              <p id="accuracy-replay-solver-legend" class="field-note">Bars count intervals where only one replay is above its tolerance.</p>
+              <div id="accuracy-replay-solver-legend" class="compare-legend">
+                <span><i class="accuracy-solver-within-swatch" aria-hidden="true"></i>Both within</span>
+                <span><i class="accuracy-solver-disagree-swatch" aria-hidden="true"></i>Disagree</span>
+                <span><i class="accuracy-solver-above-swatch" aria-hidden="true"></i>Both above</span>
+              </div>
               <table class="accuracy-table accuracy-replay-crossing-table accuracy-replay-solver-table"
                 aria-labelledby="accuracy-replay-solver-title" aria-describedby="accuracy-replay-solver-context accuracy-replay-solver-limits accuracy-replay-solver-cap accuracy-replay-solver-legend">
                 <thead><tr><th scope="col">Steps per orbit</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>

@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Show stacked tolerance outcomes by solver
+
+In `v1.107.0`, each tolerance in the solver comparison has a stacked bar for **Both within**, **Disagree**, and **Both above**. The segment widths use the measured interval counts. The table shows the exact counts and the number of saved intervals.
+
+In the four-orbit example, the 120/240-step RK4 bar at the 2 million km tolerance shows 31 intervals within for both, 244 where they disagree, and 205 above for both. Edge verified all 12 bars against the raw replays, including zero-length segments, an all-within run, and an edited run length. It also checked mobile layout, offline links, and CSV exports.
+
+The large-belt benchmark now accepts a mobile viewport and a CPU throttling rate. Across three fresh runs per profile, the emulated mobile viewport's median first playback frame rose from 85.8 ms at 1× to 386.1 ms at 4×. Its median p95 display frame interval rose from 16.7 ms to 150.0 ms. The next performance check is to measure playback on a physical phone. [Benchmark results](browser-benchmark.md#mobile-viewport-and-cpu-throttling)
+
 ## 2026-12-01 Count intervals where both replays meet tolerance
 
 In `v1.106.0`, **Both within** shows the number of saved intervals where both replays meet each tolerance. These counts complete the interval totals alongside **Both above** and disagreement. The solver CSV appends the two new counts after its existing fields.

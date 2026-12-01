@@ -184,7 +184,7 @@ Use **Edit cap** to change the shared force budget. Each pair shows whether both
 
 **Work and disagreement by solver** puts Leapfrog and RK4 side by side for all three pairs. Both columns use the same eccentricity, error component, run length, tolerances, and cap. Use **Open pair** to inspect that solver's replay and tolerance windows at the current playhead.
 
-The bars count intervals where exactly one replay is above a tolerance. **Both above** counts intervals where both exceed the limit. **Both within** counts intervals where both are at or below the limit. The three counts add up to the full run for each tolerance.
+Each stacked bar covers the full run for one tolerance. Green shows **Both within**, purple shows **Disagree**, and orange shows **Both above**. The counts give the exact number of intervals in each segment. An error equal to the limit counts as within.
 
 **Download solver CSV** saves all six results with the resolution report's columns followed by `primary_both_above_intervals`, `comparison_both_above_intervals`, `primary_both_within_intervals`, and `comparison_both_within_intervals`. Each row's `setup_query` opens the solver comparison with that pair selected at the saved playhead. The file includes rows above the cap and rows with zero disagreements.
 
@@ -882,6 +882,10 @@ Export all six results with disagreement counts, work, cap status, and replay li
 
 Show and export the intervals where both trajectories exceed each tolerance. Verify the counts against raw replays and keep existing resolution and replay exports compatible.
 
-### v1.106 · Count intervals where both replays meet tolerance (current)
+### v1.106 · Count intervals where both replays meet tolerance
 
 Show and export the intervals where both replays are at or below each tolerance. Verify that the three outcomes match the raw replays and add up to the full run.
+
+### v1.107 · Show stacked tolerance outcomes by solver (current)
+
+Show both-within, disagreement, and both-above shares together for each tolerance. Verify the stacked segments against the raw replays at desktop and mobile widths.

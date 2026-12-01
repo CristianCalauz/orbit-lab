@@ -379,7 +379,18 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-replay-resolution-fit { display: block; margin-top: 0.15rem; color: var(--muted); font-family: system-ui, sans-serif; }
 .accuracy-replay-resolution-fit[data-cap-fit="both"] { color: var(--accent); }
 .accuracy-replay-resolution-fit[data-cap-fit="neither"] { color: #ffb186; }
-#accuracy-replay-solver-comparison { margin-top: 1rem; border-top: 1px solid var(--border); }
+#accuracy-replay-solver-comparison {
+  --solver-within: var(--accent);
+  --solver-disagree: #bca8ff;
+  --solver-above: #ffb186;
+  margin-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+#accuracy-replay-solver-legend { margin-top: 0.4rem; gap: 0.35rem 0.9rem; }
+#accuracy-replay-solver-legend i { width: 0.8rem; height: 0.45rem; border: 0; border-radius: 0.15rem; }
+.accuracy-solver-within-swatch { background: var(--solver-within); }
+.accuracy-solver-disagree-swatch { background: var(--solver-disagree); }
+.accuracy-solver-above-swatch { background: var(--solver-above); }
 #accuracy-replay-solver-title { margin: 0; font-size: 0.9rem; }
 #accuracy-replay-solver-cap { font-size: 0.8125rem; overflow-wrap: anywhere; }
 .accuracy-replay-solver-table th:first-child { width: 17%; }
@@ -389,11 +400,19 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-replay-solver-table button[aria-current="true"] { color: var(--accent); }
 .accuracy-replay-solver-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 0.8rem; }
 .accuracy-replay-solver-counts dt { color: var(--muted); font-family: system-ui, sans-serif; }
-.accuracy-replay-solver-counts dd:not(.accuracy-replay-solver-overlap)::after { content: ""; display: block; height: 0.22rem; margin-top: 0.3rem; border-radius: 0.15rem; background: linear-gradient(to right, var(--track-color) var(--interval-share, 0%), var(--border) 0); }
+.accuracy-replay-solver-counts dd[style]::after {
+  content: "";
+  display: block;
+  height: 0.45rem;
+  margin-top: 0.3rem;
+  border-radius: 0.2rem;
+  background: linear-gradient(to right,
+    var(--solver-within) 0 var(--within-end),
+    var(--solver-disagree) var(--within-end) var(--disagree-end),
+    var(--solver-above) var(--disagree-end) 100%);
+}
 .accuracy-replay-solver-overlap { margin-top: 0.25rem; color: var(--muted); font-family: system-ui, sans-serif; }
 .accuracy-replay-solver-overlap + .accuracy-replay-solver-overlap { margin-top: 0.05rem; }
-.accuracy-replay-solver-counts div:first-child { --track-color: var(--accent); }
-.accuracy-replay-solver-counts div:last-child { --track-color: #82c2ff; }
 .accuracy-replay-solver-work { display: block; margin-top: 0.4rem; }
 .accuracy-replay-solver-table button { margin-top: 0.45rem; }
 @media (max-width: 540px) {

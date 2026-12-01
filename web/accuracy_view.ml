@@ -679,20 +679,22 @@ let start (setup : Accuracy.setup) =
     let key = replay_tolerance_key setup primary comparison in
     let render_counts id ~solver_table solver samples =
       let work_label = if solver_table then " evals" else "" in
-      let set_count id count =
-        set id (Printf.sprintf "%d / %d" count last);
-        let share = 100. *. float_of_int count /. float_of_int last in
-        attribute (get id) "style" (Printf.sprintf "--interval-share:%.6f%%" share) in
+      let share count = 100. *. float_of_int count /. float_of_int last in
+      let set_tolerance id differing both_above both_within =
+        if solver_table then (
+          set id (Printf.sprintf "%d disagree" differing);
+          set (id ^ "-both-above") (Printf.sprintf "%d both above" both_above);
+          set (id ^ "-both-within") (Printf.sprintf "%d both within" both_within);
+          attribute (get id) "style" (Printf.sprintf "--within-end:%.6f%%;--disagree-end:%.6f%%"
+            (share both_within) (share (both_within + differing))))
+        else (
+          set id (Printf.sprintf "%d / %d" differing last);
+          attribute (get id) "style" (Printf.sprintf "--interval-share:%.6f%%" (share differing))) in
       List.iter (fun (row : Accuracy.replay_disagreement_sample) ->
         let id = id row.resolution in
         let work = Accuracy.replay_pair_work { setup with solver } row.resolution in
-        set_count (id ^ "-primary") row.primary_intervals;
-        set_count (id ^ "-comparison") row.comparison_intervals;
-        if solver_table then (
-          set (id ^ "-primary-both-above") (Printf.sprintf "%d both above" row.primary_both_above_intervals);
-          set (id ^ "-comparison-both-above") (Printf.sprintf "%d both above" row.comparison_both_above_intervals);
-          set (id ^ "-primary-both-within") (Printf.sprintf "%d both within" row.primary_both_within_intervals);
-          set (id ^ "-comparison-both-within") (Printf.sprintf "%d both within" row.comparison_both_within_intervals));
+        set_tolerance (id ^ "-primary") row.primary_intervals row.primary_both_above_intervals row.primary_both_within_intervals;
+        set_tolerance (id ^ "-comparison") row.comparison_intervals row.comparison_both_above_intervals row.comparison_both_within_intervals;
         set (id ^ "-work") (Printf.sprintf "%d / %d%s" work.selected_evaluations work.half_step_evaluations work_label)) samples in
     let by_solver = match !disagreement_sweep_cache with
       | Some (cached, by_solver) when cached = key -> by_solver
@@ -702,9 +704,10 @@ let start (setup : Accuracy.setup) =
         let by_solver = [ Accuracy.Leapfrog, measure leapfrog; Accuracy.Rk4, measure rk4 ] in
         set "accuracy-replay-solver-limits" (Printf.sprintf "Primary %s · Comparison %s"
           (tolerance_label primary) (tolerance_label comparison));
-        set "accuracy-replay-solver-context" (Printf.sprintf "Eccentricity %s · %d %s · %s"
+        set "accuracy-replay-solver-context" (Printf.sprintf "Eccentricity %s · %d %s · %s · %d saved intervals"
           (Accuracy.shape_key setup.shape) (Accuracy.orbits setup.horizon)
-          (if setup.horizon = Accuracy.One_orbit then "orbit" else "orbits") (component_error_label setup.kepler_component));
+          (if setup.horizon = Accuracy.One_orbit then "orbit" else "orbits")
+          (component_error_label setup.kepler_component) last);
         List.iter (fun (solver, samples) ->
           render_counts (disagreement_solver_id solver) ~solver_table:true solver samples) by_solver;
         disagreement_sweep_cache := Some (key, by_solver);
