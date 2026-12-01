@@ -444,8 +444,10 @@ let render_interior model body recipe =
   let settings = Body_properties.magnetism model.system body.id in
   let layers = Option.bind recipe Materials.layers in
   let strength = Magnetism.surface_strength settings.field in
-  let probe = Option.map (fun _ ->
-    Option.value (float_of_string_opt (Js.to_string (input "field-probe-distance")##.value)) ~default:2.) strength in
+  let read_slider id default =
+    Option.value (float_of_string_opt (Js.to_string (input id)##.value)) ~default
+  in
+  let probe = Option.map (fun _ -> read_slider "field-probe-distance" 2., read_slider "field-probe-latitude" 0.) strength in
   let layered = Option.is_some layers and dipole = Option.is_some probe in
   hide "field-stat" (is_tracer body);
   set "selected-field"
@@ -468,13 +470,26 @@ let render_interior model body recipe =
         set "selected-core-radius" (core_radius layers);
         set "dynamo-status" (dynamo_status ~rotating:(body.spin <> 0.) settings.core))
       layers;
-    Option.iter (fun radius_ratio ->
+    Option.iter (fun (radius_ratio, latitude_degrees) ->
       let ratio = numeric radius_ratio ^ (if radius_ratio = 1. then " radius" else " radii") in
+      let latitude, announcement =
+        if latitude_degrees = 0. then "0°", "At the magnetic equator"
+        else
+          let degrees = numeric (abs_float latitude_degrees) in
+          if latitude_degrees < 0. then degrees ^ "° S", degrees ^ " degrees south"
+          else degrees ^ "° N", degrees ^ " degrees north"
+      in
       set "field-probe-ratio" ratio;
       attribute (input "field-probe-distance") "aria-valuetext" (ratio ^ " from center");
+      set "field-probe-angle" latitude;
+      attribute (input "field-probe-latitude") "aria-valuetext" announcement;
       set "field-probe-length" (length (body.radius *. radius_ratio));
-      Option.iter (fun value -> set "field-probe-strength" (numeric value ^ " µT"))
-        (Magnetism.equatorial_at ~radius_ratio settings.field))
+      let reading =
+        match Magnetism.strength_at ~radius_ratio ~latitude_degrees settings.field with
+        | Some value -> numeric value ^ " µT"
+        | None -> "Out of range"
+      in
+      set "field-probe-strength" reading)
       probe)
 
 type body_type = Body_kind of Scenario.kind | Massless_probe | Merger_remnant
@@ -1031,11 +1046,14 @@ let bind_material_inputs ?(prefix = "") change =
 
 let bind ~model dispatch =
   handler := dispatch;
-  on (input "field-probe-distance") Dom_html.Event.input (fun _ ->
+  let refresh_probe _ =
     let state = model () in
     Option.iter (fun body ->
       render_interior state body (List.assoc_opt body.id state.system.recipes))
-      (Array.find_opt (fun body -> body.id = state.selected) (current state).bodies));
+      (Array.find_opt (fun body -> body.id = state.selected) (current state).bodies)
+  in
+  List.iter (fun id -> on (input id) Dom_html.Event.input refresh_probe)
+    [ "field-probe-distance"; "field-probe-latitude" ];
   bind_material_inputs (fun (field, value) -> dispatch (Change (field, value)));
   bind_material_inputs ~prefix:"edit-" (fun (field, value) -> dispatch (Change_recipe (field, value)));
   let core_share = input "edit-core-share" in

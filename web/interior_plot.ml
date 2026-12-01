@@ -9,10 +9,12 @@ let draw ~layers ~probe =
   if !last_view <> view then (
     last_view := view;
     let canvas = Dom_html.getElementById_coerce "interior-canvas" Dom_html.CoerceTo.canvas |> Option.get in
+    let height = if Option.is_some probe then 264 else 160 in
+    if canvas##.height <> height then canvas##.height := height;
     let ctx = canvas##getContext Dom_html._2d_ in
     let width = float_of_int canvas##.width and height = float_of_int canvas##.height in
     let cx = width /. 2. and cy = height /. 2. in
-    let radius = if Option.is_some probe then 37.5 else 57. in
+    let radius = if Option.is_some probe then 30. else 57. in
     let disc size color edge =
       ctx##beginPath;
       ctx##arc (n cx) (n cy) (n size) (n 0.) (n (2. *. Float.pi)) Js._false;
@@ -27,7 +29,14 @@ let draw ~layers ~probe =
     Option.iter
       (fun layers -> disc (radius *. Materials.core_radius_fraction layers) "#e3ad64" "#f9d08e")
       layers;
-    Option.iter (fun ratio ->
+    Option.iter (fun (ratio, latitude_degrees) ->
+      ctx##.strokeStyle := Js.string "#31485b";
+      ctx##beginPath;
+      ctx##moveTo (n cx) (n (cy -. 4. *. radius));
+      ctx##lineTo (n cx) (n (cy -. radius));
+      ctx##moveTo (n cx) (n (cy +. radius));
+      ctx##lineTo (n cx) (n (cy +. 4. *. radius));
+      ctx##stroke;
       (* The meridional dipole field lines obey r = L sin²(theta). *)
       let trace side scale =
         let extent = radius *. scale in
@@ -43,18 +52,20 @@ let draw ~layers ~probe =
         ctx##stroke
       in
       ctx##.strokeStyle := Js.string "#93d0ff";
-      List.iter (fun scale -> trace 1. scale; trace (-1.) scale) [ 1.45; 2.1; 2.8 ];
-      let x = cx +. radius *. ratio in
+      List.iter (fun scale -> trace 1. scale; trace (-1.) scale) [ 1.45; 2.1; 2.8; 3.6 ];
+      let angle = latitude_degrees *. Float.pi /. 180. in
+      let dx = radius *. cos angle and dy = -.radius *. sin angle in
+      let x = cx +. dx *. ratio and y = cy +. dy *. ratio in
       ctx##.strokeStyle := Js.string "#79f2c1";
       ctx##.globalAlpha := n 0.5;
       ctx##beginPath;
-      ctx##moveTo (n (cx +. radius)) (n cy);
-      ctx##lineTo (n x) (n cy);
+      ctx##moveTo (n (cx +. dx)) (n (cy +. dy));
+      ctx##lineTo (n x) (n y);
       ctx##stroke;
       ctx##.globalAlpha := n 1.;
       ctx##.fillStyle := Js.string "#79f2c1";
       ctx##.strokeStyle := Js.string "#0d1722";
       ctx##beginPath;
-      ctx##arc (n x) (n cy) (n 4.) (n 0.) (n (2. *. Float.pi)) Js._false;
+      ctx##arc (n x) (n y) (n 4.) (n 0.) (n (2. *. Float.pi)) Js._false;
       ctx##fill;
       ctx##stroke) probe)

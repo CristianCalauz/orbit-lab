@@ -33,7 +33,17 @@ let test_field () =
   require (equatorial_at ~radius_ratio:0.5 field = None) "exterior model applied to the interior";
   require (equatorial_at ~radius_ratio:2. unspecified = None) "unspecified field acquired a strength";
   List.iter (fun strength -> require (dipole strength = None) "invalid dipole strength accepted")
-    [ 0.; -2.; nan; infinity ]
+    [ 0.; -2.; nan; infinity ];
+  let sample latitude_degrees = strength_at ~radius_ratio:2. ~latitude_degrees field in
+  require (sample 0. = Some 3.125 && sample 90. = Some 6.25 && sample (-90.) = Some 6.25)
+    "both magnetic poles should double the equatorial strength at the same radius";
+  let midlatitude = 3.125 *. sqrt 2.5 in
+  require (close (Option.get (sample 45.)) midlatitude && close (Option.get (sample (-45.))) midlatitude)
+    "the ideal dipole magnitude should be symmetric at intermediate latitudes";
+  List.iter (fun angle -> require (sample angle = None) "invalid latitude accepted") [ 91.; -91.; nan; infinity ];
+  let extreme = Option.get (dipole max_float) in
+  require (strength_at ~radius_ratio:1. ~latitude_degrees:90. extreme = None)
+    "a dipole sample beyond the numeric range should not return infinity"
 
 let test_session () =
   let open Session in

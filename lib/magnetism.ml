@@ -11,11 +11,18 @@ let dipole strength =
 
 let surface_strength = function Unspecified -> None | Dipole strength -> Some strength
 
-let equatorial_at ~radius_ratio field =
-  if Float.is_finite radius_ratio && radius_ratio >= 1. then
+let strength_at ~radius_ratio ~latitude_degrees field =
+  if Float.is_finite radius_ratio && radius_ratio >= 1.
+     && Float.is_finite latitude_degrees && abs_float latitude_degrees <= 90. then
     let inverse = 1. /. radius_ratio in
-    Option.map (fun strength -> strength *. (inverse *. inverse *. inverse)) (surface_strength field)
+    let sine = sin (latitude_degrees *. Float.pi /. 180.) in
+    let scale = inverse *. inverse *. inverse *. sqrt (1. +. 3. *. sine *. sine) in
+    Option.bind (surface_strength field) (fun strength ->
+      let value = strength *. scale in
+      if Float.is_finite value then Some value else None)
   else None
+
+let equatorial_at ~radius_ratio field = strength_at ~radius_ratio ~latitude_degrees:0. field
 
 let missing_conditions ~rotating core =
   let assumptions = Option.value core ~default:{ conducting_liquid = false; convection = false } in

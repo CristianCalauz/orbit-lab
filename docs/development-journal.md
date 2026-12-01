@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Sample the field at magnetic latitudes
+
+In `v1.132.0`, the Inspector has separate sliders for magnetic latitude and distance. The probe uses the magnitude of the ideal dipole and keeps a fixed diagram scale at every slider position. The taller cutaway fits both poles at the full four-radius range. [MIT OpenCourseWare dipole model](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25)
+
+Native tests checked equatorial, polar, and intermediate magnitudes, symmetry, and out-of-range results. Edge verified both polar marker positions and keyboard slider endpoints at 320 px. The selected latitude carried through body selection and replay.
+
 ## 2026-12-01 Probe the equatorial field
 
 In `v1.131.0`, the Inspector samples the illustrative dipole from one to four body radii. The probe marker runs along the equator of the cutaway and the readout includes physical distance. It starts at two radii and keeps the chosen distance across body selection and replay.

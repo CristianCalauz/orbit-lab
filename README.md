@@ -86,7 +86,7 @@ Choose **Layered world** to inspect a planet's iron core, forsterite mantle, and
 
 In setup, open **Edit body → Magnetic field** to adjust a body's illustrative field and preview the strength at two body radii from the center. Choose **Unspecified** to clear the dipole. For layered bodies, edit the core assumptions in the same section and check the dynamo status with the draft's spin.
 
-In the Inspector's **Interior & field** panel, move **Equatorial probe distance** to sample the field from one to four body radii from the center. The marker follows the slider, and the readout gives the physical distance and strength. Use the probe in setup or at a saved replay frame. On **Layered world**, Strata reads 25 µT at the surface and 3.125 µT at two radii.
+In the Inspector's **Interior & field** panel, use **Probe distance** and **Magnetic latitude** to sample the field from one to four body radii and from pole to pole. The marker follows both sliders. The readout gives the physical distance and field strength during setup or replay. In **Layered world**, hold the probe at two radii and move it from the equator to a pole to compare 3.125 µT with 6.25 µT.
 
 ## Build
 
@@ -123,6 +123,8 @@ For two uniform concentric layers, the core's share of the radius is the cube ro
 ## Magnetic field model
 
 [`lib/magnetism.ml`](lib/magnetism.ml) describes an ideal exterior dipole. If the user enters a surface equatorial strength \(B_s\), the equatorial strength at distance \(r\) from the center is \(B_s(R/r)^3\), where \(R\) is the planet's radius. The **Layered world** example drops from 25 µT at the surface to 3.125 µT at two radii from the center. The cutaway shows a slice through the dipole axis. The field is a visualization and has no effect on trajectories. [MIT OpenCourseWare on the magnetic field of a dipole](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf)
+
+At magnetic latitude \(\lambda\), the probe scales the equatorial reading at the same distance by \(\sqrt{1 + 3\sin^2\lambda}\). The ideal dipole therefore has the same strength at equal northern and southern latitudes, and twice the equatorial strength at either pole for a fixed distance. [MIT OpenCourseWare, dipole components and latitude](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25)
 
 The inspector lists missing dynamo inputs using the body’s spin and the user's assumptions about a conducting liquid and convection. Field strength remains unspecified until the user supplies it. A merger preserves material masses, while its layer structure and field are unspecified. [NASA planetary dynamo overview](https://science.gsfc.nasa.gov/attic/sunearthday.nasa.gov/2012/transit/dynamo.php)
 
@@ -1012,6 +1014,10 @@ Set and preview the surface marker's initial angle in degrees. Verify angle wrap
 
 Edit or clear an existing body's illustrative dipole and see the field at two radii. Verify positive-strength validation, layered core controls, the Inspector and CSV readouts, and setup-file reload.
 
-### v1.131 · Probe the equatorial field (current)
+### v1.131 · Probe the equatorial field
 
 Sample the illustrative dipole at one to four body radii in the Inspector. Verify the field and distance readouts, the cutaway marker, keyboard access, and replay.
+
+### v1.132 · Sample the field at magnetic latitudes (current)
+
+Move the probe from pole to pole at any supported distance. Verify the ideal magnitudes, markers at the outer poles, keyboard controls, body selection, and replay.
