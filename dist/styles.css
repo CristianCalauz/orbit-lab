@@ -362,6 +362,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 #accuracy-share-cap-curve-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
 #accuracy-share-cap-curve { align-items: start; }
 #accuracy-share-cap-curve-current { color: #efb477; }
+#accuracy-share-requirements-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
+#accuracy-share-requirements { align-items: start; }
 #accuracy-share-target-results { margin-top: 1rem; align-items: start; }
 #accuracy-share-target-results h3 { margin: 0; font-size: 0.95rem; }
 #accuracy-share-target-results button, .accuracy-share-horizon-table button, .accuracy-horizon-sweep-table button { max-width: 100%; white-space: normal; }

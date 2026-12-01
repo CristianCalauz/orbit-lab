@@ -552,21 +552,20 @@ let force_exposure_chart curves ~horizon ~force_budget =
 let share_cap_curve_chart curves ~horizon ~force_budget ~target =
   draw_work_curves "accuracy-share-cap-curve-chart" curves ~horizon ~force_budget ~target
 
-let share_target_chart samples ~active ~horizon =
-  Plot.draw_on "accuracy-share-target-chart" (fun ctx width height ->
+let draw_required_work_bars id samples ~active ~fallback_maximum ~force_budget =
+  Plot.draw_on id (fun ctx width height ->
     let left = 43. and right = width -. 27. and top = 13. and bottom = height -. 33. in
-    let most_work work (fit : Accuracy.share_fit) = if fit.meets_share then max work fit.chosen.work_run.evaluations else work in
-    let maximum = Array.fold_left (fun work (row : Accuracy.eccentricity_share_sample) ->
-      most_work (most_work work row.leapfrog_share) row.rk4_share) 0 samples in
-    let maximum = if maximum = 0 then Accuracy.force_evaluations Accuracy.Rk4 horizon 960 else maximum in
+    let maximum = Array.fold_left (fun work (_, leapfrog, rk4) ->
+      max work (max (Option.value leapfrog ~default:0) (Option.value rk4 ~default:0))) 0 samples in
+    let maximum = if maximum = 0 then fallback_maximum else maximum in
     let spacing = float_of_int maximum /. 4. in
     let unit = 10. ** floor (log10 spacing) in
     let tick_step = ceil (spacing /. unit) *. unit in
     let x work = left +. (right -. left) *. work /. (4. *. tick_step) in
     let band = (bottom -. top) /. float_of_int (Array.length samples) in
     let row_top index = top +. float_of_int index *. band in
-    Array.iteri (fun index (row : Accuracy.eccentricity_share_sample) ->
-      if row.shape = active then (
+    Array.iteri (fun index (label, _, _) ->
+      if label = active then (
         ctx##.fillStyle := Js.string "#182a38";
         ctx##fillRect (n 0.) (n (row_top index)) (n width) (n band))) samples;
     ctx##.font := Js.string Plot.label_font;
@@ -581,21 +580,46 @@ let share_target_chart samples ~active ~horizon =
       ctx##fillText (Js.string (distance_tick work)) (n px) (n (height -. 10.))
     done;
     ctx##.textAlign := Js.string "right";
-    Array.iteri (fun index (row : Accuracy.eccentricity_share_sample) ->
+    Array.iteri (fun index (label, leapfrog, rk4) ->
       let center = row_top index +. band *. 0.5 in
       ctx##.fillStyle := Js.string reference_color;
-      ctx##fillText (Js.string (Accuracy.shape_key row.shape)) (n (left -. 10.)) (n (center +. 4.));
-      let bar color y (fit : Accuracy.share_fit) =
-        if fit.meets_share then (
-          let width = x (float_of_int fit.chosen.work_run.evaluations) -. left in
+      ctx##fillText (Js.string label) (n (left -. 10.)) (n (center +. 4.));
+      let bar color y = function
+        | Some work ->
+          let width = x (float_of_int work) -. left in
           ctx##.fillStyle := Js.string color;
-          ctx##fillRect (n left) (n (y -. 4.)) (n width) (n 8.))
-        else (
+          ctx##fillRect (n left) (n (y -. 4.)) (n width) (n 8.)
+        | None ->
           ctx##.strokeStyle := Js.string reference_color;
           ctx##.lineWidth := n 1.5;
-          Plot.line ctx (left -. 3.) y (left +. 3.) y) in
-      bar sweep_color (center -. 7.) row.leapfrog_share;
-      bar rk4_color (center +. 7.) row.rk4_share) samples)
+          Plot.line ctx (left -. 3.) y (left +. 3.) y in
+      bar sweep_color (center -. 7.) leapfrog;
+      bar rk4_color (center +. 7.) rk4) samples;
+    Option.iter (fun cap ->
+      let work = Int64.to_float cap in
+      if work <= 4. *. tick_step then (
+        let px = x work in
+        ctx##.lineWidth := n 1.5;
+        ctx##.strokeStyle := Js.string "#efb477";
+        Plot.set_dash ctx [| 4.; 4. |];
+        Plot.line ctx px top px bottom;
+        Plot.set_dash ctx [||])) force_budget)
+
+let required_work (fit : Accuracy.share_fit) =
+  if fit.meets_share then Some fit.chosen.work_run.evaluations else None
+
+let share_target_chart samples ~active ~horizon =
+  let rows = Array.map (fun (row : Accuracy.eccentricity_share_sample) ->
+    Accuracy.shape_key row.shape, required_work row.leapfrog_share, required_work row.rk4_share) samples in
+  draw_required_work_bars "accuracy-share-target-chart" rows ~active:(Accuracy.shape_key active)
+    ~fallback_maximum:(Accuracy.force_evaluations Accuracy.Rk4 horizon 960) ~force_budget:None
+
+let share_horizon_requirements_chart samples ~active ~force_budget =
+  let label horizon = string_of_int (Accuracy.orbits horizon) in
+  let rows = Array.map (fun (row : Accuracy.share_horizon_requirement) ->
+    label row.required_length, required_work row.leapfrog_required, required_work row.rk4_required) samples in
+  draw_required_work_bars "accuracy-share-requirements-chart" rows ~active:(label active)
+    ~fallback_maximum:(Accuracy.force_evaluations Accuracy.Rk4 Accuracy.Eight_orbits 960) ~force_budget
 
 let share_horizon_curve_chart (leapfrog, rk4) ~target =
   Plot.draw_on "accuracy-share-horizon-curve-chart" (fun ctx width height ->

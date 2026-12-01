@@ -1674,6 +1674,36 @@
             </div>
           </section>
         </div>
+        <div id="accuracy-share-requirements" class="accuracy-grid" hidden>
+          <section class="panel space" aria-labelledby="accuracy-share-requirements-title">
+            <div class="space-toolbar">
+              <h2 id="accuracy-share-requirements-title">Required work by run length</h2>
+              <div class="compare-legend">
+                <span><i class="accuracy-measured-line"></i>Leapfrog</span>
+                <span><i class="accuracy-rk4-line"></i>RK4</span>
+                <span><i class="accuracy-force-line"></i>Current cap</span>
+              </div>
+            </div>
+            <canvas id="accuracy-share-requirements-chart" role="img" aria-label="Minimum tested force evaluation cap to meet the share target for each solver and orbit count. A dash means no tested fit."></canvas>
+            <p class="field-note accuracy-sweep-axis">Force evaluations · Rows show orbit counts · Dash marks no tested fit</p>
+          </section>
+          <section class="panel inspector-panel" aria-labelledby="accuracy-share-requirements-results-title">
+            <div class="side-heading">
+              <h2 id="accuracy-share-requirements-results-title">Minimum tested caps</h2>
+              <a class="button small" href="#accuracy-share-target">Edit target</a>
+            </div>
+            <p id="accuracy-share-requirements-context" class="field-note accuracy-eccentricity-work"></p>
+            <table class="accuracy-table accuracy-share-horizon-table">
+              <thead><tr><th scope="col">Orbits</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>
+              <tbody id="accuracy-share-requirements-rows"></tbody>
+            </table>
+            <p class="field-note accuracy-excursion-note">Select a fit to apply its required cap and replay it. Closest tested opens the smallest measured share.</p>
+            <div class="accuracy-export">
+              <button id="accuracy-share-requirements-export" class="button small" type="button">Download required caps CSV</button>
+              <a id="accuracy-share-requirements-download" hidden download></a>
+            </div>
+          </section>
+        </div>
         <div id="accuracy-turnaround-sweep" class="accuracy-grid" hidden>
           <section class="panel space" aria-labelledby="accuracy-turnaround-chart-heading">
             <div class="space-toolbar">

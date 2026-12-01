@@ -1436,3 +1436,57 @@ let () =
              Some { setup with frame = Some 25; max_above_percent = Some 95.625; force_budget = Some 3840L })
       "the replay query should apply both exact limits at the selected point"
   | _ -> failwith "invalid work and share curve row"
+
+let () =
+  let setup = { Accuracy.default with shape = High_eccentricity; resolution = Steps_120; horizon = Eight_orbits
+    ; solver = Rk4; metric = Kepler_phase; kepler_component = Radial_component
+    ; component_tolerance_km = Some 2e6; max_above_percent = Some 50.; force_budget = Some 3840L } in
+  let cache = Accuracy.create_kepler_work_cache () in
+  let study = Accuracy.share_horizon_study cache ~shape:setup.shape ~component:setup.kepler_component ~limit:2e6 in
+  let plan maximum = Accuracy.share_horizon_requirements study ~maximum in
+  let exact = 100. *. 11. /. 960. in
+  let cases = List.map (fun maximum -> maximum, plan maximum) [ 0.; exact; 43.125; 50.; 100. ] in
+  List.iteri (fun index horizon ->
+    let verify solver choose =
+      let total = Accuracy.intervals horizon in
+      let sweep = Accuracy.sweep ~solver ~horizon setup.shape in
+      let runs = List.map (fun steps ->
+        let resolution = Accuracy.resolution_to_show steps in
+        let forward = Accuracy.comparison sweep resolution in
+        let run = if Accuracy.steps resolution = steps then forward.coarse else forward.fine in
+        let count = ref 0 in
+        for frame = 0 to total - 1 do
+          if abs_float (Materials.kilometers run.readings.(frame).radial_error) > 2e6 then incr count
+        done;
+        Accuracy.force_evaluations solver horizon steps, !count) [ 120; 240; 480; 960 ] in
+      List.iter (fun (maximum, results) ->
+        let fits (_, count) = 100. *. float_of_int count /. float_of_int total <= maximum in
+        let (work, count), meets = match List.find_opt fits runs with
+          | Some cheapest -> cheapest, true
+          | None -> List.hd (List.stable_sort (fun (_, a) (_, b) -> Int.compare a b) runs), false in
+        let row : Accuracy.share_horizon_requirement = results.(index) in
+        let fit : Accuracy.share_fit = choose row in
+        require (row.required_length = horizon && fit.meets_share = meets
+                 && fit.chosen.work_run.evaluations = work && fit.chosen.work_exposure.above_intervals = count)
+          "required work should agree with every tested resolution and preserve the cheapest tie") cases in
+    verify Leapfrog (fun (row : Accuracy.share_horizon_requirement) -> row.leapfrog_required);
+    verify Rk4 (fun (row : Accuracy.share_horizon_requirement) -> row.rk4_required)) [ Accuracy.One_orbit; Four_orbits; Eight_orbits ];
+  let sample = plan 50. in
+  require (sample.(0).rk4_required.chosen.work_run.evaluations = 960
+           && sample.(1).rk4_required.chosen.work_run.evaluations = 3840
+           && sample.(2).rk4_required.chosen.work_run.evaluations = 15360
+           && not sample.(1).leapfrog_required.meets_share && not sample.(2).leapfrog_required.meets_share
+           && (plan (Float.next_after exact neg_infinity)).(2).rk4_required.chosen.work_run.evaluations = 30720)
+    "a stricter share should cross the exact eighth-orbit work boundary";
+  let csv = Accuracy_csv.render_share_horizon_requirements setup ~limit:2e6 ~maximum:50. sample in
+  let lines = String.split_on_char '\n' (String.trim csv) |> List.map (fun line -> String.split_on_char ',' (String.trim line)) in
+  require (List.length lines = 7 && List.for_all (fun row -> List.length row = 18) lines
+           && List.nth (List.nth lines 3) 8 = "closest_tested" && List.nth (List.nth lines 3) 12 = "3840")
+    "the CSV should keep the current cap on a diagnostic row";
+  match List.nth lines 6 with
+  | [ "0.8"; "8"; "rk4"; "480"; "15360"; "radial"; "2000000"; "50"; "meets_share"; "11"; "960"; _
+    ; "15360"; "true"; "first_crossing"; "836"; "selected_step"; query ] ->
+    require (Accuracy.from_query (Scanf.sscanf query "%S" Fun.id) =
+             Some { setup with resolution = Steps_480; frame = Some 836; force_budget = Some 15360L })
+      "a fit should apply the required cap to the exact replay"
+  | _ -> failwith "invalid required cap row"

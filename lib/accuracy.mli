@@ -249,6 +249,11 @@ val share_horizon_studies : kepler_work_cache -> component:position_component ->
 (** The cheapest run offering each new minimum sampled share as the cap rises. *)
 val share_cap_curve : share_horizon_study -> horizon:horizon -> exposure_breakpoint array * exposure_breakpoint array
 
+type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }
+
+(** Find the minimum required work at each tested length, or the closest tested share. *)
+val share_horizon_requirements : share_horizon_study -> maximum:float -> share_horizon_requirement array
+
 (** Choose the least affordable work meeting the share at each tested length.
     If none fits, use the smallest affordable share or the cheapest run above the cap. *)
 val share_horizon_plan : share_horizon_study -> maximum:float -> force_limit:int64 -> share_horizon_sample array

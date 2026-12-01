@@ -396,3 +396,16 @@ let render_share_cap_curve (setup : Accuracy.setup) ~limit (leapfrog, rk4) =
   Array.iter (write Accuracy.Leapfrog) leapfrog;
   Array.iter (write Accuracy.Rk4) rk4;
   Buffer.contents output
+
+let render_share_horizon_requirements (setup : Accuracy.setup) ~limit ~maximum samples =
+  let output = Buffer.create 4096 in
+  Buffer.add_string output share_target_header;
+  let write horizon solver (fit : Accuracy.share_fit) =
+    let status, force_budget = if fit.meets_share then
+        "meets_share", Some (Int64.of_int fit.chosen.work_run.evaluations)
+      else "closest_tested", setup.force_budget in
+    write_share_target output { setup with horizon; force_budget } ~limit ~maximum ~shape:setup.shape ~solver ~status fit.chosen in
+  Array.iter (fun (sample : Accuracy.share_horizon_requirement) ->
+    write sample.required_length Accuracy.Leapfrog sample.leapfrog_required;
+    write sample.required_length Accuracy.Rk4 sample.rk4_required) samples;
+  Buffer.contents output

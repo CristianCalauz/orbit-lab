@@ -108,7 +108,7 @@ let append_work_result row ~component ~context ~solver ~run ~meets ~label ~open_
   add row cell;
   cell
 
-let append_share_result row ~horizon ~component ~solver ~context ~status ~notes ?length_label
+let append_share_result row ~horizon ~component ~solver ~context ~status ~notes ?(action = "Open") ?length_label
     (point : Accuracy.exposure_breakpoint) ~open_replay =
   let run = point.work_run and exposure = point.work_exposure in
   let replay = Accuracy.exposure_replay ~component run exposure in
@@ -127,7 +127,7 @@ let append_share_result row ~horizon ~component ~solver ~context ~status ~notes 
   attribute content "class" "accuracy-component-plan-run";
   attribute button "type" "button";
   attribute button "class" "button small";
-  attribute button "aria-label" (Printf.sprintf "Open %s at %s and %s%s" name context target column);
+  attribute button "aria-label" (Printf.sprintf "%s %s at %s and %s%s" action name context target column);
   let button_text, work = match length_label with
     | None -> Printf.sprintf "%d evals" run.evaluations, Printf.sprintf "%d steps per orbit" run.steps
     | Some label -> label, Printf.sprintf "%d steps · %d evals" run.steps run.evaluations in
@@ -207,6 +207,7 @@ let start (setup : Accuracy.setup) =
   let share_horizon_cache = ref None in
   let share_horizon_curve_cache = ref None in
   let share_cap_curve_cache = ref None in
+  let share_requirements_results = ref [||] in
   let share_horizon_results = ref [||] in
   let share_horizon_sweep_results = ref [||] in
   let horizon_sweep_results = ref [||] in
@@ -322,6 +323,8 @@ let start (setup : Accuracy.setup) =
     hide "accuracy-share-horizon-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
       || Option.is_none (!selection).force_budget);
     hide "accuracy-share-cap-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
+    hide "accuracy-share-requirements" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km
+      || Option.is_none (!selection).max_above_percent);
     hide "accuracy-tolerance-curve" (not (kepler_phase ()) || Option.is_none (!selection).component_tolerance_km);
     attribute (get "accuracy-error") "aria-label" (title ^ " over the selected run. " ^ description)
   in
@@ -817,6 +820,11 @@ let start (setup : Accuracy.setup) =
       Accuracy_plot.share_cap_curve_chart curves ~horizon:setup.horizon ~force_budget:setup.force_budget ~target:setup.max_above_percent
     | _ -> ()
   in
+  let draw_share_requirements () =
+    if kepler_phase () && Array.length !share_requirements_results > 0 then
+      Accuracy_plot.share_horizon_requirements_chart !share_requirements_results ~active:(!selection).horizon
+        ~force_budget:(!selection).force_budget
+  in
   let share_horizon_studies ~component ~limit =
     let key = component, limit in
     match !share_horizon_cache with
@@ -825,6 +833,9 @@ let start (setup : Accuracy.setup) =
       let studies = Accuracy.share_horizon_studies work_cache ~component ~limit in
       share_horizon_cache := Some (key, studies);
       studies in
+  let share_horizon_study ~shape ~component ~limit =
+    share_horizon_studies ~component ~limit
+    |> Array.find_opt (fun (candidate, _) -> candidate = shape) |> Option.get |> snd in
   let component_error_label = function
     | Accuracy.Total -> "Total position error"
     | Accuracy.Radial_component -> "Radial error"
@@ -998,6 +1009,7 @@ let start (setup : Accuracy.setup) =
       render_share_horizons ();
       render_share_horizon_curve ();
       render_share_cap_curve ();
+      render_share_requirements ();
       let table = get "accuracy-horizon-plan-rows" in
       text table "";
       horizon_results := [||];
@@ -1398,8 +1410,7 @@ let start (setup : Accuracy.setup) =
       let curves = match !share_horizon_curve_cache with
         | Some (cached, curves) when cached = key -> curves
         | _ ->
-          let studies = share_horizon_studies ~component ~limit in
-          let _, study = Array.find_opt (fun (candidate, _) -> candidate = shape) studies |> Option.get in
+          let study = share_horizon_study ~shape ~component ~limit in
           let curves = Accuracy.share_horizon_curve study ~force_limit in
           share_horizon_curve_cache := Some (key, curves);
           curves in
@@ -1471,8 +1482,7 @@ let start (setup : Accuracy.setup) =
       let curves = match !share_cap_curve_cache with
         | Some (cached, curves) when cached = key -> curves
         | _ ->
-          let studies = share_horizon_studies ~component ~limit in
-          let _, study = Array.find_opt (fun (candidate, _) -> candidate = shape) studies |> Option.get in
+          let study = share_horizon_study ~shape ~component ~limit in
           let curves = Accuracy.share_cap_curve study ~horizon in
           share_cap_curve_cache := Some (key, curves);
           curves in
@@ -1494,6 +1504,52 @@ let start (setup : Accuracy.setup) =
       let action cap percent = Printf.sprintf "Apply %Ld force evaluations and a %s percent target" cap (Accuracy.budget_key percent) in
       render_work_curve_rows (get "accuracy-share-cap-curve-rows") setup ~format_share:(Printf.sprintf "%.3f%%") ~action ~open_replay curves;
       draw_share_cap_curve ()) setup.component_tolerance_km
+  and render_share_requirements () =
+    let setup = !selection in
+    let table = get "accuracy-share-requirements-rows" in
+    text table "";
+    share_requirements_results := [||];
+    match setup.component_tolerance_km, setup.max_above_percent with
+    | Some limit, Some maximum ->
+      hide "accuracy-share-requirements" false;
+      let shape = setup.shape and component = setup.kepler_component in
+      let eccentricity = Accuracy.shape_key shape in
+      let study = share_horizon_study ~shape ~component ~limit in
+      let results = Accuracy.share_horizon_requirements study ~maximum in
+      share_requirements_results := results;
+      let cap = Option.fold ~none:"" ~some:(Printf.sprintf " · Current cap %Ld evals") setup.force_budget in
+      set "accuracy-share-requirements-context" (Printf.sprintf "Eccentricity %s · %s · %s tolerance · %s%% target%s"
+        eccentricity (component_error_label component) (tolerance_label limit) (Accuracy.budget_key maximum) cap);
+      Array.iter (fun (sample : Accuracy.share_horizon_requirement) ->
+        let row = Dom_html.createTr document and heading = Dom_html.createTh document in
+        let horizon = sample.required_length in
+        let count = Accuracy.orbits horizon in
+        attribute heading "scope" "row";
+        text heading (string_of_int count);
+        if horizon = setup.horizon then attribute row "data-current" "";
+        add row heading;
+        let add_result solver (fit : Accuracy.share_fit) =
+          let required = Int64.of_int fit.chosen.work_run.evaluations in
+          let status, notes = if fit.meets_share then
+              let above_cap = Option.fold ~none:false ~some:(fun cap -> required > cap) setup.force_budget in
+              "meets_share", (if above_cap then [ "Above current cap" ] else [])
+            else "closest_tested", [ "Closest tested" ] in
+          let context = Printf.sprintf "eccentricity %s over %d %s" eccentricity count (if count = 1 then "orbit" else "orbits") in
+          let open_replay resolution frame =
+            if fit.meets_share then (
+              selection := { !selection with force_budget = Some required };
+              set_force_inputs (Int64.to_string required));
+            open_kepler_peak ~horizon shape solver resolution frame;
+            render_eccentricity_panel ();
+            render_component_planner ();
+            (get "accuracy-playhead")##focus in
+          let action = if fit.meets_share then Printf.sprintf "Apply a cap of %Ld evaluations and open" required else "Open" in
+          append_share_result row ~horizon ~component ~solver ~context ~status ~notes ~action fit.chosen ~open_replay in
+        add_result Accuracy.Leapfrog sample.leapfrog_required;
+        add_result Accuracy.Rk4 sample.rk4_required;
+        add table row) results;
+      draw_share_requirements ()
+    | _ -> hide "accuracy-share-requirements" true
   in
   let recalculate () =
     match Accuracy.shape_of_key (get_select "accuracy-shape"),
@@ -1534,7 +1590,9 @@ let start (setup : Accuracy.setup) =
   set_input max_above_id (Option.fold ~none:"" ~some:Accuracy.budget_key setup.max_above_percent);
   on (input max_above_id) Dom_html.Event.input (fun _ ->
     selection := { !selection with max_above_percent = Accuracy.share_percent_of_key (budget_text max_above_id) };
-    if kepler_phase () then (render_share_target (); render_share_horizons (); render_share_horizon_curve (); render_share_cap_curve ());
+    if kepler_phase () then (
+      render_share_target (); render_share_horizons (); render_share_horizon_curve ();
+      render_share_cap_curve (); render_share_requirements ());
     render_share ());
   let change_tolerance id =
     let other = if id = tolerance_id then horizon_tolerance_id else tolerance_id in
@@ -1791,6 +1849,15 @@ let start (setup : Accuracy.setup) =
       download_csv ~link_id:"accuracy-share-cap-curve-download" ~filename
         (Accuracy_csv.render_share_cap_curve setup ~limit curves)
     | _ -> ());
+  click "accuracy-share-requirements-export" (fun () ->
+    let setup = !selection in
+    match setup.component_tolerance_km, setup.max_above_percent with
+    | Some limit, Some maximum when kepler_phase () ->
+      let filename = Printf.sprintf "orbit-lab-required-caps-e%s-%s.csv" (Accuracy.shape_key setup.shape)
+        (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-share-requirements-download" ~filename
+        (Accuracy_csv.render_share_horizon_requirements setup ~limit ~maximum !share_requirements_results)
+    | _ -> ());
   click "accuracy-turnaround-export" (fun () ->
     Option.iter (fun (samples, _) ->
       let setup = !selection in
@@ -1803,7 +1870,7 @@ let start (setup : Accuracy.setup) =
     render (); render_sweep (); render_turnaround_selection (); render_eccentricity_panel ();
     draw_tolerance_curve (); draw_horizon_sweep (); draw_crossings (); draw_exposure_sweep ();
     draw_force_exposure (); draw_share_target (); draw_share_horizons (); draw_share_horizon_sweep ();
-    draw_share_horizon_curve (); draw_share_cap_curve ());
+    draw_share_horizon_curve (); draw_share_cap_curve (); draw_share_requirements ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       let last = last_frame () and stride = Accuracy.intervals_per_orbit in
