@@ -815,6 +815,27 @@ let compare_share_work_by_eccentricity studies ~horizon targets =
 let compare_share_work_by_length studies targets =
   Array.map (fun horizon -> horizon, compare_share_work_by_eccentricity studies ~horizon targets) kepler_horizons
 
+type share_cost_summary =
+  { paired_fits : int; largest_increase : int; largest_cases : (horizon * shape) list
+  ; baseline_only : (horizon * shape) list; neither_fits : (horizon * shape) list }
+
+let summarize_share_costs comparisons =
+  let cases = Array.to_list comparisons |> List.concat_map (fun (horizon, samples) ->
+    Array.to_list samples |> List.map (fun sample -> (horizon, sample.shape), sample)) in
+  let summarize pick =
+    let paired, missing = List.partition_map (fun (location, sample) ->
+      let cost = pick sample in
+      match cost.additional_evaluations with
+      | Some work -> Either.Left (location, work)
+      | None -> Either.Right (location, Option.is_some cost.baseline_run)) cases in
+    let largest_increase = List.fold_left (fun largest (_, work) -> max largest work) 0 paired in
+    let largest_cases = List.filter_map (fun (location, work) ->
+      if work > 0 && work = largest_increase then Some location else None) paired in
+    let baseline_only, neither_fits = List.partition_map (fun (location, has_baseline) ->
+      if has_baseline then Either.Left location else Either.Right location) missing in
+    { paired_fits = List.length paired; largest_increase; largest_cases; baseline_only; neither_fits } in
+  summarize (fun sample -> sample.leapfrog_cost), summarize (fun sample -> sample.rk4_cost)
+
 type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }
 
 let share_horizon_requirements study ~maximum =

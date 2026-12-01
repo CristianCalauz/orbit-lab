@@ -52,12 +52,12 @@
 
         <section class="project-section" aria-labelledby="experiments-title">
           <h2 id="experiments-title">Experiments</h2>
-          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=8&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;baselineAbovePct=100&amp;stricterAbovePct=50&amp;budgetForce=3840&amp;frame=25#accuracy-share-cost-by-length">
-            <img src="assets/orbit-accuracy.webp" width="1224" height="486" loading="lazy"
-              alt="The added-work chart shows one, four, and eight orbits, with controls to export the current view or all 24 solver comparisons.">
+          <a class="panel project-experiment project-feature" href="index.html?accuracy=orbit-v1&amp;eccentricity=0.8&amp;steps=120&amp;orbits=8&amp;solver=rk4&amp;axis=force&amp;objective=energy&amp;diagnostic=kepler-phase&amp;component=radial&amp;componentTolKm=2000000&amp;maxAbovePct=50&amp;baselineAbovePct=100&amp;stricterAbovePct=50&amp;budgetForce=3840&amp;frame=25#accuracy-share-cost-summary">
+            <img src="assets/orbit-accuracy.webp" width="1224" height="325" loading="lazy"
+              alt="The largest increases are 2,880 extra evaluations for Leapfrog and 11,520 for RK4. Leapfrog misses the stricter target in two cases.">
             <div>
-              <h3>Export a complete solver comparison</h3>
-              <p>Download 24 decisions across eccentricities, run lengths, and solvers. Each available result includes an exact replay link.</p>
+              <h3>Find the largest increases in solver work</h3>
+              <p>See where tightening the target adds the most work and where a tested fit is missing. Select a case to inspect both targets.</p>
               <span class="experiment-action">Open Accuracy lab</span>
             </div>
           </a>

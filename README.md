@@ -150,6 +150,8 @@ Switch **Compare by** to **Share target** to see the minimum work each solver ne
 
 **Cost of a stricter share target** compares the least tested work at two percentages for the current eccentricity, run length, and error tolerance. It searches all tested resolutions regardless of the current cap. Enter a baseline and a stricter target at or below it. Extra evaluations are shown when both targets have a tested fit. Choose a fit to apply its exact cap and target and replay the run. The two comparison inputs stay in place and travel with setup links.
 
+**Share-cost highlights** shows each solver's largest increase across all four eccentricities and three run lengths, including ties at a positive maximum. The missing-fit list shows which cases have a baseline fit only and which miss both targets. Select a case to open its detailed comparison and keep the target pair and current cap.
+
 **Additional work by eccentricity** applies that pair to all four tested orbit shapes. Choose a run length in the chart to update both comparisons and the replay. A dot marks zero additional work and a dash marks a missing fit. Select an eccentricity in the table to inspect its baseline and stricter runs.
 
 Switch **Compare by** to **Run length** to see the same comparison for 1, 4, and 8 orbits at a fixed eccentricity. Select a run length to see its two detailed fits. The replay keeps the current frame or moves to the last frame of a shorter run.
@@ -710,6 +712,10 @@ Apply the same pair to all four shapes at each tested run length. Verify the cos
 
 Hold eccentricity fixed and compare how the cost of tightening a target changes over one, four, and eight orbits. Verify the shared decisions, both comparison views, linked controls, and exact run lengths in the CSV replays.
 
-### v1.77 · Export the complete share-cost comparison (current)
+### v1.77 · Export the complete share-cost comparison
 
 Export all 24 decisions from the same target pair. Verify exact agreement with the smaller exports, stable ordering, and replay links for every tested fit.
+
+### v1.78 · Highlight the largest increases and missing fits (current)
+
+Summarize the complete comparison for each solver. Verify the positive maxima and ties, cases with zero added work, both missing-fit outcomes, and links to the detailed comparison.

@@ -1771,3 +1771,39 @@ let () =
       | _ -> failwith "invalid share-cost grid row") in
     require (List.length (List.sort_uniq compare keys) = 24) "each shape, length, and solver should occur once")
     [ 100., 50.; 50., 1.; 50., 100. *. 11. /. 960. ]
+
+let () =
+  let limit = 2e6 and component = Accuracy.Radial_component in
+  let studies = Accuracy.share_horizon_studies (Accuracy.create_kepler_work_cache ()) ~component ~limit in
+  let compare ~baseline ~stricter =
+    let targets = Option.get (Accuracy.share_target_pair ~baseline ~stricter) in
+    Accuracy.compare_share_work_by_length studies targets in
+  let data = compare ~baseline:100. ~stricter:50. in
+  let leapfrog, rk4 = Accuracy.summarize_share_costs data in
+  require (leapfrog.paired_fits = 10 && leapfrog.largest_increase = 2880
+           && leapfrog.largest_cases = [ Accuracy.Eight_orbits, Eccentric ]
+           && leapfrog.baseline_only = [ Accuracy.Four_orbits, High_eccentricity; Eight_orbits, High_eccentricity ]
+           && leapfrog.neither_fits = []
+           && rk4.paired_fits = 12 && rk4.largest_increase = 11520
+           && rk4.largest_cases = [ Accuracy.Eight_orbits, High_eccentricity ]
+           && rk4.baseline_only = [] && rk4.neither_fits = [])
+    "highlights should find each solver's maximum and list all missing fits";
+  let equal_lf, equal_rk4 = compare ~baseline:100. ~stricter:100. |> Accuracy.summarize_share_costs in
+  List.iter (fun (summary : Accuracy.share_cost_summary) ->
+    require (summary.paired_fits = 12 && summary.largest_increase = 0 && summary.largest_cases = []
+             && summary.baseline_only = [] && summary.neither_fits = [])
+      "zero-cost paired fits should not be listed as positive increases") [ equal_lf; equal_rk4 ];
+  let stricter_lf, _ = compare ~baseline:50. ~stricter:1. |> Accuracy.summarize_share_costs in
+  require (stricter_lf.neither_fits = [ Accuracy.Four_orbits, High_eccentricity; Eight_orbits, High_eccentricity ]
+           && List.length stricter_lf.baseline_only + List.length stricter_lf.neither_fits + stricter_lf.paired_fits = 12)
+    "the summary should distinguish a missing baseline from a missing stricter fit";
+  let _, samples = data.(2) in
+  let example = samples.(3) in
+  let missing : Accuracy.share_work_comparison =
+    { baseline_run = None; stricter_run = None; additional_evaluations = None } in
+  let tied = [| Accuracy.Eight_orbits,
+    [| { example with shape = Eccentric; leapfrog_cost = missing }; { example with leapfrog_cost = missing } |] |] in
+  let no_pairs, ties = Accuracy.summarize_share_costs tied in
+  require (no_pairs.paired_fits = 0 && no_pairs.largest_cases = [] && List.length no_pairs.neither_fits = 2
+           && ties.largest_cases = [ Accuracy.Eight_orbits, Eccentric; Eight_orbits, High_eccentricity ])
+    "all positive ties should be retained while a solver with no paired fits has no maximum case"

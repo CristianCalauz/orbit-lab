@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Highlight the largest increases and missing fits
+
+In `v1.78.0`, the Accuracy lab summarizes all 24 decisions for the current target pair. Each solver lists its largest positive increase and any ties. The summary also distinguishes a baseline-only fit from a case where both targets miss. Selecting a highlight opens its shape, run length, and solver in the detailed comparison, with the target pair and current cap preserved.
+
+With a 2 million km radial tolerance and targets of 100% and 50%, the largest Leapfrog increase is 2,880 evaluations at eccentricity 0.6 over eight orbits. RK4's largest increase is 11,520 at eccentricity 0.8 over eight orbits. Leapfrog misses the stricter target at eccentricity 0.8 over four and eight orbits. Native tests covered ties, zero work, and missing fits. Edge matched the highlights to the full CSV and verified the detailed comparisons, offline behavior, and mobile layout. A follow-up could compare increases relative to the baseline work.
+
 ## 2026-12-01 Export the complete share-cost comparison
 
 In `v1.77.0`, either added-work view can export all 24 eccentricity, run-length, and solver decisions for the same target pair. The export uses the measured decisions already shown in the tables and orders them by orbit count, eccentricity, and solver. Selecting an orbit count, shape, or replay leaves the complete export unchanged. Available fits retain the sampled interval counts and link directly to their detailed comparison.

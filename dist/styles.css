@@ -372,7 +372,18 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-share-cost-table .accuracy-component-plan-run { grid-template-columns: minmax(0, 1fr); }
 .accuracy-share-cost-table button { max-width: 100%; white-space: normal; }
 .accuracy-share-cost-table [data-result="no_tested_fit"] { color: var(--muted); }
+.accuracy-share-cost-table [data-current] { background: #182a38; }
 #accuracy-share-cost input[aria-invalid="true"] { border-color: #ff9d9d; }
+#accuracy-share-cost-summary { margin-top: 1.25rem; }
+#accuracy-share-cost-summary .side-heading { margin-bottom: 0.4rem; }
+#accuracy-share-cost-summary h3, #accuracy-share-cost-summary h4 { margin: 0; font-size: 0.95rem; }
+#accuracy-share-cost-summary .accuracy-grid { margin-top: 0.65rem; }
+.accuracy-share-cost-summary-peak { margin: 0.55rem 0 0.35rem; }
+.accuracy-share-cost-summary-peak strong { color: var(--accent); margin-inline-start: 0.45rem; }
+.accuracy-share-cost-summary-misses { margin: 0.75rem 0 0.35rem; }
+.accuracy-share-cost-summary-cases { list-style: none; display: grid; gap: 0.4rem; margin: 0; padding: 0.2rem; max-height: 16rem; overflow-y: auto; }
+.accuracy-share-cost-summary-cases li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
+.accuracy-share-cost-summary-cases button { max-width: 100%; white-space: normal; text-align: left; }
 #accuracy-share-cost-sweep { margin-top: 1rem; align-items: start; }
 #accuracy-share-cost-sweep h3 { margin: 0; font-size: 0.95rem; }
 #accuracy-share-cost-sweep-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }

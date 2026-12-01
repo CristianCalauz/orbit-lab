@@ -257,6 +257,7 @@ let start (setup : Accuracy.setup) =
   let max_above_id = "accuracy-max-above" in
   let share_cost_baseline_id = "accuracy-share-cost-baseline" in
   let share_cost_stricter_id = "accuracy-share-cost-stricter" in
+  let share_cost_summary_fragment = "#accuracy-share-cost-summary" in
   let work_curve_view_id = "accuracy-work-curve-view" in
   let work_by_share_fragment = "#accuracy-work-by-share" in
   let location_fragment () = Js.to_string Dom_html.window##.location##.hash in
@@ -481,7 +482,9 @@ let start (setup : Accuracy.setup) =
     if !sharing then (
       let fragment =
         if kepler_phase () && Option.is_some (!selection).component_tolerance_km then
-          if !cost_by_length && Option.is_some (!selection).share_targets then Accuracy_csv.share_cost_length_fragment
+          if location_fragment () = share_cost_summary_fragment && Option.is_some (!selection).share_targets
+          then share_cost_summary_fragment
+          else if !cost_by_length && Option.is_some (!selection).share_targets then Accuracy_csv.share_cost_length_fragment
           else if location_fragment () = Accuracy_csv.share_cost_sweep_fragment
                || location_fragment () = Accuracy_csv.share_cost_length_fragment then Accuracy_csv.share_cost_sweep_fragment
           else if location_fragment () = Accuracy_csv.share_cost_fragment then Accuracy_csv.share_cost_fragment
@@ -1611,6 +1614,7 @@ let start (setup : Accuracy.setup) =
         share_cost_results := Accuracy.compare_share_work_by_length studies targets;
         let append_solver solver (result : Accuracy.share_work_comparison) =
           let row = Dom_html.createTr document and heading = Dom_html.createTh document in
+          if solver = setup.solver then attribute row "data-current" "";
           attribute heading "scope" "row";
           text heading (if solver = Accuracy.Leapfrog then "Leapfrog" else "RK4");
           add row heading;
@@ -1639,7 +1643,55 @@ let start (setup : Accuracy.setup) =
         Option.iter (fun (sample : Accuracy.eccentricity_share_cost) ->
           append_solver Leapfrog sample.leapfrog_cost;
           append_solver Rk4 sample.rk4_cost) (share_cost_for_shape setup.shape (share_cost_for_length horizon));
+        render_share_cost_summary ~limit targets;
         render_share_cost_sweep ~limit targets) setup.share_targets) setup.component_tolerance_km
+  and open_share_cost_detail horizon shape solver =
+    open_kepler_peak ~horizon shape solver (!selection).resolution !frame;
+    render_eccentricity_panel ();
+    render_component_planner ();
+    (get "accuracy-share-cost-title")##focus
+  and render_share_cost_summary ~limit (targets : Accuracy.share_target_pair) =
+    let component = (!selection).kepler_component in
+    set "accuracy-share-cost-summary-context" (Printf.sprintf "%s%% to %s%% · %s · %s tolerance"
+      (Accuracy.budget_key targets.baseline_target) (Accuracy.budget_key targets.stricter_target)
+      (component_error_label component) (tolerance_label limit));
+    let append_case list solver (horizon, shape) note =
+      let item = Dom_html.createLi document and button = Dom_html.createButton document in
+      let count = Accuracy.orbits horizon in
+      let label = Printf.sprintf "Eccentricity %s · %d %s" (Accuracy.shape_key shape) count
+        (if count = 1 then "orbit" else "orbits") in
+      let name = if solver = Accuracy.Leapfrog then "Leapfrog" else "RK4" in
+      attribute button "type" "button";
+      attribute button "class" "button small";
+      attribute button "aria-label" ("Inspect " ^ name ^ " at " ^ label);
+      text button label;
+      on button Dom_html.Event.click (fun _ -> open_share_cost_detail horizon shape solver);
+      add item button;
+      Option.iter (fun label ->
+        let status = Dom_html.createSpan document in
+        attribute status "class" "field-note";
+        text status label;
+        add item status) note;
+      add list item in
+    let render_solver solver (summary : Accuracy.share_cost_summary) =
+      let prefix = "accuracy-share-cost-summary-" ^ Accuracy.solver_key solver in
+      let peak = if summary.paired_fits = 0 then "No paired fits"
+        else if summary.largest_increase = 0 then "0 extra evals"
+        else Printf.sprintf "+%d evals" summary.largest_increase in
+      let paired = get (prefix ^ "-largest-cases") and misses = get (prefix ^ "-missing-cases") in
+      let count = List.length summary.baseline_only + List.length summary.neither_fits in
+      set (prefix ^ "-maximum") peak;
+      set (prefix ^ "-misses") (Printf.sprintf "%d missing stricter %s" count (if count = 1 then "fit" else "fits"));
+      text paired "";
+      text misses "";
+      hide (prefix ^ "-largest-cases") (summary.largest_cases = []);
+      hide (prefix ^ "-missing-cases") (count = 0);
+      List.iter (fun location -> append_case paired solver location None) summary.largest_cases;
+      List.iter (fun location -> append_case misses solver location (Some "Baseline fit only")) summary.baseline_only;
+      List.iter (fun location -> append_case misses solver location (Some "Neither target fits")) summary.neither_fits in
+    let leapfrog, rk4 = Accuracy.summarize_share_costs !share_cost_results in
+    render_solver Leapfrog leapfrog;
+    render_solver Rk4 rk4
   and render_share_cost_sweep ~limit (targets : Accuracy.share_target_pair) =
     let setup = !selection in
     let table = get "accuracy-share-cost-sweep-rows" in
@@ -1673,11 +1725,7 @@ let start (setup : Accuracy.setup) =
       if sample.shape = setup.shape && horizon = setup.horizon then (
         attribute row "data-current" "";
         attribute button "aria-current" "true");
-      on button Dom_html.Event.click (fun _ ->
-        open_kepler_peak ~horizon sample.shape setup.solver setup.resolution !frame;
-        render_eccentricity_panel ();
-        render_component_planner ();
-        (get "accuracy-share-cost-title")##focus);
+      on button Dom_html.Event.click (fun _ -> open_share_cost_detail horizon sample.shape setup.solver);
       add heading button;
       add row heading;
       let append_delta (result : Accuracy.share_work_comparison) =

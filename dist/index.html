@@ -1708,6 +1708,29 @@
               <button id="accuracy-share-cost-export" class="button small" type="button">Download comparison CSV</button>
               <a id="accuracy-share-cost-download" hidden download></a>
             </div>
+            <section id="accuracy-share-cost-summary" aria-labelledby="accuracy-share-cost-summary-title">
+              <div class="side-heading">
+                <h3 id="accuracy-share-cost-summary-title">Share-cost highlights</h3>
+                <a class="button small" href="#accuracy-share-cost">Edit targets</a>
+              </div>
+              <p id="accuracy-share-cost-summary-context" class="field-note"></p>
+              <div class="accuracy-grid">
+                <section class="panel inspector-panel" aria-labelledby="accuracy-share-cost-summary-leapfrog-title">
+                  <h4 id="accuracy-share-cost-summary-leapfrog-title">Leapfrog</h4>
+                  <p class="field-note accuracy-share-cost-summary-peak">Largest increase <strong id="accuracy-share-cost-summary-leapfrog-maximum"></strong></p>
+                  <ul id="accuracy-share-cost-summary-leapfrog-largest-cases" class="accuracy-share-cost-summary-cases" aria-label="Largest increases for Leapfrog" hidden></ul>
+                  <p id="accuracy-share-cost-summary-leapfrog-misses" class="field-note accuracy-share-cost-summary-misses"></p>
+                  <ul id="accuracy-share-cost-summary-leapfrog-missing-cases" class="accuracy-share-cost-summary-cases" aria-label="Missing fits for Leapfrog" hidden></ul>
+                </section>
+                <section class="panel inspector-panel" aria-labelledby="accuracy-share-cost-summary-rk4-title">
+                  <h4 id="accuracy-share-cost-summary-rk4-title">RK4</h4>
+                  <p class="field-note accuracy-share-cost-summary-peak">Largest increase <strong id="accuracy-share-cost-summary-rk4-maximum"></strong></p>
+                  <ul id="accuracy-share-cost-summary-rk4-largest-cases" class="accuracy-share-cost-summary-cases" aria-label="Largest increases for RK4" hidden></ul>
+                  <p id="accuracy-share-cost-summary-rk4-misses" class="field-note accuracy-share-cost-summary-misses"></p>
+                  <ul id="accuracy-share-cost-summary-rk4-missing-cases" class="accuracy-share-cost-summary-cases" aria-label="Missing fits for RK4" hidden></ul>
+                </section>
+              </div>
+            </section>
             <div id="accuracy-share-cost-sweep" class="accuracy-grid">
               <section id="accuracy-share-cost-by-length" class="panel space" aria-labelledby="accuracy-share-cost-sweep-title">
                 <div class="space-toolbar">
