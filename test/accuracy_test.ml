@@ -1880,6 +1880,25 @@ let () =
     ; Some 15360L, ((10, 0, 2), (12, 0, 0))
     ; Some 1L, ((0, 10, 2), (0, 12, 0))
     ; None, ((0, 0, 2), (0, 0, 0)) ];
+  let steps = Accuracy.share_cost_cap_steps data in
+  let costs = List.tl regular |> List.filter_map (fun row -> int_of_string_opt row.(17))
+    |> List.sort_uniq Int.compare |> Array.of_list in
+  require (Array.map (fun (step : Accuracy.share_cost_cap_step) -> step.cap_evaluations) steps = costs)
+    "the cap curve should have one ordered step at every distinct fitted cost";
+  Array.iteri (fun i (step : Accuracy.share_cost_cap_step) ->
+    let cap = Int64.of_int step.cap_evaluations in
+    let leapfrog, rk4 = Accuracy.summarize_share_cost_caps ~force_cap:(Some cap) data in
+    let previous_lf, previous_rk = if i = 0 then 0, 0 else steps.(i - 1).leapfrog_within, steps.(i - 1).rk4_within in
+    let below_lf, below_rk = Accuracy.summarize_share_cost_caps ~force_cap:(Some (Int64.pred cap)) data in
+    require (step.leapfrog_within = leapfrog.within_cap && step.rk4_within = rk4.within_cap
+             && previous_lf = below_lf.within_cap && previous_rk = below_rk.within_cap)
+      "the step should count all tied fits at the exact cap and exclude them one evaluation below") steps;
+  let missing_only = Array.map (fun (horizon, samples) ->
+    let without_fit (comparison : Accuracy.share_work_comparison) = { comparison with stricter_run = None } in
+    horizon, Array.map (fun (sample : Accuracy.eccentricity_share_cost) ->
+      { sample with leapfrog_cost = without_fit sample.leapfrog_cost; rk4_cost = without_fit sample.rk4_cost }) samples) data in
+  require (Accuracy.share_cost_cap_steps missing_only = [||] && Accuracy.share_cost_cap_steps [||] = [||])
+    "the cap curve should be empty when there are no stricter fits";
   List.iter (fun force_cap ->
     let exported = Accuracy_csv.render_share_work_cost_grid ~force_cap setup ~limit targets data |> rows in
     let header = List.hd exported in

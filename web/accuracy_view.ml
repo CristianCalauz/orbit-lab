@@ -277,6 +277,7 @@ let start (setup : Accuracy.setup) =
   let share_cost_summary_fragment = "#accuracy-share-cost-summary" in
   let share_cost_cap_summary_fragment = "#accuracy-share-cost-cap-summary" in
   let share_cost_cap_cases_fragment = "#accuracy-share-cost-cap-cases" in
+  let share_cost_cap_curve_fragment = "#accuracy-share-cost-cap-curve" in
   let share_cost_relative_fragment = "#accuracy-share-cost-relative" in
   let share_cost_rank_id = "accuracy-share-cost-ranking" in
   let share_cost_sweep_measure_id = "accuracy-share-cost-sweep-measure" in
@@ -556,6 +557,8 @@ let start (setup : Accuracy.setup) =
           match !cap_cases with
           | Some (filter, solver) when Option.is_some (!selection).share_targets ->
             cap_cases_suffix filter solver
+          | _ when location_fragment () = share_cost_cap_curve_fragment && Option.is_some (!selection).share_targets ->
+            share_cost_cap_curve_fragment
           | _ when (location_fragment () = share_cost_cap_summary_fragment || location_fragment () = share_cost_cap_cases_fragment)
                    && Option.is_some (!selection).share_targets ->
             share_cost_cap_summary_fragment
@@ -968,6 +971,11 @@ let start (setup : Accuracy.setup) =
     |> List.map (fun (horizon, samples) -> Array.map (fun sample -> horizon, sample) samples)
     |> Array.concat
     |> filtered_share_cost_rows ?solver ~filter setup in
+  let share_cost_case_total () =
+    Array.fold_left (fun count (_, samples) -> count + 2 * Array.length samples) 0 !share_cost_results in
+  let draw_share_cost_cap_steps steps =
+    if kepler_phase () && Array.length steps > 0 then
+      Accuracy_plot.share_cost_cap_curve steps ~cases:(share_cost_case_total ()) ~force_budget:(!selection).force_budget in
   let share_cost_label horizon shape =
     if !cost_by_length then string_of_int (Accuracy.orbits horizon) else Accuracy.shape_key shape in
   let draw_share_cost_sweep () =
@@ -1764,7 +1772,7 @@ let start (setup : Accuracy.setup) =
       { within_cap = leapfrog.within_cap + rk4.within_cap
       ; over_cap = leapfrog.over_cap + rk4.over_cap
       ; missing_fits = leapfrog.missing_fits + rk4.missing_fits } in
-    let count = Array.fold_left (fun count (_, samples) -> count + 2 * Array.length samples) 0 !share_cost_results in
+    let count = share_cost_case_total () in
     let context = Printf.sprintf "%s%% to %s%% · %s · %s tolerance · %d solver results"
       (Accuracy.budget_key targets.baseline_target) (Accuracy.budget_key targets.stricter_target)
       (component_error_label setup.kepler_component) (tolerance_label limit) count in
@@ -1803,7 +1811,58 @@ let start (setup : Accuracy.setup) =
     render_row (Some Accuracy.Rk4) rk4;
     render_row None total;
     hide "accuracy-share-cost-cap-cases" (Option.is_none !cap_cases);
-    Option.iter (fun (filter, solver) -> render_share_cost_cap_cases setup filter solver) !cap_cases
+    Option.iter (fun (filter, solver) -> render_share_cost_cap_cases setup filter solver) !cap_cases;
+    render_share_cost_cap_steps ~limit targets ~within_cap:total.within_cap
+  and apply_force_budget value =
+    set_force_inputs value;
+    selection := { !selection with force_budget = Accuracy.force_budget_of_key (String.trim value) };
+    render_sweep ();
+    render_horizon_planner ();
+    render_share ()
+  and render_share_cost_cap_steps ~limit (targets : Accuracy.share_target_pair) ~within_cap =
+    let setup = !selection in
+    let steps = Accuracy.share_cost_cap_steps !share_cost_results in
+    let empty = Array.length steps = 0 in
+    let step_total (step : Accuracy.share_cost_cap_step) = step.leapfrog_within + step.rk4_within in
+    let available = if empty then 0 else step_total steps.(Array.length steps - 1) in
+    hide "accuracy-share-cost-cap-curve-results" empty;
+    let rows = get "accuracy-share-cost-cap-curve-rows" in
+    text rows "";
+    set "accuracy-share-cost-cap-curve-context" (Printf.sprintf "Stricter target %s%% · %s · %s tolerance"
+      (Accuracy.budget_key targets.stricter_target) (component_error_label setup.kepler_component) (tolerance_label limit));
+    let cases = share_cost_case_total () in
+    let status =
+      if empty then "No tested fits for the stricter target."
+      else match setup.force_budget with
+      | None -> "No work cap selected"
+      | Some cap -> Printf.sprintf "%d of %d within the cap at %Ld evals" within_cap cases cap in
+    set "accuracy-share-cost-cap-curve-status" status;
+    Array.iter (fun (step : Accuracy.share_cost_cap_step) ->
+      let row = Dom_html.createTr document and heading = Dom_html.createTh document in
+      let button = Dom_html.createButton document in
+      let cap = string_of_int step.cap_evaluations in
+      let id = "accuracy-share-cost-cap-curve-apply-" ^ cap in
+      let total = step_total step in
+      attribute heading "scope" "row";
+      attribute button "type" "button";
+      attribute button "class" "button small";
+      attribute button "id" id;
+      attribute button "aria-label" (Printf.sprintf "Set work cap to %s force evaluations" cap);
+      if setup.force_budget = Some (Int64.of_int step.cap_evaluations) then (
+        attribute row "data-current" "";
+        attribute button "aria-current" "true");
+      text button cap;
+      on button Dom_html.Event.click (fun _ ->
+        apply_force_budget cap;
+        (get id)##focus);
+      add heading button;
+      add row heading;
+      List.iter (fun count ->
+        let cell = Dom_html.createTd document in
+        text cell (string_of_int count);
+        add row cell) [ step.leapfrog_within; step.rk4_within; total; available - total ];
+      add rows row) steps;
+    draw_share_cost_cap_steps steps
   and render_share_cost_cap_cases (setup : Accuracy.setup) filter solver =
     let force_cap = setup.force_budget in
     let cases = share_cost_cap_case_rows setup filter solver in
@@ -2185,14 +2244,8 @@ let start (setup : Accuracy.setup) =
     selection := { !selection with budget_km = Accuracy.budget_of_key (budget_text budget_id) };
     render_sweep ();
     render_share ());
-  let change_force id =
-    let value = Js.to_string (input id)##.value in
-    List.iter (fun target -> if target <> id then set_input target value) force_input_ids;
-    selection := { !selection with force_budget = Accuracy.force_budget_of_key (budget_text id) };
-    render_sweep ();
-    render_horizon_planner ();
-    render_share () in
-  List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ -> change_force id)) force_input_ids;
+  List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ ->
+    apply_force_budget (Js.to_string (input id)##.value))) force_input_ids;
   let show_replay solver resolution =
     set_select "accuracy-solver" (Accuracy.solver_key solver);
     set_select "accuracy-steps" (string_of_int (Accuracy.steps resolution));
@@ -2519,7 +2572,8 @@ let start (setup : Accuracy.setup) =
     render (); render_sweep (); render_turnaround_selection (); render_eccentricity_panel ();
     draw_tolerance_curve (); draw_horizon_sweep (); draw_crossings (); draw_exposure_sweep ();
     draw_force_exposure (); draw_share_target (); draw_share_horizons (); draw_share_horizon_sweep ();
-    draw_share_horizon_curve (); draw_share_cap_curve (); draw_share_requirements (); draw_share_cost_sweep ());
+    draw_share_horizon_curve (); draw_share_cap_curve (); draw_share_requirements (); draw_share_cost_sweep ();
+    draw_share_cost_cap_steps (Accuracy.share_cost_cap_steps !share_cost_results));
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       let last = last_frame () and stride = Accuracy.intervals_per_orbit in

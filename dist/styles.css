@@ -400,6 +400,16 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-share-cost-cap-margin[data-cap-balance="spare"] { color: var(--accent); }
 .accuracy-share-cost-cap-margin[data-cap-balance="short"] { color: #ffb186; }
 .accuracy-share-cost-sweep-table .accuracy-share-cost-cap-margin { margin-top: 0.2rem; }
+#accuracy-share-cost-cap-curve { margin-top: 1rem; }
+#accuracy-share-cost-cap-curve h3 { margin-bottom: 0.4rem; font-size: 0.95rem; }
+#accuracy-share-cost-cap-curve-chart { display: block; width: 100%; height: clamp(11rem, 23vw, 15rem); background: #0d1620; }
+#accuracy-share-cost-cap-curve .compare-legend { margin-top: 0.5rem; gap: 0.35rem 0.75rem; }
+#accuracy-share-cost-cap-curve summary { cursor: pointer; margin-top: 0.75rem; font-size: 0.875rem; font-weight: 600; }
+.accuracy-share-cost-cap-curve-table { table-layout: fixed; }
+.accuracy-share-cost-cap-curve-table th:first-child { width: 23%; }
+.accuracy-share-cost-cap-curve-table button { max-width: 100%; padding-inline: 0.24rem; font-size: 0.78rem; }
+.accuracy-share-cost-cap-curve-table tr[data-current] { background: #182a38; }
+.accuracy-share-cost-cap-curve-table [aria-current="true"] { border-color: var(--accent); }
 #accuracy-share-cost-summary { margin-top: 1.25rem; }
 #accuracy-share-cost-summary .side-heading { margin-bottom: 0.4rem; flex-wrap: wrap; }
 .accuracy-share-cost-summary-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.45rem 0.75rem; }

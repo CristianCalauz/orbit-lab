@@ -290,6 +290,11 @@ type share_cost_cap_counts = { within_cap : int; over_cap : int; missing_fits : 
 val summarize_share_cost_caps :
   force_cap:int64 option -> (horizon * eccentricity_share_cost array) array -> share_cost_cap_counts * share_cost_cap_counts
 
+type share_cost_cap_step = { cap_evaluations : int; leapfrog_within : int; rk4_within : int }
+
+(** Return the inclusive counts at each distinct stricter fit cost, in ascending cap order. *)
+val share_cost_cap_steps : (horizon * eccentricity_share_cost array) array -> share_cost_cap_step array
+
 type share_cost_ranking = Added_evaluations | Percentage_increase
 type share_cost_increase = { extra_evaluations : int; baseline_evaluations : int }
 

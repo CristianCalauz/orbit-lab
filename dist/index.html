@@ -1743,6 +1743,26 @@
                 </table>
               </section>
             </section>
+            <section id="accuracy-share-cost-cap-curve" class="panel inspector-panel" aria-labelledby="accuracy-share-cost-cap-curve-title">
+              <h3 id="accuracy-share-cost-cap-curve-title">Fits within each work cap</h3>
+              <p id="accuracy-share-cost-cap-curve-context" class="field-note"></p>
+              <p id="accuracy-share-cost-cap-curve-status" class="field-note accuracy-eccentricity-work" role="status"></p>
+              <div id="accuracy-share-cost-cap-curve-results" hidden>
+                <canvas id="accuracy-share-cost-cap-curve-chart" role="img" aria-label="Cumulative solver fits within the cap across all run lengths and eccentricities" aria-describedby="accuracy-share-cost-cap-curve-status"></canvas>
+                <div class="compare-legend" aria-hidden="true">
+                  <span>Cap (force evaluations)</span>
+                  <span><i></i> Fits within cap</span>
+                  <span><i class="accuracy-force-line"></i> Current cap</span>
+                </div>
+                <details>
+                  <summary>Exact caps</summary>
+                  <table class="accuracy-table accuracy-share-cost-cap-curve-table" aria-label="Counts at each tested work cap">
+                    <thead><tr><th scope="col">Cap</th><th scope="col">Leapfrog</th><th scope="col">RK4</th><th scope="col">Within cap</th><th scope="col">Over cap</th></tr></thead>
+                    <tbody id="accuracy-share-cost-cap-curve-rows"></tbody>
+                  </table>
+                </details>
+              </div>
+            </section>
             <section id="accuracy-share-cost-summary" aria-labelledby="accuracy-share-cost-summary-title">
               <div id="accuracy-share-cost-relative" class="side-heading">
                 <h3 id="accuracy-share-cost-summary-title">Share-cost highlights</h3>

@@ -844,6 +844,27 @@ let summarize_share_cost_caps ~force_cap comparisons =
       add leapfrog sample.leapfrog_cost, add rk4 sample.rk4_cost) counts samples)
     (empty, empty) comparisons
 
+type share_cost_cap_step = { cap_evaluations : int; leapfrog_within : int; rk4_within : int }
+
+let share_cost_cap_steps comparisons =
+  let module By_work = Map.Make (Int) in
+  let add solver thresholds result =
+    match result.stricter_run with
+    | None -> thresholds
+    | Some point ->
+      By_work.update point.work_run.evaluations (fun previous ->
+        let leapfrog, rk4 = Option.value previous ~default:(0, 0) in
+        Some (if solver = Leapfrog then leapfrog + 1, rk4 else leapfrog, rk4 + 1)) thresholds in
+  let thresholds = Array.fold_left (fun thresholds (_, samples) ->
+    Array.fold_left (fun thresholds sample ->
+      add Rk4 (add Leapfrog thresholds sample.leapfrog_cost) sample.rk4_cost) thresholds samples)
+    By_work.empty comparisons in
+  let _, _, reversed = By_work.fold (fun cap_evaluations (leapfrog, rk4) (lf, rk, steps) ->
+    let leapfrog_within = lf + leapfrog and rk4_within = rk + rk4 in
+    leapfrog_within, rk4_within, { cap_evaluations; leapfrog_within; rk4_within } :: steps)
+    thresholds (0, 0, []) in
+  Array.of_list (List.rev reversed)
+
 type share_cost_ranking = Added_evaluations | Percentage_increase
 type share_cost_increase = { extra_evaluations : int; baseline_evaluations : int }
 

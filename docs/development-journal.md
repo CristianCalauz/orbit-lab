@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Chart how fits accumulate across work caps
+
+In `v1.89.0`, **Fits within each work cap** steps up at each distinct minimum cost for the stricter target. A single step includes all fits at the same cost. **Exact caps** shows each solver's cumulative count and the number of fits still over the cap. Selecting a cap updates the linked planners and preserves the replay frame.
+
+The radial example has 11 distinct thresholds. At 3,840 evaluations, 20 of 24 cases are within cap. One more evaluation admits a Leapfrog fit. At 15,360, all 22 available fits are within cap and two cases have no tested fit. Native tests checked each exact threshold and the evaluation immediately below it. Edge matched the table against the full CSV and checked linked controls, offline links, empty states, and mobile layout. A follow-up could export the exact cap thresholds with the active comparison settings.
+
 ## 2026-12-01 Export the cases behind cap totals
 
 In `v1.88.0`, **Download cases CSV** exports each case in the open work-cap list. The table and export use the same selection across all eccentricities and run lengths. The CSV keeps the full report's columns, and replay links for available fits restore the list's cap status, solver scope, and comparison cap.
