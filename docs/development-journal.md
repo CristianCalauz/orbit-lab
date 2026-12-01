@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Show force evaluations for each resolution pair
+
+In `v1.100.0`, the resolution table lists the force evaluations for each trajectory alongside its disagreement totals. It uses the same counts as the replay readout for the selected solver and run length.
+
+In the four-orbit RK4 example, the 120/240 pair uses 1,920 and 3,840 evaluations, respectively. The 480/960 pair shows zero disagreements at both tolerances and uses 7,680 and 15,360 evaluations. Edge checked both solvers, run-length changes, the replay readout, and five-digit counts at 320 px. A follow-up could mark which replays fit the current force cap.
+
 ## 2026-12-01 Compare tolerance disagreements by resolution
 
 In `v1.99.0`, the replay shows the number and share of saved intervals where each step-size pair disagrees. It measures the existing four trajectories once per tolerance change and reuses the counts when selecting a pair. The selected pair opens at the current playhead with the same tolerances.

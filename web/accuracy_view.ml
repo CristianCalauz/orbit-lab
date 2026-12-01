@@ -652,10 +652,13 @@ let start (setup : Accuracy.setup) =
         let share = 100. *. float_of_int count /. float_of_int last in
         attribute (get id) "style" (Printf.sprintf "--interval-share:%.6f%%" share) in
       let sweep = fst (study_pair ()) in
+      let evaluations = Accuracy.force_evaluations setup.solver setup.horizon in
       List.iter (fun (row : Accuracy.replay_disagreement_sample) ->
         let id = disagreement_resolution_id row.resolution in
+        let steps = Accuracy.steps row.resolution in
         set_count (id ^ "-primary") row.primary_intervals;
-        set_count (id ^ "-comparison") row.comparison_intervals)
+        set_count (id ^ "-comparison") row.comparison_intervals;
+        set (id ^ "-work") (Printf.sprintf "%d / %d" (evaluations steps) (evaluations (2 * steps))))
         (Accuracy.replay_disagreement_sweep sweep ~component:setup.kepler_component ~primary ~comparison);
       disagreement_sweep_cache := Some key);
     List.iter (fun resolution ->
