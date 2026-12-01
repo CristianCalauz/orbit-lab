@@ -260,6 +260,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .interior-key i.dipole-key { height: 2px; width: 0.9rem; border-radius: 0; background: #93d0ff; }
 #field-stat, #layer-stats .stat:last-child, #dipole-stats .stat { grid-column: 1 / -1; }
 .body-recipe { margin-top: 0.75rem; }
+.recipe-reuse { margin-top: 0.55rem; }
 .field { color: var(--muted); display: grid; min-width: 0; gap: 0.28rem; font-size: 0.875rem; }
 .field-pair, .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
 .field-note { font-size: 0.875rem; line-height: 1.5; color: var(--muted); }

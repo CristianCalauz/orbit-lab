@@ -66,8 +66,37 @@ let test_preset () =
   require (density (List.assoc iron.id system.recipes) > density (List.assoc silicon.id system.recipes))
     "the preset should retain both recipes"
 
+let test_reuse () =
+  let open Session in
+  let source = make Scenario.Composition_demo in
+  let mix = recipe [ Quartz, 8333; Carbon, 1667 ] in
+  let source = { source with selected = 1; system = { source.system with recipes = [ 1, mix ] } } in
+  let apply action model = update model action in
+  let draft = source |> apply Toggle_form |> apply (Change (Name, "Variant"))
+    |> apply (Change (Mass, "0.000004")) |> apply (Change (Distance, "2.2")) in
+  let copied = update draft Use_recipe in
+  let copied_mix = Result.get_ok (draft_recipe copied.draft) in
+  require (copied.form_open && copied.draft.sizing = Recipe && copied.system == source.system)
+    "using a recipe should open a draft without placing a body";
+  require (List.sort compare (ingredients copied_mix) = List.sort compare (ingredients mix))
+    "the draft should preserve exact recipe parts and clear unused ingredients";
+  require (copied.draft.name = "Variant" && copied.draft.mass = "0.000004" && copied.draft.distance = "2.2")
+    "using a recipe should preserve other draft inputs";
+  let replay = update source Start in
+  require (update replay Use_recipe == replay) "replay should block recipe reuse";
+  let tracer_draft = update draft (Set_kind Scenario.Tracer) in
+  require (update tracer_draft Use_recipe == tracer_draft) "an open tracer draft should keep its type";
+  let ready = update (update tracer_draft Toggle_form) Use_recipe in
+  require (ready.form_open && ready.draft.kind = Scenario.Planet) "a closed tracer draft should allow planet recipe reuse";
+  let manual = update source (Select 0) in
+  require (update manual Use_recipe == manual) "a manual body should have no recipe to reuse";
+  let capped = make Scenario.Large_belt in
+  let capped = { capped with system = { capped.system with recipes = [ capped.selected, mix ] } } in
+  require (update capped Use_recipe == capped) "a full massive system should block recipe reuse"
+
 let () =
   test_calculation ();
   test_validation ();
   test_session ();
-  test_preset ()
+  test_preset ();
+  test_reuse ()

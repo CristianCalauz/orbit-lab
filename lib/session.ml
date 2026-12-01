@@ -59,6 +59,7 @@ type action =
   | Load_shared of Shared_setup.t
   | Select of int
   | Toggle_form
+  | Use_recipe
   | Set_sizing of sizing
   | Set_kind of Scenario.kind
   | Change of field * string
@@ -330,6 +331,45 @@ let change_kind model kind =
   ; error = None
   }
 
+let recipe_target_kind model =
+  match model.draft.kind with
+  | Scenario.Tracer when not model.form_open -> Scenario.Planet
+  | kind -> kind
+
+let reusable_recipe model =
+  match model.mode with
+  | Replay _ -> None
+  | Setup ->
+    let kind = recipe_target_kind model in
+    match List.assoc_opt model.selected model.system.recipes with
+    | Some _ as recipe when kind <> Scenario.Tracer && Scenario.can_add model.system kind -> recipe
+    | _ -> None
+
+let use_recipe model =
+  match reusable_recipe model with
+  | None -> model
+  | Some recipe ->
+    let kind = recipe_target_kind model in
+    let model = if model.draft.kind = kind then model else change_kind model kind in
+    let draft = model.draft in
+    let percentage parts = Printf.sprintf "%g" (float_of_int parts /. 100.) in
+    let draft =
+      match Materials.layers recipe with
+      | Some layers ->
+        { draft with sizing = Layered; core = layers.core; mantle = layers.mantle
+        ; core_share = percentage layers.core_share
+        }
+      | None ->
+        let ingredients = Materials.ingredients recipe in
+        let percentages = List.map (fun ingredient ->
+          let parts = Option.value (List.assoc_opt ingredient ingredients) ~default:0 in
+          ingredient, percentage parts)
+          Materials.catalog
+        in
+        { draft with sizing = Recipe; percentages }
+    in
+    { model with draft; form_open = true; error = None }
+
 let submit model =
   let draft = model.draft in
   let bodies = model.initial.bodies in
@@ -431,6 +471,7 @@ let update model action =
   | Load_shared setup, _ -> load_shared model setup
   | Select id, _ -> if id = model.selected then model else { model with selected = id }
   | Toggle_form, Setup -> { model with form_open = not model.form_open; error = None }
+  | Use_recipe, Setup -> use_recipe model
   | Set_sizing sizing, Setup -> { model with draft = { model.draft with sizing }; error = None }
   | Set_kind kind, Setup -> change_kind model kind
   | Change (field, value), Setup -> { model with draft = edit_draft model.draft field value; error = None }

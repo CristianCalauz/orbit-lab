@@ -67,7 +67,22 @@ let test_session () =
   require (model.error = None && Array.length model.initial.bodies = 3 && model.system.magnetism = [])
     "tracers should bypass the interior and field model"
 
+let test_reuse_layers () =
+  let open Session in
+  let source = update (make Scenario.Interior_demo) (Select 1) in
+  let recipe = List.assoc 1 source.system.recipes in
+  let copied = update source Use_recipe in
+  require (copied.draft.sizing = Layered && valid (draft_layers copied.draft) = recipe)
+    "the draft should reuse both layers and the core mass share";
+  require (copied.draft.spin_hours = "0" && not copied.draft.dipole
+    && copied.draft.core_assumptions = source.draft.core_assumptions)
+    "the copied layers should use the draft's spin and magnetic settings";
+  let placed = update copied Add in
+  require (placed.selected <> 1 && List.assoc placed.selected placed.system.recipes = recipe)
+    "placing the draft should save the copied recipe on the new body"
+
 let () =
   test_layers ();
   test_field ();
-  test_session ()
+  test_session ();
+  test_reuse_layers ()

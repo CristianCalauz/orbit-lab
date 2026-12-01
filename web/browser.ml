@@ -431,6 +431,7 @@ let render_inspector model (sample : sample) ~experiment setup =
      then "large-drift" else "");
   let body = Array.find_opt (fun body -> body.id = model.selected) sample.bodies in
   hide "elemental-composition" (Option.fold ~none:true ~some:is_tracer body);
+  hide "reuse-recipe" (Option.is_none (Session.reusable_recipe model));
   Option.iter
     (fun body ->
       let tracer = is_tracer body in
@@ -954,6 +955,10 @@ let bind ~model dispatch =
   click "fit" (fun () -> dispatch Fit);
   click "edit-system" (fun () -> dispatch Edit);
   click "add-planet" (fun () -> dispatch Toggle_form);
+  click "reuse-recipe" (fun () ->
+    if Option.is_some (Session.reusable_recipe (model ())) then (
+      dispatch Use_recipe;
+      (select "planet-sizing")##focus));
   click "remove-body" (fun () -> dispatch (Remove (model ()).selected));
   on (get Plot.element) Dom_html.Event.click
     (fun event -> Option.iter (fun id -> dispatch (Select id)) (Plot.pick (model ()) event));

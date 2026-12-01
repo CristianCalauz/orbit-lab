@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Reuse an existing body's material recipe
+
+In `v1.122.0`, **Use recipe in Add body** fills the draft from a selected body's starting recipe. Mixed recipes restore each ingredient, including zeros for unused ingredients. Layered recipes restore the two materials and core mass share. The draft remains the source for the new body's orbit, spin, and magnetic settings.
+
+Native tests covered hundredths of a percent, both recipe formats, and limits in full systems, replay, and tracer drafts. Edge exercised keyboard focus at 320 px, placed an edited quartz recipe while retaining the original body, and checked the layered copy against the preview, Inspector, and CSV.
+
 ## 2026-12-01 Preview elemental composition while building a body
 
 In `v1.121.0`, **Elemental preview** in **Add body** updates as a mixed or layered recipe changes. The form and Inspector share the composition bar and labels. The preview uses a unit mass because the ratios depend on the recipe, so users can compare mixtures before setting the body's mass.

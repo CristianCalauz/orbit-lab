@@ -62,6 +62,8 @@ The [roadmap](#development-roadmap) tracks planned versions and how to verify ea
 
 To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. Open **Elemental preview** to see the resulting percentages and how they change as you edit a valid recipe. The preview also works with **Core + mantle**. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
 
+To build a variant of an existing recipe, select a composed body in setup and choose **Use recipe in Add body** in the Inspector. A mixed recipe fills the ingredient percentages. A layered recipe fills the core, mantle, and core mass share. Use the draft to set the new body's mass, orbit, rotation, and field, then choose **Place body**.
+
 Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. **Large asteroid belt** demonstrates 32 massive bodies and 500 tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
 
 Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
@@ -954,6 +956,10 @@ Append known elemental mass fractions and the unknown share to the body CSV. Che
 
 Show a proportional bar and labeled percentages for the selected massive body. Verify keyboard access, the narrow layout, agreement with CSV, and frame changes on either side of a merger.
 
-### v1.121 · Preview elemental composition while building a body (current)
+### v1.121 · Preview elemental composition while building a body
 
 Show the resulting elemental shares while editing mixed and layered recipes. Check validation, keyboard access, and agreement with the Inspector and CSV after placement.
+
+### v1.122 · Reuse an existing body's material recipe (current)
+
+Use a mixed or layered recipe from the Inspector as the starting point for another body. Check exact shares, an open draft's other inputs, keyboard focus, placement, and system capacity.
