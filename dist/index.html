@@ -538,7 +538,7 @@
               <details id="field-profile" class="field-profile" hidden>
                 <summary>Field strength by distance</summary>
                 <div class="field-profile-content">
-                  <figure id="field-profile-plot">
+                  <figure id="field-profile-plot" class="field-profile-plot">
                     <div>µT · log scale</div>
                     <canvas id="field-profile-canvas" width="280" height="138" aria-hidden="true"></canvas>
                     <figcaption>Distance from center (body radii)</figcaption>
@@ -546,6 +546,17 @@
                   <p id="field-profile-range" class="field-note"></p>
                   <button id="field-profile-export" class="button small" type="button">Download field profile CSV</button>
                   <a id="field-profile-download" hidden download></a>
+                </div>
+              </details>
+              <details id="field-latitude-profile" class="field-profile" hidden>
+                <summary>Field strength by latitude</summary>
+                <div class="field-profile-content">
+                  <figure id="field-latitude-plot" class="field-profile-plot">
+                    <div>µT · linear scale</div>
+                    <canvas id="field-latitude-canvas" width="280" height="138" aria-hidden="true"></canvas>
+                    <figcaption>Magnetic latitude</figcaption>
+                  </figure>
+                  <p id="field-latitude-range" class="field-note"></p>
                 </div>
               </details>
               <p id="dynamo-status" class="field-note"></p>

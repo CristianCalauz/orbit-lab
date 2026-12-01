@@ -96,6 +96,8 @@ Open **Field strength by distance** to see the curve at the selected magnetic la
 
 Choose **Download field profile CSV** to save the selected body's profile at the current frame and latitude. It contains 61 samples at 0.05-radius intervals with distances in body radii and kilometers, strength in microteslas, and inclination in degrees, positive inward. The `selected_probe` column marks the current slider position. Unavailable readings leave their strength and inclination cells blank.
 
+Open **Field strength by latitude** to compare the equator and poles at the current probe distance. The strength axis is linear across that range, and the mint dot follows the probe's latitude. At two radii, Strata's field is 3.125 µT at the equator and 6.25 µT at either pole.
+
 ## Build
 
 The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static site, and all calculations run on the device. The [opam manifest](orbit-lab.opam) pins the compiler and direct build dependencies used for the release.
@@ -1044,6 +1046,10 @@ Set the probe's distance and latitude together by pointing at the cutaway. Verif
 
 Graph strength across the probe's range at a fixed latitude, with microtesla labels and a marker at the selected distance. Verify the equator and poles, slider and cutaway controls, narrow layouts, body selection, and replay updates.
 
-### v1.136 · Export the magnetic field profile (current)
+### v1.136 · Export the magnetic field profile
 
 Download a 61-sample CSV for the selected body's magnetic latitude at the playhead. Verify the probe marker, distance units, signed inclination, body names, and unavailable readings.
+
+### v1.137 · Chart magnetic field strength by latitude (current)
+
+Plot the field from pole to pole at the probe's current distance. Verify both poles, the equatorial minimum, marker movement, distance changes, and replay at phone widths.

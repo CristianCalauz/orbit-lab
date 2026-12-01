@@ -3,6 +3,7 @@ open Orbit
 
 let last_view = ref None
 let last_profile = ref None
+let last_latitude_profile = ref None
 let n = Js.number_of_float
 let probe_radius = 30.
 let canvas () = Dom_html.getElementById_coerce "interior-canvas" Dom_html.CoerceTo.canvas |> Option.get
@@ -100,51 +101,79 @@ let draw ~layers ~probe ~left ~direction =
         ctx##lineTo (n (head_x +. 3. *. dy)) (n (head_y -. 3. *. dx));
         ctx##stroke) direction) probe)
 
+let draw_field_chart ~canvas_id ~x_ticks ~strength_ticks ~points ~marker:(probe_x, probe_y) =
+  let canvas = Dom_html.getElementById_coerce canvas_id Dom_html.CoerceTo.canvas |> Option.get in
+  let ctx = canvas##getContext Dom_html._2d_ in
+  let width = float_of_int canvas##.width and height = float_of_int canvas##.height in
+  let left = 86. and top = 14. in
+  let right = width -. 17. and bottom = height -. 25. in
+  let x fraction = left +. (right -. left) *. fraction in
+  let y fraction = top +. (bottom -. top) *. fraction in
+  let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
+  ctx##clearRect (n 0.) (n 0.) (n width) (n height);
+  ctx##.font := Js.string Plot.label_font;
+  ctx##.fillStyle := Js.string "#afc0ce";
+  ctx##.strokeStyle := Js.string "#31485b";
+  ctx##.lineWidth := n 1.;
+  ctx##.textAlign := Js.string "right";
+  List.iter (fun (fraction, value) ->
+    let row = y fraction in
+    Plot.line ctx left row right row;
+    label (Printf.sprintf "%.4g" value) (left -. 8.) (row +. 4.))
+    strength_ticks;
+  ctx##.textAlign := Js.string "center";
+  List.iter (fun (fraction, caption) ->
+    let column = x fraction in
+    Plot.line ctx column top column bottom;
+    label caption column (height -. 6.))
+    x_ticks;
+  (match points with
+  | [] -> ()
+  | (first_x, first_y) :: rest ->
+    ctx##.strokeStyle := Js.string "#93d0ff";
+    ctx##.lineWidth := n 2.;
+    ctx##beginPath;
+    ctx##moveTo (n (x first_x)) (n (y first_y));
+    List.iter (fun (column, row) -> ctx##lineTo (n (x column)) (n (y row))) rest;
+    ctx##stroke);
+  ctx##.fillStyle := Js.string "#79f2c1";
+  ctx##.strokeStyle := Js.string "#0d1722";
+  ctx##.lineWidth := n 1.3;
+  Plot.circle ctx (x probe_x) (y probe_y) 4.5;
+  ctx##fill;
+  ctx##stroke
+
 let draw_profile ~radius_ratio ~surface ~middle ~outer =
   let view = Some (radius_ratio, surface, middle, outer) in
   if !last_profile <> view then (
     last_profile := view;
-    let canvas =
-      Dom_html.getElementById_coerce "field-profile-canvas" Dom_html.CoerceTo.canvas |> Option.get
+    let x ratio = (ratio -. 1.) /. 3. in
+    (* Dipole strength falls as r^-3, so its logarithmic scale is proportional to log radius. *)
+    let y ratio = log ratio /. log 4. in
+    let point ratio = x ratio, y ratio in
+    let x_ticks = List.map (fun tick -> x (float_of_int tick), string_of_int tick) [ 1; 2; 3; 4 ] in
+    let strength_ticks = [ y 1., surface; y 2., middle; y 4., outer ] in
+    let points = List.init 61 (fun step -> point (1. +. float_of_int step /. 20.)) in
+    draw_field_chart ~canvas_id:"field-profile-canvas" ~x_ticks ~strength_ticks
+      ~points ~marker:(point radius_ratio))
+
+let draw_latitude_profile ~field ~radius_ratio ~latitude_degrees ~magnitude ~equator ~pole =
+  let view = Some (field, radius_ratio, latitude_degrees, magnitude, equator, pole) in
+  if !last_latitude_profile <> view then (
+    last_latitude_profile := view;
+    let x latitude = (latitude +. 90.) /. 180. in
+    let y strength = (pole -. strength) /. (pole -. equator) in
+    let point latitude strength = x latitude, y strength in
+    let x_ticks = [ 0., "90°S"; 0.25, "45°S"; 0.5, "0°"; 0.75, "45°N"; 1., "90°N" ] in
+    let midpoint = equator +. (pole -. equator) /. 2. in
+    let strength_ticks =
+      if midpoint > equator && midpoint < pole then [ 0., pole; y midpoint, midpoint; 1., equator ]
+      else [ 0., pole; 1., equator ]
     in
-    let ctx = canvas##getContext Dom_html._2d_ in
-    let width = float_of_int canvas##.width and height = float_of_int canvas##.height in
-    let left = 86. and top = 14. in
-    let right = width -. 17. and bottom = height -. 25. in
-    let x ratio = left +. (right -. left) *. (ratio -. 1.) /. 3. in
-    (* On the logarithmic strength axis, the dipole's r^-3 falloff makes
-       the vertical position proportional to log radius at fixed latitude. *)
-    let y ratio = top +. (bottom -. top) *. log ratio /. log 4. in
-    let label value x y = ctx##fillText (Js.string value) (n x) (n y) in
-    ctx##clearRect (n 0.) (n 0.) (n width) (n height);
-    ctx##.font := Js.string Plot.label_font;
-    ctx##.fillStyle := Js.string "#afc0ce";
-    ctx##.strokeStyle := Js.string "#31485b";
-    ctx##.lineWidth := n 1.;
-    ctx##.textAlign := Js.string "right";
-    List.iter (fun (ratio, value) ->
-      let row = y ratio in
-      Plot.line ctx left row right row;
-      label (Printf.sprintf "%.4g" value) (left -. 8.) (row +. 4.))
-      [ 1., surface; 2., middle; 4., outer ];
-    ctx##.textAlign := Js.string "center";
-    for tick = 1 to 4 do
-      let column = x (float_of_int tick) in
-      Plot.line ctx column top column bottom;
-      label (string_of_int tick) column (height -. 6.)
-    done;
-    ctx##.strokeStyle := Js.string "#93d0ff";
-    ctx##.lineWidth := n 2.;
-    ctx##beginPath;
-    ctx##moveTo (n left) (n top);
-    for step = 1 to 60 do
-      let ratio = 1. +. float_of_int step /. 20. in
-      ctx##lineTo (n (x ratio)) (n (y ratio))
-    done;
-    ctx##stroke;
-    ctx##.fillStyle := Js.string "#79f2c1";
-    ctx##.strokeStyle := Js.string "#0d1722";
-    ctx##.lineWidth := n 1.3;
-    Plot.circle ctx (x radius_ratio) (y radius_ratio) 4.5;
-    ctx##fill;
-    ctx##stroke)
+    let points = List.init 61 (fun step -> float_of_int (step * 3 - 90))
+      |> List.filter_map (fun latitude_degrees ->
+        Magnetism.strength_at ~radius_ratio ~latitude_degrees field
+        |> Option.map (point latitude_degrees))
+    in
+    draw_field_chart ~canvas_id:"field-latitude-canvas" ~x_ticks ~strength_ticks
+      ~points ~marker:(point latitude_degrees magnitude))

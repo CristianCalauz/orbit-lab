@@ -474,6 +474,19 @@ let render_field_profile ~radius_ratio ~latitude_degrees field =
     hide "field-profile-plot" true;
     set "field-profile-range" "The strength range is out of bounds at this latitude."
 
+let render_latitude_profile ~radius_ratio ~latitude_degrees ~distance_label field sample =
+  let equator = Magnetism.equatorial_at ~radius_ratio field in
+  let pole = Magnetism.strength_at ~radius_ratio ~latitude_degrees:90. field in
+  match equator, pole, sample with
+  | Some equator, Some pole, Some (sample : Magnetism.sample) when pole > equator ->
+    hide "field-latitude-plot" false;
+    Interior_plot.draw_latitude_profile ~field ~radius_ratio ~latitude_degrees ~magnitude:sample.magnitude ~equator ~pole;
+    set "field-latitude-range"
+      (Printf.sprintf "At %s · Equator %s µT · Poles %s µT" distance_label (numeric equator) (numeric pole))
+  | _ ->
+    hide "field-latitude-plot" true;
+    set "field-latitude-range" "The strength range at this distance cannot be plotted."
+
 let render_interior model body recipe =
   let settings = Body_properties.magnetism model.system body.id in
   let layers = Option.bind recipe Materials.layers in
@@ -488,6 +501,7 @@ let render_interior model body recipe =
   hide "interior-panel" (not (layered || dipole));
   flag "interior-canvas" "data-probe" dipole;
   hide "field-profile" (not dipole);
+  hide "field-latitude-profile" (not dipole);
   if layered || dipole then (
     hide "mantle-key" (not layered);
     hide "core-key" (not layered);
@@ -531,8 +545,10 @@ let render_interior model body recipe =
       in
       set "field-probe-strength" reading;
       set "field-probe-inclination" inclination;
-      if details_open "field-profile" then
-        render_field_profile ~radius_ratio ~latitude_degrees settings.field)
+      (if details_open "field-profile" then
+        render_field_profile ~radius_ratio ~latitude_degrees settings.field);
+      if details_open "field-latitude-profile" then
+        render_latitude_profile ~radius_ratio ~latitude_degrees ~distance_label:ratio settings.field field_sample)
       probe)
 
 type body_type = Body_kind of Scenario.kind | Massless_probe | Merger_remnant
@@ -1097,8 +1113,10 @@ let bind ~model dispatch =
   in
   let distance = input "field-probe-distance" and latitude = input "field-probe-latitude" in
   List.iter (fun slider -> on slider Dom_html.Event.input (fun _ -> refresh_probe ())) [ distance; latitude ];
-  on (get "field-profile") (Dom_html.Event.make "toggle")
-    (fun _ -> if details_open "field-profile" then refresh_probe ());
+  List.iter (fun id ->
+    on (get id) (Dom_html.Event.make "toggle")
+      (fun _ -> if details_open id then refresh_probe ()))
+    [ "field-profile"; "field-latitude-profile" ];
   click "field-profile-export" (fun () -> export_field_profile (model ()));
   let cutaway = Interior_plot.canvas () in
   let active_pointer = ref None in

@@ -270,9 +270,9 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .field-probe input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .field-probe-inclination { grid-column: 1 / -1; }
 .field-profile { min-width: 0; border: 1px solid var(--border); border-radius: 0.58rem; background: #0d1620; }
-#field-profile-plot { margin: 0; color: var(--muted); font-size: 0.75rem; }
-#field-profile-plot figcaption { text-align: center; }
-#field-profile-canvas { display: block; width: 100%; height: auto; }
+.field-profile-plot { margin: 0; color: var(--muted); font-size: 0.75rem; }
+.field-profile-plot figcaption { text-align: center; }
+.field-profile-plot canvas { display: block; width: 100%; height: auto; }
 #field-profile-export { justify-self: start; max-width: 100%; white-space: normal; }
 #field-stat, #layer-stats .stat:last-child { grid-column: 1 / -1; }
 .body-recipe { margin-top: 0.75rem; }
