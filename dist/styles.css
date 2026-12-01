@@ -161,8 +161,9 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .scenario-description { color: var(--muted); line-height: 1.5; font-size: 0.875rem; margin: 0.6rem 0 0.85rem; min-height: 2.6rem; }
 .collision-field { margin-bottom: 0.75rem; }
 .collision-field select:disabled { cursor: default; }
-.body-search { display: flex; align-items: end; gap: 0.45rem; margin-bottom: 0.65rem; }
-.body-search .field { flex: 1; }
+.body-filters { display: grid; gap: 0.55rem; margin-bottom: 0.65rem; }
+.body-filter-type { display: flex; align-items: end; gap: 0.45rem; }
+.body-filter-type .field { flex: 1; }
 #body-search::-webkit-search-cancel-button { display: none; }
 .body-search-status:not(:empty) { margin-bottom: 0.55rem; }
 .body-list { display: grid; gap: 0.35rem; list-style: none; padding: 0; }

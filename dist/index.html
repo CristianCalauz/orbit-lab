@@ -292,11 +292,25 @@
                 <option value="elastic">Elastic rebound</option>
               </select>
             </label>
-            <div class="body-search">
+            <div class="body-filters">
               <label class="field">Find body by name
                 <input id="body-search" type="search" autocomplete="off" spellcheck="false" aria-controls="body-list tracer-list">
               </label>
-              <button id="clear-body-search" class="button" type="button" aria-label="Clear body search" hidden>Clear</button>
+              <div class="body-filter-type">
+                <label class="field">Body type
+                  <select id="body-type-filter" aria-controls="body-list tracer-list">
+                    <option value="all">All types</option>
+                    <option value="star">Stars</option>
+                    <option value="planet">Planets</option>
+                    <option value="moon">Moons</option>
+                    <option value="asteroid">Asteroids</option>
+                    <option value="tracer">Tracers</option>
+                    <option value="probe">Probes</option>
+                    <option value="remnant">Merger remnants</option>
+                  </select>
+                </label>
+                <button id="clear-body-search" class="button" type="button" aria-label="Clear body filters" hidden>Clear</button>
+              </div>
             </div>
             <p id="body-search-status" class="field-note body-search-status" role="status"></p>
             <ul id="body-list" class="body-list"></ul>

@@ -321,6 +321,30 @@ let render_interior model body recipe =
     Option.iter (fun value -> set "selected-field-two" (numeric value ^ " µT"))
       (Magnetism.equatorial_at ~radius_ratio:2. settings.field))
 
+type body_type = Body_kind of Scenario.kind | Massless_probe | Merger_remnant
+
+let remnant_inventory model id =
+  match model.mode with Setup -> None | Replay replay -> Replay.remnant_inventory replay.track id
+
+let body_type system ~experiment ~remnant body =
+  if remnant then Merger_remnant
+  else if is_tracer body then (if experiment = Sandbox then Body_kind Scenario.Tracer else Massless_probe)
+  else Body_kind (Scenario.kind system body.id)
+
+let body_type_label = function
+  | Body_kind kind -> Scenario.kind_label kind
+  | Massless_probe -> "Massless probe"
+  | Merger_remnant -> "Merger remnant"
+
+let body_type_key = function
+  | Body_kind Scenario.Star -> "star"
+  | Body_kind Scenario.Planet -> "planet"
+  | Body_kind Scenario.Moon -> "moon"
+  | Body_kind Scenario.Asteroid -> "asteroid"
+  | Body_kind Scenario.Tracer -> "tracer"
+  | Massless_probe -> "probe"
+  | Merger_remnant -> "remnant"
+
 let render_inspector model (sample : sample) ~experiment setup =
   let energy_change = energy_drift model in
   let drift =
@@ -338,15 +362,10 @@ let render_inspector model (sample : sample) ~experiment setup =
   Option.iter
     (fun body ->
       let tracer = is_tracer body in
-      let remnant =
-        match model.mode with Setup -> None | Replay replay -> Replay.remnant_inventory replay.track body.id
-      in
+      let remnant = remnant_inventory model body.id in
       attribute (get "selected-swatch") "style" ("--swatch:" ^ Plot.body_color ~experiment body);
       set "selected-name" body.name;
-      set "selected-kind"
-        (if Option.is_some remnant then "Merger remnant"
-         else if experiment <> Sandbox && tracer then "Massless probe"
-         else Scenario.kind_label (Scenario.kind model.system body.id));
+      set "selected-kind" (body_type_label (body_type model.system ~experiment ~remnant:(Option.is_some remnant) body));
       set "selected-speed" (numeric (norm body.velocity) ^ " AU/yr");
       let distance_label, separation =
         match followed_body model sample with
@@ -406,6 +425,7 @@ let render_inspector model (sample : sample) ~experiment setup =
 type body_row =
   { body_id : int
   ; search_name : Js.js_string Js.t
+  ; type_key : string
   ; tracer : bool
   ; elements : (Dom_html.liElement Js.t * Dom_html.buttonElement Js.t) Lazy.t
   }
@@ -435,7 +455,7 @@ let make_body_entry dispatch ~experiment ~tracer body =
   add item button;
   item, button
 
-let build_body_list dispatch ~experiment bodies =
+let build_body_list dispatch model ~experiment bodies =
   let list = get "body-list" in
   let tracer_list = get "tracer-list" in
   let menu = select "orbit-parent" in
@@ -446,6 +466,8 @@ let build_body_list dispatch ~experiment bodies =
     (Array.map
        (fun body ->
          let tracer = is_tracer body in
+         let remnant = not tracer && Option.is_some (remnant_inventory model body.id) in
+         let type_key = body_type_key (body_type model.system ~experiment ~remnant body) in
          let elements = lazy (make_body_entry dispatch ~experiment ~tracer body) in
          if not tracer then (
            let option = Dom_html.createOption document in
@@ -453,7 +475,7 @@ let build_body_list dispatch ~experiment bodies =
            text option body.name;
            add list (fst (Lazy.force elements));
            add menu option);
-         { body_id = body.id; search_name = searchable_name (string body.name); tracer; elements })
+         { body_id = body.id; search_name = searchable_name (string body.name); type_key; tracer; elements })
        bodies)
 
 let handler = ref (fun (_ : Session.action) -> ())
@@ -461,26 +483,28 @@ let last_bodies = ref [||]
 let last_body_count = ref 0
 let last_experiment = ref Sandbox
 let body_rows = ref []
-let tracer_open_before_search = ref None
+let tracer_open_before_filter = ref None
 let last_impacts = ref (None, 0)
 
-let render_body_search ?(reveal_matches = true) () =
+let render_body_filters ?(reveal_matches = true) () =
   let value = (input "body-search")##.value in
   let query = searchable_name (value##trim) in
-  let filtering = query##.length > 0 in
+  let type_key = get_select "body-type-filter" in
+  let by_name = query##.length > 0 and by_type = type_key <> "all" in
+  let filtering = by_name || by_type in
   let details = get "tracer-details" in
   let is_open () = Js.to_bool (details##hasAttribute (string "open")) in
   if filtering then (
-    if Option.is_none !tracer_open_before_search then
-      tracer_open_before_search := Some (is_open ()))
+    if Option.is_none !tracer_open_before_filter then
+      tracer_open_before_filter := Some (is_open ()))
   else (
-    Option.iter (flag_node details "open") !tracer_open_before_search;
-    tracer_open_before_search := None);
+    Option.iter (flag_node details "open") !tracer_open_before_filter;
+    tracer_open_before_filter := None);
   let reveal = filtering && reveal_matches in
   let expanded = reveal || is_open () in
   let tracer_list = get "tracer-list" and next_tracer = ref Js.null in
   let count, tracers = List.fold_right (fun row (count, tracers) ->
-    let matches = not filtering || row.search_name##indexOf query >= 0 in
+    let matches = (not by_type || row.type_key = type_key) && (not by_name || row.search_name##indexOf query >= 0) in
     let mounted = Lazy.is_val row.elements in
     if mounted || (row.tracer && matches && expanded) then (
       let item, _ = Lazy.force row.elements in
@@ -493,7 +517,7 @@ let render_body_search ?(reveal_matches = true) () =
   if reveal then flag_node details "open" (tracers > 0);
   flag_node details "hidden" (tracers = 0);
   set "tracer-summary" (Printf.sprintf "%s (%d)" (if !last_experiment = Sandbox then "Asteroid tracers" else "Probes") tracers);
-  hide "clear-body-search" (value##.length = 0);
+  hide "clear-body-search" (value##.length = 0 && not by_type);
   let status =
     if not filtering then ""
     else if count = 0 then "No bodies match."
@@ -733,8 +757,8 @@ let render model =
     last_bodies := model.initial.bodies;
     last_body_count := count;
     last_experiment := experiment;
-    body_rows := build_body_list !handler ~experiment bodies;
-    render_body_search ();
+    body_rows := build_body_list !handler model ~experiment bodies;
+    render_body_filters ();
     set "body-count" (Printf.sprintf "%d %s" (Array.length bodies) (if Array.length bodies = 1 then "body" else "bodies"));
     set_select "scenario" (Scenario.key model.preset);
     set "scenario-description"
@@ -800,11 +824,13 @@ let bind ~model dispatch =
   handler := dispatch;
   bind_material_inputs dispatch;
   let search = input "body-search" in
-  on search Dom_html.Event.input (fun _ -> render_body_search ());
-  on (get "tracer-details") (Dom_html.Event.make "toggle") (fun _ -> render_body_search ~reveal_matches:false ());
+  on search Dom_html.Event.input (fun _ -> render_body_filters ());
+  on (select "body-type-filter") Dom_html.Event.change (fun _ -> render_body_filters ());
+  on (get "tracer-details") (Dom_html.Event.make "toggle") (fun _ -> render_body_filters ~reveal_matches:false ());
   click "clear-body-search" (fun () ->
     search##.value := string "";
-    render_body_search ();
+    set_select "body-type-filter" "all";
+    render_body_filters ();
     search##focus);
   click "play" (fun () -> dispatch (if (model ()).mode = Setup then Start else Toggle_play));
   click "restart" (fun () -> dispatch Restart);

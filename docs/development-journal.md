@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Filter the sandbox by body type
+
+In `v1.116.0`, **Body type** combines with the name field in **System**. The list and Inspector share one classification for stars, planets, moons, asteroids, tracers, experiment probes, and merger remnants. **Clear** resets both filters and restores the previous tracer expansion.
+
+**Asteroids** finds the 30 massive asteroids in the large belt. **Tracers** finds its 500 massless bodies. A selected **Merger remnants** filter stays active as the playhead crosses the impact that creates Remnant 1. Edge checked the empty result before a merger, the new row at the merger frame, elastic rebound, lazy tracer rows, and offline browsing at phone widths.
+
 ## 2026-12-01 Build tracer rows on demand
 
 In `v1.115.0`, the System panel indexes tracer names at setup and creates their buttons as they match a search or the group is expanded. The list reuses these buttons and maintains body order. Selecting a body updates the previous and current rows. A restored tracer selection highlights when its row first appears.

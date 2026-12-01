@@ -32,7 +32,7 @@ Choose **Share this trial** to copy a link to the selected draw. Opening the lin
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
-In **System**, use **Find body by name** to filter the bodies at the current frame. Try **Belt 500** in **Large asteroid belt** and select the matching tracer to inspect it. **Clear** restores the full list and its previous tracer expansion.
+In **System**, use **Find body by name** and **Body type** to filter the bodies at the current frame. In **Large asteroid belt**, choose **Tracers** and search for **Belt 500** to inspect that tracer. **Clear** resets both filters and restores the list's previous tracer expansion.
 
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
 
@@ -920,6 +920,10 @@ Read each trail's saved positions in order and share the following camera's hist
 
 Filter the current system by a full or partial name and select matching bodies, including tracers. Verify keyboard selection, Unicode names, preset changes, and results before and after mergers.
 
-### v1.115 · Build tracer rows on demand (current)
+### v1.115 · Build tracer rows on demand
 
 Create tracer rows when a name matches or the group opens. Reuse those rows through searches and verify the full list order, restored selections, and keyboard controls. [Body-list benchmark](docs/browser-benchmark.md#tracer-list-setup-and-search)
+
+### v1.116 · Filter the sandbox by body type (current)
+
+Combine name search with the body types shown in the Inspector. Include experiment probes and merger remnants at the current frame. Verify combined filters, clear, and replay on both sides of a collision.
