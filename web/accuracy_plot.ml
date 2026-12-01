@@ -566,7 +566,7 @@ let draw_required_work_bars id samples ~active ~fallback_maximum ~force_budget =
     let maximum = if maximum = 0 then fallback_maximum else maximum in
     let spacing = float_of_int maximum /. 4. in
     let unit = 10. ** floor (log10 spacing) in
-    let tick_step = ceil (spacing /. unit) *. unit in
+    let tick_step = max 1. (ceil (spacing /. unit) *. unit) in
     let x work = left +. (right -. left) *. work /. (4. *. tick_step) in
     let band = (bottom -. top) /. float_of_int (Array.length samples) in
     let row_top index = top +. float_of_int index *. band in
@@ -591,6 +591,7 @@ let draw_required_work_bars id samples ~active ~fallback_maximum ~force_budget =
       ctx##.fillStyle := Js.string reference_color;
       ctx##fillText (Js.string label) (n (left -. 10.)) (n (center +. 4.));
       let bar color y = function
+        | Some 0 -> marker ctx color 3. (left, y)
         | Some work ->
           let width = x (float_of_int work) -. left in
           ctx##.fillStyle := Js.string color;
@@ -632,6 +633,12 @@ let share_eccentricity_requirements_chart samples ~active ~horizon ~force_budget
     Accuracy.shape_key shape, required_work row.leapfrog_required, required_work row.rk4_required) samples in
   draw_required_work_bars "accuracy-eccentricity-requirements-chart" rows ~active:(Accuracy.shape_key active)
     ~fallback_maximum:(Accuracy.force_evaluations Accuracy.Rk4 horizon 960) ~force_budget
+
+let share_cost_sweep_chart samples ~active =
+  let rows = Array.map (fun (row : Accuracy.eccentricity_share_cost) ->
+    Accuracy.shape_key row.shape, row.leapfrog_cost.additional_evaluations, row.rk4_cost.additional_evaluations) samples in
+  draw_required_work_bars "accuracy-share-cost-sweep-chart" rows ~active:(Accuracy.shape_key active)
+    ~fallback_maximum:4 ~force_budget:None
 
 let share_horizon_curve_chart (leapfrog, rk4) ~target =
   Plot.draw_on "accuracy-share-horizon-curve-chart" (fun ctx width height ->

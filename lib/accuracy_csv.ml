@@ -417,11 +417,12 @@ let render_share_horizon_requirements (setup : Accuracy.setup) ~limit ~maximum s
   render_share_requirements_by_eccentricity setup ~limit ~maximum [| setup.shape, samples |]
 
 let share_cost_fragment = "#accuracy-share-cost"
+let share_cost_sweep_fragment = "#accuracy-share-cost-sweep"
 
-let render_share_work_comparison (setup : Accuracy.setup) ~limit (targets : Accuracy.share_target_pair) (leapfrog, rk4) =
+let render_share_cost_rows (setup : Accuracy.setup) ~limit (targets : Accuracy.share_target_pair) samples =
   let output = Buffer.create 2048 in
   Buffer.add_string output "eccentricity,reference_orbits,solver,error_component,tolerance_km,baseline_target_percent,stricter_target_percent,total_intervals,status,additional_force_evaluations,baseline_steps_per_orbit,baseline_force_evaluations,baseline_above_intervals,baseline_frame,baseline_replay_column,baseline_setup_query,stricter_steps_per_orbit,stricter_force_evaluations,stricter_above_intervals,stricter_frame,stricter_replay_column,stricter_setup_query\r\n";
-  let write solver (result : Accuracy.share_work_comparison) =
+  let write shape solver (result : Accuracy.share_work_comparison) =
     let status = match result.baseline_run, result.stricter_run with
       | _, Some _ -> "both_fit"
       | Some _, None -> "stricter_no_tested_fit"
@@ -435,11 +436,11 @@ let render_share_work_comparison (setup : Accuracy.setup) ~limit (targets : Accu
         let column = if Accuracy.steps resolution = run.steps then "selected_step" else "half_step" in
         let replay = { setup with component_tolerance_km = Some limit; max_above_percent = Some maximum
           ; share_targets = Some targets; force_budget = Some (Int64.of_int run.evaluations) } in
-        let query = kepler_peak_query replay ~shape:setup.shape ~solver ~resolution ~frame in
+        let query = kepler_peak_query replay ~shape ~solver ~resolution ~frame in
         [ string_of_int run.steps; string_of_int run.evaluations; string_of_int point.work_exposure.above_intervals
         ; string_of_int frame; column; "\"" ^ query ^ share_cost_fragment ^ "\"" ] in
     let header =
-      [ Accuracy.shape_key setup.shape; string_of_int (Accuracy.orbits setup.horizon); Accuracy.solver_key solver
+      [ Accuracy.shape_key shape; string_of_int (Accuracy.orbits setup.horizon); Accuracy.solver_key solver
       ; Accuracy.position_component_key setup.kepler_component; Printf.sprintf "%.17g" limit
       ; Printf.sprintf "%.17g" targets.baseline_target; Printf.sprintf "%.17g" targets.stricter_target
       ; string_of_int (Accuracy.intervals setup.horizon); status
@@ -447,6 +448,12 @@ let render_share_work_comparison (setup : Accuracy.setup) ~limit (targets : Accu
     Buffer.add_string output (String.concat "," (header
       @ fields targets.baseline_target result.baseline_run @ fields targets.stricter_target result.stricter_run));
     Buffer.add_string output "\r\n" in
-  write Accuracy.Leapfrog leapfrog;
-  write Accuracy.Rk4 rk4;
+  Array.iter (fun (sample : Accuracy.eccentricity_share_cost) ->
+    write sample.shape Accuracy.Leapfrog sample.leapfrog_cost;
+    write sample.shape Accuracy.Rk4 sample.rk4_cost) samples;
   Buffer.contents output
+
+let render_share_work_comparison (setup : Accuracy.setup) ~limit targets (leapfrog_cost, rk4_cost) =
+  render_share_cost_rows setup ~limit targets [| { Accuracy.shape = setup.shape; leapfrog_cost; rk4_cost } |]
+
+let render_share_work_cost_sweep = render_share_cost_rows

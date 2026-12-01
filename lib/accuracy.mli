@@ -266,6 +266,12 @@ val compare_share_work :
   exposure_breakpoint array * exposure_breakpoint array -> horizon:horizon -> share_target_pair ->
   share_work_comparison * share_work_comparison
 
+type eccentricity_share_cost = { shape : shape; leapfrog_cost : share_work_comparison; rk4_cost : share_work_comparison }
+
+(** Compare the same pair at each eccentricity under the chosen run length. *)
+val compare_share_work_by_eccentricity :
+  (shape * share_horizon_study) array -> horizon:horizon -> share_target_pair -> eccentricity_share_cost array
+
 type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }
 
 (** Find the minimum required work at each tested length, or the closest tested share. *)

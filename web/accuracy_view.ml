@@ -218,6 +218,7 @@ let start (setup : Accuracy.setup) =
   let share_horizon_cache = ref None in
   let share_horizon_curve_cache = ref None in
   let share_cap_curve_cache = ref None in
+  let share_cost_results = ref [||] in
   let share_requirements_results = ref [||] in
   let share_horizon_results = ref [||] in
   let share_horizon_sweep_results = ref [||] in
@@ -249,7 +250,7 @@ let start (setup : Accuracy.setup) =
   let share_curve_shape_id = "accuracy-share-curve-shape" in
   let share_cap_horizon_id = "accuracy-share-cap-horizon" in
   let requirements_horizon_id = "accuracy-eccentricity-requirements-horizon" in
-  let linked_horizon_ids = [ share_cap_horizon_id; requirements_horizon_id ] in
+  let linked_horizon_ids = [ share_cap_horizon_id; requirements_horizon_id; "accuracy-share-cost-horizon" ] in
   let horizon_tolerance_id = "accuracy-horizon-tolerance" in
   let horizon_force_id = "accuracy-horizon-force" in
   let max_above_id = "accuracy-max-above" in
@@ -477,7 +478,8 @@ let start (setup : Accuracy.setup) =
     if !sharing then (
       let fragment =
         if kepler_phase () && Option.is_some (!selection).component_tolerance_km then
-          if location_fragment () = Accuracy_csv.share_cost_fragment then Accuracy_csv.share_cost_fragment
+          if location_fragment () = Accuracy_csv.share_cost_sweep_fragment then Accuracy_csv.share_cost_sweep_fragment
+          else if location_fragment () = Accuracy_csv.share_cost_fragment then Accuracy_csv.share_cost_fragment
           else if !work_by_share then work_by_share_fragment else ""
         else "" in
       let url = Share_link.absolute (Accuracy.query (snapshot ()) ^ fragment) in
@@ -848,6 +850,11 @@ let start (setup : Accuracy.setup) =
         ~target:setup.max_above_percent ~by_target:!work_by_share
     | _ -> ()
   in
+  let share_cost_for_shape shape =
+    Array.find_opt (fun (sample : Accuracy.eccentricity_share_cost) -> sample.shape = shape) !share_cost_results in
+  let draw_share_cost_sweep () =
+    if kepler_phase () && Option.is_some (!selection).component_tolerance_km && Array.length !share_cost_results > 0 then
+      Accuracy_plot.share_cost_sweep_chart !share_cost_results ~active:(!selection).shape in
   let requirements_for_shape shape =
     Array.find_opt (fun (candidate, _) -> candidate = shape) !share_requirements_results
     |> Option.fold ~none:[||] ~some:snd in
@@ -1571,17 +1578,19 @@ let start (setup : Accuracy.setup) =
     let setup = !selection in
     let table = get "accuracy-share-cost-rows" in
     text table "";
+    text (get "accuracy-share-cost-sweep-rows") "";
+    share_cost_results := [||];
     hide "accuracy-share-cost" (Option.is_none setup.component_tolerance_km);
     hide "accuracy-share-cost-results" (Option.is_none setup.share_targets);
-    match !share_cap_curve_cache, setup.component_tolerance_km with
-    | Some (key, curves), Some limit when key = force_exposure_key setup ->
+    Option.iter (fun limit ->
       let horizon = setup.horizon and component = setup.kepler_component in
       let count = Accuracy.orbits horizon in
       set "accuracy-share-cost-context" (Printf.sprintf "Eccentricity %s · %d %s · %s · %s tolerance"
         (Accuracy.shape_key setup.shape) count (if count = 1 then "orbit" else "orbits")
         (component_error_label component) (tolerance_label limit));
       Option.iter (fun (targets : Accuracy.share_target_pair) ->
-        let leapfrog, rk4 = Accuracy.compare_share_work curves ~horizon targets in
+        let studies = share_horizon_studies ~component ~limit in
+        share_cost_results := Accuracy.compare_share_work_by_eccentricity studies ~horizon targets;
         let append_solver solver (result : Accuracy.share_work_comparison) =
           let row = Dom_html.createTr document and heading = Dom_html.createTh document in
           attribute heading "scope" "row";
@@ -1609,9 +1618,50 @@ let start (setup : Accuracy.setup) =
             | None -> "—");
           add row extra;
           add table row in
-        append_solver Leapfrog leapfrog;
-        append_solver Rk4 rk4) setup.share_targets
-    | _ -> ()
+        Option.iter (fun (sample : Accuracy.eccentricity_share_cost) ->
+          append_solver Leapfrog sample.leapfrog_cost;
+          append_solver Rk4 sample.rk4_cost) (share_cost_for_shape setup.shape);
+        render_share_cost_sweep ~limit targets) setup.share_targets) setup.component_tolerance_km
+  and render_share_cost_sweep ~limit (targets : Accuracy.share_target_pair) =
+    let setup = !selection in
+    let table = get "accuracy-share-cost-sweep-rows" in
+    let label = Printf.sprintf "%s%% to %s%% · %s · %s tolerance"
+      (Accuracy.budget_key targets.baseline_target) (Accuracy.budget_key targets.stricter_target)
+      (component_error_label setup.kepler_component) (tolerance_label limit) in
+    set "accuracy-share-cost-sweep-context" label;
+    Array.iter (fun (sample : Accuracy.eccentricity_share_cost) ->
+      let row = Dom_html.createTr document and heading = Dom_html.createTh document in
+      let button = Dom_html.createButton document in
+      let eccentricity = Accuracy.shape_key sample.shape in
+      attribute heading "scope" "row";
+      attribute button "type" "button";
+      attribute button "class" "button small";
+      attribute button "aria-label" ("Inspect eccentricity " ^ eccentricity);
+      text button eccentricity;
+      if sample.shape = setup.shape then (
+        attribute row "data-current" "";
+        attribute button "aria-current" "true");
+      on button Dom_html.Event.click (fun _ ->
+        open_kepler_peak sample.shape setup.solver setup.resolution !frame;
+        render_eccentricity_panel ();
+        render_component_planner ();
+        (get "accuracy-share-cost-title")##focus);
+      add heading button;
+      add row heading;
+      let append_delta (result : Accuracy.share_work_comparison) =
+        let cell = Dom_html.createTd document in
+        (match result.additional_evaluations with
+         | Some work ->
+           let label = if work = 0 then "0 evals" else Printf.sprintf "+%d evals" work in
+           text cell label
+         | None ->
+           attribute cell "data-result" "no_tested_fit";
+           text cell (if Option.is_some result.baseline_run then "Stricter target has no fit" else "Neither target has a fit"));
+        add row cell in
+      append_delta sample.leapfrog_cost;
+      append_delta sample.rk4_cost;
+      add table row) !share_cost_results;
+    draw_share_cost_sweep ()
   and render_share_requirements () =
     let setup = !selection in
     let table = get "accuracy-share-requirements-rows" in
@@ -2022,13 +2072,21 @@ let start (setup : Accuracy.setup) =
     | _ -> ());
   click "accuracy-share-cost-export" (fun () ->
     let setup = !selection in
-    match !share_cap_curve_cache, setup.component_tolerance_km, setup.share_targets with
-    | Some (key, curves), Some limit, Some targets when kepler_phase () && key = force_exposure_key setup ->
+    match share_cost_for_shape setup.shape, setup.component_tolerance_km, setup.share_targets with
+    | Some sample, Some limit, Some targets when kepler_phase () ->
       let filename = Printf.sprintf "orbit-lab-share-cost-e%s-%d-orbits-%s.csv" (Accuracy.shape_key setup.shape)
         (Accuracy.orbits setup.horizon) (Accuracy.position_component_key setup.kepler_component) in
-      let results = Accuracy.compare_share_work curves ~horizon:setup.horizon targets in
       download_csv ~link_id:"accuracy-share-cost-download" ~filename
-        (Accuracy_csv.render_share_work_comparison setup ~limit targets results)
+        (Accuracy_csv.render_share_work_comparison setup ~limit targets (sample.leapfrog_cost, sample.rk4_cost))
+    | _ -> ());
+  click "accuracy-share-cost-sweep-export" (fun () ->
+    let setup = !selection in
+    match setup.component_tolerance_km, setup.share_targets with
+    | Some limit, Some targets when kepler_phase () ->
+      let filename = Printf.sprintf "orbit-lab-share-cost-by-eccentricity-%d-orbits-%s.csv"
+        (Accuracy.orbits setup.horizon) (Accuracy.position_component_key setup.kepler_component) in
+      download_csv ~link_id:"accuracy-share-cost-sweep-download" ~filename
+        (Accuracy_csv.render_share_work_cost_sweep setup ~limit targets !share_cost_results)
     | _ -> ());
   click "accuracy-eccentricity-requirements-export" (fun () ->
     let setup = !selection in
@@ -2051,7 +2109,7 @@ let start (setup : Accuracy.setup) =
     render (); render_sweep (); render_turnaround_selection (); render_eccentricity_panel ();
     draw_tolerance_curve (); draw_horizon_sweep (); draw_crossings (); draw_exposure_sweep ();
     draw_force_exposure (); draw_share_target (); draw_share_horizons (); draw_share_horizon_sweep ();
-    draw_share_horizon_curve (); draw_share_cap_curve (); draw_share_requirements ());
+    draw_share_horizon_curve (); draw_share_cap_curve (); draw_share_requirements (); draw_share_cost_sweep ());
   ignore (Dom_html.window##setInterval (Js.wrap_callback (fun () ->
     if !playing then (
       let last = last_frame () and stride = Accuracy.intervals_per_orbit in

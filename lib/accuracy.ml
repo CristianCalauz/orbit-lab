@@ -804,6 +804,13 @@ let compare_share_work curves ~horizon targets =
   let leapfrog, rk4 = share_work_thresholds curves in
   compare leapfrog, compare rk4
 
+type eccentricity_share_cost = { shape : shape; leapfrog_cost : share_work_comparison; rk4_cost : share_work_comparison }
+
+let compare_share_work_by_eccentricity studies ~horizon targets =
+  Array.map (fun (shape, study) ->
+    let leapfrog_cost, rk4_cost = compare_share_work (share_cap_curve study ~horizon) ~horizon targets in
+    { shape; leapfrog_cost; rk4_cost }) studies
+
 type share_horizon_requirement = { required_length : horizon; leapfrog_required : share_fit; rk4_required : share_fit }
 
 let share_horizon_requirements study ~maximum =

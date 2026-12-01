@@ -80,8 +80,13 @@ val render_share_requirements_by_eccentricity :
   Accuracy.setup -> limit:float -> maximum:float -> (Accuracy.shape * Accuracy.share_horizon_requirement array) array -> string
 
 val share_cost_fragment : string
+val share_cost_sweep_fragment : string
 
 (** Export both comparisons, measured intervals and feasible replay links. *)
 val render_share_work_comparison :
   Accuracy.setup -> limit:float -> Accuracy.share_target_pair ->
   Accuracy.share_work_comparison * Accuracy.share_work_comparison -> string
+
+(** Export both solvers' comparisons for every eccentricity. *)
+val render_share_work_cost_sweep :
+  Accuracy.setup -> limit:float -> Accuracy.share_target_pair -> Accuracy.eccentricity_share_cost array -> string

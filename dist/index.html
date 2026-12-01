@@ -1683,7 +1683,7 @@
         </div>
         <section id="accuracy-share-cost" class="panel inspector-panel" aria-labelledby="accuracy-share-cost-title" hidden>
           <div class="side-heading">
-            <h2 id="accuracy-share-cost-title">Cost of a stricter share target</h2>
+            <h2 id="accuracy-share-cost-title" tabindex="-1">Cost of a stricter share target</h2>
             <a class="button small" href="#accuracy-horizon-planner">Edit limits</a>
           </div>
           <div class="accuracy-budget-controls">
@@ -1707,6 +1707,42 @@
             <div class="accuracy-export">
               <button id="accuracy-share-cost-export" class="button small" type="button">Download comparison CSV</button>
               <a id="accuracy-share-cost-download" hidden download></a>
+            </div>
+            <div id="accuracy-share-cost-sweep" class="accuracy-grid">
+              <section class="panel space" aria-labelledby="accuracy-share-cost-sweep-title">
+                <div class="space-toolbar">
+                  <h3 id="accuracy-share-cost-sweep-title">Additional work by eccentricity</h3>
+                  <label class="field accuracy-sweep-control">Run length
+                    <select id="accuracy-share-cost-horizon">
+                      <option value="1">1 orbit</option>
+                      <option value="4">4 orbits</option>
+                      <option value="8">8 orbits</option>
+                    </select>
+                  </label>
+                  <div class="compare-legend">
+                    <span><i class="accuracy-measured-line"></i>Leapfrog</span>
+                    <span><i class="accuracy-rk4-line"></i>RK4</span>
+                  </div>
+                </div>
+                <canvas id="accuracy-share-cost-sweep-chart" role="img" aria-label="Additional force evaluations needed for the stricter target for each solver and eccentricity. A dot indicates zero added work. A dash indicates a missing fit."></canvas>
+                <p class="field-note accuracy-sweep-axis">Extra force evaluations · Dot marks zero · Dash marks a missing fit</p>
+              </section>
+              <section class="panel inspector-panel" aria-labelledby="accuracy-share-cost-sweep-results-title">
+                <div class="side-heading">
+                  <h3 id="accuracy-share-cost-sweep-results-title">Change in required work</h3>
+                  <a class="button small" href="#accuracy-share-cost">Edit targets</a>
+                </div>
+                <p id="accuracy-share-cost-sweep-context" class="field-note accuracy-eccentricity-work"></p>
+                <table class="accuracy-table accuracy-share-cost-sweep-table">
+                  <thead><tr><th scope="col">Eccentricity</th><th scope="col">Leapfrog</th><th scope="col">RK4</th></tr></thead>
+                  <tbody id="accuracy-share-cost-sweep-rows"></tbody>
+                </table>
+                <p class="field-note accuracy-excursion-note">Select an eccentricity to inspect both targets and open available replays.</p>
+                <div class="accuracy-export">
+                  <button id="accuracy-share-cost-sweep-export" class="button small" type="button">Download eccentricity comparison CSV</button>
+                  <a id="accuracy-share-cost-sweep-download" hidden download></a>
+                </div>
+              </section>
             </div>
           </div>
         </section>

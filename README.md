@@ -150,6 +150,8 @@ Switch **Compare by** to **Share target** to see the minimum work each solver ne
 
 **Cost of a stricter share target** compares the least tested work at two percentages for the current eccentricity, run length, and error tolerance. It searches all tested resolutions regardless of the current cap. Enter a baseline and a stricter target at or below it. Extra evaluations are shown when both targets have a tested fit. Choose a fit to apply its exact cap and target and replay the run. The two comparison inputs stay in place and travel with setup links.
 
+**Additional work by eccentricity** applies that pair to all four tested orbit shapes. Choose a run length in the chart to update both comparisons and the replay. A dot marks zero additional work and a dash marks a missing fit. Select an eccentricity in the table to inspect its baseline and stricter runs.
+
 **Required work by run length** compares the minimum tested evaluations that meet the same tolerance and share target at 1, 4, and 8 orbits. The optional work cap is marked on the chart when it falls within the plotted range. Select a fit to apply its required cap and open the replay. When all tested resolutions miss the target, **Closest tested** opens the run with the smallest measured share and keeps the current cap.
 
 **Required work by eccentricity** compares those caps across all four tested orbit shapes at a common run length. Choose 1, 4, or 8 orbits to change the comparison and replay together. Both solvers use the same error component, tolerance, and share target.
@@ -207,6 +209,8 @@ Set **Compare by** to **Energy drift** to plot the peak absolute energy change a
 **Download required work thresholds CSV** orders the same measurements by increasing share target for each solver. The exact target and cap are preserved, and each replay link opens the share-target view.
 
 **Download comparison CSV** in **Cost of a stricter share target** records both targets, statuses, required evaluations, sampled interval counts, and the difference for each solver. A missing fit leaves its measured fields and replay link empty.
+
+**Download eccentricity comparison CSV** exports the same measurements and replay links for both solvers at all four shapes. Each link restores its own eccentricity while keeping the target pair.
 
 **Download required caps CSV** records all six solver and run-length results, with the tested resolution, exact interval counts, target status, and replay link. For a fit, the link applies the recorded required cap. For a closest-tested result, it opens the measured run with the existing cap or with the cap field empty.
 
@@ -688,6 +692,10 @@ Compare all four orbit shapes at each tested run length. Verify the 24 solver de
 
 Show the exact share thresholds at which each solver can use less work. Verify inclusive boundaries, targets with no tested fit, and replay links that restore both limits and the chart view.
 
-### v1.74 · Compare the cost of tightening a share target (current)
+### v1.74 · Compare the cost of tightening a share target
 
 Compare two share targets at the same tolerance and run length. Verify exact work differences, plateaus, missing fits, and replay links that preserve the pair.
+
+### v1.75 · Compare the added work across eccentricities (current)
+
+Apply the same pair to all four shapes at each tested run length. Verify the cost differences, zero and missing outcomes, shape selection, and every available replay link in the sweep.

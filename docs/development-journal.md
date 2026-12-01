@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Compare the added work across eccentricities
+
+In `v1.75.0`, the Accuracy lab compares the cost of tightening the same share target across all four tested eccentricities. Each solver gets a bar for extra work, a dot for zero, or a dash for a missing fit. Both tables use the same measured runs and target decisions. Selecting an eccentricity opens its detailed comparison at the same replay time, and the run-length selector updates both views.
+
+Over eight orbits with a 2 million km radial tolerance, tightening from 100% to 50% adds no work for either solver at eccentricities 0 and 0.3. At 0.6, Leapfrog needs 2,880 extra evaluations. At 0.8, RK4 needs 11,520 extra evaluations and Leapfrog has no tested fit for the stricter target. Native tests matched the sweep to the single-target planner at all three run lengths. Edge checked the eight export rows, all 15 available replay links in the example, offline export, and the narrow layout. A follow-up could compare the added work across the three run lengths in one view.
+
 ## 2026-12-01 Compare the cost of tightening a share target
 
 In `v1.74.0`, the Accuracy lab compares a baseline share target with a stricter one. Both use the same eccentricity, run length, component, and tolerance. It selects the least tested work at each target and subtracts the two work counts when both qualify. Selecting a fit applies its target and cap to the replay while preserving the pair. CSV links carry the exact targets, saved interval counts, and replay settings.

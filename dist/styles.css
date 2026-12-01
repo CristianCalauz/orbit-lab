@@ -373,6 +373,14 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .accuracy-share-cost-table button { max-width: 100%; white-space: normal; }
 .accuracy-share-cost-table [data-result="no_tested_fit"] { color: var(--muted); }
 #accuracy-share-cost input[aria-invalid="true"] { border-color: #ff9d9d; }
+#accuracy-share-cost-sweep { margin-top: 1rem; align-items: start; }
+#accuracy-share-cost-sweep h3 { margin: 0; font-size: 0.95rem; }
+#accuracy-share-cost-sweep-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
+.accuracy-share-cost-sweep-table { table-layout: fixed; }
+.accuracy-share-cost-sweep-table th:first-child { width: 29%; }
+.accuracy-share-cost-sweep-table td, #accuracy-share-cost-sweep button { white-space: normal; max-width: 100%; }
+.accuracy-share-cost-sweep-table [data-current] { background: #182a38; }
+.accuracy-share-cost-sweep-table [data-result="no_tested_fit"] { color: var(--muted); }
 #accuracy-share-requirements-chart, #accuracy-eccentricity-requirements-chart { display: block; width: 100%; height: clamp(13rem, 24vw, 18rem); background: #0d1620; }
 #accuracy-share-requirements, #accuracy-eccentricity-requirements { align-items: start; }
 #accuracy-share-target-results { margin-top: 1rem; align-items: start; }

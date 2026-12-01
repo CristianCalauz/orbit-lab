@@ -1649,3 +1649,55 @@ let () =
     check baseline 50. 15360L 836;
     check stricter 1. 30720L 957
   | _ -> failwith "invalid stricter share comparison CSV"
+
+let () =
+  let cache = Accuracy.create_kepler_work_cache () in
+  let component = Accuracy.Radial_component and limit = 2e6 in
+  let studies = Accuracy.share_horizon_studies cache ~component ~limit in
+  let targets baseline stricter = Option.get (Accuracy.share_target_pair ~baseline ~stricter) in
+  List.iter (fun horizon ->
+    let reference = Accuracy.share_work_study cache ~horizon ~component ~limit in
+    List.iter (fun (baseline, stricter) ->
+      let expected_baseline = Accuracy.share_target_plan reference ~maximum:baseline in
+      let expected_stricter = Accuracy.share_target_plan reference ~maximum:stricter in
+      let samples = Accuracy.compare_share_work_by_eccentricity studies ~horizon (targets baseline stricter) in
+      require (Array.to_list (Array.map (fun (row : Accuracy.eccentricity_share_cost) -> row.shape) samples)
+               = [ Accuracy.Circle; Mild_ellipse; Eccentric; High_eccentricity ])
+        "the cost sweep should keep all four eccentricities in order";
+      Array.iteri (fun index (sample : Accuracy.eccentricity_share_cost) ->
+        let affordable (fit : Accuracy.share_fit) = if fit.meets_share then Some fit.chosen else None in
+        let first = expected_baseline.(index) and second = expected_stricter.(index) in
+        let check baseline stricter (cost : Accuracy.share_work_comparison) =
+          let difference = match affordable baseline, affordable stricter with
+            | Some a, Some b -> Some (b.work_run.evaluations - a.work_run.evaluations)
+            | _ -> None in
+          require (cost.baseline_run = affordable baseline && cost.stricter_run = affordable stricter
+                   && cost.additional_evaluations = difference)
+            "each cost must match the exact fits from the single-target planner" in
+        check first.leapfrog_share second.leapfrog_share sample.leapfrog_cost;
+        check first.rk4_share second.rk4_share sample.rk4_cost) samples)
+      [ 100., 50.; 50., 50.; 50., 1.; 50., 100. *. 11. /. 960.; 0., 0. ])
+    [ Accuracy.One_orbit; Four_orbits; Eight_orbits ];
+  let horizon = Accuracy.Eight_orbits and targets = targets 100. 50. in
+  let samples = Accuracy.compare_share_work_by_eccentricity studies ~horizon targets in
+  require (samples.(0).rk4_cost.additional_evaluations = Some 0
+           && samples.(2).leapfrog_cost.additional_evaluations = Some 2880
+           && samples.(3).leapfrog_cost.additional_evaluations = None
+           && samples.(3).rk4_cost.additional_evaluations = Some 11520)
+    "eight orbits should distinguish zero, missing fits, and added work";
+  let setup = { Accuracy.default with shape = High_eccentricity; horizon; metric = Kepler_phase
+    ; kepler_component = component; component_tolerance_km = Some limit } in
+  let lines csv = csv |> String.trim |> String.split_on_char '\n' |> List.map String.trim |> List.tl in
+  let csv = Accuracy_csv.render_share_work_cost_sweep setup ~limit targets samples |> lines in
+  let per_shape = Array.to_list samples |> List.concat_map (fun (sample : Accuracy.eccentricity_share_cost) ->
+    Accuracy_csv.render_share_work_comparison { setup with shape = sample.shape } ~limit targets
+      (sample.leapfrog_cost, sample.rk4_cost) |> lines) in
+  require (List.length csv = 8 && csv = per_shape) "the sweep must reproduce each selected-shape CSV row";
+  match String.split_on_char ',' (List.nth csv 4) with
+  | [ "0.6"; "8"; "leapfrog"; "radial"; "2000000"; "100"; "50"; "960"; "both_fit"; "2880"
+    ; "120"; "961"; _; _; _; _; "480"; "3841"; "467"; "220"; "selected_step"; replay ] ->
+    let query = Scanf.sscanf replay "%S" Fun.id |> String.split_on_char '#' |> List.hd in
+    require (Accuracy.from_query query = Some { setup with shape = Eccentric; solver = Leapfrog; resolution = Steps_480
+      ; max_above_percent = Some 50.; share_targets = Some targets; force_budget = Some 3841L; frame = Some 220 })
+      "a cross-shape link should restore the row eccentricity, target pair and replay"
+  | _ -> failwith "invalid eccentricity cost sweep CSV row"
