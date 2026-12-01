@@ -83,6 +83,54 @@ let estimated_radius draft recipe =
 
 let core_radius layers = Printf.sprintf "%.1f%% of body radius" (100. *. Materials.core_radius_fraction layers)
 
+let elemental_open id = Js.to_bool ((get id)##hasAttribute (string "open"))
+
+let render_elemental_shares ~bar ~shares ~mass (inventory : Materials.inventory) =
+  let element_name = function
+    | Materials.Fe -> "Iron" | Ni -> "Nickel" | Si -> "Silicon"
+    | C -> "Carbon" | Mg -> "Magnesium" | O -> "Oxygen"
+  in
+  let known = List.map (fun (element, mass) -> element_name element, mass)
+    (Materials.elemental_masses inventory) in
+  let bar = get bar and shares = get shares in
+  text bar "";
+  text shares "";
+  List.iter (fun (name, element_mass) ->
+    if element_mass > 0. then (
+      let percent = 100. *. (element_mass /. mass) in
+      let element = String.lowercase_ascii name in
+      let segment = Dom_html.createSpan document in
+      attribute segment "data-element" element;
+      attribute segment "style" (Printf.sprintf "width: %.12g%%" percent);
+      add bar segment;
+      let row = Dom_html.createDiv document in
+      let label = document##createElement (string "dt") in
+      let value = document##createElement (string "dd") in
+      attribute row "class" "elemental-share";
+      attribute row "data-element" element;
+      text label name;
+      text value (if percent < 0.01 then "<0.01%" else Printf.sprintf "%.2f%%" percent);
+      add row label;
+      add row value;
+      add shares row))
+    (known @ [ "Unknown", inventory.unknown ])
+
+let last_elemental_preview = ref None
+
+let render_elemental_preview recipe =
+  if elemental_open "draft-elemental-composition" then (
+    let valid = Option.is_some recipe in
+    hide "draft-elemental-empty" valid;
+    hide "draft-elemental-bar" (not valid);
+    hide "draft-elemental-shares" (not valid);
+    Option.iter (fun current ->
+      if !last_elemental_preview <> recipe then (
+        (* Mass fractions depend only on the recipe, so preview with unit mass. *)
+        let inventory = Materials.inventory ~mass:1. (Some current) in
+        render_elemental_shares ~bar:"draft-elemental-bar" ~shares:"draft-elemental-shares" ~mass:1. inventory;
+        last_elemental_preview := recipe))
+      recipe)
+
 let render_recipe draft =
   List.iter (fun (element, value) -> set_input (recipe_input_id element) value) draft.percentages;
   let recipe = draft_recipe draft in
@@ -102,10 +150,11 @@ let render_recipe draft =
   attribute output "data-valid" (string_of_bool (Result.is_ok recipe));
   hide "recipe-estimate" (Result.is_error recipe);
   match recipe with
-  | Error _ -> ()
+  | Error _ -> None
   | Ok recipe ->
     set "recipe-density" (density (Materials.density recipe));
-    set "recipe-radius" (estimated_radius draft recipe)
+    set "recipe-radius" (estimated_radius draft recipe);
+    Some recipe
 
 let render_layers draft =
   set_select "core-material" (Materials.key draft.core);
@@ -117,11 +166,14 @@ let render_layers draft =
   hide "layer-error" (Result.is_ok recipe);
   hide "layer-estimate" (Result.is_error recipe);
   match recipe with
-  | Error error -> set "layer-error" error
+  | Error error ->
+    set "layer-error" error;
+    None
   | Ok recipe ->
     set "layer-density" (density (Materials.density recipe));
     set "layer-radius" (estimated_radius draft recipe);
-    Option.iter (fun layers -> set "layer-core-radius" (core_radius layers)) (Materials.layers recipe)
+    Option.iter (fun layers -> set "layer-core-radius" (core_radius layers)) (Materials.layers recipe);
+    Some recipe
 
 let sizing_key = function Manual -> "manual" | Recipe -> "recipe" | Layered -> "layered"
 
@@ -188,10 +240,11 @@ let render_form model setup =
     disable "planet-radius" (tracer || draft.sizing <> Manual);
     hide "recipe-fields" (not using_recipe);
     disable "recipe-fields" (not using_recipe);
-    if using_recipe then render_recipe draft;
     hide "layer-fields" (not using_layers);
     disable "layer-fields" (not using_layers);
-    if using_layers then render_layers draft;
+    hide "draft-elemental-composition" (not (using_recipe || using_layers));
+    if using_recipe then render_elemental_preview (render_recipe draft)
+    else if using_layers then render_elemental_preview (render_layers draft);
     set_select "field-mode" (if draft.dipole then "dipole" else "unspecified");
     hide "dipole-input" (not using_dipole);
     disable "field-strength" (not using_dipole);
@@ -352,41 +405,15 @@ let body_type_at model ~experiment body =
 let last_elemental_composition = ref None
 
 let render_elemental_composition (body : body) recipe remnant =
-  if Js.to_bool ((get "elemental-composition")##hasAttribute (string "open")) then (
-    let key = Some (body.mass, recipe, remnant) in
+  if elemental_open "elemental-composition" then (
+    let mass = if Option.is_some remnant then body.mass else 1. in
+    let key = Some (mass, recipe, remnant) in
     if !last_elemental_composition <> key then (
       let inventory = match remnant with
         | Some inventory -> inventory
-        | None -> Materials.inventory ~mass:body.mass recipe
+        | None -> Materials.inventory ~mass recipe
       in
-      let element_name = function
-        | Materials.Fe -> "Iron" | Ni -> "Nickel" | Si -> "Silicon"
-        | C -> "Carbon" | Mg -> "Magnesium" | O -> "Oxygen"
-      in
-      let known = List.map (fun (element, mass) -> element_name element, mass)
-        (Materials.elemental_masses inventory) in
-      let bar = get "elemental-bar" and shares = get "elemental-shares" in
-      text bar "";
-      text shares "";
-      List.iter (fun (name, mass) ->
-        if mass > 0. then (
-          let percent = 100. *. (mass /. body.mass) in
-          let element = String.lowercase_ascii name in
-          let segment = Dom_html.createSpan document in
-          attribute segment "data-element" element;
-          attribute segment "style" (Printf.sprintf "width: %.12g%%" percent);
-          add bar segment;
-          let row = Dom_html.createDiv document in
-          let label = document##createElement (string "dt") in
-          let value = document##createElement (string "dd") in
-          attribute row "class" "elemental-share";
-          attribute row "data-element" element;
-          text label name;
-          text value (if percent < 0.01 then "<0.01%" else Printf.sprintf "%.2f%%" percent);
-          add row label;
-          add row value;
-          add shares row))
-        (known @ [ "Unknown", inventory.unknown ]);
+      render_elemental_shares ~bar:"elemental-bar" ~shares:"elemental-shares" ~mass inventory;
       last_elemental_composition := key))
 
 let render_inspector model (sample : sample) ~experiment setup =
@@ -897,6 +924,9 @@ let bind ~model dispatch =
   on search Dom_html.Event.input (fun _ -> render_body_filters ());
   on (select "body-type-filter") Dom_html.Event.change (fun _ -> render_body_filters ());
   on (get "tracer-details") (Dom_html.Event.make "toggle") (fun _ -> render_body_filters ~reveal_matches:false ());
+  on (get "draft-elemental-composition") (Dom_html.Event.make "toggle") (fun _ ->
+    let state = model () in
+    if elemental_open "draft-elemental-composition" then render_form state (state.mode = Setup));
   on (get "elemental-composition") (Dom_html.Event.make "toggle") (fun _ ->
     let state = model () in
     render_inspector state (current state) ~experiment:(Session.experiment state) (state.mode = Setup));

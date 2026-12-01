@@ -217,6 +217,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .orbit-preview figcaption #maneuver-current-key::before { width: 0.85rem; height: 2px; border-radius: 0; background: #6c9fb3; }
 .orbit-preview figcaption #maneuver-path-key::before { width: 0.85rem; height: 0; border-top: 2px dashed #c7b9ff; border-radius: 0; }
 .orbit-inspector, .elemental-composition { margin-top: 0.8rem; border: 1px solid var(--border); border-radius: 0.58rem; background: #0d1620; }
+.physical-fields > .elemental-composition { margin-top: 0; }
 :is(.orbit-inspector, .elemental-composition) summary { padding: 0.6rem 0.7rem; cursor: pointer; color: #e0eaf3; font-size: 0.875rem; }
 :is(.orbit-inspector, .elemental-composition) summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .orbit-inspector-content, .orbit-elements, .elemental-content { display: grid; gap: 0.65rem; min-width: 0; }

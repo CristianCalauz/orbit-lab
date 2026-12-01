@@ -401,6 +401,14 @@
                     <label><input id="core-convection" type="checkbox"> Core is convecting</label>
                   </div>
                 </fieldset>
+                <details id="draft-elemental-composition" class="elemental-composition" hidden>
+                  <summary>Elemental preview</summary>
+                  <div class="elemental-content">
+                    <p id="draft-elemental-empty" class="field-note">Complete the recipe to see its elemental shares.</p>
+                    <div id="draft-elemental-bar" class="elemental-bar" aria-hidden="true" hidden></div>
+                    <dl id="draft-elemental-shares" class="elemental-shares" aria-label="Shares of total body mass" hidden></dl>
+                  </div>
+                </details>
                 <div class="field-pair">
                   <label class="field">Spin period (hours)<input id="spin-hours" type="number" min="0" step="any" inputmode="decimal" value="0" required></label>
                   <label class="field">Spin direction

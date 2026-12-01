@@ -60,7 +60,7 @@ Open **Compare with original** below a single maneuver, or **Compare maneuvers**
 
 The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
 
-To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
+To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. Open **Elemental preview** to see the resulting percentages and how they change as you edit a valid recipe. The preview also works with **Core + mantle**. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
 
 Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. **Large asteroid belt** demonstrates 32 massive bodies and 500 tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
 
@@ -950,6 +950,10 @@ Append density and its basis, rotation period and direction, and illustrative su
 
 Append known elemental mass fractions and the unknown share to the body CSV. Check ideal mineral formulas, layered recipes, bodies without a recipe, massless tracers, and mergers with complete or partial material inventories.
 
-### v1.120 · Show elemental composition in the Inspector (current)
+### v1.120 · Show elemental composition in the Inspector
 
 Show a proportional bar and labeled percentages for the selected massive body. Verify keyboard access, the narrow layout, agreement with CSV, and frame changes on either side of a merger.
+
+### v1.121 · Preview elemental composition while building a body (current)
+
+Show the resulting elemental shares while editing mixed and layered recipes. Check validation, keyboard access, and agreement with the Inspector and CSV after placement.
