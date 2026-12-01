@@ -34,6 +34,8 @@ Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binar
 
 In **System**, use **Find body by name** and **Body type** to filter the bodies at the current frame. In **Large asteroid belt**, choose **Tracers** and search for **Belt 500** to inspect that tracer. **Clear** resets both filters and restores the list's previous tracer expansion.
 
+Use **Download bodies CSV** to export every match at the current frame, including tracers in a collapsed group. Each row includes the preset, frame, time in years, body ID, name, type, mass in solar masses, radius and position in AU, and velocity in AU per year. Positions and velocities use the simulation frame. The download's filename includes the preset and frame number.
+
 In the sandbox, use **Share setup** to copy a link or download a setup file. Opening the panel pauses an active replay and captures the current frame and selected body. Use **Open setup file** to restore a download. Large custom systems use setup files, while unmodified presets have short links.
 
 After starting a simulation, use **Replay telemetry** below the timeline. Plot the selected body’s speed, its separation from a reference body, or the system’s energy drift. Click the chart or either extreme value to jump to its saved frame. Use **Pin current frame** to compare another point on the timeline, or **Download CSV** to export the selected series.
@@ -924,6 +926,10 @@ Filter the current system by a full or partial name and select matching bodies, 
 
 Create tracer rows when a name matches or the group opens. Reuse those rows through searches and verify the full list order, restored selections, and keyboard controls. [Body-list benchmark](docs/browser-benchmark.md#tracer-list-setup-and-search)
 
-### v1.116 · Filter the sandbox by body type (current)
+### v1.116 · Filter the sandbox by body type
 
 Combine name search with the body types shown in the Inspector. Include experiment probes and merger remnants at the current frame. Verify combined filters, clear, and replay on both sides of a collision.
+
+### v1.117 · Export system bodies at the playhead (current)
+
+Download the current frame's matching bodies as CSV. Check collapsed tracers, coordinates, quoted names, live playback, and exported states before and after a merger.

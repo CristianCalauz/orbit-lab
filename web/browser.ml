@@ -345,6 +345,10 @@ let body_type_key = function
   | Massless_probe -> "probe"
   | Merger_remnant -> "remnant"
 
+let body_type_at model ~experiment body =
+  let remnant = not (is_tracer body) && Option.is_some (remnant_inventory model body.id) in
+  body_type model.system ~experiment ~remnant body
+
 let render_inspector model (sample : sample) ~experiment setup =
   let energy_change = energy_drift model in
   let drift =
@@ -466,8 +470,7 @@ let build_body_list dispatch model ~experiment bodies =
     (Array.map
        (fun body ->
          let tracer = is_tracer body in
-         let remnant = not tracer && Option.is_some (remnant_inventory model body.id) in
-         let type_key = body_type_key (body_type model.system ~experiment ~remnant body) in
+         let type_key = body_type_key (body_type_at model ~experiment body) in
          let elements = lazy (make_body_entry dispatch ~experiment ~tracer body) in
          if not tracer then (
            let option = Dom_html.createOption document in
@@ -486,12 +489,17 @@ let body_rows = ref []
 let tracer_open_before_filter = ref None
 let last_impacts = ref (None, 0)
 
-let render_body_filters ?(reveal_matches = true) () =
+let body_filter () =
   let value = (input "body-search")##.value in
   let query = searchable_name (value##trim) in
   let type_key = get_select "body-type-filter" in
   let by_name = query##.length > 0 and by_type = type_key <> "all" in
-  let filtering = by_name || by_type in
+  let matches ~name ~kind =
+    (not by_type || kind = type_key) && (not by_name || name##indexOf query >= 0) in
+  matches, by_name || by_type, value##.length > 0 || by_type
+
+let render_body_filters ?(reveal_matches = true) () =
+  let matches_body, filtering, can_clear = body_filter () in
   let details = get "tracer-details" in
   let is_open () = Js.to_bool (details##hasAttribute (string "open")) in
   if filtering then (
@@ -504,7 +512,7 @@ let render_body_filters ?(reveal_matches = true) () =
   let expanded = reveal || is_open () in
   let tracer_list = get "tracer-list" and next_tracer = ref Js.null in
   let count, tracers = List.fold_right (fun row (count, tracers) ->
-    let matches = (not by_type || row.type_key = type_key) && (not by_name || row.search_name##indexOf query >= 0) in
+    let matches = matches_body ~name:row.search_name ~kind:row.type_key in
     let mounted = Lazy.is_val row.elements in
     if mounted || (row.tracer && matches && expanded) then (
       let item, _ = Lazy.force row.elements in
@@ -517,12 +525,25 @@ let render_body_filters ?(reveal_matches = true) () =
   if reveal then flag_node details "open" (tracers > 0);
   flag_node details "hidden" (tracers = 0);
   set "tracer-summary" (Printf.sprintf "%s (%d)" (if !last_experiment = Sandbox then "Asteroid tracers" else "Probes") tracers);
-  hide "clear-body-search" (value##.length = 0 && not by_type);
+  hide "clear-body-search" (not can_clear);
+  disable "bodies-export" (count = 0);
   let status =
     if not filtering then ""
     else if count = 0 then "No bodies match."
     else Printf.sprintf "%d %s" count (if count = 1 then "match" else "matches") in
   set "body-search-status" status
+
+let export_bodies model =
+  let matches, _, _ = body_filter () in
+  let sample = current model and experiment = Session.experiment model in
+  let rows = Array.fold_right (fun body rows ->
+    let kind = body_type_key (body_type_at model ~experiment body) in
+    if matches ~name:(searchable_name (string body.name)) ~kind then (kind, body) :: rows else rows)
+    sample.bodies [] in
+  if rows <> [] then (
+    let frame = match model.mode with Setup -> 0 | Replay replay -> replay.index in
+    let csv = System_csv.snapshot ~preset:model.preset ~frame ~time:sample.time rows in
+    download_csv ~link_id:"bodies-download" ~filename:csv.filename csv.contents)
 
 let same_track first second =
   match first, second with None, None -> true | Some a, Some b -> a == b | _ -> false
@@ -832,6 +853,7 @@ let bind ~model dispatch =
     set_select "body-type-filter" "all";
     render_body_filters ();
     search##focus);
+  click "bodies-export" (fun () -> export_bodies (model ()));
   click "play" (fun () -> dispatch (if (model ()).mode = Setup then Start else Toggle_play));
   click "restart" (fun () -> dispatch Restart);
   click "step" (fun () -> dispatch Step);

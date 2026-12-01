@@ -77,3 +77,8 @@
  (name transit_test)
  (modules transit_test)
  (libraries orbit))
+
+(test
+ (name system_csv_test)
+ (modules system_csv_test)
+ (libraries orbit))

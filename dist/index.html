@@ -312,7 +312,11 @@
                 <button id="clear-body-search" class="button" type="button" aria-label="Clear body filters" hidden>Clear</button>
               </div>
             </div>
-            <p id="body-search-status" class="field-note body-search-status" role="status"></p>
+            <div class="body-list-actions">
+              <p id="body-search-status" class="field-note" role="status"></p>
+              <button id="bodies-export" class="button small" type="button" title="Download matching bodies at the current frame" disabled>Download bodies CSV</button>
+              <a id="bodies-download" hidden download></a>
+            </div>
             <ul id="body-list" class="body-list"></ul>
             <details id="tracer-details" class="tracer-details" hidden>
               <summary id="tracer-summary">Asteroid tracers</summary>
