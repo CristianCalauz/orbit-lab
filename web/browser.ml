@@ -442,6 +442,26 @@ let render_timeline model (sample : sample) setup =
 
 let probe_left = ref false
 
+let probe_coordinates () =
+  let read_slider id default =
+    Option.value (float_of_string_opt (Js.to_string (input id)##.value)) ~default
+  in
+  read_slider "field-probe-distance" 2., read_slider "field-probe-latitude" 0.
+
+let inspected_body model (sample : sample) =
+  Array.find_opt (fun body -> body.id = model.selected) sample.bodies
+
+let export_field_profile model =
+  let sample = current model in
+  Option.iter (fun body ->
+    let frame = match model.mode with Setup -> 0 | Replay replay -> replay.index in
+    let probe_radius_ratio, latitude_degrees = probe_coordinates () in
+    System_csv.field_profile ~system:model.system ~preset:model.preset ~frame ~time:sample.time
+      ~probe_radius_ratio ~latitude_degrees body
+    |> Option.iter (fun (csv : System_csv.t) ->
+      download_csv ~link_id:"field-profile-download" ~filename:csv.filename csv.contents))
+    (inspected_body model sample)
+
 let render_field_profile ~radius_ratio ~latitude_degrees field =
   let at radius_ratio = Magnetism.strength_at ~radius_ratio ~latitude_degrees field in
   match at 1., at 2., at 4. with
@@ -458,10 +478,7 @@ let render_interior model body recipe =
   let settings = Body_properties.magnetism model.system body.id in
   let layers = Option.bind recipe Materials.layers in
   let strength = Magnetism.surface_strength settings.field in
-  let read_slider id default =
-    Option.value (float_of_string_opt (Js.to_string (input id)##.value)) ~default
-  in
-  let probe = Option.map (fun _ -> read_slider "field-probe-distance" 2., read_slider "field-probe-latitude" 0.) strength in
+  let probe = Option.map (fun _ -> probe_coordinates ()) strength in
   let field_sample = Option.bind probe (fun (radius_ratio, latitude_degrees) ->
     Magnetism.sample_at ~radius_ratio ~latitude_degrees settings.field) in
   let layered = Option.is_some layers and dipole = Option.is_some probe in
@@ -573,7 +590,7 @@ let render_inspector model (sample : sample) ~experiment setup =
   attribute (get "energy-drift") "class"
     (if Option.fold ~none:false ~some:(fun change -> abs_float change >= 0.5) energy_change
      then "large-drift" else "");
-  let body = Array.find_opt (fun body -> body.id = model.selected) sample.bodies in
+  let body = inspected_body model sample in
   hide "elemental-composition" (Option.fold ~none:true ~some:is_tracer body);
   hide "recipe-actions" (not setup || Option.fold ~none:true ~some:is_tracer body);
   hide "reuse-recipe" (Option.is_none (Session.reusable_recipe model));
@@ -1076,12 +1093,13 @@ let bind ~model dispatch =
     let state = model () in
     Option.iter (fun body ->
       render_interior state body (List.assoc_opt body.id state.system.recipes))
-      (Array.find_opt (fun body -> body.id = state.selected) (current state).bodies)
+      (inspected_body state (current state))
   in
   let distance = input "field-probe-distance" and latitude = input "field-probe-latitude" in
   List.iter (fun slider -> on slider Dom_html.Event.input (fun _ -> refresh_probe ())) [ distance; latitude ];
   on (get "field-profile") (Dom_html.Event.make "toggle")
     (fun _ -> if details_open "field-profile" then refresh_probe ());
+  click "field-profile-export" (fun () -> export_field_profile (model ()));
   let cutaway = Interior_plot.canvas () in
   let active_pointer = ref None in
   let has_probe () = Js.to_bool (cutaway##hasAttribute (string "data-probe")) in

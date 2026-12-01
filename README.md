@@ -94,6 +94,8 @@ The arrow at the probe shows the local field direction. The **Inclination** read
 
 Open **Field strength by distance** to see the curve at the selected magnetic latitude. The strength axis uses a logarithmic scale in microteslas. The mint dot follows the probe, and the caption gives the surface and four-radius readings. At Strata's equator, those readings are 25 µT and 0.3906 µT.
 
+Choose **Download field profile CSV** to save the selected body's profile at the current frame and latitude. It contains 61 samples at 0.05-radius intervals with distances in body radii and kilometers, strength in microteslas, and inclination in degrees, positive inward. The `selected_probe` column marks the current slider position. Unavailable readings leave their strength and inclination cells blank.
+
 ## Build
 
 The app uses OCaml, Dune, and js_of_ocaml. The browser bundle runs as a static site, and all calculations run on the device. The [opam manifest](orbit-lab.opam) pins the compiler and direct build dependencies used for the release.
@@ -1038,6 +1040,10 @@ Draw a direction arrow at the probe and report its inclination from the local ho
 
 Set the probe's distance and latitude together by pointing at the cutaway. Verify mouse and touch dragging, field direction on both sides, slider range limits, and keyboard access during replay.
 
-### v1.135 · Chart magnetic field strength by distance (current)
+### v1.135 · Chart magnetic field strength by distance
 
 Graph strength across the probe's range at a fixed latitude, with microtesla labels and a marker at the selected distance. Verify the equator and poles, slider and cutaway controls, narrow layouts, body selection, and replay updates.
+
+### v1.136 · Export the magnetic field profile (current)
+
+Download a 61-sample CSV for the selected body's magnetic latitude at the playhead. Verify the probe marker, distance units, signed inclination, body names, and unavailable readings.

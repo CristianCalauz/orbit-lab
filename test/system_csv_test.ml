@@ -70,3 +70,61 @@ let () =
   let csv = System_csv.snapshot ~system ~preset ~frame:128 ~time:1. [ row ~remnant_inventory "remnant" (world 8 "Remnant") ] in
   exported_fractions ~basis:"merger_inventory" csv
     [ 0.; 0.; 0.0625 +. 0.1875 *. 28.085 /. 60.083; 0.; 0.; 0.1875 *. 31.998 /. 60.083; 0.75 ]
+
+let () =
+  let preset = Scenario.Interior_demo in
+  let system = Scenario.initial preset in
+  let body = system.bodies.(1) in
+  let profile ~system ~latitude_degrees body =
+    System_csv.field_profile ~system ~preset ~frame:80 ~time:0.125
+      ~probe_radius_ratio:2.95 ~latitude_degrees body
+  in
+  let records (csv : System_csv.t) =
+    match String.split_on_char '\n' csv.contents with
+    | header :: rows ->
+      require (header =
+        "scenario,frame,time_years,body_id,body_name,magnetic_latitude_degrees,distance_body_radii,distance_km,field_strength_microtesla,inclination_degrees,selected_probe\r")
+        "the field profile identifies sample units and the active probe";
+      let rows = List.filter (fun line -> line <> "") rows in
+      require (List.length rows = 61) "the profile includes all slider distances";
+      require (List.for_all (fun line -> String.ends_with ~suffix:"\r" line) rows)
+        "the profile uses CRLF records";
+      List.map (fun line -> String.split_on_char ',' (String.trim line)) rows
+    | [] -> failwith "the profile has a header"
+  in
+  let csv = Option.get (profile ~system ~latitude_degrees:(-45.) body) in
+  require (csv.filename =
+    Printf.sprintf "orbit-lab-interior-frame-80-body-%d-lat-45s-field-profile.csv" body.id)
+    "the filename identifies body, frame, and magnetic latitude";
+  List.iteri (fun i -> function
+    | [ "interior"; "80"; "0.125"; id; "\"Strata\""; "-45"; ratio; km; strength; inclination; selected ] ->
+      let distance = float_of_int (20 + i) /. 20. in
+      let expected_strength = 25. *. sqrt 2.5 /. (distance ** 3.) in
+      require (int_of_string id = body.id && float_of_string ratio = distance)
+        "each record identifies the body and the corresponding slider distance";
+      require (float_of_string km = Materials.kilometers (body.radius *. distance))
+        "the profile writes the physical distance without display rounding";
+      require (abs_float (float_of_string strength -. expected_strength) < 1e-12 &&
+        abs_float (float_of_string inclination +. 63.43494882292201) < 1e-12)
+        "strength and signed inclination match the dipole at the chosen latitude";
+      require (selected = string_of_bool (i = 39)) "only the 2.95-radius sample is marked"
+    | _ -> failwith "unexpected field profile record")
+    (records csv);
+  let unsafe_name = { body with name = " =1+1, \"Glacé\"" } in
+  let csv = Option.get (profile ~system ~latitude_degrees:0. unsafe_name) in
+  let first = List.nth (String.split_on_char '\n' csv.contents) 1 in
+  require (String.starts_with ~prefix:
+    (Printf.sprintf "interior,80,0.125,%d,\"' =1+1, \"\"Glacé\"\"\",0,1.00," body.id) first)
+    "the profile quotes and protects body names like the bodies export";
+  require (profile ~system ~latitude_degrees:0. system.bodies.(0) = None)
+    "an unspecified field has no profile";
+  let field = Option.get (Magnetism.dipole 1e308) in
+  let system = { system with magnetism = [ body.id, { Magnetism.none with field } ] } in
+  let rows = records (Option.get (profile ~system ~latitude_degrees:90. body)) in
+  require (List.filteri (fun i _ -> i >= 8) (List.hd rows) = [ ""; ""; "false" ])
+    "an unavailable surface sample keeps its row with blank readings";
+  match List.filteri (fun i _ -> i >= 8) (List.nth rows 60) with
+  | [ strength; inclination; "false" ] ->
+    require (float_of_string strength = 3.125e306 && float_of_string inclination = 90.)
+      "a valid distant sample stays in the file after a surface overflow"
+  | _ -> failwith "missing outer sample after a surface overflow"

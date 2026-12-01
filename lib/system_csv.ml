@@ -72,3 +72,33 @@ let snapshot ~system ~preset ~frame ~time rows =
   { filename = Printf.sprintf "orbit-lab-%s-frame-%d-bodies.csv" scenario frame
   ; contents = Buffer.contents output
   }
+
+let field_profile ~system ~preset ~frame ~time ~probe_radius_ratio ~latitude_degrees (body : Physics.body) =
+  let field = (Body_properties.magnetism system body.id).field in
+  Option.map (fun _ ->
+    let scenario = Scenario.key preset in
+    let output = Buffer.create 8_192 in
+    Buffer.add_string output
+      "scenario,frame,time_years,body_id,body_name,magnetic_latitude_degrees,distance_body_radii,distance_km,field_strength_microtesla,inclination_degrees,selected_probe\r\n";
+    let context = Printf.sprintf "%s,%d,%.17g,%d,%s,%.17g" scenario frame time body.id
+      (name_cell body.name) latitude_degrees in
+    (* Step in twentieths of a body radius to match the distance slider. *)
+    for step = 20 to 80 do
+      let radius_ratio = float_of_int step /. 20. in
+      let distance = Materials.kilometers (body.radius *. radius_ratio) in
+      Printf.bprintf output "%s,%.2f,%.17g" context radius_ratio distance;
+      (match Magnetism.sample_at ~radius_ratio ~latitude_degrees field with
+       | None -> Buffer.add_string output ",,"
+       | Some sample -> Printf.bprintf output ",%.17g,%.17g" sample.magnitude sample.inclination_degrees);
+      Printf.bprintf output ",%b\r\n" (radius_ratio = probe_radius_ratio)
+    done;
+    let latitude =
+      if latitude_degrees < 0. then Printf.sprintf "%gs" (-.latitude_degrees)
+      else if latitude_degrees > 0. then Printf.sprintf "%gn" latitude_degrees
+      else "0"
+    in
+    { filename = Printf.sprintf "orbit-lab-%s-frame-%d-body-%d-lat-%s-field-profile.csv"
+        scenario frame body.id latitude
+    ; contents = Buffer.contents output
+    })
+    (Magnetism.surface_strength field)

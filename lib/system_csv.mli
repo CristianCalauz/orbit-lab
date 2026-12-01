@@ -9,3 +9,10 @@ type row =
 (** Export a frame in the solver's AU-based units with each body's type and
     composition. Mass fractions include the unknown part of each massive body. *)
 val snapshot : system:Scenario.system -> preset:Scenario.preset -> frame:int -> time:float -> row list -> t
+
+(** Export samples every 0.05 body radii from 1 to 4 at the given magnetic
+    latitude, marking the probe's distance. Invalid readings leave the field
+    and inclination cells empty. Bodies without a dipole have no profile. *)
+val field_profile :
+  system:Scenario.system -> preset:Scenario.preset -> frame:int -> time:float ->
+  probe_radius_ratio:float -> latitude_degrees:float -> Physics.body -> t option

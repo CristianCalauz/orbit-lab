@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-01 Export the magnetic field profile
+
+In `v1.136.0`, **Download field profile CSV** saves all 61 slider distances at the selected body's magnetic latitude. Each row carries the replay frame, physical distance, strength, and signed inclination. The file marks the current probe position and keeps blank readings when a sample exceeds the numeric range.
+
+Native tests verified the distance and inclination calculations, CSV quoting, and blank samples. Edge downloaded profiles from setup and after a touch drag during replay at 320 px. It also verified that a polar surface overflow still allows valid samples farther out to be downloaded. A latitude sweep at a fixed distance would show how the field varies from pole to pole.
+
 ## 2026-12-01 Chart the magnetic field by distance
 
 In `v1.135.0`, **Field strength by distance** graphs the dipole at the selected magnetic latitude. The logarithmic strength axis keeps the full 64-fold change readable while the labels show microteslas. The mint dot follows the probe from one to four body radii. The caption lists both endpoints in text, and the browser reuses the chart drawing when replay leaves its inputs unchanged. [MIT OpenCourseWare dipole model](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25)
