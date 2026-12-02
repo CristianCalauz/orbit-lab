@@ -69,18 +69,41 @@ let spin_after model ~years =
     let fraction = -.expm1 (-.years /. model.relaxation_years) in
     Some (((1. -. fraction) *. model.initial_spin) +. (fraction *. model.synchronous_spin))
 
+type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
+
+let forecast_fractions relaxation_times =
+  let spin_remaining = exp (-.relaxation_times) in
+  { spin_remaining; power_remaining = spin_remaining *. spin_remaining
+  ; heat_fraction = -.expm1 (-2. *. relaxation_times) }
+
 type heating = { torque_nm : float; power_watts : float; heat_joules : float }
 
 let heating_after model ~years =
   if not (Float.is_finite years) || years < 0. then None
   else
-    let elapsed = years /. model.relaxation_years in
+    let fractions = forecast_fractions (years /. model.relaxation_years) in
     let initial_offset = (model.initial_spin -. model.synchronous_spin) /. seconds_per_year in
-    let offset = initial_offset *. exp (-.elapsed) in
+    let offset = initial_offset *. fractions.spin_remaining in
     let torque_nm = -.offset /. (model.relaxation_years *. seconds_per_year) *. model.inertia_kg_m2 in
     let power_watts = -.torque_nm *. offset in
-    let heat_joules = 0.5 *. model.inertia_kg_m2 *. initial_offset *. initial_offset
-      *. (-.expm1 (-2. *. elapsed)) in
+    let heat_joules = 0.5 *. model.inertia_kg_m2 *. initial_offset *. initial_offset *. fractions.heat_fraction in
     if Float.is_finite torque_nm && Float.is_finite power_watts && Float.is_finite heat_joules then
       Some { torque_nm; power_watts; heat_joules }
     else None
+
+let forecast_csv ~body_id ~reference_id ~response_seconds model =
+  let csv = Buffer.create 60_000 in
+  Buffer.add_string csv
+    "body_id,reference_body_id,response_seconds,relaxation_times,elapsed_years,spin_rad_per_year,synchronous_spin_rad_per_year,torque_nm,heating_power_w,heat_generated_j\r\n";
+  for step = 0 to 500 do
+    let relaxation_times = float_of_int step /. 100. in
+    let years = relaxation_times *. model.relaxation_years in
+    Printf.bprintf csv "%d,%d,%.17g,%.2f,%.17g," body_id reference_id response_seconds relaxation_times years;
+    Option.iter (Printf.bprintf csv "%.17g") (spin_after model ~years);
+    Printf.bprintf csv ",%.17g," model.synchronous_spin;
+    (match heating_after model ~years with
+     | Some heat -> Printf.bprintf csv "%.17g,%.17g,%.17g" heat.torque_nm heat.power_watts heat.heat_joules
+     | None -> Buffer.add_string csv ",,");
+    Buffer.add_string csv "\r\n"
+  done;
+  Buffer.contents csv

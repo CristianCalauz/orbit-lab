@@ -122,8 +122,36 @@ let test_tidal_heating () =
     && Tides.heating_after forecast ~years:(-1.) = None)
     "small positive times should retain their heat increment and negative times should be unavailable"
 
+let test_forecast_series () =
+  let start = Tides.forecast_fractions 0. in
+  let later = Tides.forecast_fractions 1. in
+  require (start.spin_remaining = 1. && start.power_remaining = 1. && start.heat_fraction = 0.)
+    "the normalized curves should start with full spin offset and power and no heat";
+  require (close later.spin_remaining (exp (-1.)) && close later.power_remaining (exp (-2.))
+    && close (later.power_remaining +. later.heat_fraction) 1.)
+    "power and integrated heat should follow complementary normalized curves";
+  let demo = Scenario.initial Scenario.Tidal_lock_demo in
+  let reference = demo.bodies.(0) and body = demo.bodies.(1) in
+  let orbit = Option.get (Orbit_estimate.estimate ~reference body) in
+  let model = Option.get (Tides.synchronization ~reference body orbit ~response_seconds:1.) in
+  let archive = Tides.forecast_csv ~body_id:body.id ~reference_id:reference.id ~response_seconds:1. model in
+  let rows = String.split_on_char '\n' (String.trim archive) |> Array.of_list in
+  let row step = String.trim rows.(step + 1) |> String.split_on_char ',' |> Array.of_list in
+  require (Array.length rows = 502 && String.trim rows.(0) =
+    "body_id,reference_body_id,response_seconds,relaxation_times,elapsed_years,spin_rad_per_year,synchronous_spin_rad_per_year,torque_nm,heating_power_w,heat_generated_j")
+    "export should include its parameters, units, and all 501 slider positions";
+  let first = row 0 and middle = row 100 and last = row 500 in
+  let heat = Option.get (Tides.heating_after model ~years:model.relaxation_years) in
+  require (first.(0) = "1" && first.(1) = "0" && first.(2) = "1" && first.(3) = "0.00"
+    && float_of_string first.(5) = model.initial_spin && float_of_string first.(9) = 0.
+    && float_of_string middle.(4) = model.relaxation_years
+    && float_of_string middle.(8) = heat.power_watts && float_of_string middle.(9) = heat.heat_joules
+    && last.(3) = "5.00" && float_of_string last.(4) = 5. *. model.relaxation_years)
+    "exported readings must match the model at the start, on the slider grid, and at the endpoint"
+
 let () =
   test_acceleration ();
   test_close_pass ();
   test_synchronization ();
-  test_tidal_heating ()
+  test_tidal_heating ();
+  test_forecast_series ()

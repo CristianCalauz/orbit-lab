@@ -48,21 +48,25 @@ let render_tides pair =
       estimate)
 
 let render_locking pair estimate =
-  hide "tidal-locking" (Option.is_none (massive_pair pair));
-  if details_open "tidal-locking" then (
+  let available = Option.is_some (massive_pair pair) in
+  hide "tidal-locking" (not available);
+  if not available || not (details_open "tidal-locking") then None
+  else (
     let response = float_of_string_opt (Js.to_string (input "tidal-lock-response")##.value) in
     let response = match response with Some lag when Float.is_finite lag && lag > 0. -> Some lag | _ -> None in
     let forecast = Option.bind response (fun response_seconds ->
-      Option.bind estimate (fun (reference, body, orbit) -> Tides.synchronization ~reference body orbit ~response_seconds)) in
+      Option.bind estimate (fun (reference, body, orbit) ->
+        Option.map (fun model -> body.Physics.id, reference.Physics.id, response_seconds, model)
+          (Tides.synchronization ~reference body orbit ~response_seconds))) in
     attribute (input "tidal-lock-response") "aria-invalid" (string_of_bool (Option.is_none response));
     hide "tidal-lock-results" (Option.is_none forecast);
     hide "tidal-lock-unavailable" (Option.is_some forecast);
-    match forecast with
+    (match forecast with
     | None ->
       set "tidal-lock-unavailable"
         (if Option.is_none response then "Enter a finite tidal response greater than zero."
          else "The forecast requires a usable response and a bound, non-overlapping orbit with eccentricity at most 0.05.")
-    | Some forecast ->
+    | Some (_, _, _, forecast) ->
       let spin_label spin =
         if spin = 0. then "No spin"
         else numeric (Physics.spin_hours spin) ^ " hr · " ^ (if spin < 0. then "CW" else "CCW") in
@@ -73,7 +77,7 @@ let render_locking pair estimate =
       let elapsed = if years = 0. then "Start" else period_label years in
       let synchronized = abs_float (forecast.initial_spin -. forecast.synchronous_spin)
         <= 1e-12 *. abs_float forecast.synchronous_spin in
-      let remaining = if synchronized then 0. else 100. *. exp (-.e_folds) in
+      let remaining = if synchronized then 0. else 100. *. (Tides.forecast_fractions e_folds).spin_remaining in
       set "tidal-lock-start" (spin_label forecast.initial_spin);
       set "tidal-lock-target" (spin_label forecast.synchronous_spin);
       set "tidal-lock-ninety"
@@ -88,7 +92,12 @@ let render_locking pair estimate =
         let quantity unit value = numeric (if value = 0. then 0. else value) ^ " " ^ unit in
         show "tidal-heat-torque" (quantity "N·m") (Option.map (fun result -> result.Tides.torque_nm) heating);
         show "tidal-heat-power" (quantity "W") (Option.map (fun result -> result.Tides.power_watts) heating);
-        show "tidal-heat-total" (quantity "J") (Option.map (fun result -> result.Tides.heat_joules) heating)))
+        show "tidal-heat-total" (quantity "J") (Option.map (fun result -> result.Tides.heat_joules) heating));
+      if details_open "tidal-forecast-curves" then (
+        hide "tidal-forecast-figure" synchronized;
+        hide "tidal-forecast-synchronous" (not synchronized);
+        if not synchronized then Tidal_forecast_plot.draw ~steps ~end_label:(period_label (5. *. forecast.relaxation_years))));
+    forecast)
 
 let render_elements reference (orbit : Orbit_estimate.t) ~proposed =
   set "orbit-conic" (path_label orbit.path);
@@ -140,6 +149,7 @@ let bind ~model dispatch =
   let planner = get "maneuver-planner" in
   let amount = input "maneuver-delta" in
   let pending = ref None in
+  let locking = ref None in
   let context = ref None in
   let status message =
     set "maneuver-status" message;
@@ -189,6 +199,7 @@ let bind ~model dispatch =
   in
   let render (state : Session.t) =
     pending := None;
+    locking := None;
     if Js.Opt.test (panel##getAttribute (string "open")) then (
       let bodies = (Session.current state).bodies in
       let candidates =
@@ -227,7 +238,7 @@ let bind ~model dispatch =
       render_tides pair;
       let estimate = Option.bind pair (fun (reference, body) ->
         Option.map (fun orbit -> reference, body, orbit) (Orbit_estimate.estimate ~reference body)) in
-      render_locking pair estimate;
+      locking := render_locking pair estimate;
       hide "orbit-elements" (Option.is_none estimate);
       hide "orbit-inspector-empty" (Option.is_some estimate);
       let can_plan = Option.is_some estimate && (state.mode = Setup || Session.can_schedule_maneuver state) in
@@ -248,6 +259,17 @@ let bind ~model dispatch =
   on (get "tidal-forces") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   on (get "tidal-locking") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   on (get "tidal-lock-heating") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
+  on (get "tidal-forecast-curves") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
+  on (get Tidal_forecast_plot.id) Dom_html.Event.click (fun event ->
+    Option.iter (fun step ->
+      set_input "tidal-lock-time" (string_of_int step);
+      render (model ())) (Tidal_forecast_plot.step_at event));
+  click "tidal-forecast-export" (fun () ->
+    Option.iter (fun (body_id, reference_id, response_seconds, forecast) ->
+      download_csv ~link_id:"tidal-forecast-download" ~filename:"orbit-lab-tidal-forecast.csv"
+        (Tides.forecast_csv ~body_id ~reference_id ~response_seconds forecast)) !locking);
+  Tidal_forecast_plot.observe_size (fun () ->
+    if details_open "tidal-forecast-curves" then render (model ()));
   List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ -> render (model ())))
     [ "tidal-lock-response"; "tidal-lock-time" ];
   on (select "orbit-reference") Dom_html.Event.change (fun _ ->

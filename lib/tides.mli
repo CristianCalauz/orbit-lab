@@ -28,8 +28,17 @@ val synchronization :
 
 val spin_after : synchronization -> years:float -> float option
 
+type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
+
+(** Fractions of initial absolute spin offset, initial power, and limiting heat,
+    respectively, at a nonnegative number of relaxation times. *)
+val forecast_fractions : float -> forecast_fractions
+
 type heating = { torque_nm : float; power_watts : float; heat_joules : float }
 
 (** Positive torque acts counterclockwise. Heating is the energy dissipated
     by reducing the spin offset in the fixed orbit's co-rotating frame. *)
 val heating_after : synchronization -> years:float -> heating option
+
+(** Exports the 501 positions of the forecast slider from zero to five relaxation times. *)
+val forecast_csv : body_id:int -> reference_id:int -> response_seconds:float -> synchronization -> string

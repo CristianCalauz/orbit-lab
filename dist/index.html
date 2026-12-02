@@ -682,6 +682,22 @@
                           </dl>
                         </div>
                       </details>
+                      <details id="tidal-forecast-curves" class="tidal-forces">
+                        <summary>Forecast curves</summary>
+                        <div class="tidal-content">
+                          <p id="tidal-forecast-synchronous" class="field-note" hidden>The starting spin is already synchronous.</p>
+                          <figure id="tidal-forecast-figure" class="tidal-forecast-figure">
+                            <canvas id="tidal-forecast-canvas" role="img" aria-label="Fractions of spin difference, heating power, and accumulated heat over forecast time. Use the forecast time slider to move the cursor."></canvas>
+                            <figcaption>
+                              <span class="forecast-spin">Spin difference (% of start)</span>
+                              <span class="forecast-power">Heating power (% of start)</span>
+                              <span class="forecast-heat">Heat generated (% of limit)</span>
+                            </figcaption>
+                          </figure>
+                          <button id="tidal-forecast-export" class="button small" type="button">Download forecast CSV</button>
+                          <a id="tidal-forecast-download" hidden download></a>
+                        </div>
+                      </details>
                     </div>
                   </div>
                 </details>

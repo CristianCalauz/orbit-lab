@@ -92,6 +92,8 @@ In **Tidal locking**, select **Nacre** and open **Orbit estimate → Tidal locki
 
 Open **Heating and torque** to see how braking torque and heating power fall while accumulated heat rises. In the example the initial power is about \(6.20\times10^{18}\) W, and the generated heat approaches \(5.21\times10^{27}\) J.
 
+Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, and generated heat in labeled units.
+
 Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
 
 Choose **High-speed impact** to start with **Fragment when fast** selected. A purple diamond marks a breakup. After the impact, select **Remnant 1** or **Debris 1** to inspect the mass, composition, and trajectory of either product. The same starting setup can be run with any of the three impact outcomes.
@@ -1168,6 +1170,10 @@ Restore the tide measurement, reference body, pinned frame, and Roche passage pa
 
 Estimate time to spin synchronization for a fixed, nearly circular orbit. Change the tidal response and use the elapsed-time slider to follow the spin. Verify prograde and retrograde convergence, distance and time-lag scaling, and invalid inputs. [Forecast model](#tidal-locking-forecast)
 
-### v1.152 · Read tidal heating and torque (current)
+### v1.152 · Read tidal heating and torque
 
 Show signed torque, heating power, and accumulated heat at the forecast time. Verify the energy limit, both torque directions, the lag response, and numerical behavior at very small elapsed times. [Forecast model](#tidal-locking-forecast)
+
+### v1.153 · Plot and export the locking forecast (current)
+
+Compare the normalized spin, power, and heat curves on a shared time axis. Seek from the chart or the slider and download the absolute quantities at each slider position. Verify chart sizing, time rescaling, and export agreement with the forecast at synchronous and asynchronous starts.

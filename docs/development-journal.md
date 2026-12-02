@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Plot and export the locking forecast
+
+In `v1.153.0`, **Forecast curves** compares the remaining spin difference, remaining heating power, and accumulated heat over five relaxation times. Clicking the plot updates the forecast slider and its readouts. The chart rescales elapsed time when the response changes. The CSV preserves signed and absolute quantities at every slider position, with body IDs and the assumed response on each row.
+
+Native tests checked normalized endpoints and the 501-row CSV against the direct model. Edge verified chart navigation, elapsed-time rescaling, resizing, and agreement between the downloaded power and the readout. A synchronous start shows the status message and keeps CSV export available.
+
 ## 2026-12-02 Read tidal heating and torque
 
 In `v1.152.0`, **Heating and torque** follows the spin offset in the fixed-orbit forecast. Torque falls with the signed spin offset, power falls with its square, and heat rises toward the available co-rotating spin energy. Doubling the assumed response increases power at the same spin offset while leaving the accumulated heat at that offset equal. [Forecast model](../README.md#tidal-locking-forecast)
