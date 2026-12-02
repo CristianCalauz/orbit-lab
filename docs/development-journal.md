@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Measure tides during a close pass
+
+In `v1.147.0`, **Tidal forces** in the Orbit estimate compares the pull at the near and far surfaces with the pull at the center. The arrows show the difference in strength and direction. The **Tidal encounter** preset takes Nacre from about 1.96 times the fluid Roche distance to about 0.73 times that distance. The near-side tide rises roughly 22-fold between the start and the closest saved pass. [Tidal model](../README.md#tidal-forces)
+
+Native tests checked the acceleration formulas, distant references, invalid pairs, and the Roche crossing. Edge checked the live readings at 320 px, swapping which body is inspected, and reopening frame 426 from a shared setup. Chrome verified the 18 Project links and the existing planet editor.
+
 ## 2026-12-02 Replay high-speed fragmentation
 
 In `v1.146.0`, **High-speed impact** demonstrates an impact that creates a large remnant and a single debris body. The collision keeps both replay slots and gives both products fresh identities. The body list follows those identities across the event even when the body count stays the same. The impact list records how much mass goes into debris. [Impact model](../README.md#impact-outcomes)

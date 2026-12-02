@@ -16,6 +16,34 @@ let show id format = function None -> set id "—" | Some value -> set id (forma
 
 let drawable (orbit : Orbit_estimate.t) = orbit.path <> Radial
 
+let render_tides pair =
+  let pair =
+    match pair with Some (_, body) when not (Physics.is_tracer body) -> pair | _ -> None in
+  hide "tidal-forces" (Option.is_none pair);
+  if details_open "tidal-forces" then (
+    let estimate = Option.bind pair (fun (reference, body) -> Tides.estimate ~reference body) in
+    hide "tidal-unavailable" (Option.is_some estimate);
+    hide "tidal-reading" (Option.is_none estimate);
+    Option.iter (fun (reading : Tides.t) ->
+      let acceleration value = numeric value ^ " m/s²" in
+      let relative value =
+        acceleration value ^ " · " ^ numeric (100. *. value /. reading.surface_gravity) ^ "% of surface gravity" in
+      set "tidal-near" (relative reading.near_outward);
+      set "tidal-far" (relative reading.far_outward);
+      attribute (get "tidal-far-arrow") "style"
+        (Printf.sprintf "width: %.2f%%" (100. *. reading.far_outward /. reading.near_outward));
+      set "tidal-surface" (acceleration reading.surface_gravity);
+      set "tidal-separation" (length reading.separation);
+      hide "tidal-roche" (Option.is_none reading.fluid_roche_distance);
+      Option.iter (fun roche ->
+        let inside = reading.separation < roche in
+        set "tidal-roche-distance" (length roche);
+        set "tidal-roche-ratio" (numeric (reading.separation /. roche) ^ "×");
+        attribute (get "tidal-roche-status") "data-inside" (string_of_bool inside);
+        set "tidal-roche-status" (if inside then "Inside the fluid Roche estimate" else "At or outside the fluid Roche estimate"))
+        reading.fluid_roche_distance)
+      estimate)
+
 let render_elements reference (orbit : Orbit_estimate.t) ~proposed =
   set "orbit-conic" (path_label orbit.path);
   set "orbit-sense" (Option.fold ~none:"" ~some:direction_label orbit.direction);
@@ -146,12 +174,13 @@ let bind ~model dispatch =
           add menu option) choices;
         Option.iter (fun id -> set_select "orbit-reference" (string_of_int id)) chosen);
       hide "orbit-reference-field" (candidates = []);
-      let estimate =
+      let pair =
         Option.bind reference (fun reference ->
-          let body = Array.find_opt (fun (body : Physics.body) -> body.id = state.selected) bodies in
-          Option.bind body (fun body ->
-            Option.map (fun orbit -> reference, body, orbit) (Orbit_estimate.estimate ~reference body)))
-      in
+          Array.find_opt (fun (body : Physics.body) -> body.id = state.selected) bodies
+          |> Option.map (fun body -> reference, body)) in
+      render_tides pair;
+      let estimate = Option.bind pair (fun (reference, body) ->
+        Option.map (fun orbit -> reference, body, orbit) (Orbit_estimate.estimate ~reference body)) in
       hide "orbit-elements" (Option.is_none estimate);
       hide "orbit-inspector-empty" (Option.is_some estimate);
       let can_plan = Option.is_some estimate && (state.mode = Setup || Session.can_schedule_maneuver state) in
@@ -169,6 +198,7 @@ let bind ~model dispatch =
            else "There isn’t enough separation to estimate an orbit in this frame."))
   in
   on panel (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
+  on (get "tidal-forces") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   on (select "orbit-reference") Dom_html.Event.change (fun _ ->
     preferred := int_of_string_opt (get_select "orbit-reference");
     render (model ()));

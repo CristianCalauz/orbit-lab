@@ -277,6 +277,7 @@
               <option value="encounter">Close encounter</option>
               <option value="composition">Compare compositions</option>
               <option value="moon">Earth &amp; Moon</option>
+              <option value="tidal">Tidal encounter</option>
               <option value="belt">Asteroid belt</option>
               <option value="large-belt">Large asteroid belt</option>
               <option value="impact">Glancing impact</option>
@@ -608,6 +609,34 @@
                   <select id="orbit-reference"></select>
                 </label>
                 <p id="orbit-inspector-empty" class="field-note" hidden></p>
+                <details id="tidal-forces" class="tidal-forces" hidden>
+                  <summary>Tidal forces</summary>
+                  <div class="tidal-content">
+                    <p id="tidal-unavailable" class="field-note" hidden>Surface tides require two separate massive bodies with radii.</p>
+                    <div id="tidal-reading" class="tidal-reading" hidden>
+                      <p class="field-note">Compare the outward pull on each side relative to the body’s center. The near side faces the chosen reference.</p>
+                      <div class="tidal-diagram" aria-hidden="true">
+                        <div class="tidal-arrow-track far"><span id="tidal-far-arrow" class="tidal-arrow"></span></div>
+                        <span class="tidal-body"></span>
+                        <div class="tidal-arrow-track near"><span class="tidal-arrow"></span></div>
+                      </div>
+                      <dl class="stats-grid">
+                        <div class="stat"><dt>Near-side tide</dt><dd id="tidal-near"></dd></div>
+                        <div class="stat"><dt>Far-side tide</dt><dd id="tidal-far"></dd></div>
+                        <div class="stat"><dt>Surface gravity</dt><dd id="tidal-surface"></dd></div>
+                        <div class="stat"><dt>Center separation</dt><dd id="tidal-separation"></dd></div>
+                      </dl>
+                      <div id="tidal-roche" class="tidal-roche" hidden>
+                        <dl class="stats-grid">
+                          <div class="stat"><dt>Fluid Roche distance</dt><dd id="tidal-roche-distance"></dd></div>
+                          <div class="stat"><dt>Separation / Roche distance</dt><dd id="tidal-roche-ratio"></dd></div>
+                        </dl>
+                        <p id="tidal-roche-status" class="field-note"></p>
+                        <p class="field-note">The Roche estimate assumes a small fluid satellite in a circular, synchronous orbit.</p>
+                      </div>
+                    </div>
+                  </div>
+                </details>
                 <div id="orbit-elements" class="orbit-elements" hidden>
                   <div class="orbit-classification">
                     <strong id="orbit-conic"></strong><span id="orbit-sense"></span>

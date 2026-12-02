@@ -80,6 +80,8 @@ The first switch between **Mixed recipe** and **Core + mantle** starts from the 
 
 Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **Asteroid belt** starts with a star, a giant planet, and 48 massless tracers. **Large asteroid belt** demonstrates 32 massive bodies and 500 tracers. Select a dot or expand **Asteroid tracers** to inspect its path. Use **Add body** to place your own moon, massive asteroid, or tracer around an existing massive body.
 
+In **Tidal encounter**, select **Nacre** and open **Orbit estimate → Tidal forces**. Run the replay and scrub toward frame 426 to compare the farthest distance with the close pass. The near-side tide rises from about 0.032 m/s² to 0.699 m/s², and the separation falls below the fluid Roche estimate.
+
 Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
 
 Choose **High-speed impact** to start with **Fragment when fast** selected. A purple diamond marks a breakup. After the impact, select **Remnant 1** or **Debris 1** to inspect the mass, composition, and trajectory of either product. The same starting setup can be run with any of the three impact outcomes.
@@ -478,6 +480,12 @@ The comparison calculates its reference trajectory on demand using the same star
 
 Each product uses an existing replay slot. Later contacts involving either product or its descendants merge, so the event count and replay width stay bounded. The model also merges when the breakup would create overlap or require extra kinetic energy. This approximation models the debris as one resolved body. Detailed disruption predictions depend on the collision geometry and the properties of the bodies. [Leinhardt and Stewart, collision outcome regimes](https://doi.org/10.1088/0004-637X/745/1/79)
 
+## Tidal forces
+
+The Inspector compares a reference body's Newtonian pull at the selected body's center and its two surface points along the line of centers. If center separation is \(d\) and the selected radius is \(R\), the near-side acceleration relative to the center is \(GM_\mathrm{ref}[(d-R)^{-2}-d^{-2}]\). The far-side magnitude is \(GM_\mathrm{ref}[d^{-2}-(d+R)^{-2}]\). Both point outward in this frame. Factoring the differences keeps the readings stable for small bodies at large distances. The panel compares both to the body's self-gravity at the surface.
+
+For a reference at least ten times heavier, the panel also shows the classic fluid Roche distance \(2.44R(M_\mathrm{ref}/M)^{1/3}\). It describes a small, incompressible fluid satellite on a circular, synchronous orbit and is shown as a comparison for the eccentric demo. The orbit solver continues to advance the bodies as softened point masses. Tidal deformation, spin torques, and dissipation remain future extensions. [Roche density in the fluid model](https://doi.org/10.1088/0004-637X/764/1/20) · [Roche disruption during a close pass](https://ntrs.nasa.gov/api/citations/19920001682/downloads/19920001682.pdf)
+
 ## Development roadmap
 
 ### v0.1 · Gravity sandbox
@@ -510,7 +518,7 @@ Bodies can spin about an axis perpendicular to the orbital plane. A moving surfa
 
 The impact model merges both bodies into a single sphere, conserving mass, linear momentum, angular momentum, and the mass of each known material. The remnant normally uses the sum of the original volumes. A grazing remnant can expand so its spin fits within the incoming kinetic energy. The event reports kinetic energy dissipated during the merger. The energy drift display accounts separately for the signed change in the simulation's total energy at contact. [OpenStax on inelastic collisions](https://openstax.org/books/physics/pages/8-key-equations) · [OpenStax on angular momentum conservation](https://openstax.org/books/university-physics-volume-1/pages/11-3-conservation-of-angular-momentum)
 
-**Verified** fast crossings, near misses, momentum conservation, stable event order, composition, and deterministic replay on either side of contact. The **Glancing impact** preset uses steps of up to one minute to resolve the approach. A later release adds two-body fragmentation. Tidal effects remain a future extension.
+**Verified** fast crossings, near misses, momentum conservation, stable event order, composition, and deterministic replay on either side of contact. The **Glancing impact** preset uses steps of up to one minute to resolve the approach. Later releases add two-body fragmentation and differential-gravity readouts.
 
 ### v0.6 · Magnetic fields and richer materials
 
@@ -1118,6 +1126,10 @@ Estimate the core RMS field from reference density and effective convective flux
 
 The private portfolio release covers the original sandbox development milestones. A physical phone benchmark is still pending. Its browser runner and CSV export are available from Project. [Phone benchmark steps](docs/browser-benchmark.md#run-on-a-phone)
 
-### v1.146 · Replay high-speed fragmentation (current)
+### v1.146 · Replay high-speed fragmentation
 
 Offer a high-speed collision preset with a resolved remnant and debris body. Verify mass and momentum conservation, materials in both products, playback across the event, and restoration of a selected fragment from a shared setup. [Impact model](#impact-outcomes)
+
+### v1.147 · Measure tides during a close pass (current)
+
+Show the near-side and far-side acceleration relative to the selected body's center. Compare each to surface gravity, and use the fluid Roche distance to reference a close pass. Verify stable distant readings, a changing tide across the demo orbit, and shared replay restoration. [Tidal model](#tidal-forces)

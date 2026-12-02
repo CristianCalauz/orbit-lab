@@ -1,6 +1,6 @@
 open Physics
 
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Fragmentation_demo | Interior_demo | Eccentric_demo | Lagrange_demo | Flyby_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Tidal_demo | Belt_demo | Large_belt | Impact_demo | Fragmentation_demo | Interior_demo | Eccentric_demo | Lagrange_demo | Flyby_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -26,7 +26,7 @@ type planet =
   }
 
 let presets =
-  [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt; Impact_demo
+  [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Tidal_demo; Belt_demo; Large_belt; Impact_demo
   ; Fragmentation_demo; Interior_demo; Eccentric_demo; Lagrange_demo; Flyby_demo ]
 
 let key = function
@@ -35,6 +35,7 @@ let key = function
   | Encounter -> "encounter"
   | Composition_demo -> "composition"
   | Moon_demo -> "moon"
+  | Tidal_demo -> "tidal"
   | Belt_demo -> "belt"
   | Large_belt -> "large-belt"
   | Impact_demo -> "impact"
@@ -52,6 +53,7 @@ let label = function
   | Encounter -> "Close encounter"
   | Composition_demo -> "Compare compositions"
   | Moon_demo -> "Earth & Moon"
+  | Tidal_demo -> "Tidal encounter"
   | Belt_demo -> "Asteroid belt"
   | Large_belt -> "Large asteroid belt"
   | Impact_demo -> "Glancing impact"
@@ -67,6 +69,7 @@ let description = function
   | Encounter -> "Two heavy planets start on nearby orbits and pull each other off course."
   | Composition_demo -> "These two planets have the same mass. Select either to inspect how its recipe affects its density and size."
   | Moon_demo -> "Follow Earth as the Moon completes a roughly 27-day orbit. The timeline covers 180 days."
+  | Tidal_demo -> "A moon passes close to an Earth-mass planet. Open Orbit estimate and Tidal forces to inspect the changing pull."
   | Belt_demo -> "A giant planet perturbs 48 asteroid tracers. Select a dot to follow its trail."
   | Large_belt -> "Explore an extended belt with 32 massive bodies and 500 tracers. Select a body to see its trail."
   | Impact_demo -> "Two worlds collide off center. Choose an impact outcome and use the timeline to inspect the contact."
@@ -173,6 +176,18 @@ let initial = function
     let moon = { (body 1 "Moon" 0.00000003694 0.00001161) with spin = spin_from_hours 655.72 } in
     let distance = 384_400. /. Materials.kilometers 1. in
     system ~kinds:[ 1, Moon ] [| earth; orbit earth ~distance ~phase:0. moon |]
+  | Tidal_demo ->
+    let planet = body 0 "Haven" 0.000003003 0.0000426 in
+    let moon = body 1 "Nacre" 0.00000003694 0.00001161 in
+    let periapsis = 0.00009 and apoapsis = 0.00024 in
+    let _, periapsis_velocity =
+      periapsis_orbit ~around:planet ~mass:moon.mass ~distance:periapsis ~apoapsis ~phase:0. ~clockwise:false in
+    (* Start at the far turning point. At both apsides, distance times
+       tangential speed is the same. *)
+    let moon =
+      { moon with position = { x = apoapsis; y = 0. }
+      ; velocity = scale (periapsis /. apoapsis) periapsis_velocity } in
+    system ~kinds:[ 1, Moon ] [| planet; moon |]
   | Belt_demo -> belt ~large:false
   | Large_belt -> belt ~large:true
   | (Impact_demo | Fragmentation_demo) as preset ->
@@ -224,6 +239,7 @@ let timeline preset system =
   let normal_duration =
     match preset with
     | Moon_demo -> 180. /. 365.25
+    | Tidal_demo -> 0.5 /. 365.25
     | Impact_demo -> 8. /. 365.25
     | Fragmentation_demo -> 0.5 /. 365.25
     | Lagrange_demo -> 4.
@@ -232,7 +248,7 @@ let timeline preset system =
   in
   let step_limit =
     match preset with
-    | Impact_demo | Fragmentation_demo -> 1. /. (365.25 *. 24. *. 60.)
+    | Impact_demo | Fragmentation_demo | Tidal_demo -> 1. /. (365.25 *. 24. *. 60.)
     | Lagrange_demo -> 1. /. 8192.
     | Flyby_demo -> 1. /. 32768.
     | _ -> 1. /. 960.
