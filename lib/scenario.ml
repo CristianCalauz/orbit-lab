@@ -1,6 +1,6 @@
 open Physics
 
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Interior_demo | Eccentric_demo | Lagrange_demo | Flyby_demo
+type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Belt_demo | Large_belt | Impact_demo | Fragmentation_demo | Interior_demo | Eccentric_demo | Lagrange_demo | Flyby_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -27,7 +27,7 @@ type planet =
 
 let presets =
   [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Belt_demo; Large_belt; Impact_demo
-  ; Interior_demo; Eccentric_demo; Lagrange_demo; Flyby_demo ]
+  ; Fragmentation_demo; Interior_demo; Eccentric_demo; Lagrange_demo; Flyby_demo ]
 
 let key = function
   | Solar -> "solar"
@@ -38,6 +38,7 @@ let key = function
   | Belt_demo -> "belt"
   | Large_belt -> "large-belt"
   | Impact_demo -> "impact"
+  | Fragmentation_demo -> "fragmentation"
   | Interior_demo -> "interior"
   | Eccentric_demo -> "eccentric"
   | Lagrange_demo -> "lagrange"
@@ -54,6 +55,7 @@ let label = function
   | Belt_demo -> "Asteroid belt"
   | Large_belt -> "Large asteroid belt"
   | Impact_demo -> "Glancing impact"
+  | Fragmentation_demo -> "High-speed impact"
   | Interior_demo -> "Layered world"
   | Eccentric_demo -> "Eccentric orbits"
   | Lagrange_demo -> "Lagrange points"
@@ -68,6 +70,7 @@ let description = function
   | Belt_demo -> "A giant planet perturbs 48 asteroid tracers. Select a dot to follow its trail."
   | Large_belt -> "Explore an extended belt with 32 massive bodies and 500 tracers. Select a body to see its trail."
   | Impact_demo -> "Two worlds collide off center. Choose an impact outcome and use the timeline to inspect the contact."
+  | Fragmentation_demo -> "Two worlds approach head-on at high speed. Inspect the remnant and debris after impact."
   | Interior_demo -> "Inspect a planet with an iron core, forsterite mantle, and an illustrative dipole field."
   | Eccentric_demo -> "An elliptical orbit runs clockwise inside a counterclockwise circle. Plot either body’s separation from the Sun."
   | Lagrange_demo -> "Two probes start 0.01 AU from L1 and L4. Run the simulation to see which probe stays near its equilibrium point."
@@ -172,7 +175,7 @@ let initial = function
     system ~kinds:[ 1, Moon ] [| earth; orbit earth ~distance ~phase:0. moon |]
   | Belt_demo -> belt ~large:false
   | Large_belt -> belt ~large:true
-  | Impact_demo ->
+  | (Impact_demo | Fragmentation_demo) as preset ->
     let iron = recipe [ Materials.Iron, 9000; Materials.Nickel, 1000 ] in
     let stone = recipe [ Materials.Silicon, 9000; Materials.Carbon, 1000 ] in
     let world id name mass mix spin x y vx =
@@ -180,9 +183,12 @@ let initial = function
         position = { x; y }; velocity = { x = vx; y = 0. }; spin = spin_from_hours spin
       }
     in
+    let distance, offset, speed =
+      if preset = Fragmentation_demo then 0.0003, 0., 2. else 0.00065, 0.000007, 0.17
+    in
     system ~recipes:[ 0, iron; 1, stone ]
-      [| world 0 "Ferrum" 5e-7 iron 12. (-0.00065) (-0.000007) 0.17
-       ; world 1 "Silica" 3.2e-7 stone (-18.) 0.00065 0.000007 (-0.17)
+      [| world 0 "Ferrum" 5e-7 iron 12. (-.distance) (-.offset) speed
+       ; world 1 "Silica" 3.2e-7 stone (-18.) distance offset (-.speed)
       |]
   | Interior_demo ->
     let sun = body 0 "Sun" 1. 0.00465 in
@@ -219,13 +225,14 @@ let timeline preset system =
     match preset with
     | Moon_demo -> 180. /. 365.25
     | Impact_demo -> 8. /. 365.25
+    | Fragmentation_demo -> 0.5 /. 365.25
     | Lagrange_demo -> 4.
     | Flyby_demo -> 0.117
     | _ -> 8.
   in
   let step_limit =
     match preset with
-    | Impact_demo -> 1. /. (365.25 *. 24. *. 60.)
+    | Impact_demo | Fragmentation_demo -> 1. /. (365.25 *. 24. *. 60.)
     | Lagrange_demo -> 1. /. 8192.
     | Flyby_demo -> 1. /. 32768.
     | _ -> 1. /. 960.

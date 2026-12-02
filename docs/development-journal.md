@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Replay high-speed fragmentation
+
+In `v1.146.0`, **High-speed impact** demonstrates an impact that creates a large remnant and a single debris body. The collision keeps both replay slots and gives both products fresh identities. The body list follows those identities across the event even when the body count stays the same. The impact list records how much mass goes into debris. [Impact model](../README.md#impact-outcomes)
+
+Native tests verified mass, linear and angular momentum, material inventory, energy accounting, slow-impact mergers, and saved layouts. Edge verified the worker replay, controls at 320 px, and reopening the selected debris in the offline solver. Chrome checked all 17 Project links and the existing magnetic estimator.
+
 ## 2026-12-02 Estimate the magnetic field from a layered core
 
 In `v1.145.0`, **Estimate from the core** uses the core's reference density, its radius fraction, and user-supplied assumptions about convection and dipole strength. The preview shows the internal RMS field and the planet's surface equatorial field. Copy the result when ready and save the body through the existing dipole settings. The trajectory solver continues to use gravity, maneuvers, and collisions. [Calculation and example](../README.md#estimate-a-dipole-from-the-core)

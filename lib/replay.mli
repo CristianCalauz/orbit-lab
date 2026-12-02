@@ -23,6 +23,8 @@ val velocity : t -> frame:int -> body:int -> Physics.vector option
 (** Visits available positions in the requested inclusive range, in frame order. *)
 val iter_positions : t -> body:int -> first:int -> last:int -> (int -> Physics.vector -> unit) -> unit
 val sample : t -> int -> Physics.sample
+(** Frame of the most recent change to body identities, or zero for the starting layout. *)
+val topology_frame : t -> int -> int
 val events : t -> event list
 val event_count : t -> int
 val recent_events : t -> int -> event list

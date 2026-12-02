@@ -9,7 +9,10 @@ type event =
   ; second : body
   }
 
-let remnant event = match event.impact.outcome with Merger body -> Some body | Elastic_rebound _ -> None
+let remnant event =
+  match event.impact.outcome with
+  | Merger body | Breakup { remnant = body; _ } -> Some body
+  | Elastic_rebound _ -> None
 
 type layout = { frame : int; slots : body option array; energy_change : float }
 
@@ -80,36 +83,69 @@ let apply_impacts track ~start ~finish impacts =
             let event = { frame; impact; first; second } in
             build layouts (event :: events) ids frame (number + 1) rest
           in
+          let unused body = not (Hashtbl.mem track.occupants body.id || List.mem body.id ids) in
+          let replace remnant debris outcome ids =
+            let slots = Array.copy slots in
+            slots.(i) <- Some remnant;
+            slots.(j) <- debris;
+            let layout = { frame; slots; energy_change = last.energy_change +. impact.energy_change } in
+            next (layout :: layouts) ids { impact with outcome }
+          in
           (match impact.outcome with
            | Elastic_rebound { normal_speed } ->
              if not (Float.is_finite normal_speed) || normal_speed <= 0.
                 || impact.energy_change <> 0. || impact.kinetic_loss <> 0.
              then None else next layouts ids impact
            | Merger remnant ->
-             if Hashtbl.mem track.occupants remnant.id || List.mem remnant.id ids then None
+             if not (unused remnant) then None
              else
-               let slots = Array.copy slots in
                let remnant = { remnant with name = Printf.sprintf "Remnant %d" number } in
-               slots.(i) <- Some remnant;
-               slots.(j) <- None;
-               let layout = { frame; slots; energy_change = last.energy_change +. impact.energy_change } in
-               next (layout :: layouts) (remnant.id :: ids) { impact with outcome = Merger remnant })
+               replace remnant None (Merger remnant) (remnant.id :: ids)
+           | Breakup { remnant; debris } ->
+             let total = first.mass +. second.mass in
+             if not (unused remnant && unused debris) || remnant.id = debris.id
+                || not (debris.mass > 0. && debris.mass <= remnant.mass
+                        && abs_float (remnant.mass +. debris.mass -. total) <= total *. 1e-12)
+                || not (Float.is_finite impact.energy_change && Float.is_finite impact.kinetic_loss)
+                || impact.kinetic_loss < 0.
+             then None
+             else
+               let remnant = { remnant with name = Printf.sprintf "Remnant %d" number } in
+               let debris = { debris with name = Printf.sprintf "Debris %d" number } in
+               replace remnant (Some debris) (Breakup { remnant; debris }) (remnant.id :: debris.id :: ids))
         | _ -> None
   in
   build track.layouts [] [] start (track.event_count + 1) impacts
 
 let register track event =
-  Option.iter (fun remnant ->
+  let predecessors () =
     let first = Hashtbl.find track.occupants event.first.id in
     let second = Hashtbl.find track.occupants event.second.id in
+    first, second, Materials.combine first.inventory second.inventory
+  in
+  let occupy ~parent ~slot inventory product =
+    Hashtbl.add track.occupants product.id
+      { slot; first_frame = event.frame; parent = Some parent; inventory; successor = None }
+  in
+  match event.impact.outcome with
+  | Elastic_rebound _ -> ()
+  | Merger remnant ->
+    let first, second, inventory = predecessors () in
     let successor = Some (event.frame, remnant.id) in
     first.successor <- successor;
     second.successor <- successor;
-    let inventory = Materials.combine first.inventory second.inventory in
-    Hashtbl.add track.occupants remnant.id
-      { slot = event.impact.first_slot; first_frame = event.frame; parent = Some event.first.id
-      ; inventory; successor = None
-      }) (remnant event)
+    occupy ~parent:event.first.id ~slot:event.impact.first_slot inventory remnant
+  | Breakup { remnant; debris } ->
+    let first, second, inventory = predecessors () in
+    let debris_share = debris.mass /. (remnant.mass +. debris.mass) in
+    let portion share : Materials.inventory =
+      { known = List.map (fun (ingredient, mass) -> ingredient, mass *. share) inventory.known
+      ; unknown = inventory.unknown *. share }
+    in
+    first.successor <- Some (event.frame, remnant.id);
+    second.successor <- Some (event.frame, debris.id);
+    occupy ~parent:event.first.id ~slot:event.impact.first_slot (portion (1. -. debris_share)) remnant;
+    occupy ~parent:event.second.id ~slot:event.impact.second_slot (portion debris_share) debris
 
 let check_maneuvers ~start ~finish =
   let rec check expected = function
@@ -192,6 +228,7 @@ let iter_positions track ~body ~first ~last visit =
     (Hashtbl.find_opt track.occupants body)
 
 let layout track frame = List.find (fun (layout : layout) -> layout.frame <= frame) track.layouts
+let topology_frame track frame = (layout track frame).frame
 
 let events track = List.rev track.events
 let event_count track = track.event_count

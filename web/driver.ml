@@ -53,7 +53,7 @@ let start ~collision ~maneuvers ~timeline ~initial ~track ~receive ~failed =
   if Js.to_string Dom_html.window##.location##.protocol = "file:" then fallback ()
   else (
     try
-      let worker = Worker.create "orbit-worker.js?wire=3" in
+      let worker = Worker.create "orbit-worker.js?wire=4" in
       let active = ref true in
       let terminate () = active := false; worker##terminate in
       stop_work := terminate;

@@ -45,7 +45,7 @@ let encode ~collision ~maneuvers (timeline : Scenario.timeline) bodies =
   data.{0} <- timeline.duration;
   data.{1} <- float_of_int timeline.intervals;
   data.{2} <- timeline.max_step;
-  data.{3} <- (match collision with Merge -> 0. | Elastic -> 1.);
+  data.{3} <- (match collision with Merge -> 0. | Elastic -> 1. | Fragmentation -> 2.);
   data.{4} <- float_of_int count;
   List.iteri (fun i (plan : Physics.maneuver) ->
     let offset = input_width + (maneuver_width * i) in
@@ -56,7 +56,7 @@ let encode ~collision ~maneuvers (timeline : Scenario.timeline) bodies =
   Array.iteri (fun i body -> write_body data (body_start + (body_width * i)) body) bodies;
   to_js data
 
-let event_width = 5 + body_width + 2
+let event_width = 5 + (2 * body_width) + 2
 
 let encode_impacts impacts =
   let data = Replay.buffer (event_width * List.length impacts) in
@@ -73,7 +73,11 @@ let encode_impacts impacts =
          write_body data (offset + 5) remnant
        | Elastic_rebound { normal_speed } ->
          data.{offset + 4} <- 1.;
-         data.{offset + 5} <- normal_speed);
+         data.{offset + 5} <- normal_speed
+       | Breakup { remnant; debris } ->
+         data.{offset + 4} <- 2.;
+         write_body data (offset + 5) remnant;
+         write_body data (offset + 5 + body_width) debris);
       data.{offset + event_width - 2} <- impact.kinetic_loss;
       data.{offset + event_width - 1} <- impact.energy_change)
     impacts;
@@ -89,6 +93,7 @@ let decode_impacts values =
       match data.{offset + 4} with
       | 0. -> Merger (read_body data (offset + 5))
       | 1. -> Elastic_rebound { normal_speed = data.{offset + 5} }
+      | 2. -> Breakup { remnant = read_body data (offset + 5); debris = read_body data (offset + 5 + body_width) }
       | _ -> invalid_arg "Invalid impact outcome"
     in
     ( int_of_float data.{offset}
@@ -167,7 +172,7 @@ let decode values =
     Array.init ((length - body_start) / body_width) (fun i -> read_body data (body_start + (body_width * i)))
   in
   let collision =
-    match data.{3} with 0. -> Merge | 1. -> Elastic | _ -> invalid_arg "Invalid collision rule"
+    match data.{3} with 0. -> Merge | 1. -> Elastic | 2. -> Fragmentation | _ -> invalid_arg "Invalid collision rule"
   in
   let maneuvers : Physics.maneuver list =
     List.init count (fun i ->

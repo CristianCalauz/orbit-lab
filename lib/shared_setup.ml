@@ -40,7 +40,7 @@ let ingredient value = `String (Materials.key value)
 let nullable encode = function None -> `Null | Some value -> encode value
 let vector { x; y } = `List [ `Float x; `Float y ]
 
-let collision_key = function Merge -> "merge" | Elastic -> "elastic"
+let collision_key = function Merge -> "merge" | Elastic -> "elastic" | Fragmentation -> "fragmentation"
 
 let encode_magnetic_probe probe =
   [ "magnetic_probe", `Assoc
@@ -92,7 +92,15 @@ let encode ~compact setup =
   in
   let json : Yojson.Safe.t =
     let version =
+      let encode_rotation = function
+        | Pair (primary, secondary) -> `Assoc [ "primary", `Int primary; "secondary", `Int secondary ]
+        | Off | Default -> `Null
+      in
       match setup.rotation, setup.maneuvers, setup.collision with
+      | rotation, maneuvers, Fragmentation ->
+        [ "version", `Int 6; "collision", `String "fragmentation" ]
+        @ (if maneuvers = [] then [] else [ "maneuvers", `List (List.map encode_maneuver maneuvers) ])
+        @ (if rotation = Default then [] else [ "rotation", encode_rotation rotation ])
       | Default, [], Merge -> [ "version", `Int 1 ]
       | Default, [], Elastic -> [ "version", `Int 2; "collision", `String "elastic" ]
       | Default, [ maneuver ], collision ->
@@ -101,13 +109,8 @@ let encode ~compact setup =
         [ "version", `Int 4; "collision", `String (collision_key collision)
         ; "maneuvers", `List (List.map encode_maneuver maneuvers) ]
       | rotation, maneuvers, collision ->
-        let encoded =
-          match rotation with
-          | Pair (primary, secondary) -> `Assoc [ "primary", `Int primary; "secondary", `Int secondary ]
-          | Off | Default -> `Null
-        in
         [ "version", `Int 5; "collision", `String (collision_key collision)
-        ; "maneuvers", `List (List.map encode_maneuver maneuvers); "rotation", encoded ]
+        ; "maneuvers", `List (List.map encode_maneuver maneuvers); "rotation", encode_rotation rotation ]
     in
     `Assoc (version @
       [ "preset", `String (Scenario.key setup.preset)
@@ -256,7 +259,7 @@ let read_maneuver value =
     ; delta = read_vector max_float (read fields "delta_velocity")
     }
   in
-  require (plan.body_id <= max_body_id + Scenario.massive_limit)
+  require (plan.body_id <= max_body_id + (2 * Scenario.massive_limit))
     "The scheduled maneuver is out of range.";
   plan
 
@@ -269,6 +272,7 @@ let decode input =
       let collision =
         match version with
         | 1 -> Merge
+        | 6 when string (read fields "collision") = "fragmentation" -> Fragmentation
         | 2 | 3 | 4 | 5 ->
           (match string (read fields "collision") with
            | "elastic" -> Elastic
@@ -284,21 +288,25 @@ let decode input =
       let maneuvers =
         match version with
         | 3 -> [ read_maneuver (read fields "maneuver") ]
-        | 4 | 5 ->
+        | 6 when not (List.mem_assoc "maneuvers" fields) -> []
+        | 4 | 5 | 6 ->
           (match read fields "maneuvers" with
-           | `List values when (version = 5 || values <> []) && List.length values <= intervals ->
+           | `List values when (version >= 5 || values <> []) && List.length values <= intervals ->
              List.map read_maneuver values
            | _ -> invalid "Expected a list of scheduled maneuvers.")
         | _ -> []
       in
       require (maneuvers = [] || Array.length system.bodies >= 2) "Maneuvers need a runnable setup.";
       require (valid_maneuvers ~intervals maneuvers) "Maneuvers must use distinct saved frames in chronological order.";
-      require (selected >= 0 && selected <= max_body_id + Scenario.massive_limit) "The selected body ID is out of range.";
+      let generated_ids = (if collision = Fragmentation then 2 else 1) * Scenario.massive_limit in
+      require (selected >= 0 && selected <= max_body_id + generated_ids) "The selected body ID is out of range.";
+      require (List.for_all (fun (plan : Physics.maneuver) -> plan.body_id <= max_body_id + generated_ids) maneuvers)
+        "The scheduled maneuver is out of range.";
       Option.iter (fun index ->
         require (Array.length system.bodies >= 2 && index >= 0 && index <= intervals)
           "This replay frame is unavailable.") frame;
       let rotation =
-        if version < 5 then Default
+        if version < 5 || (version = 6 && not (List.mem_assoc "rotation" fields)) then Default
         else match read fields "rotation" with
         | `Null -> Off
         | value ->

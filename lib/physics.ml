@@ -12,8 +12,11 @@ type body =
   }
 
 type sample = { time : float; bodies : body array; energy : float }
-type collision_rule = Merge | Elastic
-type impact_outcome = Merger of body | Elastic_rebound of { normal_speed : float }
+type collision_rule = Merge | Elastic | Fragmentation
+type impact_outcome =
+  | Merger of body
+  | Elastic_rebound of { normal_speed : float }
+  | Breakup of { remnant : body; debris : body }
 type impact =
   { time : float
   ; first_slot : int
@@ -157,6 +160,7 @@ type state =
   { bodies : body array
   ; mutable groups : groups
   ; active : bool array
+  ; fragmented : bool array
   ; masses : float array
   ; x : float array
   ; y : float array
@@ -172,6 +176,7 @@ let state bodies =
   { bodies = Array.copy bodies
   ; groups = groups bodies
   ; active = Array.make count true
+  ; fragmented = Array.make count false
   ; masses = Array.map (fun body -> body.mass) bodies
   ; x = Array.map (fun body -> body.position.x) bodies
   ; y = Array.map (fun body -> body.position.y) bodies
@@ -296,6 +301,14 @@ let body_at s i =
   ; velocity = { x = s.vx.(i); y = s.vy.(i) }
   }
 
+let occupy s i body =
+  s.bodies.(i) <- body;
+  s.masses.(i) <- body.mass;
+  s.x.(i) <- body.position.x;
+  s.y.(i) <- body.position.y;
+  s.vx.(i) <- body.velocity.x;
+  s.vy.(i) <- body.velocity.y
+
 let merge s ~time i j =
   let before = state_energy s in
   let a = body_at s i and b = body_at s j in
@@ -321,12 +334,8 @@ let merge s ~time i j =
     }
   in
   s.next_id <- s.next_id + 1;
-  s.bodies.(i) <- remnant;
-  s.masses.(i) <- mass;
-  s.x.(i) <- remnant.position.x;
-  s.y.(i) <- remnant.position.y;
-  s.vx.(i) <- remnant.velocity.x;
-  s.vy.(i) <- remnant.velocity.y;
+  occupy s i remnant;
+  s.fragmented.(i) <- s.fragmented.(i) || s.fragmented.(j);
   s.active.(j) <- false;
   let massive = Array.to_list s.groups.massive |> List.filter (fun slot -> slot <> j) |> Array.of_list in
   s.groups <- { s.groups with massive };
@@ -335,7 +344,79 @@ let merge s ~time i j =
   ; energy_change = state_energy s -. before
   }
 
-let rec advance_mergers s ~time ~on_impact dt =
+let breakup s ~time i j =
+  let a = body_at s i and b = body_at s j in
+  let delta_p = subtract b.position a.position in
+  let separation = norm delta_p in
+  if s.fragmented.(i) || s.fragmented.(j) || separation = 0. then None
+  else
+    let normal = scale (1. /. separation) delta_p in
+    let delta_v = subtract b.velocity a.velocity in
+    let closing = -.((normal.x *. delta_v.x) +. (normal.y *. delta_v.y)) in
+    let total = a.mass +. b.mass in
+    let reduced = a.mass *. b.mass /. total in
+    let contact_distance = a.radius +. b.radius in
+    let escape_speed_squared = 2. *. gravity *. total /. Float.hypot contact_distance softening in
+    let closing_squared = closing *. closing in
+    if closing <= 0. || closing_squared <= escape_speed_squared then None
+    else
+      let share = 0.5 *. (1. -. (escape_speed_squared /. closing_squared)) in
+      (* A single resolved debris body represents the ejected mass. *)
+      if share < 0.01 then None
+      else
+        let debris_mass = total *. share in
+        let mass = total -. debris_mass in
+        let volume = (a.radius ** 3.) +. (b.radius ** 3.) in
+        let radius = Float.cbrt (volume *. (1. -. share)) in
+        let debris_radius = Float.cbrt (volume *. share) in
+        let angular = spin_momentum a +. spin_momentum b +. (reduced *. cross delta_p delta_v) in
+        let moment = inertia ~mass ~radius +. inertia ~mass:debris_mass ~radius:debris_radius in
+        let spin = angular /. moment in
+        let incoming = 0.5 *. ((reduced *. norm_squared delta_v)
+          +. (spin_momentum a *. a.spin) +. (spin_momentum b *. b.spin)) in
+        let eject_energy = 0.25 *. reduced *. (closing_squared -. escape_speed_squared) in
+        let outgoing = eject_energy +. (0.5 *. moment *. spin *. spin) in
+        if not (Float.is_finite outgoing) || outgoing > incoming then None
+        else
+          let combine first second =
+            add (scale (a.mass /. total) first) (scale (b.mass /. total) second)
+          in
+          let center = combine a.position b.position and velocity = combine a.velocity b.velocity in
+          let gap = max separation ((radius +. debris_radius) *. (1. +. 1e-9)) in
+          let speed = sqrt (2. *. eject_energy /. (mass *. share)) in
+          let product id mass radius side =
+            { id; name = ""; mass; radius; spin
+            ; position = add center (scale (side *. gap) normal)
+            ; velocity = add velocity (scale (side *. speed) normal)
+            ; phase = atan2 normal.y normal.x -. (spin *. time)
+            }
+          in
+          let remnant = product s.next_id mass radius (-.share) in
+          let debris = product (s.next_id + 1) debris_mass debris_radius (1. -. share) in
+          let overlaps_other product =
+            Array.exists (fun slot ->
+              slot <> i && slot <> j
+              && distance product.position { x = s.x.(slot); y = s.y.(slot) }
+                 < product.radius +. s.bodies.(slot).radius) s.groups.massive
+          in
+          if not (valid_velocity remnant.velocity && valid_velocity debris.velocity)
+             || overlaps_other remnant || overlaps_other debris then None
+          else
+            let before = state_energy s in
+            s.next_id <- s.next_id + 2;
+            s.fragmented.(i) <- true;
+            s.fragmented.(j) <- true;
+            occupy s i remnant;
+            occupy s j debris;
+            Some { time; first_slot = i; second_slot = j; outcome = Breakup { remnant; debris }
+                 ; kinetic_loss = incoming -. outgoing; energy_change = state_energy s -. before }
+
+let fragment_or_merge s ~time i j =
+  match breakup s ~time i j with
+  | Some impact -> impact
+  | None -> merge s ~time i j
+
+let rec advance_inelastic resolve s ~time ~on_impact dt =
   let half = 0.5 *. dt in
   kick s half;
   match (if dt >= 0. then first_contact ~collision:Merge s dt else None) with
@@ -352,9 +433,9 @@ let rec advance_mergers s ~time ~on_impact dt =
     accelerations s;
     kick s contact_half;
     let time = time +. elapsed in
-    on_impact (merge s ~time i j);
+    on_impact (resolve s ~time i j);
     accelerations s;
-    advance_mergers s ~time ~on_impact (dt -. elapsed)
+    advance_inelastic resolve s ~time ~on_impact (dt -. elapsed)
 
 let rebound s ~time i j =
   let dx = s.x.(j) -. s.x.(i) and dy = s.y.(j) -. s.y.(i) in
@@ -409,7 +490,10 @@ let advance_elastic s ~time ~on_impact dt =
   integrate time dt 7
 
 let advance collision =
-  match collision with Merge -> advance_mergers | Elastic -> advance_elastic
+  match collision with
+  | Merge -> advance_inelastic merge
+  | Elastic -> advance_elastic
+  | Fragmentation -> advance_inelastic fragment_or_merge
 
 let bodies_at s =
   let active = ref [] in

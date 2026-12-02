@@ -280,6 +280,7 @@
               <option value="belt">Asteroid belt</option>
               <option value="large-belt">Large asteroid belt</option>
               <option value="impact">Glancing impact</option>
+              <option value="fragmentation">High-speed impact</option>
               <option value="interior">Layered world</option>
               <option value="eccentric">Eccentric orbits</option>
               <option value="lagrange">Lagrange points</option>
@@ -290,6 +291,7 @@
               <select id="collision-rule">
                 <option value="merge">Merge bodies</option>
                 <option value="elastic">Elastic rebound</option>
+                <option value="fragmentation">Fragment when fast</option>
               </select>
             </label>
             <div class="body-filters">
@@ -306,7 +308,7 @@
                     <option value="asteroid">Asteroids</option>
                     <option value="tracer">Tracers</option>
                     <option value="probe">Probes</option>
-                    <option value="remnant">Merger remnants</option>
+                    <option value="remnant">Impact remnants</option>
                   </select>
                 </label>
                 <button id="clear-body-search" class="button" type="button" aria-label="Clear body filters" hidden>Clear</button>

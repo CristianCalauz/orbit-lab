@@ -3,7 +3,7 @@ open Physics
 
 let require condition message = if not condition then failwith message
 let merged (hit : impact) =
-  match hit.outcome with Merger body -> body | Elastic_rebound _ -> failwith "expected a merger"
+  match hit.outcome with Merger body -> body | Elastic_rebound _ | Breakup _ -> failwith "expected a merger"
 
 let world id mass x y vx spin =
   { id; name = "World"; mass; radius = 0.001
@@ -43,8 +43,8 @@ let test_physics () =
   let passing = [| world 1 1e-14 (-0.004) 0. 10. 0.; world 2 1e-14 0.004 0.003 (-10.) 0. |] in
   require (Array.length (step ~dt:0.001 passing) = 2) "a near miss must keep both bodies"
 
-let impact_replay ?(step_scale = 1.) collision =
-  let model = Session.make Scenario.Impact_demo in
+let impact_replay ?(step_scale = 1.) ?(preset = Scenario.Impact_demo) collision =
+  let model = Session.make preset in
   let { Scenario.duration; intervals; max_step } = model.timeline in
   let bodies = model.initial.bodies in
   let run = prepare ~collision ~duration ~intervals ~max_step:(max_step *. step_scale) bodies in
@@ -183,10 +183,55 @@ let test_rebound_replay () =
   require (drift track < 1.1 && drift finer < 0.6)
     (Printf.sprintf "unexpected energy drift around rebound: %g%% and %g%%" (drift track) (drift finer))
 
+let test_fragmentation () =
+  let initial, track = impact_replay ~preset:Scenario.Fragmentation_demo Fragmentation in
+  let event, remnant, debris =
+    match Replay.events track with
+    | [ ({ impact = { outcome = Breakup { remnant; debris }; _ }; _ } as event) ] -> event, remnant, debris
+    | _ -> failwith "expected one high-speed breakup"
+  in
+  let before = Replay.sample track (event.frame - 1) and after = Replay.sample track event.frame in
+  require (remnant.id = 2 && debris.id = 3 && remnant.mass > debris.mass && event.impact.kinetic_loss > 0.)
+    "the large remnant and debris must have distinct identities and positive dissipated energy";
+  require (Array.map (fun body -> body.id) before.bodies = [| 0; 1 |]
+           && Array.map (fun body -> body.id) after.bodies = [| 2; 3 |]
+           && overlap after.bodies = None)
+    "both replay slots must change occupants without overlap";
+  require (abs_float (remnant.mass +. debris.mass -. initial.(0).mass -. initial.(1).mass) < 1e-20
+           && distance (momentum initial) (momentum after.bodies) < 1e-19
+           && abs_float (angular_momentum initial -. angular_momentum after.bodies) < 1e-20)
+    "a breakup must conserve mass and linear and angular momentum";
+  let first = Option.get (Replay.remnant_inventory track remnant.id) in
+  let second = Option.get (Replay.remnant_inventory track debris.id) in
+  let material = List.assoc Materials.Iron (Materials.combine first second).known in
+  require (abs_float (material -. (0.9 *. initial.(0).mass)) < 1e-18
+           && Replay.resolve track ~frame:(event.frame - 1) debris.id = Some 1
+           && Replay.resolve track ~frame:event.frame 0 = Some remnant.id
+           && Replay.energy_change track event.frame = event.impact.energy_change)
+    "fragment replays must preserve material inventory, slot lineage, and energy correction";
+  let slow = [| world 0 1e-7 (-0.001) 0. 0.01 0.; world 1 1e-7 0.001 0. (-0.01) 0. |] in
+  let after_slow = step ~collision:Fragmentation ~dt:0.0001 slow in
+  require (Array.length after_slow = 1 && after_slow.(0).mass = 2e-7)
+    "a sub-escape-speed impact should merge under the fragmentation rule";
+  let open Session in
+  let setup = make Scenario.Fragmentation_demo |> shared_setup in
+  require (setup.collision = Fragmentation) "the high-speed preset should activate fragmentation";
+  let stored = { setup with frame = Some event.frame; selected = debris.id } in
+  List.iter (fun compact ->
+    match Shared_setup.decode (Shared_setup.encode ~compact stored) with
+    | Ok restored ->
+      require (restored.collision = Fragmentation && restored.preset = stored.preset
+               && restored.frame = stored.frame && restored.selected = debris.id
+               && restored.system.bodies = stored.system.bodies)
+        "a saved fragmentation replay must restore the collision rule and selected debris"
+    | Error message -> failwith message)
+    [ true; false ]
+
 let () =
   test_physics ();
   test_replay ();
   test_simultaneous_contacts ();
   test_rebound ();
   test_elastic_contacts_at_same_time ();
-  test_rebound_replay ()
+  test_rebound_replay ();
+  test_fragmentation ()

@@ -13,8 +13,11 @@ type body =
   }
 
 type sample = { time : float; bodies : body array; energy : float }
-type collision_rule = Merge | Elastic
-type impact_outcome = Merger of body | Elastic_rebound of { normal_speed : float }
+type collision_rule = Merge | Elastic | Fragmentation
+type impact_outcome =
+  | Merger of body
+  | Elastic_rebound of { normal_speed : float }
+  | Breakup of { remnant : body; debris : body }
 type impact =
   { time : float
   ; first_slot : int

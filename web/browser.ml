@@ -611,20 +611,20 @@ let render_interior model body recipe =
         render_latitude_profile ~radius_ratio ~latitude_degrees settings.field field_sample)
       probe)
 
-type body_type = Body_kind of Scenario.kind | Massless_probe | Merger_remnant
+type body_type = Body_kind of Scenario.kind | Massless_probe | Impact_remnant
 
 let remnant_inventory model id =
   match model.mode with Setup -> None | Replay replay -> Replay.remnant_inventory replay.track id
 
 let body_type system ~experiment ~remnant body =
-  if remnant then Merger_remnant
+  if remnant then Impact_remnant
   else if is_tracer body then (if experiment = Sandbox then Body_kind Scenario.Tracer else Massless_probe)
   else Body_kind (Scenario.kind system body.id)
 
 let body_type_label = function
   | Body_kind kind -> Scenario.kind_label kind
   | Massless_probe -> "Massless probe"
-  | Merger_remnant -> "Merger remnant"
+  | Impact_remnant -> "Impact remnant"
 
 let body_type_key = function
   | Body_kind Scenario.Star -> "star"
@@ -633,7 +633,7 @@ let body_type_key = function
   | Body_kind Scenario.Asteroid -> "asteroid"
   | Body_kind Scenario.Tracer -> "tracer"
   | Massless_probe -> "probe"
-  | Merger_remnant -> "remnant"
+  | Impact_remnant -> "remnant"
 
 let body_type_at model ~experiment body =
   let remnant = not (is_tracer body) && Option.is_some (remnant_inventory model body.id) in
@@ -799,7 +799,7 @@ let build_body_list dispatch model ~experiment bodies =
 
 let handler = ref (fun (_ : Session.action) -> ())
 let last_bodies = ref [||]
-let last_body_count = ref 0
+let last_body_topology = ref (None, 0)
 let last_experiment = ref Sandbox
 let body_rows = ref []
 let tracer_open_before_filter = ref None
@@ -1007,6 +1007,9 @@ let render_impacts model =
           | Elastic_rebound { normal_speed } ->
             "Elastic rebound", "impact-mark rebound",
             "Normal speed " ^ numeric normal_speed ^ " AU/yr before and after"
+          | Breakup { debris; remnant } ->
+            let percent = 100. *. debris.mass /. (debris.mass +. remnant.mass) in
+            "Fragmentation", "impact-mark fragment", Printf.sprintf "%.1f%% of mass in debris" percent
         in
         let marker = button marker_class "" ("Jump after " ^ names ^ " impact at " ^ timestamp ^ " · " ^ outcome) after in
         attribute marker "title" (names ^ " · " ^ outcome ^ " · " ^ timestamp);
@@ -1085,22 +1088,33 @@ let render_lagrange model sample active =
 let render model =
   let sample = current model in
   let setup = model.mode = Setup in
-  let collision = if model.collision = Elastic then "elastic" else "merge" in
+  let collision =
+    match model.collision with Merge -> "merge" | Elastic -> "elastic" | Fragmentation -> "fragmentation"
+  in
   if get_select "collision-rule" <> collision then set_select "collision-rule" collision;
   disable "collision-rule" (not setup);
   let bodies = sample.bodies in
   let count = Array.length bodies in
+  let track, topology_frame =
+    match model.mode with
+    | Replay replay ->
+      let frame = Replay.topology_frame replay.track replay.index in
+      if frame = 0 then None, 0 else Some replay.track, frame
+    | Setup -> None, 0
+  in
   let experiment = Session.experiment model in
   let previous_selected = !last_selected in
   last_selected := Some model.selected;
-  let rebuilt = model.initial.bodies != !last_bodies || count <> !last_body_count || experiment <> !last_experiment in
+  let previous_track, previous_frame = !last_body_topology in
+  let rebuilt = model.initial.bodies != !last_bodies || topology_frame <> previous_frame
+    || not (same_track track previous_track) || experiment <> !last_experiment in
   if rebuilt then (
     last_bodies := model.initial.bodies;
-    last_body_count := count;
+    last_body_topology := (track, topology_frame);
     last_experiment := experiment;
     body_rows := build_body_list !handler model ~experiment bodies;
     render_body_filters ();
-    set "body-count" (Printf.sprintf "%d %s" (Array.length bodies) (if Array.length bodies = 1 then "body" else "bodies"));
+    set "body-count" (Printf.sprintf "%d %s" count (if count = 1 then "body" else "bodies"));
     set_select "scenario" (Scenario.key model.preset);
     set "scenario-description"
       (match model.preset, experiment with
@@ -1324,8 +1338,10 @@ let bind ~model ~probe_changed dispatch =
     (fun _ ->
       let key = get_select "scenario" in
       Option.iter (fun preset -> dispatch (Load preset)) (Scenario.of_key key));
-  on (select "collision-rule") Dom_html.Event.change
-    (fun _ -> dispatch (Set_collision (if get_select "collision-rule" = "elastic" then Elastic else Merge)));
+  on (select "collision-rule") Dom_html.Event.change (fun _ ->
+    let rule = match get_select "collision-rule" with
+      | "fragmentation" -> Fragmentation | "elastic" -> Elastic | _ -> Merge in
+    dispatch (Set_collision rule));
   on (select "speed") Dom_html.Event.change
     (fun _ -> Option.iter (fun speed -> dispatch (Speed speed)) (int_of_string_opt (get_select "speed")));
   on (select "planet-sizing") Dom_html.Event.change

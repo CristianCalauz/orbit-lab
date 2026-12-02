@@ -161,7 +161,7 @@ let make_system preset (system : Scenario.system) =
   in
   { preset
   ; system
-  ; collision = Merge
+  ; collision = (if preset = Scenario.Fragmentation_demo then Fragmentation else Merge)
   ; maneuvers = []
   ; timeline = Scenario.timeline preset system
   ; initial = initial_sample bodies

@@ -82,6 +82,8 @@ Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **A
 
 Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
 
+Choose **High-speed impact** to start with **Fragment when fast** selected. A purple diamond marks a breakup. After the impact, select **Remnant 1** or **Debris 1** to inspect the mass, composition, and trajectory of either product. The same starting setup can be run with any of the three impact outcomes.
+
 Choose **Eccentric orbits** to compare a clockwise ellipse with a counterclockwise circle. To create your own, open **Orbit shape** while placing a body. Eccentricity 0 produces a circle, and values between 0 and 1 produce ellipses. An ellipse starts at its closest point to its primary. The preview displays its closest and farthest distances and estimated period.
 
 Choose **Layered world** to inspect a planet's iron core, forsterite mantle, and dipole field. To build your own, select **Core + mantle** under **Sizing**, choose each material, and enter the core's share of the mass. In **Magnetic field**, choose **Illustrative dipole** and enter the strength at the surface equator in microteslas.
@@ -430,6 +432,8 @@ The link encodes the same setup in the URL fragment. An unmodified preset can us
 
 Setups with the default view and no maneuvers use version 1 for mergers and version 2 for elastic rebounds. Version 3 records one planned maneuver and version 4 stores a sequence. Each entry records its saved frame, target body ID, and velocity increment in AU/year. Version 5 stores a custom rotating pair as two ordered starting body IDs, or records that the default rotating view was switched off. It carries the collision rule, maneuvers, and saved frame. Versions 1 through 4 restore their preset's default view.
 
+Version 6 stores fragmentation mode, with optional maneuvers and rotation settings. A replay snapshot can select either breakup product. Reopening the snapshot regenerates both products from the original setup and impact rule.
+
 ## Replay telemetry
 
 The telemetry reads directly from the replay buffer as frames become available. **Orbital speed** is the magnitude of the selected body’s velocity in the simulation frame. **Body separation** is the distance between the selected body and its chosen reference. Each trace uses saved values for the named bodies, with gaps when either body is absent. Dashed lines mark the first saved frame after an impact. A merger remnant has its own trace.
@@ -470,6 +474,10 @@ The comparison calculates its reference trajectory on demand using the same star
 
 **Elastic rebound** models frictionless hard spheres with a coefficient of restitution of 1. At contact, an equal and opposite impulse reverses relative motion along the line joining the centers. The tangential motion and each body's spin stay the same. Both bodies keep their identity and composition in replay. The impulse conserves kinetic energy, and local timestep subdivision places the gravity kicks closer to the contact. The drift chart shows the numerical error from integrating the motion. [MIT on frictionless impulses](https://underactuated.csail.mit.edu/multibody.html) · [REBOUND hard-sphere collisions](https://rebound.hanno-rein.de/collisions/)
 
+**Fragment when fast** is a two-product approximation. When the closing speed along the line of centers exceeds the softened mutual escape speed at contact, the model estimates a debris fraction of \(\tfrac12[1-(v_\mathrm{esc}/v_\mathrm{close})^2]\). Breakups with a share of at least 1% use two spheres with the same mean density and a proportionate share of the combined material inventory. Half of the excess normal kinetic energy goes into their separation, and a common spin rate carries the remaining angular momentum. The event reports the mass share in debris and records the signed mechanical energy change for the drift chart.
+
+Each product uses an existing replay slot. Later contacts involving either product or its descendants merge, so the event count and replay width stay bounded. The model also merges when the breakup would create overlap or require extra kinetic energy. This approximation models the debris as one resolved body. Detailed disruption predictions depend on the collision geometry and the properties of the bodies. [Leinhardt and Stewart, collision outcome regimes](https://doi.org/10.1088/0004-637X/745/1/79)
+
 ## Development roadmap
 
 ### v0.1 · Gravity sandbox
@@ -502,7 +510,7 @@ Bodies can spin about an axis perpendicular to the orbital plane. A moving surfa
 
 The impact model merges both bodies into a single sphere, conserving mass, linear momentum, angular momentum, and the mass of each known material. The remnant normally uses the sum of the original volumes. A grazing remnant can expand so its spin fits within the incoming kinetic energy. The event reports kinetic energy dissipated during the merger. The energy drift display accounts separately for the signed change in the simulation's total energy at contact. [OpenStax on inelastic collisions](https://openstax.org/books/physics/pages/8-key-equations) · [OpenStax on angular momentum conservation](https://openstax.org/books/university-physics-volume-1/pages/11-3-conservation-of-angular-momentum)
 
-**Verified** fast crossings, near misses, momentum conservation, stable event order, composition, and deterministic replay on either side of contact. The **Glancing impact** preset uses steps of up to one minute to resolve the approach. Fragmentation and tidal effects remain later extensions.
+**Verified** fast crossings, near misses, momentum conservation, stable event order, composition, and deterministic replay on either side of contact. The **Glancing impact** preset uses steps of up to one minute to resolve the approach. A later release adds two-body fragmentation. Tidal effects remain a future extension.
 
 ### v0.6 · Magnetic fields and richer materials
 
@@ -1104,8 +1112,12 @@ Download both strengths and the current-to-pinned ratio at every latitude. Verif
 
 Measure the pinned comparison on the 532-body belt and reuse the cutaway and sweep points between probe updates. Verify the rendered curves, probe controls, and steady replay. [Browser benchmark](docs/browser-benchmark.md#magnetic-probe-and-pinned-comparison)
 
-### v1.145 · Estimate magnetic field strength from a layered core (current)
+### v1.145 · Estimate magnetic field strength from a layered core
 
 Estimate the core RMS field from reference density and effective convective flux. Project an assumed share onto the surface dipole using the layered radius. Verify numerical scaling, unavailable estimates, add and edit flows, and setup round trips. [Magnetic field model](#magnetic-field-model)
 
 The private portfolio release covers the original sandbox development milestones. A physical phone benchmark is still pending. Its browser runner and CSV export are available from Project. [Phone benchmark steps](docs/browser-benchmark.md#run-on-a-phone)
+
+### v1.146 · Replay high-speed fragmentation (current)
+
+Offer a high-speed collision preset with a resolved remnant and debris body. Verify mass and momentum conservation, materials in both products, playback across the event, and restoration of a selected fragment from a shared setup. [Impact model](#impact-outcomes)
