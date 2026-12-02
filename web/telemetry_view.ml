@@ -20,11 +20,14 @@ let bind ~model dispatch =
   let events_cache = ref None in
   let target_menu = ref None in
   let active = ref None in
+  let roche_series = ref None in
   let pinned = ref None in
   let extrema : Telemetry.bounds option ref = ref None in
   let observe_visibility = IntersectionObserver.is_supported () in
   let chart_visible = ref (not observe_visibility) in
-  let encounter_overlay = Encounter_view.create ~seek:(fun frame -> dispatch (Session.Seek frame)) in
+  let seek frame = dispatch (Session.Seek frame) in
+  let encounter_overlay = Encounter_view.create ~seek ~kind:Encounter_view.Distance in
+  let roche_overlay = Encounter_view.create ~seek ~kind:Encounter_view.Roche in
   let targets (model : Session.t) track products =
     let initial = model.initial.bodies in
     let massive_only = !measurement = Tide in
@@ -60,12 +63,12 @@ let bind ~model dispatch =
       set_select "telemetry-target" (Option.fold ~none:"" ~some:string_of_int selected);
       disable "telemetry-target" (Option.is_none selected))
   in
-  let series track metric =
-    match !active with
+  let series cache track metric =
+    match !cache with
     | Some (previous, current, series) when previous == track && current = metric -> series
     | _ ->
       let series = Telemetry.create track metric in
-      active := Some (track, metric, series);
+      cache := Some (track, metric, series);
       series
   in
   let pin_at track =
@@ -103,10 +106,12 @@ let bind ~model dispatch =
       hide "telemetry-panel" true;
       events_cache := None;
       active := None;
+      roche_series := None;
       pinned := None;
       extrema := None;
       target_menu := None;
       ignore (encounter_overlay model None);
+      ignore (roche_overlay model None);
       Telemetry_plot.reset ()
     | Replay replay ->
       hide "telemetry-panel" false;
@@ -140,15 +145,23 @@ let bind ~model dispatch =
             metric, body_name ^ " · Near-side tide from " ^ label, "m/s²"
       in
       set "telemetry-series" (scope ^ " · " ^ unit);
-      let trace = Option.map (series replay.track) metric in
+      let trace = Option.map (series active replay.track) metric in
       if Option.is_none trace then active := None;
       Option.iter Telemetry.refresh trace;
       let encounter_source =
         match metric, trace with
-        | Some (Telemetry.Separation _), Some series -> Some (replay.track, series)
+        | Some (Telemetry.Separation _), Some series -> Some (replay.track, fun () -> series)
         | _ -> None
       in
       let encounters = encounter_overlay model encounter_source in
+      let roche_source =
+        match metric with
+        | Some (Telemetry.Near_tide (body, reference)) ->
+          Some (replay.track, fun () -> series roche_series replay.track (Telemetry.Roche_ratio (body, reference)))
+        | _ -> roche_series := None; None
+      in
+      let roche_passes = roche_overlay model roche_source in
+      let encounters = if !measurement = Tide then roche_passes else encounters in
       let bounds = Option.bind trace Telemetry.bounds in
       extrema := bounds;
       let value = Option.bind trace (fun series -> Telemetry.value series ~frame:replay.index) in
@@ -200,6 +213,7 @@ let bind ~model dispatch =
     (reference_choice ()) := int_of_string_opt (get_select "telemetry-target");
     update (model ()));
   on (get "telemetry-encounters") (Dom_html.Event.make "toggle") (fun _ -> update (model ()));
+  on (get "telemetry-roche-passes") (Dom_html.Event.make "toggle") (fun _ -> update (model ()));
   on (input "telemetry-encounter-distance") Dom_html.Event.input (fun _ -> update (model ()));
   on (get "telemetry-cursor") Dom_html.Event.click (fun event ->
     if not !chart_visible then render ~plot:true (model ());

@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Find fluid Roche passages
+
+In `v1.149.0`, **Fluid Roche passages** in tidal telemetry shades saved intervals below or at the fluid estimate. It uses separation divided by the Roche distance, so the chart keeps its acceleration scale while the pass list can report the minimum ratio. The Tidal encounter demo enters at about 4.32 hours, exits at about 6.34 hours, and reaches 0.7334 times the fluid distance at frame 426.
+
+Native tests checked interpolation, incomplete passes, gaps, and an ineligible reference. Edge verified the chart band, the jump to frame 426, both estimated times, and the existing manual distance finder at 320 px. The Earth & Moon preset produced no passes.
+
 ## 2026-12-02 Plot tidal acceleration across replay
 
 In `v1.148.0`, **Near-side tide** in replay telemetry plots acceleration from a chosen massive reference. The demo peaks at 0.699338 m/s² on frame 426. The chart can jump to that frame, compare it with a pin, and export the series with body IDs and units. Replay reads the two exact body identities from each saved frame, so an impact leaves a gap when either one is retired.

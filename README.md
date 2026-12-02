@@ -52,6 +52,8 @@ After starting a simulation, use **Replay telemetry** below the timeline. Plot t
 
 Choose **Near-side tide** and a massive reference body to plot the same outward acceleration shown in **Orbit estimate → Tidal forces**. In **Tidal encounter**, select **Nacre**, set **Haven** as the reference, and click **Highest saved value** to jump to frame 426. The chart and CSV keep gaps when either body is absent or the pair overlaps.
 
+Open **Fluid Roche passages** under the tidal chart to see consecutive saved frames at or inside the fluid Roche distance. Blue bands mark the saved portions of each pass. The list shows the minimum separation as a ratio to the fluid estimate and jumps to that saved frame. Entry and exit times marked **≈** interpolate between neighboring samples. For Nacre and Haven, the demo enters at about 4.32 hours, leaves at about 6.34 hours, and reaches a minimum of 0.7334 times the estimate.
+
 With **Body separation** selected, open **Find close approaches** and enter a distance in AU. Each highlighted pass shows the closest saved distance and relative speed, with a button to jump there. Try **Close encounter** with Kepler selected, Tess as the reference, and a threshold of 0.7 AU.
 
 Open **Orbit estimate** in the Inspector to read the selected body’s instantaneous orbit relative to a massive body. The estimate follows the playhead and draws a bound ellipse or a portion of an open path.
@@ -1136,6 +1138,10 @@ Offer a high-speed collision preset with a resolved remnant and debris body. Ver
 
 Show the near-side and far-side acceleration relative to the selected body's center. Compare each to surface gravity, and use the fluid Roche distance to reference a close pass. Verify stable distant readings, a changing tide across the demo orbit, and shared replay restoration. [Tidal model](#tidal-forces)
 
-### v1.148 · Plot tidal acceleration across replay (current)
+### v1.148 · Plot tidal acceleration across replay
 
 Plot the near-side tide from a chosen massive body, jump to the highest saved reading, and export the series in m/s². Verify pinning, body identities across impacts, and gaps when the pair has no valid reading.
+
+### v1.149 · Find fluid Roche passages (current)
+
+Shade saved frames at or inside the fluid Roche distance, estimate crossing times from adjacent samples, and jump to the minimum separation. Verify the demo passage, interrupted and incomplete passes, ineligible references, and the existing manual distance finder.

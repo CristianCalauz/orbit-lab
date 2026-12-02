@@ -135,8 +135,45 @@ let test_encounters () =
   require (encounters reversed ~within:2. = encounters series ~within:2.)
     "separation and relative speed do not depend on which body is the reference"
 
+let test_roche_passages () =
+  let moon = { (world 1 0. 0. 0.) with mass = 0.001 } in
+  let primary = world 2 0.0366 0. 0. in
+  let reference = Option.get (Tides.estimate ~reference:primary moon) in
+  let limit = Option.get reference.fluid_roche_distance in
+  let track = Replay.create ~duration:5. ~intervals:5 ~recipes:[]
+    { time = 0.; bodies = [| moon; primary |]; energy = 0. } in
+  let ratios = create track (Roche_ratio (1, 2)) in
+  let save frame separation = append track frame [ 0.; 0.; 0.; 0.; 0.; separation; 0.; 0.; 0. ] in
+  save 1 (0.75 *. limit);
+  require (List.length (encounters ratios ~within:1.) = 1
+    && crossing_time ratios ~before:1 ~threshold:1. = None)
+    "the streamed pass should start before an exit sample is available";
+  save 2 (0.5 *. limit);
+  save 3 (1.25 *. limit);
+  save 4 0.001;
+  save 5 (0.5 *. limit);
+  let passes = encounters ratios ~within:1. in
+  (match passes with
+   | [ first; second ] ->
+     require (first.first_frame = 1 && first.last_frame = 2 && first.closest.frame = 2
+       && first.closest.value = 0.5 && second.first_frame = 5 && second.last_frame = 5)
+       "Roche bands should use the deepest saved frame and stop at any sample gap"
+   | _ -> failwith "expected one continuous pass and a later isolated frame");
+  let close actual expected = abs_float (Option.get actual -. expected) < 1e-12 in
+  require (close (crossing_time ratios ~before:0 ~threshold:1.) (2. /. 3.)
+    && close (crossing_time ratios ~before:2 ~threshold:1.) (2. +. (2. /. 3.)))
+    "entry and exit should interpolate across adjacent saved readings";
+  require (crossing_time ratios ~before:1 ~threshold:1. = None
+    && crossing_time ratios ~before:4 ~threshold:1. = None
+    && crossing_time ratios ~before:5 ~threshold:1. = None)
+    "the pass should not extrapolate a crossing across a gap or the end of replay";
+  let unavailable = create track (Roche_ratio (2, 1)) in
+  require (encounters unavailable ~within:1. = [] && bounds unavailable = None)
+    "the small-satellite estimate should be unavailable when the reference is too light"
+
 let () =
   test_stream ();
   test_zero_energy ();
   test_tidal_stream ();
-  test_encounters ()
+  test_encounters ();
+  test_roche_passages ()

@@ -66,15 +66,17 @@ let encounter_bands ctx view (threshold, passes) =
     let left = max view.left (x view pass.first_frame -. 1.) in
     let right = min (right view) (x view pass.last_frame +. 1.) in
     ctx##fillRect (n left) (n top) (n (right -. left)) (n (bottom view -. top))) passes;
-  if threshold >= view.low && threshold <= view.high then (
-    let row = y view threshold in
-    ctx##.strokeStyle := Js.string "#75aeff";
-    ctx##.lineWidth := n 1.;
-    let column = ref view.left in
-    while !column < right view do
-      Plot.line ctx !column row (min (right view) (!column +. 5.)) row;
-      column := !column +. 9.
-    done)
+  Option.iter (fun threshold ->
+    if threshold >= view.low && threshold <= view.high then (
+      let row = y view threshold in
+      ctx##.strokeStyle := Js.string "#75aeff";
+      ctx##.lineWidth := n 1.;
+      let column = ref view.left in
+      while !column < right view do
+        Plot.line ctx !column row (min (right view) (!column +. 5.)) row;
+        column := !column +. 9.
+      done))
+    threshold
 
 let background ctx view labels series impacts encounters maneuvers =
   Option.iter (encounter_bands ctx view) encounters;
