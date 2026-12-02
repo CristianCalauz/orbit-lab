@@ -57,6 +57,10 @@ type heating = { torque_nm : float; power_watts : float; heat_joules : float }
     by reducing the spin offset in the fixed orbit's co-rotating frame. *)
 val heating_after : synchronization -> years:float -> heating option
 
+(** Elapsed time where heating power crosses for two distinct responses of
+    the same body, starting spin, and orbit. *)
+val heating_power_crossing_years : synchronization -> synchronization -> float option
+
 (** Exports the 501 positions of the forecast slider from zero to five relaxation times. *)
 val forecast_csv : body_id:int -> reference_id:int -> response_seconds:float -> synchronization -> string
 

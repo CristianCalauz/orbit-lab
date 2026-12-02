@@ -64,8 +64,44 @@ let positive_response field =
 let format_quantity value = numeric (if value = 0. then 0. else value)
 let quantity unit value = format_quantity value ^ " " ^ unit
 
-let forecast_end_label (model : Tides.synchronization) =
-  period_label (Tides.relaxation_times_at_step Tides.preview_steps *. model.relaxation_years)
+let forecast_end_years (model : Tides.synchronization) =
+  Tides.relaxation_times_at_step Tides.preview_steps *. model.relaxation_years
+
+let forecast_end_label model = period_label (forecast_end_years model)
+
+let render_locking_power ~primary ~comparison ~step =
+  let start model = Option.map (fun heat -> heat.Tides.power_watts) (Tides.heating_after model ~years:0.) in
+  let show_chart = function
+    | Some primary, Some comparison -> max primary comparison > 0.
+    | _ -> false in
+  let powers = start primary, start comparison in
+  hide "tidal-lock-power-figure" (not (show_chart powers));
+  let note =
+    match powers with
+    | Some first, Some second when max first second > 0. ->
+      let peak_watts = max first second in
+      let horizon = forecast_end_years primary in
+      let crossing =
+        if min first second > 0. then Tides.heating_power_crossing_years primary comparison else None in
+      let crossing_fraction =
+        match crossing with Some years when years <= horizon -> Some (years /. horizon) | _ -> None in
+      hide "tidal-lock-power-crossing" (Option.is_none crossing_fraction);
+      Tidal_forecast_plot.draw Tidal_forecast_plot.heating_power ~step ~end_label:(period_label horizon)
+        (Heating_power
+           { relaxation_ratio = primary.relaxation_years /. comparison.relaxation_years
+           ; primary_fraction = first /. peak_watts; comparison_fraction = second /. peak_watts
+           ; peak_watts; crossing_fraction });
+      (match crossing with
+       | Some years ->
+         "Equal heating power at " ^ period_label years ^
+         (if Option.is_some crossing_fraction then "" else " (beyond the preview)")
+       | None when primary.relaxation_years = comparison.relaxation_years ->
+         "Both responses predict the same heating power at every forecast time."
+       | None -> "")
+    | Some _, Some _ -> "Both responses predict zero heating power."
+    | _ -> "Heating power is unavailable for this comparison." in
+  set "tidal-lock-power-note" note;
+  hide "tidal-lock-power-note" (note = "")
 
 let render_locking_comparison ~forecast_at ~primary ~primary_target ~years ~percent ~step =
   if not (details_open "tidal-lock-comparison") then None
@@ -83,6 +119,7 @@ let render_locking_comparison ~forecast_at ~primary ~primary_target ~years ~perc
     hide "tidal-lock-comparison-note" (note = "");
     hide "tidal-lock-comparison-table" (Option.is_none alternate);
     hide "tidal-lock-comparison-export" (Option.is_none alternate);
+    hide "tidal-lock-power" (Option.is_none alternate);
     let synchronized = Tides.is_synchronous primary in
     hide "tidal-lock-comparison-figure" (synchronized || Option.is_none alternate);
     Option.iter (fun (alternate : Tides.synchronization) ->
@@ -105,6 +142,7 @@ let render_locking_comparison ~forecast_at ~primary ~primary_target ~years ~perc
       set "tidal-lock-comparison-elapsed" (if years = 0. then "the start" else period_label years);
       render_column "primary" primary primary_target;
       render_column "alternate" alternate alternate_target;
+      render_locking_power ~primary ~comparison:alternate ~step;
       if not synchronized then (
         let target_remaining = Option.map (fun value -> (100. -. value) /. 100.) percent in
         hide "tidal-lock-comparison-target" (Option.is_none target_remaining);
@@ -398,7 +436,8 @@ let bind ~model ~view_changed dispatch =
     Tidal_forecast_plot.observe_size plot (fun () ->
       if details_open details then render (model ())))
     [ Tidal_forecast_plot.primary, "tidal-forecast-curves"
-    ; Tidal_forecast_plot.comparison, "tidal-lock-comparison" ];
+    ; Tidal_forecast_plot.comparison, "tidal-lock-comparison"
+    ; Tidal_forecast_plot.heating_power, "tidal-lock-comparison" ];
   click "tidal-lock-jump" (fun () ->
     Option.iter seek_forecast (Option.bind !locking (fun reading -> reading.target_step)));
   click "tidal-forecast-export" (fun () ->

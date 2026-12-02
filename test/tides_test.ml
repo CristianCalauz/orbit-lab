@@ -129,6 +129,34 @@ let test_tidal_heating () =
     && Tides.heating_after forecast ~years:(-1.) = None)
     "small positive times should retain their heat increment and negative times should be unavailable"
 
+let test_heating_power_crossing () =
+  let demo = Scenario.initial Scenario.Tidal_lock_demo in
+  let reference = demo.bodies.(0) and body = demo.bodies.(1) in
+  let forecast body response_seconds =
+    let orbit = Option.get (Orbit_estimate.estimate ~reference body) in
+    Option.get (Tides.synchronization ~reference body orbit ~response_seconds) in
+  let primary = forecast body 2. and faster = forecast body 4. in
+  let cross = Option.get (Tides.heating_power_crossing_years primary faster) in
+  let power model years = (Option.get (Tides.heating_after model ~years)).power_watts in
+  require (close cross (0.5 *. log 2. *. primary.relaxation_years)
+    && close (power primary cross) (power faster cross)
+    && power primary (0.9 *. cross) < power faster (0.9 *. cross)
+    && power primary (1.1 *. cross) > power faster (1.1 *. cross)
+    && Tides.heating_power_crossing_years faster primary = Some cross)
+    "the stronger response should start above, cross once, and fall below the other power curve";
+  let nearby = forecast body (2. +. 1e-10) in
+  let nearby_cross = Option.get (Tides.heating_power_crossing_years primary nearby) in
+  require (close nearby_cross (0.5 *. primary.relaxation_years))
+    "nearby responses should cross close to half a relaxation time";
+  let slow = forecast body 1e-8 in
+  let late = Option.get (Tides.heating_power_crossing_years primary slow) in
+  require (late > 5. *. primary.relaxation_years && close (power primary late) (power slow late))
+    "late crossings should remain available past the preview";
+  let synchronous = { body with spin = primary.synchronous_spin } in
+  require (Tides.heating_power_crossing_years primary primary = None
+    && Tides.heating_power_crossing_years (forecast synchronous 2.) (forecast synchronous 4.) = None)
+    "equal response and synchronous starts have no distinct crossing"
+
 let test_forecast_series () =
   let start = Tides.forecast_fractions 0. in
   let later = Tides.forecast_fractions 1. in
@@ -258,6 +286,7 @@ let () =
   test_close_pass ();
   test_synchronization ();
   test_tidal_heating ();
+  test_heating_power_crossing ();
   test_forecast_series ();
   test_comparison_csv ();
   test_spin_reduction_target ()

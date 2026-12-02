@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Compare tidal heating power
+
+In `v1.159.0`, the tidal response comparison plots heating power in watts on the same elapsed-time axis as the spin curves. For Nacre's saved 2 s and 4 s responses, the 4 s response starts at twice the power. Their powers cross at about 9.24 years, after which the 2 s response produces more power.
+
+Native tests checked the crossing time against the model before, at, and after the crossing. Browser checks verified the curves, the crossing marker, and shared slider navigation at phone widths and from an offline setup link.
+
 ## 2026-12-02 Export both tidal responses
 
 In `v1.158.0`, **Download comparison CSV** writes one row per position on the primary forecast slider. Both responses use the row's elapsed time. Each row records the body IDs, response assumptions, target, signed spin and torque, remaining spin difference, power, and generated heat. The two times to reach the target are included when available.

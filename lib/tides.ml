@@ -122,6 +122,20 @@ let heating_after model ~years =
       Some { torque_nm; power_watts; heat_joules }
     else None
 
+let heating_power_crossing_years primary comparison =
+  let short = min primary.relaxation_years comparison.relaxation_years in
+  let long = max primary.relaxation_years comparison.relaxation_years in
+  if short = long || is_synchronous primary then None
+  else
+    (* The shared spin energy cancels from the two exponential power curves.
+       Use the difference of the time constants to retain close responses. *)
+    let gap = long -. short in
+    let relative_gap = gap /. short in
+    let log_ratio =
+      if Float.is_finite relative_gap then log1p relative_gap else log long -. log short in
+    let years = short *. (0.5 *. log_ratio /. (gap /. long)) in
+    if positive years then Some years else None
+
 let append_heating csv model ~years =
   match heating_after model ~years with
   | Some heat -> Printf.bprintf csv "%.17g,%.17g,%.17g" heat.torque_nm heat.power_watts heat.heat_joules

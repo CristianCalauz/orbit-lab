@@ -703,6 +703,17 @@
                               <span id="tidal-lock-comparison-target" class="forecast-target" hidden>Reduction target</span>
                             </figcaption>
                           </figure>
+                          <div id="tidal-lock-power" class="tidal-reading" hidden>
+                            <figure id="tidal-lock-power-figure" class="tidal-forecast-figure" hidden>
+                              <canvas id="tidal-lock-power-canvas" role="img" aria-label="Heating power in watts for both responses at the same elapsed time. Use the forecast time slider to move the cursor."></canvas>
+                              <figcaption>
+                                <span>Primary heating power (W)</span>
+                                <span class="forecast-second">Second heating power (W)</span>
+                                <span id="tidal-lock-power-crossing" class="forecast-target" hidden>Equal heating power</span>
+                              </figcaption>
+                            </figure>
+                            <p id="tidal-lock-power-note" class="field-note" hidden></p>
+                          </div>
                           <button id="tidal-lock-comparison-export" class="button small" type="button" hidden>Download comparison CSV</button>
                           <a id="tidal-lock-comparison-download" hidden download></a>
                         </div>
