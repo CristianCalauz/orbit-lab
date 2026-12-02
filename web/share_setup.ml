@@ -24,11 +24,12 @@ let decode_payload encoded =
     | None -> Error "This Orbit Lab link is invalid."
     | Some json -> Shared_setup.decode json
 
-let bind ~model dispatch =
+let bind ~model ~tidal_telemetry ~restore_tidal_telemetry dispatch =
   let captured : Shared_setup.t option ref = ref None in
   let download = ref None in
   let incoming = ref 0 in
-  let snapshot model = Session.shared_setup ~magnetic_probe:(magnetic_probe_view ()) model in
+  let snapshot model = Session.shared_setup ~magnetic_probe:(magnetic_probe_view ())
+    ?tidal_telemetry:(tidal_telemetry model) model in
   let show_error message =
     set "setup-error" message;
     hide "setup-error" (message = "")
@@ -44,6 +45,7 @@ let bind ~model dispatch =
       show_error "";
       panel false;
       restore_magnetic_probe setup.Shared_setup.magnetic_probe;
+      restore_tidal_telemetry setup.tidal_telemetry;
       dispatch (Session.Load_shared setup);
       set "setup-import-status" "Setup opened."
   in
@@ -117,5 +119,6 @@ let bind ~model dispatch =
       if previous.preset <> current.preset || previous.system != current.system
          || previous.collision <> current.collision || previous.maneuvers <> current.maneuvers || previous.selected <> current.selected
          || previous.frame <> current.frame || previous.rotation <> current.rotation
-         || previous.magnetic_probe <> current.magnetic_probe then panel false)
+         || previous.magnetic_probe <> current.magnetic_probe
+         || previous.tidal_telemetry <> current.tidal_telemetry then panel false)
       !captured

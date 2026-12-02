@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Share tidal investigations
+
+In `v1.150.0`, sharing a replay with **Near-side tide** selected also saves the reference body, frame pin, and open Roche panel. The view waits for the replay to regenerate so a pin ahead of the playhead and a reference created by an impact can both be restored. Project links to the saved passage at frame 426 with frame 800 pinned.
+
+Native tests checked compact and full archives, legacy links, and invalid metadata. Edge restored the chart on file import and from an offline link at 320 px. It also recovered debris as the reference after fragmentation and confirmed that opening or closing the Roche panel refreshes the next share snapshot.
+
 ## 2026-12-02 Find fluid Roche passages
 
 In `v1.149.0`, **Fluid Roche passages** in tidal telemetry shades saved intervals below or at the fluid estimate. It uses separation divided by the Roche distance, so the chart keeps its acceleration scale while the pass list can report the minimum ratio. The Tidal encounter demo enters at about 4.32 hours, exits at about 6.34 hours, and reaches 0.7334 times the fluid distance at frame 426.

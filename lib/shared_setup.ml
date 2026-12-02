@@ -14,6 +14,12 @@ let default_magnetic_probe =
   { distance_radii = 2.; latitude_degrees = 0; left = false
   ; pinned_distance_radii = None; latitude_profile_open = false }
 
+type tidal_telemetry =
+  { reference_id : int
+  ; pinned_frame : int option
+  ; roche_open : bool
+  }
+
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
@@ -23,6 +29,7 @@ type t =
   ; frame : int option
   ; rotation : rotation
   ; magnetic_probe : magnetic_probe
+  ; tidal_telemetry : tidal_telemetry option
   }
 
 let max_bytes = 512 * 1024
@@ -49,6 +56,13 @@ let encode_magnetic_probe probe =
       ; "left", `Bool probe.left
       ; "pinned_distance_radii", nullable (fun value -> `Float value) probe.pinned_distance_radii
       ; "latitude_profile_open", `Bool probe.latitude_profile_open
+      ] ]
+
+let encode_tidal_telemetry view =
+  [ "tidal_telemetry", `Assoc
+      [ "reference", `Int view.reference_id
+      ; "pin", nullable (fun frame -> `Int frame) view.pinned_frame
+      ; "roche_open", `Bool view.roche_open
       ] ]
 
 let encode_maneuver (maneuver : Physics.maneuver) =
@@ -116,7 +130,8 @@ let encode ~compact setup =
       [ "preset", `String (Scenario.key setup.preset)
       ; "selected", `Int setup.selected; "frame", nullable (fun value -> `Int value) setup.frame
       ; "bodies", bodies
-      ] @ (if setup.magnetic_probe = default_magnetic_probe then [] else encode_magnetic_probe setup.magnetic_probe))
+      ] @ (if setup.magnetic_probe = default_magnetic_probe then [] else encode_magnetic_probe setup.magnetic_probe)
+      @ Option.fold ~none:[] ~some:encode_tidal_telemetry setup.tidal_telemetry)
   in
   if compact then Yojson.Safe.to_string json else Yojson.Safe.pretty_to_string json
 
@@ -152,6 +167,22 @@ let read_magnetic_probe value =
   ; pinned_distance_radii = option read_probe_distance (read fields "pinned_distance_radii")
   ; latitude_profile_open = bool (read fields "latitude_profile_open")
   }
+
+let read_tidal_telemetry ~(system : Scenario.system) ~selected ~frame ~intervals ~generated_ids value =
+  let fields = object_fields value in
+  let reference_id = int (read fields "reference") in
+  let pinned_frame = option int (read fields "pin") in
+  let highest = Array.fold_left (fun highest body -> max highest body.id) (-1) system.bodies in
+  let massive id =
+    match Array.find_opt (fun body -> body.id = id) system.bodies with
+    | Some body -> not (is_tracer body)
+    | None -> id > highest && id <= highest + generated_ids
+  in
+  require (Option.is_some frame) "Tidal telemetry needs a saved replay frame.";
+  require (reference_id <> selected && massive reference_id && massive selected)
+    "Tidal telemetry needs two distinct massive bodies.";
+  Option.iter (fun index -> require (index >= 0 && index <= intervals) "The pinned tidal frame is out of range.") pinned_frame;
+  { reference_id; pinned_frame; roche_open = bool (read fields "roche_open") }
 
 let find key value items message =
   match List.find_opt (fun item -> key item = value) items with Some item -> item | None -> invalid message
@@ -321,7 +352,11 @@ let decode input =
         | None -> default_magnetic_probe
         | Some value -> read_magnetic_probe value
       in
-      Ok { preset; system; collision; maneuvers; selected; frame; rotation; magnetic_probe }
+      let tidal_telemetry =
+        Option.map (read_tidal_telemetry ~system ~selected ~frame ~intervals ~generated_ids)
+          (List.assoc_opt "tidal_telemetry" fields)
+      in
+      Ok { preset; system; collision; maneuvers; selected; frame; rotation; magnetic_probe; tidal_telemetry }
     with
     | Invalid message -> Error message
     | Yojson.Json_error _ | Stack_overflow -> Error "This file does not contain a valid Orbit Lab setup."

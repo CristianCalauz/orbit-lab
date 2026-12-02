@@ -54,6 +54,8 @@ Choose **Near-side tide** and a massive reference body to plot the same outward 
 
 Open **Fluid Roche passages** under the tidal chart to see consecutive saved frames at or inside the fluid Roche distance. Blue bands mark the saved portions of each pass. The list shows the minimum separation as a ratio to the fluid estimate and jumps to that saved frame. Entry and exit times marked **≈** interpolate between neighboring samples. For Nacre and Haven, the demo enters at about 4.32 hours, leaves at about 6.34 hours, and reaches a minimum of 0.7334 times the estimate.
 
+With **Near-side tide** active, **Share setup** saves the reference body, the pinned frame if present, and whether **Fluid Roche passages** is open. The setup file and compact link restore the chart after rebuilding the replay. **Project → Open the saved Roche passage** opens an example paused at frame 426 with frame 800 pinned.
+
 With **Body separation** selected, open **Find close approaches** and enter a distance in AU. Each highlighted pass shows the closest saved distance and relative speed, with a button to jump there. Try **Close encounter** with Kepler selected, Tess as the reference, and a threshold of 0.7 AU.
 
 Open **Orbit estimate** in the Inspector to read the selected body’s instantaneous orbit relative to a massive body. The estimate follows the playhead and draws a bound ellipse or a portion of an open path.
@@ -439,6 +441,8 @@ The link encodes the same setup in the URL fragment. An unmodified preset can us
 Setups with the default view and no maneuvers use version 1 for mergers and version 2 for elastic rebounds. Version 3 records one planned maneuver and version 4 stores a sequence. Each entry records its saved frame, target body ID, and velocity increment in AU/year. Version 5 stores a custom rotating pair as two ordered starting body IDs, or records that the default rotating view was switched off. It carries the collision rule, maneuvers, and saved frame. Versions 1 through 4 restore their preset's default view.
 
 Version 6 stores fragmentation mode, with optional maneuvers and rotation settings. A replay snapshot can select either breakup product. Reopening the snapshot regenerates both products from the original setup and impact rule.
+
+An optional `tidal_telemetry` object stores the massive reference body's ID, the pinned frame, and the open state of the Roche passage panel. The field applies to saved replays with a near-side tide selected. Omitted fields keep ordinary setup links compact.
 
 ## Replay telemetry
 
@@ -1142,6 +1146,10 @@ Show the near-side and far-side acceleration relative to the selected body's cen
 
 Plot the near-side tide from a chosen massive body, jump to the highest saved reading, and export the series in m/s². Verify pinning, body identities across impacts, and gaps when the pair has no valid reading.
 
-### v1.149 · Find fluid Roche passages (current)
+### v1.149 · Find fluid Roche passages
 
 Shade saved frames at or inside the fluid Roche distance, estimate crossing times from adjacent samples, and jump to the minimum separation. Verify the demo passage, interrupted and incomplete passes, ineligible references, and the existing manual distance finder.
+
+### v1.150 · Share tidal investigations (current)
+
+Restore the tide measurement, reference body, pinned frame, and Roche passage panel from a setup file or link. Verify legacy snapshots, malformed metadata, older and later pins, and references that appear during replay.

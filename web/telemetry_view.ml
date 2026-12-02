@@ -12,7 +12,7 @@ let change_label unit value =
   let unit = if unit = "%" then "percentage points" else unit in
   if value = 0. then "0 " ^ unit else Printf.sprintf "%+.6g %s" value unit
 
-let bind ~model dispatch =
+let bind ~model ~view_changed dispatch =
   let measurement = ref Speed in
   let target = ref None in
   let tide_target = ref None in
@@ -22,6 +22,7 @@ let bind ~model dispatch =
   let active = ref None in
   let roche_series = ref None in
   let pinned = ref None in
+  let staged_tide : Shared_setup.tidal_telemetry option ref = ref None in
   let extrema : Telemetry.bounds option ref = ref None in
   let observe_visibility = IntersectionObserver.is_supported () in
   let chart_visible = ref (not observe_visibility) in
@@ -108,6 +109,7 @@ let bind ~model dispatch =
       active := None;
       roche_series := None;
       pinned := None;
+      staged_tide := None;
       extrema := None;
       target_menu := None;
       ignore (encounter_overlay model None);
@@ -115,6 +117,16 @@ let bind ~model dispatch =
       Telemetry_plot.reset ()
     | Replay replay ->
       hide "telemetry-panel" false;
+      (match !staged_tide with
+       | Some view when Replay.complete replay.track ->
+         staged_tide := None;
+         measurement := Tide;
+         tide_target := Some view.reference_id;
+         target_menu := None;
+         pinned := Option.map (fun frame -> replay.track, frame) view.pinned_frame;
+         set_select "telemetry-metric" "tide";
+         flag "telemetry-roche-passes" "open" view.roche_open
+       | _ -> ());
       let count = Replay.event_count replay.track in
       let events, products =
         match !events_cache with
@@ -205,15 +217,20 @@ let bind ~model dispatch =
   in
   let update state = render ~plot:!chart_visible state in
   let redraw_chart () = if !chart_visible then update (model ()) in
+  let changed () =
+    update (model ());
+    view_changed ()
+  in
   on (select "telemetry-metric") Dom_html.Event.change (fun _ ->
     measurement := (match get_select "telemetry-metric" with
       | "separation" -> Separation | "tide" -> Tide | "energy" -> Energy | _ -> Speed);
-    update (model ()));
+    staged_tide := None;
+    changed ());
   on (select "telemetry-target") Dom_html.Event.change (fun _ ->
     (reference_choice ()) := int_of_string_opt (get_select "telemetry-target");
-    update (model ()));
+    changed ());
   on (get "telemetry-encounters") (Dom_html.Event.make "toggle") (fun _ -> update (model ()));
-  on (get "telemetry-roche-passes") (Dom_html.Event.make "toggle") (fun _ -> update (model ()));
+  on (get "telemetry-roche-passes") (Dom_html.Event.make "toggle") (fun _ -> changed ());
   on (input "telemetry-encounter-distance") Dom_html.Event.input (fun _ -> update (model ()));
   on (get "telemetry-cursor") Dom_html.Event.click (fun event ->
     if not !chart_visible then render ~plot:true (model ());
@@ -229,12 +246,13 @@ let bind ~model dispatch =
     | Setup -> ()
     | Replay replay ->
       pinned := Some (replay.track, replay.index);
-      update state);
+      staged_tide := None;
+      changed ());
   click "telemetry-jump-pin" (fun () ->
     match (model () : Session.t).mode with
     | Setup -> ()
     | Replay replay -> Option.iter (fun frame -> dispatch (Session.Seek frame)) (pin_at replay.track));
-  click "telemetry-clear-pin" (fun () -> pinned := None; update (model ()));
+  click "telemetry-clear-pin" (fun () -> pinned := None; staged_tide := None; changed ());
   click "telemetry-export" (fun () ->
     Option.iter (fun (_, _, series) ->
       let csv = Telemetry.csv series in
@@ -251,4 +269,20 @@ let bind ~model dispatch =
     let observer = new%js IntersectionObserver.intersectionObserver callback
       (IntersectionObserver.empty_intersection_observer_options ()) in
     observer##observe (get "telemetry-graph"));
-  update
+  let snapshot (state : Session.t) : Shared_setup.tidal_telemetry option =
+    match state.mode, !active with
+    | Replay replay, Some (track, Telemetry.Near_tide (id, reference_id), _)
+      when track == replay.track && id = state.selected ->
+      Some { reference_id; pinned_frame = pin_at track; roche_open = details_open "telemetry-roche-passes" }
+    | _ -> None
+  in
+  let restore view =
+    staged_tide := view;
+    pinned := None;
+    tide_target := None;
+    flag "telemetry-roche-passes" "open" false;
+    if !measurement = Tide then (
+      measurement := Speed;
+      set_select "telemetry-metric" "speed")
+  in
+  update, snapshot, restore

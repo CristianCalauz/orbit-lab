@@ -8,7 +8,8 @@ let compare (original : Shared_setup.t) (restored : Shared_setup.t) =
   require (original.preset = restored.preset && original.selected = restored.selected
            && original.collision = restored.collision && original.maneuvers = restored.maneuvers
            && original.frame = restored.frame && original.rotation = restored.rotation
-           && original.magnetic_probe = restored.magnetic_probe)
+           && original.magnetic_probe = restored.magnetic_probe
+           && original.tidal_telemetry = restored.tidal_telemetry)
     "setup metadata changed on restore";
   require (original.system.bodies = restored.system.bodies) "starting conditions changed on restore";
   Array.iter (fun body ->
@@ -48,7 +49,7 @@ let test_roundtrip () =
   let system = Scenario.remove (valid (Scenario.add ~magnetism:field base planet)) ~id:1 in
   let setup : Shared_setup.t =
     { preset = Solar; system; collision = Merge; maneuvers = []; selected = 2; frame = None
-    ; rotation = Default; magnetic_probe = Shared_setup.default_magnetic_probe }
+    ; rotation = Default; magnetic_probe = Shared_setup.default_magnetic_probe; tidal_telemetry = None }
   in
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:true setup)));
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:false setup)));
@@ -92,6 +93,38 @@ let test_magnetic_probe_archive () =
     ; "latitude_degrees", `Int (-91); "latitude_degrees", `Float 1.5
     ; "left", `Int 1; "latitude_profile_open", `String "true"
     ]
+
+let test_tidal_telemetry_archive () =
+  let setup = { (Session.shared_setup (Session.make Scenario.Tidal_demo)) with selected = 1; frame = Some 426 } in
+  let legacy = Shared_setup.encode ~compact:true setup |> Yojson.Safe.from_string in
+  require (Yojson.Safe.Util.member "tidal_telemetry" legacy = `Null)
+    "an ordinary replay must keep the compact setup encoding";
+  compare setup (valid (Shared_setup.decode (Yojson.Safe.to_string legacy)));
+  let view : Shared_setup.tidal_telemetry = { reference_id = 0; pinned_frame = Some 800; roche_open = true } in
+  let setup = { setup with tidal_telemetry = Some view } in
+  List.iter (fun compact ->
+    compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact setup)));
+    let cleared = { setup with tidal_telemetry = Some { view with pinned_frame = None; roche_open = false } } in
+    compare cleared (valid (Shared_setup.decode (Shared_setup.encode ~compact cleared))))
+    [ true; false ];
+  let fragment = { (Session.shared_setup (Session.make Scenario.Fragmentation_demo)) with
+    selected = 2; frame = Some 500; tidal_telemetry = Some { view with reference_id = 3 } } in
+  compare fragment (valid (Shared_setup.decode (Shared_setup.encode ~compact:false fragment)));
+  let json = Shared_setup.encode ~compact:true setup |> Yojson.Safe.from_string in
+  let metadata = Yojson.Safe.Util.member "tidal_telemetry" json in
+  List.iter (fun (key, value) ->
+    let invalid = replace "tidal_telemetry" (replace key value metadata) json |> Yojson.Safe.to_string in
+    require (Result.is_error (Shared_setup.decode invalid)) ("invalid tidal view " ^ key))
+    [ "reference", `Int 1; "reference", `Int (-1); "reference", `Int 9999
+    ; "pin", `Int (-1); "pin", `Int 961; "roche_open", `String "true" ];
+  require (Result.is_error (Shared_setup.decode (Shared_setup.encode ~compact:true { setup with frame = None })))
+    "a tidal view is only valid on a saved replay";
+  let belt = Session.shared_setup (Session.make Scenario.Large_belt) in
+  let tracer = Option.get (Array.find_opt Physics.is_tracer belt.system.bodies) in
+  let invalid = { belt with selected = 0; frame = Some 400
+    ; tidal_telemetry = Some { view with reference_id = tracer.id } } in
+  require (Result.is_error (Shared_setup.decode (Shared_setup.encode ~compact:true invalid)))
+    "a massless reference cannot be stored in a tidal view"
 
 let test_rotation_archive () =
   let model = Session.make Scenario.Belt_demo in
@@ -188,6 +221,7 @@ let test_restore_replay () =
 let () =
   test_roundtrip ();
   test_magnetic_probe_archive ();
+  test_tidal_telemetry_archive ();
   test_rotation_archive ();
   test_rejection ();
   test_restore_replay ()

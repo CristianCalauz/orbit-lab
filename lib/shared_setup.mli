@@ -8,6 +8,12 @@ type magnetic_probe =
   ; latitude_profile_open : bool
   }
 
+type tidal_telemetry =
+  { reference_id : int
+  ; pinned_frame : int option
+  ; roche_open : bool
+  }
+
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
@@ -17,6 +23,7 @@ type t =
   ; frame : int option
   ; rotation : rotation
   ; magnetic_probe : magnetic_probe
+  ; tidal_telemetry : tidal_telemetry option
   }
 
 val default_magnetic_probe : magnetic_probe
