@@ -109,15 +109,22 @@ let spin_remaining_percent model ~relaxation_times =
 
 type heating = { torque_nm : float; power_watts : float; heat_joules : float }
 
+let initial_spin_offset model = (model.initial_spin -. model.synchronous_spin) /. seconds_per_year
+let spin_energy model offset = 0.5 *. model.inertia_kg_m2 *. offset *. offset
+
+let heat_limit_joules model =
+  let heat = spin_energy model (initial_spin_offset model) in
+  if Float.is_finite heat then Some heat else None
+
 let heating_after model ~years =
   if not (Float.is_finite years) || years < 0. then None
   else
     let fractions = forecast_fractions (years /. model.relaxation_years) in
-    let initial_offset = (model.initial_spin -. model.synchronous_spin) /. seconds_per_year in
+    let initial_offset = initial_spin_offset model in
     let offset = initial_offset *. fractions.spin_remaining in
     let torque_nm = -.offset /. (model.relaxation_years *. seconds_per_year) *. model.inertia_kg_m2 in
     let power_watts = -.torque_nm *. offset in
-    let heat_joules = 0.5 *. model.inertia_kg_m2 *. initial_offset *. initial_offset *. fractions.heat_fraction in
+    let heat_joules = spin_energy model initial_offset *. fractions.heat_fraction in
     if Float.is_finite torque_nm && Float.is_finite power_watts && Float.is_finite heat_joules then
       Some { torque_nm; power_watts; heat_joules }
     else None

@@ -103,6 +103,19 @@ let render_locking_power ~primary ~comparison ~step =
   set "tidal-lock-power-note" note;
   hide "tidal-lock-power-note" (note = "")
 
+let render_locking_heat ~primary ~(comparison : Tides.synchronization) ~step =
+  let limit = Tides.heat_limit_joules primary in
+  hide "tidal-lock-heat-figure" (Option.fold ~none:true ~some:(fun heat -> heat = 0.) limit);
+  let note =
+    match limit with
+    | Some limit_joules when limit_joules > 0. ->
+      Tidal_forecast_plot.draw Tidal_forecast_plot.accumulated_heat ~step ~end_label:(forecast_end_label primary)
+        (Accumulated_heat { relaxation_ratio = primary.relaxation_years /. comparison.relaxation_years; limit_joules });
+      "Shared heat limit " ^ quantity "J" limit_joules
+    | Some _ -> "Both responses generate zero heat."
+    | None -> "The heat limit is outside the forecast’s numeric range." in
+  set "tidal-lock-heat-note" note
+
 let render_locking_comparison ~forecast_at ~primary ~primary_target ~years ~percent ~step =
   if not (details_open "tidal-lock-comparison") then None
   else (
@@ -120,6 +133,7 @@ let render_locking_comparison ~forecast_at ~primary ~primary_target ~years ~perc
     hide "tidal-lock-comparison-table" (Option.is_none alternate);
     hide "tidal-lock-comparison-export" (Option.is_none alternate);
     hide "tidal-lock-power" (Option.is_none alternate);
+    hide "tidal-lock-heat" (Option.is_none alternate);
     let synchronized = Tides.is_synchronous primary in
     hide "tidal-lock-comparison-figure" (synchronized || Option.is_none alternate);
     Option.iter (fun (alternate : Tides.synchronization) ->
@@ -143,6 +157,7 @@ let render_locking_comparison ~forecast_at ~primary ~primary_target ~years ~perc
       render_column "primary" primary primary_target;
       render_column "alternate" alternate alternate_target;
       render_locking_power ~primary ~comparison:alternate ~step;
+      render_locking_heat ~primary ~comparison:alternate ~step;
       if not synchronized then (
         let target_remaining = Option.map (fun value -> (100. -. value) /. 100.) percent in
         hide "tidal-lock-comparison-target" (Option.is_none target_remaining);
@@ -437,7 +452,8 @@ let bind ~model ~view_changed dispatch =
       if details_open details then render (model ())))
     [ Tidal_forecast_plot.primary, "tidal-forecast-curves"
     ; Tidal_forecast_plot.comparison, "tidal-lock-comparison"
-    ; Tidal_forecast_plot.heating_power, "tidal-lock-comparison" ];
+    ; Tidal_forecast_plot.heating_power, "tidal-lock-comparison"
+    ; Tidal_forecast_plot.accumulated_heat, "tidal-lock-comparison" ];
   click "tidal-lock-jump" (fun () ->
     Option.iter seek_forecast (Option.bind !locking (fun reading -> reading.target_step)));
   click "tidal-forecast-export" (fun () ->

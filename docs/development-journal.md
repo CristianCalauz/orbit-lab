@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Compare accumulated tidal heat
+
+In `v1.160.0`, the tidal response comparison plots accumulated heat in joules. In Nacre’s example, the 4 s response generates about \(5.12\times10^{27}\) J by 26.65 years, compared with about \(4.51\times10^{27}\) J for the 2 s response. Both approach the same limit of about \(5.21\times10^{27}\) J.
+
+Native tests checked the shared energy limit, exact synchrony, and unavailable limits. Browser checks verified the curves and the shared cursor, including offline comparisons and phone widths.
+
 ## 2026-12-02 Compare tidal heating power
 
 In `v1.159.0`, the tidal response comparison plots heating power in watts on the same elapsed-time axis as the spin curves. For Nacre's saved 2 s and 4 s responses, the 4 s response starts at twice the power. Their powers cross at about 9.24 years, after which the 2 s response produces more power.

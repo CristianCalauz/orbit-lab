@@ -714,6 +714,16 @@
                             </figure>
                             <p id="tidal-lock-power-note" class="field-note" hidden></p>
                           </div>
+                          <div id="tidal-lock-heat" class="tidal-reading" hidden>
+                            <figure id="tidal-lock-heat-figure" class="tidal-forecast-figure" hidden>
+                              <canvas id="tidal-lock-heat-canvas" role="img" aria-label="Accumulated heat in joules for both responses at the same elapsed time. Use the forecast time slider to move the cursor."></canvas>
+                              <figcaption>
+                                <span>Primary accumulated heat (J)</span>
+                                <span class="forecast-second">Second accumulated heat (J)</span>
+                              </figcaption>
+                            </figure>
+                            <p id="tidal-lock-heat-note" class="field-note"></p>
+                          </div>
                           <button id="tidal-lock-comparison-export" class="button small" type="button" hidden>Download comparison CSV</button>
                           <a id="tidal-lock-comparison-download" hidden download></a>
                         </div>

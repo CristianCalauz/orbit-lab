@@ -53,6 +53,9 @@ val spin_remaining_percent : synchronization -> relaxation_times:float -> float
 
 type heating = { torque_nm : float; power_watts : float; heat_joules : float }
 
+(** Limiting dissipated energy in the fixed orbit's co-rotating frame. *)
+val heat_limit_joules : synchronization -> float option
+
 (** Positive torque acts counterclockwise. Heating is the energy dissipated
     by reducing the spin offset in the fixed orbit's co-rotating frame. *)
 val heating_after : synchronization -> years:float -> heating option

@@ -11,6 +11,7 @@ type curves =
       ; peak_watts : float
       ; crossing_fraction : float option
       }
+  | Accumulated_heat of { relaxation_ratio : float; limit_joules : float }
 
 type t =
   { id : string
@@ -23,6 +24,7 @@ let create ?(left = 40.) id = { id; left; size = None; last = None }
 let primary = create "tidal-forecast-canvas"
 let comparison = create "tidal-lock-comparison-canvas"
 let heating_power = create ~left:65. "tidal-lock-power-canvas"
+let accumulated_heat = create ~left:65. "tidal-lock-heat-canvas"
 let canvas plot = Dom_html.getElementById_coerce plot.id Dom_html.CoerceTo.canvas |> Option.get
 let n = Js.number_of_float
 let right width = width -. 10.
@@ -57,8 +59,8 @@ let draw plot ~step ~end_label curves =
       ctx##.textAlign := Js.string "right";
       let grid =
         match curves with
-        | Heating_power { peak_watts; _ } ->
-          [ 0., "0"; 0.5, Printf.sprintf "%.2g" (0.5 *. peak_watts); 1., Printf.sprintf "%.2g" peak_watts ]
+        | Heating_power { peak_watts = maximum; _ } | Accumulated_heat { limit_joules = maximum; _ } ->
+          [ 0., "0"; 0.5, Printf.sprintf "%.2g" (0.5 *. maximum); 1., Printf.sprintf "%.2g" maximum ]
         | Forecast _ | Comparison _ -> [ 0., "0%"; 0.5, "50%"; 1., "100%" ] in
       List.iter (fun (fraction, label) ->
         let row = y fraction in
@@ -81,18 +83,23 @@ let draw plot ~step ~end_label curves =
       in
       let spin index = samples.(index).Tides.spin_remaining in
       let power index = samples.(index).Tides.power_remaining in
+      let heat index = samples.(index).Tides.heat_fraction in
       (match curves with
        | Forecast _ ->
          trace "#79f2c1" [||] spin;
          trace "#ffd27f" [| 5.; 3. |] power;
-         trace "#b4a5ff" [| 2.; 3. |] (fun index -> samples.(index).Tides.heat_fraction)
+         trace "#b4a5ff" [| 2.; 3. |] heat
        | Comparison { relaxation_ratio; _ } ->
          trace "#79f2c1" [||] spin;
          trace "#74c9ff" [| 5.; 3. |] (exponential relaxation_ratio)
        | Heating_power { relaxation_ratio; primary_fraction; comparison_fraction; _ } ->
          trace "#79f2c1" [||] (fun index -> primary_fraction *. power index);
          trace "#74c9ff" [| 5.; 3. |] (fun index ->
-           comparison_fraction *. exponential (2. *. relaxation_ratio) index));
+           comparison_fraction *. exponential (2. *. relaxation_ratio) index)
+       | Accumulated_heat { relaxation_ratio; _ } ->
+         trace "#79f2c1" [||] heat;
+         trace "#74c9ff" [| 5.; 3. |] (fun index ->
+           if index = 0 then 0. else -.expm1 (-2. *. end_time *. progress index *. relaxation_ratio)));
       ctx##.lineWidth := n 1.;
       let cursor = x (float_of_int step /. float_of_int Tides.preview_steps) in
       Plot.set_dash ctx [||];
@@ -111,6 +118,7 @@ let draw plot ~step ~end_label curves =
       match curves with
       | Forecast target -> Option.iter (fun time -> mark_column (time /. end_time)) target
       | Heating_power { crossing_fraction; _ } -> Option.iter mark_column crossing_fraction
+      | Accumulated_heat _ -> ()
       | Comparison { target_remaining; _ } -> Option.iter (fun fraction ->
           let row = y fraction in
           mark left row (right width) row) target_remaining)

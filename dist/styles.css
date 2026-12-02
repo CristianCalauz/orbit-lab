@@ -246,7 +246,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .tidal-comparison th:first-child { width: 32%; }
 .tidal-comparison td { font-variant-numeric: tabular-nums; }
 .tidal-forecast-figure { margin: 0; min-width: 0; }
-#tidal-forecast-canvas, #tidal-lock-comparison-canvas, #tidal-lock-power-canvas { display: block; width: 100%; height: 9rem; border-radius: 0.4rem; background: #0d1722; cursor: crosshair; }
+#tidal-forecast-canvas, #tidal-lock-comparison-canvas,
+#tidal-lock-power-canvas, #tidal-lock-heat-canvas { display: block; width: 100%; height: 9rem; border-radius: 0.4rem; background: #0d1722; cursor: crosshair; }
 .tidal-forecast-figure figcaption { display: grid; gap: 0.25rem; margin-top: 0.5rem; color: var(--muted); font-size: 0.75rem; }
 .tidal-forecast-figure figcaption span { display: flex; align-items: center; gap: 0.45rem; }
 .tidal-forecast-figure figcaption span::before { content: ""; width: 0.9rem; border-top: 2px solid #79f2c1; }

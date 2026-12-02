@@ -100,6 +100,8 @@ Below the comparison table, the spin curves share an axis from the start through
 
 The heating power chart uses watts for both responses on the same elapsed-time axis. It marks when the curves cross and reports the crossing time even when it falls past the preview. Click the power chart to seek the same forecast slider.
 
+The accumulated heat chart shows both responses in joules. Each curve starts at zero and approaches the shared energy limit at a rate set by the response. The starting spin difference and the body's rotational inertia determine that limit. Clicking this chart seeks the same forecast slider.
+
 **Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes the elapsed time in years, the body IDs and responses, and both sets of spin and heating readings. The target and each time to reach it travel with the rows when available. Unavailable numeric readings have empty cells.
 
 Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, and generated heat in labeled units.
@@ -1212,6 +1214,10 @@ Overlay the two spin differences on the same elapsed-time axis. Show the reducti
 
 Download side-by-side values at every shared forecast time. Verify the response and target metadata, every sample against the model, and exports from offline setups, paused replays, and synchronous starts.
 
-### v1.159 · Compare tidal heating power (current)
+### v1.159 · Compare tidal heating power
 
 Plot both heating powers in watts at shared elapsed times. Calculate when their order reverses, mark the crossing within the preview, and verify the cursor, equal responses, and synchronous starts.
+
+### v1.160 · Compare accumulated tidal heat (current)
+
+Plot both heat totals in joules on the shared timeline and show the common energy limit. Verify the curves, cursor, limits, and offline comparisons.

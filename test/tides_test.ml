@@ -104,7 +104,8 @@ let test_tidal_heating () =
     && close later.power_watts (start.power_watts /. exp 2.))
     "torque should decay with the spin offset and heating power with its square";
   let limit = 0.5 *. start.power_watts *. forecast.relaxation_years *. (365.25 *. 86_400.) in
-  require (close later.heat_joules (limit *. (1. -. exp (-2.)))
+  let reported_limit = Option.get (Tides.heat_limit_joules forecast) in
+  require (close reported_limit limit && close later.heat_joules (limit *. (1. -. exp (-2.)))
     && close (heat forecast (100. *. forecast.relaxation_years)).heat_joules limit)
     "the integrated power should approach the spin energy relative to the orbit";
   let doubled = model moon 2. in
@@ -113,6 +114,9 @@ let test_tidal_heating () =
     && close at_same_offset.power_watts (2. *. later.power_watts))
     "doubling the lag should dissipate the same heat in half the time at the same spin offset";
   let at_same_time = heat doubled forecast.relaxation_years in
+  require (Tides.heat_limit_joules doubled = Some reported_limit
+    && later.heat_joules < at_same_time.heat_joules && at_same_time.heat_joules < reported_limit)
+    "a stronger response generates more heat at the same time and approaches the same energy limit";
   let faster_spin = Option.get (Tides.spin_after doubled ~years:forecast.relaxation_years) in
   require (close at_same_time.power_watts (2. *. start.power_watts *. exp (-4.))
     && close at_same_time.heat_joules (limit *. (1. -. exp (-4.)))
@@ -120,9 +124,11 @@ let test_tidal_heating () =
       ((doubled.initial_spin -. doubled.synchronous_spin) *. exp (-2.)))
     "comparison at the same elapsed time should evaluate the faster response at twice the relaxation times";
   let stationary = heat (model { moon with spin = 0. } 1.) 0. in
-  let synchronized = heat (model { moon with spin = forecast.synchronous_spin } 1.) 100. in
+  let synchronous_model = model { moon with spin = forecast.synchronous_spin } 1. in
+  let synchronized = heat synchronous_model 100. in
   require (stationary.torque_nm > 0. && stationary.power_watts > 0.
-    && synchronized.torque_nm = 0. && synchronized.power_watts = 0. && synchronized.heat_joules = 0.)
+    && synchronized.torque_nm = 0. && synchronized.power_watts = 0. && synchronized.heat_joules = 0.
+    && Tides.heat_limit_joules synchronous_model = Some 0.)
     "a slow spin should accelerate while dissipating heat, and exact synchrony should have no torque";
   let tiny = heat forecast 1e-16 in
   require (close tiny.heat_joules (start.power_watts *. (365.25 *. 86_400.) *. 1e-16)
@@ -234,9 +240,9 @@ let test_comparison_csv () =
   require (row.(8) = "" && row.(14) = "" && row.(10) = "0" && row.(16) = "0"
     && float_of_string row.(12) = 0. && float_of_string row.(19) = 0.)
     "synchronous starts should have zero remaining spin and heating and no target time";
-  let extreme, _, _ = export { body with spin = 1e200 } in
+  let extreme, extreme_model, _ = export { body with spin = 1e200 } in
   let row = extreme.(101) in
-  require (row.(9) <> "" && row.(15) <> ""
+  require (Tides.heat_limit_joules extreme_model = None && row.(9) <> "" && row.(15) <> ""
     && List.for_all (fun index -> row.(index) = "") [ 11; 12; 13; 17; 18; 19 ])
     "unavailable heating values should leave only their cells blank"
 
