@@ -692,6 +692,19 @@
                         <meter id="tidal-lock-remaining" min="0" max="100" value="100"></meter>
                         <span id="tidal-lock-remaining-label"></span>
                       </label>
+                      <details id="tidal-lock-response-plan" class="tidal-forces">
+                        <summary>Plan a tidal response</summary>
+                        <div class="tidal-content">
+                          <label class="field">Reach the selected spin target by (yr)
+                            <input id="tidal-lock-plan-years" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-plan-note">
+                          </label>
+                          <p id="tidal-lock-plan-note" class="field-note" role="status" hidden></p>
+                          <dl id="tidal-lock-plan-result" class="stats-grid" hidden>
+                            <div class="stat"><dt>Estimated response k₂Δt</dt><dd id="tidal-lock-plan-response"></dd></div>
+                          </dl>
+                          <button id="tidal-lock-plan-use" class="button small" type="button" disabled>Use as second response</button>
+                        </div>
+                      </details>
                       <details id="tidal-lock-comparison" class="tidal-forces">
                         <summary>Compare tidal responses</summary>
                         <div class="tidal-content">

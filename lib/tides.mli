@@ -51,6 +51,11 @@ type spin_target = { elapsed_years : float; relaxation_times : float; preview_st
 val spin_reduction_target :
   ?span:int -> ?preview_clock:synchronization -> synchronization -> percent:float -> spin_target option
 
+(** Required response in seconds for a target reduction at a positive elapsed
+    time, using the response that produced the supplied synchronization model. *)
+val response_for_target :
+  synchronization -> response_seconds:float -> percent:float -> years:float -> float option
+
 type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
 
 (** Fractions of initial absolute spin offset, initial power, and limiting heat,

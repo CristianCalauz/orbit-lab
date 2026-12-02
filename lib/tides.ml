@@ -96,14 +96,16 @@ let valid_reduction_percent percent = percent > 0. && percent < 100.
 
 type spin_target = { elapsed_years : float; relaxation_times : float; preview_step : int option }
 
+let target_relaxation_times percent =
+  (* Near 100%, compute the surviving fraction before dividing. Keep
+     log1p at the other end to preserve very small reductions. *)
+  if percent <= 50. then -.log1p (-.percent /. 100.)
+  else -.log ((100. -. percent) /. 100.)
+
 let spin_reduction_target ?(span = default_preview_span) ?preview_clock model ~percent =
   if not (valid_reduction_percent percent) || is_synchronous model then None
   else
-    (* Near 100%, compute the surviving fraction before dividing. Keep
-       log1p at the other end to preserve very small reductions. *)
-    let relaxation_times =
-      if percent <= 50. then -.log1p (-.percent /. 100.)
-      else -.log ((100. -. percent) /. 100.) in
+    let relaxation_times = target_relaxation_times percent in
     let elapsed_years = relaxation_times *. model.relaxation_years in
     if not (Float.is_finite elapsed_years) then None
     else
@@ -119,6 +121,22 @@ let spin_reduction_target ?(span = default_preview_span) ?preview_clock model ~p
           if reached middle then first low middle else first (middle + 1) high in
       let preview_step = if reached preview_steps then Some (first 1 preview_steps) else None in
       Some { elapsed_years; relaxation_times; preview_step }
+
+let response_for_target model ~response_seconds ~percent ~years =
+  if not (positive years && positive response_seconds && valid_reduction_percent percent)
+     || is_synchronous model then None
+  else
+    let times = target_relaxation_times percent in
+    let ratio = model.relaxation_years /. years in
+    let normalized = times *. ratio in
+    let response = response_seconds *. normalized in
+    if positive response && classify_float ratio = FP_normal && classify_float normalized = FP_normal
+       && classify_float times = FP_normal then Some response
+    else
+      (* The ratio can overflow independently of the final response. *)
+      let log_times = if times = 0. then log percent -. log 100. else log times in
+      let response = exp (log response_seconds +. log model.relaxation_years +. log_times -. log years) in
+      if positive response then Some response else None
 
 type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
 

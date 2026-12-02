@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Plan a response for a spin target
+
+In `v1.166.0`, **Plan a tidal response** estimates the response that reaches the selected reduction at an entered time. The fixed-orbit model makes time to target inversely proportional to the response. Applying the estimate fills the second response. In Nacre’s saved comparison, a 95% reduction at 50 years requires about 3.194 s.
+
+Native tests checked that a calculated response reproduces the requested time, including changes to the primary response used in the calculation. Browser checks verified the planner, invalid inputs, and sharing the applied comparison.
+
 ## 2026-12-02 Seek a forecast by elapsed time
 
 In `v1.165.0`, **Go to time** seeks the closest forecast sample to an entered elapsed time in years. It fits a longer span when needed. Both responses and all charts use the selected sample, and the slider shows that sample's elapsed time. A shared setup captures the selected span and cursor.

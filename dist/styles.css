@@ -257,7 +257,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .tidal-forecast-figure .forecast-second::before { border-top: 2px dashed #74c9ff; }
 .tidal-forecast-figure .forecast-target::before { border-top: 2px dashed #ffad9d; }
 #tidal-lock-reduction[aria-invalid="true"], #tidal-lock-comparison-response[aria-invalid="true"],
-#tidal-lock-seek-years[aria-invalid="true"] { border-color: #ffad9d; }
+#tidal-lock-seek-years[aria-invalid="true"], #tidal-lock-plan-years[aria-invalid="true"] { border-color: #ffad9d; }
 .elemental-bar { display: flex; height: 0.7rem; overflow: hidden; border-radius: 0.25rem; background: var(--border); }
 .elemental-bar span { flex: none; background: var(--element-color); }
 .elemental-shares { display: grid; gap: 0.3rem; }

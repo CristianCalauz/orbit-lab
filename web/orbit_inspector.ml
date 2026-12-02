@@ -63,9 +63,13 @@ type locking_reading =
   ; forecast : Tides.synchronization
   ; preview_span : int
   ; reduction_percent : float option
+  ; planned_response : float option
   ; target_jump : forecast_jump option
   ; comparison : comparison_reading option
   }
+
+let number_entered field =
+  Js.to_string field##.value <> "" || Js.to_bool field##.validity##.badInput
 
 let positive_response field =
   let seconds = Js.float_of_number field##.valueAsNumber in
@@ -111,7 +115,7 @@ let nearest_jump ~span model ~years =
 
 let render_time_seek ~span model =
   let field = input "tidal-lock-seek-years" in
-  let entered = Js.to_string field##.value <> "" || Js.to_bool field##.validity##.badInput in
+  let entered = number_entered field in
   let years = Js.float_of_number field##.valueAsNumber in
   let valid = Float.is_finite years && years >= 0. in
   let jump = if valid then nearest_jump ~span model ~years else None in
@@ -128,6 +132,31 @@ let render_time_seek ~span model =
   disable "tidal-lock-seek-submit" (Option.is_none jump);
   set_jump_label "tidal-lock-seek-submit" ~span ~label:"Go to time" jump;
   jump
+
+let render_response_plan ~forecast_at ~model ~response_seconds ~percent =
+  if not (details_open "tidal-lock-response-plan") then None
+  else (
+    let field = input "tidal-lock-plan-years" in
+    let entered = number_entered field in
+    let years = positive_response field in
+    let response =
+      Option.bind years (fun years ->
+        Option.bind percent (fun percent -> Tides.response_for_target model ~response_seconds ~percent ~years)) in
+    let response = Option.bind response (fun seconds -> Option.map (fun _ -> seconds) (forecast_at seconds)) in
+    let note =
+      match percent, years, response with
+      | _ when Tides.is_synchronous model -> "The body starts synchronous."
+      | None, _, _ -> "Choose a spin reduction percentage first."
+      | _, None, _ when entered -> "Enter a finite target time greater than zero."
+      | _, Some _, None -> "The required response is outside the forecast’s numeric range."
+      | _ -> "" in
+    attribute field "aria-invalid" (string_of_bool (entered && Option.is_none years));
+    set "tidal-lock-plan-note" note;
+    hide "tidal-lock-plan-note" (note = "");
+    hide "tidal-lock-plan-result" (Option.is_none response);
+    disable "tidal-lock-plan-use" (Option.is_none response);
+    show "tidal-lock-plan-response" (quantity "s") response;
+    response)
 
 let span_note subject jump =
   match jump with
@@ -330,6 +359,7 @@ let render_locking ~span pair estimate =
       ignore (render_time_seek ~span forecast);
       attribute (get "tidal-lock-remaining") "value" (Printf.sprintf "%.8g" remaining);
       set "tidal-lock-remaining-label" (numeric remaining ^ "%");
+      let planned_response = render_response_plan ~forecast_at ~model:forecast ~response_seconds ~percent in
       let comparison =
         render_locking_comparison ~span ~forecast_at ~primary:forecast ~primary_target:target ~years ~percent ~step in
       if details_open "tidal-lock-heating" then (
@@ -347,7 +377,7 @@ let render_locking ~span pair estimate =
           Tidal_forecast_plot.draw Tidal_forecast_plot.primary ~span ~step ~end_label:(forecast_end_label ~span forecast)
             (Forecast marker)));
       Some { body_id = body.Physics.id; reference_id = reference.Physics.id
-           ; response_seconds; forecast; preview_span = span; reduction_percent = percent; target_jump; comparison }
+           ; response_seconds; forecast; preview_span = span; reduction_percent = percent; planned_response; target_jump; comparison }
     | _ ->
       set "tidal-lock-unavailable"
         (if Option.is_none response then "Enter a finite tidal response greater than zero."
@@ -415,10 +445,12 @@ let bind ~model ~view_changed dispatch =
     set_input "tidal-lock-response" (Printf.sprintf "%.17g" response_seconds);
     set_input "tidal-lock-time" (string_of_int step);
     set_input "tidal-lock-seek-years" "";
+    set_input "tidal-lock-plan-years" "";
     (input "tidal-lock-reduction")##.valueAsNumber := Js.number_of_float reduction_percent;
     (input "tidal-lock-comparison-response")##.valueAsNumber :=
       Js.number_of_float (Option.value comparison_seconds ~default:2.);
     flag "tidal-lock-comparison" "open" (Option.is_some comparison_seconds);
+    flag "tidal-lock-response-plan" "open" false;
     flag "tidal-lock-heating" "open" heating_open;
     flag "tidal-forecast-curves" "open" curves_open
   in
@@ -571,7 +603,7 @@ let bind ~model ~view_changed dispatch =
       seek_forecast (min Tides.preview_steps (int_of_float (Float.round scaled_step)))
     | _ -> set_select "tidal-lock-span" (string_of_int !preview_span));
   List.iter (fun id -> on (get id) (Dom_html.Event.make "toggle") (fun _ -> locking_changed ()))
-    [ "orbit-inspector"; "tidal-locking"; "tidal-lock-comparison"; "tidal-lock-heating"; "tidal-forecast-curves" ];
+    [ "orbit-inspector"; "tidal-locking"; "tidal-lock-response-plan"; "tidal-lock-comparison"; "tidal-lock-heating"; "tidal-forecast-curves" ];
   on (get "tidal-forces") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   List.iter (fun (plot, details) ->
     on (get plot.Tidal_forecast_plot.id) Dom_html.Event.click (fun event ->
@@ -602,6 +634,13 @@ let bind ~model ~view_changed dispatch =
   in
   click "tidal-lock-second-jump" (seek_comparison (fun reading -> reading.target_jump));
   click "tidal-lock-heat-jump" (seek_comparison (fun reading -> reading.peak_jump));
+  on (input "tidal-lock-plan-years") Dom_html.Event.input (fun _ -> render (model ()));
+  click "tidal-lock-plan-use" (fun () ->
+    Option.iter (fun seconds ->
+      staged_locking := None;
+      (input "tidal-lock-comparison-response")##.valueAsNumber := Js.number_of_float seconds;
+      flag "tidal-lock-comparison" "open" true;
+      locking_changed ()) (Option.bind !locking (fun reading -> reading.planned_response)));
   click "tidal-forecast-export" (fun () ->
     Option.iter (fun { body_id; reference_id; response_seconds; forecast; preview_span; _ } ->
       download_csv ~link_id:"tidal-forecast-download" ~filename:"orbit-lab-tidal-forecast.csv"

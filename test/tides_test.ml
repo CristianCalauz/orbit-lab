@@ -319,6 +319,19 @@ let test_spin_reduction_target () =
     && close (at_target -. model.synchronous_spin) (0.1 *. (model.initial_spin -. model.synchronous_spin))
     && ninety.preview_step = Some 231)
     "the original 90 percent target should preserve its time and jump to the next satisfying preview position";
+  let required model response_seconds years =
+    Tides.response_for_target model ~response_seconds ~percent:95. ~years in
+  let deadline = (read model 95.).elapsed_years /. 2. in
+  let response = Option.get (required model 1. deadline) in
+  let applied = read (forecast body response) 95. in
+  require (close response 2. && close applied.elapsed_years deadline
+    && close (Option.get (required (forecast body 3.) 3. deadline)) response
+    && close (Option.get (required model 1. (2. *. deadline))) 1.)
+    "the calculated response should meet the deadline and be independent of the starting response";
+  require (List.for_all (fun years -> required model 1. years = None) [ 0.; -1.; nan; infinity; Float.min_float /. 1024. ]
+    && required model 0. deadline = None
+    && Tides.response_for_target model ~response_seconds:1. ~percent:100. ~years:deadline = None)
+    "invalid deadlines, out-of-range responses, and unattainable reductions need no estimate";
   let half = read model 50. and fast = read (forecast body 2.) 50. in
   let first_step = Option.get half.preview_step in
   let remaining step = (Tides.forecast_fractions (Tides.relaxation_times_at_step step)).spin_remaining in
@@ -363,7 +376,9 @@ let test_spin_reduction_target () =
     "a reduction target must lie strictly between zero and 100 percent") [ -1.; 0.; 100.; 101.; nan; infinity ];
   let synchronous = forecast { body with spin = model.synchronous_spin } 1. in
   require (Tides.is_synchronous synchronous && Tides.spin_reduction_target synchronous ~percent:50. = None)
-    "an already synchronous start has no spin reduction target"
+    "an already synchronous start has no spin reduction target";
+  require (required synchronous 1. deadline = None)
+    "an already synchronous start requires no response estimate"
 
 let () =
   test_acceleration ();
