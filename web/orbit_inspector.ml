@@ -52,9 +52,9 @@ type locking_reading =
   ; reference_id : int
   ; response_seconds : float
   ; forecast : Tides.synchronization
-  ; reduction_percent : float
+  ; reduction_percent : float option
   ; target_step : int option
-  ; comparison_seconds : float option
+  ; comparison : (float * Tides.synchronization) option
   }
 
 let positive_response field =
@@ -63,9 +63,6 @@ let positive_response field =
 
 let format_quantity value = numeric (if value = 0. then 0. else value)
 let quantity unit value = format_quantity value ^ " " ^ unit
-
-let remaining_percent ~synchronized relaxation_times =
-  if synchronized then 0. else 100. *. (Tides.forecast_fractions relaxation_times).spin_remaining
 
 let forecast_end_label (model : Tides.synchronization) =
   period_label (Tides.relaxation_times_at_step Tides.preview_steps *. model.relaxation_years)
@@ -85,6 +82,7 @@ let render_locking_comparison ~forecast_at ~primary ~primary_target ~years ~perc
     set "tidal-lock-comparison-note" note;
     hide "tidal-lock-comparison-note" (note = "");
     hide "tidal-lock-comparison-table" (Option.is_none alternate);
+    hide "tidal-lock-comparison-export" (Option.is_none alternate);
     let synchronized = Tides.is_synchronous primary in
     hide "tidal-lock-comparison-figure" (synchronized || Option.is_none alternate);
     Option.iter (fun (alternate : Tides.synchronization) ->
@@ -97,7 +95,7 @@ let render_locking_comparison ~forecast_at ~primary ~primary_target ~years ~perc
         | None -> "—" in
       let render_column column (model : Tides.synchronization) target =
         let id key = "tidal-compare-" ^ column ^ "-" ^ key in
-        let remaining = remaining_percent ~synchronized (years /. model.relaxation_years) in
+        let remaining = Tides.spin_remaining_percent model ~relaxation_times:(years /. model.relaxation_years) in
         let heating = Tides.heating_after model ~years in
         set (id "target") target;
         set (id "remaining") (numeric remaining ^ "%");
@@ -113,7 +111,7 @@ let render_locking_comparison ~forecast_at ~primary ~primary_target ~years ~perc
         let relaxation_ratio = primary.relaxation_years /. alternate.relaxation_years in
         Tidal_forecast_plot.draw Tidal_forecast_plot.comparison ~step ~end_label:(forecast_end_label primary)
           (Comparison { relaxation_ratio; target_remaining }))) alternate;
-    Option.bind alternate (fun _ -> response))
+    Option.bind alternate (fun model -> Option.map (fun seconds -> seconds, model) response))
 
 let render_locking pair estimate =
   let available = Option.is_some (massive_pair pair) in
@@ -157,7 +155,7 @@ let render_locking pair estimate =
       set "tidal-lock-target-note" target_message;
       hide "tidal-lock-target-note" (target_message = "");
       disable "tidal-lock-jump" (Option.is_none target_step);
-      let remaining = remaining_percent ~synchronized e_folds in
+      let remaining = Tides.spin_remaining_percent forecast ~relaxation_times:e_folds in
       set "tidal-lock-start" (spin_label forecast.initial_spin);
       set "tidal-lock-target" (spin_label forecast.synchronous_spin);
       show "tidal-lock-prediction" spin_label (Tides.spin_after forecast ~years);
@@ -165,7 +163,7 @@ let render_locking pair estimate =
       attribute slider "aria-valuetext" elapsed;
       attribute (get "tidal-lock-remaining") "value" (Printf.sprintf "%.8g" remaining);
       set "tidal-lock-remaining-label" (numeric remaining ^ "%");
-      let comparison_seconds =
+      let comparison =
         render_locking_comparison ~forecast_at ~primary:forecast ~primary_target:target_time ~years ~percent ~step in
       if details_open "tidal-lock-heating" then (
         let heating = Tides.heating_after forecast ~years in
@@ -181,9 +179,8 @@ let render_locking pair estimate =
             Option.map (fun _ -> target.Tides.relaxation_times) target.Tides.preview_step) in
           Tidal_forecast_plot.draw Tidal_forecast_plot.primary ~step ~end_label:(forecast_end_label forecast)
             (Forecast marker)));
-      let reduction_percent = Option.value percent ~default:Tides.default_reduction_percent in
       Some { body_id = body.Physics.id; reference_id = reference.Physics.id
-           ; response_seconds; forecast; reduction_percent; target_step; comparison_seconds }
+           ; response_seconds; forecast; reduction_percent = percent; target_step; comparison }
     | _ ->
       set "tidal-lock-unavailable"
         (if Option.is_none response then "Enter a finite tidal response greater than zero."
@@ -408,6 +405,13 @@ let bind ~model ~view_changed dispatch =
     Option.iter (fun { body_id; reference_id; response_seconds; forecast; _ } ->
       download_csv ~link_id:"tidal-forecast-download" ~filename:"orbit-lab-tidal-forecast.csv"
         (Tides.forecast_csv ~body_id ~reference_id ~response_seconds forecast)) !locking);
+  click "tidal-lock-comparison-export" (fun () ->
+    Option.iter (fun reading ->
+      Option.iter (fun comparison ->
+        download_csv ~link_id:"tidal-lock-comparison-download" ~filename:"orbit-lab-tidal-response-comparison.csv"
+          (Tides.comparison_csv ~body_id:reading.body_id ~reference_id:reading.reference_id
+             ~reduction_percent:reading.reduction_percent ~primary:(reading.response_seconds, reading.forecast)
+             ~comparison)) reading.comparison) !locking);
   List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ ->
     staged_locking := None;
     locking_changed ()))
@@ -436,9 +440,11 @@ let bind ~model ~view_changed dispatch =
     if (model () : Session.t).system != before.system then status "Previous velocity restored.");
   let snapshot (state : Session.t) : Shared_setup.tidal_locking option =
     match !locking with
-    | Some { body_id; reference_id; response_seconds; reduction_percent; comparison_seconds; _ }
+    | Some { body_id; reference_id; response_seconds; reduction_percent; comparison; _ }
       when body_id = state.selected && details_open "orbit-inspector" && details_open "tidal-locking" ->
       let step = int_of_string_opt (Js.to_string (input "tidal-lock-time")##.value) in
+      let reduction_percent = Option.value reduction_percent ~default:Tides.default_reduction_percent in
+      let comparison_seconds = Option.map fst comparison in
       Option.map (fun forecast_step ->
         { Shared_setup.reference_id; response_seconds; forecast_step; reduction_percent; comparison_seconds
         ; heating_open = details_open "tidal-lock-heating"

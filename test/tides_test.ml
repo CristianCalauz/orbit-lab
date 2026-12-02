@@ -156,6 +156,62 @@ let test_forecast_series () =
     && last.(3) = "5.00" && float_of_string last.(4) = 5. *. model.relaxation_years)
     "exported readings must match the model at the start, on the slider grid, and at the endpoint"
 
+let test_comparison_csv () =
+  let demo = Scenario.initial Scenario.Tidal_lock_demo in
+  let reference = demo.bodies.(0) and body = demo.bodies.(1) in
+  let forecast body response_seconds =
+    let orbit = Option.get (Orbit_estimate.estimate ~reference body) in
+    Option.get (Tides.synchronization ~reference body orbit ~response_seconds) in
+  let export ?reduction_percent body =
+    let primary = forecast body 2. and comparison = forecast body 4. in
+    let csv = Tides.comparison_csv ~body_id:body.id ~reference_id:reference.id
+      ~reduction_percent ~primary:(2., primary) ~comparison:(4., comparison) in
+    let rows = String.split_on_char '\n' (String.trim csv)
+      |> List.map (fun line -> String.trim line |> String.split_on_char ',' |> Array.of_list)
+      |> Array.of_list in
+    rows, primary, comparison
+  in
+  let rows, primary, comparison = export ~reduction_percent:95. body in
+  let header = rows.(0) in
+  require (Array.length rows = 502 && Array.for_all (fun row -> Array.length row = 20) rows
+    && header.(5) = "elapsed_years" && header.(10) = "primary_spin_difference_remaining_percent"
+    && header.(18) = "comparison_heating_power_w")
+    "both responses should have labeled columns at each of the 501 primary slider positions";
+  let check_response model row offset years =
+    let spin = Option.get (Tides.spin_after model ~years) in
+    let heat = Option.get (Tides.heating_after model ~years) in
+    let target = Option.get (Tides.spin_reduction_target model ~percent:95.) in
+    let number index = float_of_string row.(offset + index) in
+    require (number 0 = target.elapsed_years && number 1 = spin
+      && close (number 2) (100. *. exp (-.years /. model.relaxation_years))
+      && number 3 = heat.torque_nm && number 4 = heat.power_watts && number 5 = heat.heat_joules)
+      "every exported spin and heating reading should come from the shared physical time"
+  in
+  for step = 0 to Tides.preview_steps do
+    let row = rows.(step + 1) in
+    let years = Tides.relaxation_times_at_step step *. primary.relaxation_years in
+    require (row.(0) = "1" && row.(1) = "0" && row.(2) = "2" && row.(3) = "4"
+      && int_of_string row.(4) = step && float_of_string row.(5) = years
+      && row.(6) = "95" && float_of_string row.(7) = primary.synchronous_spin)
+      "comparison rows should record the pair, assumptions, and exact primary slider time";
+    check_response primary row 8 years;
+    check_response comparison row 14 years
+  done;
+  let no_target, _, _ = export body in
+  require (no_target.(101).(6) = "" && no_target.(101).(8) = "" && no_target.(101).(14) = ""
+    && no_target.(101).(18) = rows.(101).(18))
+    "without a target the shared-time comparison readings should still be available";
+  let synchronous, _, _ = export ~reduction_percent:95. { body with spin = primary.synchronous_spin } in
+  let row = synchronous.(101) in
+  require (row.(8) = "" && row.(14) = "" && row.(10) = "0" && row.(16) = "0"
+    && float_of_string row.(12) = 0. && float_of_string row.(19) = 0.)
+    "synchronous starts should have zero remaining spin and heating and no target time";
+  let extreme, _, _ = export { body with spin = 1e200 } in
+  let row = extreme.(101) in
+  require (row.(9) <> "" && row.(15) <> ""
+    && List.for_all (fun index -> row.(index) = "") [ 11; 12; 13; 17; 18; 19 ])
+    "unavailable heating values should leave only their cells blank"
+
 let test_spin_reduction_target () =
   let demo = Scenario.initial Scenario.Tidal_lock_demo in
   let reference = demo.bodies.(0) and body = demo.bodies.(1) in
@@ -203,4 +259,5 @@ let () =
   test_synchronization ();
   test_tidal_heating ();
   test_forecast_series ();
+  test_comparison_csv ();
   test_spin_reduction_target ()

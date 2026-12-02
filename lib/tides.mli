@@ -47,6 +47,10 @@ type forecast_fractions = { spin_remaining : float; power_remaining : float; hea
     respectively, at a nonnegative number of relaxation times. *)
 val forecast_fractions : float -> forecast_fractions
 
+(** Percentage of the starting absolute spin offset, or zero for an already
+    synchronous start. *)
+val spin_remaining_percent : synchronization -> relaxation_times:float -> float
+
 type heating = { torque_nm : float; power_watts : float; heat_joules : float }
 
 (** Positive torque acts counterclockwise. Heating is the energy dissipated
@@ -55,3 +59,9 @@ val heating_after : synchronization -> years:float -> heating option
 
 (** Exports the 501 positions of the forecast slider from zero to five relaxation times. *)
 val forecast_csv : body_id:int -> reference_id:int -> response_seconds:float -> synchronization -> string
+
+(** Exports both responses in columns at the 501 physical times of the
+    primary slider. Each response carries its assumed response in seconds. *)
+val comparison_csv :
+  body_id:int -> reference_id:int -> reduction_percent:float option ->
+  primary:float * synchronization -> comparison:float * synchronization -> string

@@ -98,6 +98,8 @@ Open **Compare tidal responses** and enter a second response. The two forecasts 
 
 Below the comparison table, the spin curves share an axis from the start through five primary relaxation times. The dashed horizontal line shows how much spin difference can remain at the chosen reduction target. Click the chart to move the forecast slider and update both columns.
 
+**Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes the elapsed time in years, the body IDs and responses, and both sets of spin and heating readings. The target and each time to reach it travel with the rows when available. Unavailable numeric readings have empty cells.
+
 Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, and generated heat in labeled units.
 
 With a forecast open, **Share setup** captures its reference body, response, reduction target, elapsed-time slider position, and open panels. An open comparison with a valid response travels with the setup. **Project → Open the saved tidal response comparison** opens Nacre's 2 s and 4 s responses at about 26.65 years with a 95% reduction target.
@@ -1200,6 +1202,10 @@ Calculate when the spin difference falls by a chosen percentage. Mark the time o
 
 Compare two responses for the same orbit and starting spin. Show time to a shared reduction target, spin difference remaining, heating power, and accumulated heat. Verify equal and invalid responses, common-time calculations, and saved comparisons.
 
-### v1.157 · Plot spin curves for both responses (current)
+### v1.157 · Plot spin curves for both responses
 
 Overlay the two spin differences on the same elapsed-time axis. Show the reduction threshold, seek the shared forecast slider from the chart, and verify curve values, resizing, and existing saved comparisons.
+
+### v1.158 · Export both tidal responses (current)
+
+Download side-by-side values at every shared forecast time. Verify the response and target metadata, every sample against the model, and exports from offline setups, paused replays, and synchronous starts.

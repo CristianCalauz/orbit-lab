@@ -103,6 +103,10 @@ let forecast_fractions relaxation_times =
   { spin_remaining; power_remaining = spin_remaining *. spin_remaining
   ; heat_fraction = -.expm1 (-2. *. relaxation_times) }
 
+let spin_remaining_percent model ~relaxation_times =
+  if is_synchronous model then 0.
+  else 100. *. (forecast_fractions relaxation_times).spin_remaining
+
 type heating = { torque_nm : float; power_watts : float; heat_joules : float }
 
 let heating_after model ~years =
@@ -118,6 +122,11 @@ let heating_after model ~years =
       Some { torque_nm; power_watts; heat_joules }
     else None
 
+let append_heating csv model ~years =
+  match heating_after model ~years with
+  | Some heat -> Printf.bprintf csv "%.17g,%.17g,%.17g" heat.torque_nm heat.power_watts heat.heat_joules
+  | None -> Buffer.add_string csv ",,"
+
 let forecast_csv ~body_id ~reference_id ~response_seconds model =
   let csv = Buffer.create 60_000 in
   Buffer.add_string csv
@@ -128,9 +137,43 @@ let forecast_csv ~body_id ~reference_id ~response_seconds model =
     Printf.bprintf csv "%d,%d,%.17g,%.2f,%.17g," body_id reference_id response_seconds relaxation_times years;
     Option.iter (Printf.bprintf csv "%.17g") (spin_after model ~years);
     Printf.bprintf csv ",%.17g," model.synchronous_spin;
-    (match heating_after model ~years with
-     | Some heat -> Printf.bprintf csv "%.17g,%.17g,%.17g" heat.torque_nm heat.power_watts heat.heat_joules
-     | None -> Buffer.add_string csv ",,");
+    append_heating csv model ~years;
+    Buffer.add_string csv "\r\n"
+  done;
+  Buffer.contents csv
+
+let comparison_csv ~body_id ~reference_id ~reduction_percent ~primary:(primary_seconds, primary)
+    ~comparison:(comparison_seconds, comparison) =
+  let csv = Buffer.create 150_000 in
+  let columns prefix = List.map (fun name -> prefix ^ "_" ^ name)
+    [ "target_elapsed_years"; "spin_rad_per_year"; "spin_difference_remaining_percent"
+    ; "torque_nm"; "heating_power_w"; "heat_generated_j" ] in
+  let headings =
+    [ "body_id"; "reference_body_id"; "primary_response_seconds"; "comparison_response_seconds"
+    ; "forecast_step"; "elapsed_years"; "target_reduction_percent"; "synchronous_spin_rad_per_year" ]
+    @ columns "primary" @ columns "comparison" in
+  Buffer.add_string csv (String.concat "," headings ^ "\r\n");
+  let number = Printf.bprintf csv "%.17g" in
+  let target model = Option.bind reduction_percent (fun percent ->
+    Option.map (fun target -> target.elapsed_years) (spin_reduction_target model ~percent)) in
+  let primary_target = target primary and comparison_target = target comparison in
+  let append_response model target ~years =
+    Option.iter number target;
+    Buffer.add_char csv ',';
+    Option.iter number (spin_after model ~years);
+    Printf.bprintf csv ",%.17g,"
+      (spin_remaining_percent model ~relaxation_times:(years /. model.relaxation_years));
+    append_heating csv model ~years
+  in
+  for step = 0 to preview_steps do
+    let years = relaxation_times_at_step step *. primary.relaxation_years in
+    Printf.bprintf csv "%d,%d,%.17g,%.17g,%d,%.17g,"
+      body_id reference_id primary_seconds comparison_seconds step years;
+    Option.iter number reduction_percent;
+    Printf.bprintf csv ",%.17g," primary.synchronous_spin;
+    append_response primary primary_target ~years;
+    Buffer.add_char csv ',';
+    append_response comparison comparison_target ~years;
     Buffer.add_string csv "\r\n"
   done;
   Buffer.contents csv
