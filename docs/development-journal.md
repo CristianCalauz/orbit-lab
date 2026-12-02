@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Seek a forecast by elapsed time
+
+In `v1.165.0`, **Go to time** seeks the closest forecast sample to an entered elapsed time in years. It fits a longer span when needed. Both responses and all charts use the selected sample, and the slider shows that sample's elapsed time. A shared setup captures the selected span and cursor.
+
+Native tests checked the nearest sample and both endpoints. Browser checks verified keyboard submission, invalid and out-of-range times, comparisons and CSV values after a seek, and offline restoration.
+
 ## 2026-12-02 Extend the forecast to a target or peak
 
 In `v1.164.0`, the jump controls can extend the forecast when a target or peak falls outside the current span. They choose the smallest supported span that contains the event. For example, a 99.99% spin reduction needs about 9.21 relaxation times. Starting from a five-relaxation-time preview, the jump extends it to ten and selects the first sample that reaches the target.

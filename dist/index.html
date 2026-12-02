@@ -681,6 +681,13 @@
                         <input id="tidal-lock-time" type="range" min="0" max="500" step="1" value="0">
                         <output id="tidal-lock-elapsed" for="tidal-lock-time"></output>
                       </label>
+                      <form id="tidal-lock-seek-form" class="tidal-reading" novalidate>
+                        <label class="field">Elapsed time to inspect (yr)
+                          <input id="tidal-lock-seek-years" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-seek-note">
+                        </label>
+                        <p id="tidal-lock-seek-note" class="field-note" role="status" hidden></p>
+                        <button id="tidal-lock-seek-submit" class="button small" type="submit" disabled>Go to time</button>
+                      </form>
                       <label class="field">Spin difference remaining
                         <meter id="tidal-lock-remaining" min="0" max="100" value="100"></meter>
                         <span id="tidal-lock-remaining-label"></span>

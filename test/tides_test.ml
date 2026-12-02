@@ -301,6 +301,17 @@ let test_spin_reduction_target () =
     && span ~minimum:5 (-1.) = None
     && span ~minimum:5 infinity = None)
     "an event should use the smallest finite supported span that covers its time and does not shrink the preview";
+  let sample ~minimum times =
+    Tides.nearest_preview_sample ~minimum model ~years:(times *. model.relaxation_years) in
+  require (sample ~minimum:5 0. = Some (5, 0)
+    && sample ~minimum:5 1.002 = Some (5, 100)
+    && sample ~minimum:5 1.006 = Some (5, 101)
+    && sample ~minimum:5 5. = Some (5, 500)
+    && sample ~minimum:20 1. = Some (20, 25)
+    && sample ~minimum:5 5.4 = Some (10, 270)
+    && sample ~minimum:5 50. = Some (50, 500)
+    && sample ~minimum:5 51. = None && sample ~minimum:5 nan = None)
+    "direct time seeks should pick the nearest sample, include both endpoints, and extend only when needed";
   let read model percent = Option.get (Tides.spin_reduction_target model ~percent) in
   let ninety = read model Tides.default_reduction_percent in
   let at_target = Option.get (Tides.spin_after model ~years:ninety.elapsed_years) in

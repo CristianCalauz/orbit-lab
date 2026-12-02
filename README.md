@@ -94,6 +94,8 @@ Set **Reduce spin difference (%)** to see the time needed to reach a target betw
 
 Use **Forecast span (relaxation times)** to choose 1, 5, 10, 20, or 50 primary relaxation times. Changing the span snaps the cursor to the nearest sample at the same elapsed time, or to the new endpoint if the time falls outside it. The charts and both CSV downloads use the selected span.
 
+Enter a value in **Elapsed time to inspect (yr)** and choose **Go to time** to inspect the nearest forecast sample. The control offers to extend the span when needed, and the slider shows the elapsed time of the selected sample.
+
 For a spin target or heat peak outside the current preview, **Extend and jump** chooses the smallest available span that includes the event. Spin targets still seek the first sample that meets the target. The heat peak seeks the nearest sample. Events beyond all available spans keep their calculated times in the readout.
 
 Open **Heating and torque** to see how braking torque and heating power fall while accumulated heat rises. In the example the initial power is about \(6.20\times10^{18}\) W, and the generated heat approaches \(5.21\times10^{27}\) J.
@@ -1240,6 +1242,10 @@ Choose a span between one and fifty primary relaxation times. Remap the cursor, 
 
 Mark each response’s target time on the comparison chart. Jump to the first sample on the primary grid that meets the second response’s target. Verify faster and slower responses, coincident targets, and spans that exclude the second target.
 
-### v1.164 · Extend the forecast to a target or peak (current)
+### v1.164 · Extend the forecast to a target or peak
 
 Extend to the smallest usable span when jumping to a late spin target or heat peak. Keep the same sample rules and verify eligible jumps, out-of-range events, and saved extensions.
+
+### v1.165 · Seek a forecast by elapsed time (current)
+
+Enter an elapsed time in years and go to the nearest sampled position. Extend the preview when needed and verify the range, rounding, and saved cursor.

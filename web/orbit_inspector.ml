@@ -106,6 +106,29 @@ let set_jump_label id ~span ~label jump =
     | _ -> label in
   set id label
 
+let nearest_jump ~span model ~years =
+  Option.map (fun (span, step) -> { span; step }) (Tides.nearest_preview_sample ~minimum:span model ~years)
+
+let render_time_seek ~span model =
+  let field = input "tidal-lock-seek-years" in
+  let entered = Js.to_string field##.value <> "" || Js.to_bool field##.validity##.badInput in
+  let years = Js.float_of_number field##.valueAsNumber in
+  let valid = Float.is_finite years && years >= 0. in
+  let jump = if valid then nearest_jump ~span model ~years else None in
+  let note =
+    match jump with
+    | Some jump when jump.span > span -> Printf.sprintf "This extends the preview to %d relaxation times." jump.span
+    | None when not entered -> ""
+    | None when not valid -> "Enter a finite elapsed time of zero or more years."
+    | None -> "This time is beyond the available forecast spans."
+    | Some _ -> "" in
+  attribute field "aria-invalid" (string_of_bool (entered && Option.is_none jump));
+  set "tidal-lock-seek-note" note;
+  hide "tidal-lock-seek-note" (note = "");
+  disable "tidal-lock-seek-submit" (Option.is_none jump);
+  set_jump_label "tidal-lock-seek-submit" ~span ~label:"Go to time" jump;
+  jump
+
 let span_note subject jump =
   match jump with
   | Some jump -> Printf.sprintf "%s falls beyond the selected forecast span. The jump extends it to %d relaxation times."
@@ -155,11 +178,7 @@ let render_locking_heat ~span ~primary ~(comparison : Tides.synchronization) ~st
     | Some peak when peak.peak_years <= horizon -> Some (peak.peak_years /. horizon)
     | _ -> None in
   let peak_jump = Option.bind peak (fun peak ->
-    Option.map (fun span ->
-      let fraction = peak.peak_years /. forecast_end_years ~span primary in
-      let step = int_of_float (Float.round (fraction *. float_of_int Tides.preview_steps)) in
-      { span; step })
-      (Tides.preview_span_covering ~minimum:span primary ~years:peak.peak_years)) in
+    nearest_jump ~span primary ~years:peak.peak_years) in
   hide "tidal-lock-heat-figure" (Option.fold ~none:true ~some:(fun heat -> heat = 0.) limit);
   hide "tidal-lock-heat-gap-key" (Option.is_none peak_fraction);
   hide "tidal-lock-heat-jump" (Option.is_none peak_jump);
@@ -308,6 +327,7 @@ let render_locking ~span pair estimate =
       show "tidal-lock-prediction" spin_label (Tides.spin_after forecast ~years);
       set "tidal-lock-elapsed" elapsed;
       attribute slider "aria-valuetext" elapsed;
+      ignore (render_time_seek ~span forecast);
       attribute (get "tidal-lock-remaining") "value" (Printf.sprintf "%.8g" remaining);
       set "tidal-lock-remaining-label" (numeric remaining ^ "%");
       let comparison =
@@ -394,6 +414,7 @@ let bind ~model ~view_changed dispatch =
     set_select "tidal-lock-span" (string_of_int span);
     set_input "tidal-lock-response" (Printf.sprintf "%.17g" response_seconds);
     set_input "tidal-lock-time" (string_of_int step);
+    set_input "tidal-lock-seek-years" "";
     (input "tidal-lock-reduction")##.valueAsNumber := Js.number_of_float reduction_percent;
     (input "tidal-lock-comparison-response")##.valueAsNumber :=
       Js.number_of_float (Option.value comparison_seconds ~default:2.);
@@ -567,6 +588,12 @@ let bind ~model ~view_changed dispatch =
       set_select "tidal-lock-span" (string_of_int jump.span));
     seek_forecast jump.step
   in
+  let time_jump () =
+    Option.bind !locking (fun reading -> render_time_seek ~span:reading.preview_span reading.forecast) in
+  on (input "tidal-lock-seek-years") Dom_html.Event.input (fun _ -> ignore (time_jump ()));
+  on (get "tidal-lock-seek-form") Dom_html.Event.submit (fun event ->
+    Dom.preventDefault event;
+    Option.iter seek_jump (time_jump ()));
   click "tidal-lock-jump" (fun () ->
     Option.iter seek_jump (Option.bind !locking (fun reading -> reading.target_jump)));
   let seek_comparison event () =

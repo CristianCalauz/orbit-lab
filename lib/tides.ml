@@ -85,6 +85,12 @@ let preview_span_covering ~minimum model ~years =
   else List.find_opt (fun span ->
     let limit = float_of_int span *. model.relaxation_years in
     span >= minimum && Float.is_finite limit && years <= limit) preview_spans
+
+let nearest_preview_sample ~minimum model ~years =
+  Option.map (fun span ->
+    let fraction = years /. (float_of_int span *. model.relaxation_years) in
+    let step = int_of_float (Float.round (fraction *. float_of_int preview_steps)) in
+    span, step) (preview_span_covering ~minimum model ~years)
 let default_reduction_percent = 90.
 let valid_reduction_percent percent = percent > 0. && percent < 100.
 

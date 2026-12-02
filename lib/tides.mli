@@ -36,6 +36,10 @@ val relaxation_times_at_step : ?span:int -> int -> float
 (** Smallest supported span at least [minimum] with a finite endpoint that
     includes the requested elapsed time. *)
 val preview_span_covering : minimum:int -> synchronization -> years:float -> int option
+
+(** The fitting span and the sample nearest the requested elapsed time. *)
+val nearest_preview_sample : minimum:int -> synchronization -> years:float -> (int * int) option
+
 val default_reduction_percent : float
 val valid_reduction_percent : float -> bool
 
