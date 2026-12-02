@@ -150,7 +150,15 @@ At magnetic latitude \(\lambda\), the probe scales the equatorial reading at the
 
 Orbit Lab uses the illustrative polarity that points inward at the north pole and outward at the south pole. Inclination is positive inward from the local horizontal. [MIT OpenCourseWare dipole direction](https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2007/378f66ab154c54f34f58ab72fbcf9414_ch9sourc_b_field.pdf#page=25) · [NOAA inclination convention](https://www.ncei.noaa.gov/products/geomagnetism-frequently-asked-questions)
 
-The inspector lists missing dynamo inputs using the body’s spin and the user's assumptions about a conducting liquid and convection. Field strength remains unspecified until the user supplies it. A merger preserves material masses, while its layer structure and field are unspecified. [NASA planetary dynamo overview](https://science.gsfc.nasa.gov/attic/sunearthday.nasa.gov/2012/transit/dynamo.php)
+The inspector lists missing dynamo inputs using the body’s spin and the user's assumptions about a conducting liquid and convection. A merger preserves material masses, while its layer structure and field are unspecified. [NASA planetary dynamo overview](https://science.gsfc.nasa.gov/attic/sunearthday.nasa.gov/2012/transit/dynamo.php)
+
+### Estimate a dipole from the core
+
+In **Layered world**, select the planet and open **Edit body → Magnetic field → Estimate from the core**. With the conducting-liquid and convection assumptions checked and a nonzero spin, try an effective convective flux of 2 W/m², an Ohmic dissipation share of 100%, and a core equatorial dipole to core RMS ratio of 10%. The solid reference core density stands in for the fluid density. The equation gives about 7.071 mT RMS in the core and 118 µT at the surface equator for that recipe. The flux and percentages are example assumptions.
+
+The estimator uses the rapidly rotating dynamo scaling \(B_\mathrm{rms} = \sqrt{2\mu_0 c f_\mathrm{ohm}\rho^{1/3}} (Fq_0)^{1/3}\), with \(c=0.63\), core density \(\rho\) in kg/m³, and effective convective flux \(Fq_0\) in W/m². The supplied equatorial ratio projects the core RMS field onto the equatorial dipole at the core boundary. The dipole then falls off by \((R_\mathrm{core}/R)^3\) to the planet's surface. The scaling assumes convection can sustain a dynamo and rotation is fast enough for the modeled regime. The simulator uses nonzero spin and the two checkboxes as prerequisites and leaves the validity of those physical assumptions to the experimenter. [Christensen, Holzwarth & Reiners, equation 2](https://doi.org/10.1038/nature07626)
+
+**Copy estimate into dipole** puts that surface strength into the existing field control. Save the body to keep the value in setup files and links. The estimator inputs belong to the current draft. Changing the inputs produces a new preview that can be copied again.
 
 ## Orbit accuracy lab
 
@@ -500,7 +508,7 @@ The impact model merges both bodies into a single sphere, conserving mass, linea
 
 The catalog includes quartz and forsterite. The same material inputs can describe a mixed recipe or a core and mantle with distinct radii. The **Layered world** preset shows composition, dynamo assumptions, and the user-supplied illustrative field in the inspector.
 
-**Verified** layered density and radii, conservation of each mineral's mass, and the dipole's inverse-cube falloff. An iron-rich recipe leaves the field unspecified even when rotation and the other dynamo inputs are present. A predictive dynamo model remains an extension that would need quantitative conductivity and convection inputs.
+**Verified** layered density and radii, conservation of each mineral's mass, and the dipole's inverse-cube falloff. An iron-rich recipe leaves the field unspecified until a surface strength is supplied. The later core estimator accepts explicit convection and dipole assumptions. A self-consistent dynamo simulation remains a research extension.
 
 ### v0.7 · Portfolio comparison
 
@@ -1092,6 +1100,12 @@ Restore the probe, pin, and latitude panel from setup files and links. Verify sa
 
 Download both strengths and the current-to-pinned ratio at every latitude. Verify the snapshot frame, both distances, the selected probe, replay and saved-link access, and blank cells for unavailable readings.
 
-### v1.144 · Reuse magnetic probe curves (current)
+### v1.144 · Reuse magnetic probe curves
 
 Measure the pinned comparison on the 532-body belt and reuse the cutaway and sweep points between probe updates. Verify the rendered curves, probe controls, and steady replay. [Browser benchmark](docs/browser-benchmark.md#magnetic-probe-and-pinned-comparison)
+
+### v1.145 · Estimate magnetic field strength from a layered core (current)
+
+Estimate the core RMS field from reference density and effective convective flux. Project an assumed share onto the surface dipole using the layered radius. Verify numerical scaling, unavailable estimates, add and edit flows, and setup round trips. [Magnetic field model](#magnetic-field-model)
+
+The private portfolio release covers the original sandbox development milestones. A physical phone benchmark is still pending. Its browser runner and CSV export are available from Project. [Phone benchmark steps](docs/browser-benchmark.md#run-on-a-phone)

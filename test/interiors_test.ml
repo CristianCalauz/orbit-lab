@@ -350,6 +350,49 @@ let test_magnetic_edit () =
   require (cleared.system.magnetism = manual.system.magnetism)
     "clearing the field from a manually sized body should remove the empty magnetic record"
 
+let test_dynamo_estimate () =
+  let open Magnetism in
+  let layers : Materials.layers = { core = Iron; mantle = Forsterite; core_share = 3250 } in
+  let estimate effective_flux ohmic_fraction equatorial_fraction =
+    estimate_dynamo layers ~effective_flux ~ohmic_fraction ~equatorial_fraction in
+  let reference = Option.get (estimate 2. 1. 0.1) in
+  require (close reference.core_rms_microteslas 7071.30285942725
+    && close reference.surface_equator_microteslas 117.982983795353)
+    "the reference density, flux, and core geometry should give the expected field in microteslas";
+  let scaled = Option.get (estimate 16. 0.25 0.2) in
+  require (close reference.core_rms_microteslas scaled.core_rms_microteslas
+    && close (2. *. reference.surface_equator_microteslas) scaled.surface_equator_microteslas)
+    "flux scales by the cube root, Ohmic dissipation by the square root, and dipole projection linearly";
+  List.iter (fun (flux, ohmic, dipole) -> require (estimate flux ohmic dipole = None) "invalid dynamo input accepted")
+    [ 0., 1., 0.1; infinity, 1., 0.1; 2., 1.01, 0.1; 2., nan, 0.1; 2., 1., 0.; 2., 1., 1.01 ]
+
+let test_apply_dynamo () =
+  let open Session in
+  let apply action model = update model action in
+  let take_field id model = Magnetism.surface_strength (Body_properties.magnetism model.system id).field in
+  let draft = make Scenario.Solar |> apply (Set_sizing Layered)
+    |> apply (Change (Dynamo_flux, "2")) |> apply (Change (Spin_hours, "24"))
+    |> apply (Change (Conducting_liquid, "true")) in
+  require (update draft Apply_dynamo == draft) "a missing convection assumption should block the estimate";
+  let draft = draft |> apply (Change (Convection, "true")) in
+  let invalid = draft |> apply (Change (Core_share, "100")) in
+  require (update invalid Apply_dynamo == invalid) "an invalid recipe should block the estimate";
+  let planet = draft |> apply Apply_dynamo |> apply Add in
+  let id = planet.selected in
+  let strength = Option.get (take_field id planet) in
+  require (close strength 117.982983795353) "a new body should use the copied dipole";
+  let edit = planet |> apply Open_recipe_editor |> apply (Change_recipe (Dynamo_flux, "16")) in
+  let invalid = edit |> apply (Change_recipe (Spin_hours, "0")) in
+  require (update invalid Apply_edit_dynamo == invalid) "a non-rotating core should block the estimate";
+  let pending = update edit Apply_edit_dynamo in
+  require (take_field id pending = Some strength && (update pending Close_recipe_editor).system == planet.system)
+    "the estimate should change only the draft until saved";
+  let saved = update pending Save_recipe in
+  require (close (Option.get (take_field id saved)) (2. *. strength) && saved.initial = planet.initial)
+    "the copied dipole should save without changing the starting bodies";
+  let restored = valid (Shared_setup.decode (Shared_setup.encode ~compact:false (shared_setup saved))) in
+  require (restored.system.magnetism = saved.system.magnetism) "the estimated dipole should round-trip"
+
 let () =
   test_layers ();
   test_field ();
@@ -362,4 +405,6 @@ let () =
   test_spin_edit ();
   test_merger_spin_edit ();
   test_orientation_edit ();
-  test_magnetic_edit ()
+  test_magnetic_edit ();
+  test_dynamo_estimate ();
+  test_apply_dynamo ()

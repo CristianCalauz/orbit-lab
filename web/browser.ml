@@ -180,6 +180,23 @@ let dynamo_status ~rotating core =
   | [] -> "Dynamo inputs present · conducting liquid and convection assumed, body rotating."
   | missing -> "Dynamo inputs missing · " ^ String.concat ", " missing ^ "."
 
+let render_dynamo ?(prefix = "") draft spin =
+  let id name = prefix ^ "dynamo-" ^ name in
+  let layered = draft.sizing = Layered && draft.kind <> Scenario.Tracer in
+  hide (id "estimate") (not layered);
+  if layered && details_open (id "estimate") then (
+    set_input (id "flux") draft.dynamo_flux;
+    set_input (id "ohmic") draft.dynamo_ohmic;
+    set_input (id "equatorial") draft.dynamo_equatorial;
+    let estimate = draft_dynamo draft spin in
+    disable (id "apply") (Result.is_error estimate);
+    set (id "result")
+      (match estimate with
+       | Ok reading ->
+         Printf.sprintf "Core RMS %.4g mT · Surface equator %.4g µT"
+           (reading.core_rms_microteslas /. 1000.) reading.surface_equator_microteslas
+       | Error message -> message))
+
 let render_field_editor draft spin =
   let layered = draft.sizing = Layered in
   set_select "edit-field-mode" (if draft.dipole then "dipole" else "unspecified");
@@ -193,6 +210,7 @@ let render_field_editor draft spin =
   hide "edit-dynamo-preview" (not layered || Result.is_error spin);
   if layered then Result.iter (fun rate ->
     set "edit-dynamo-preview" (dynamo_status ~rotating:(rate <> 0.) (Some draft.core_assumptions))) spin;
+  render_dynamo ~prefix:"edit-" draft spin;
   let magnetism = draft_magnetism draft in
   let field_at_two = Option.bind (Result.to_option magnetism) (fun settings ->
     Magnetism.equatorial_at ~radius_ratio:2. settings.Magnetism.field) in
@@ -348,6 +366,7 @@ let render_form model setup =
     hide "dipole-input" (not using_dipole);
     disable "field-strength" (not using_dipole);
     set_input "field-strength" draft.field_strength;
+    render_dynamo draft (draft_spin draft);
     set_input "orbit-distance" draft.distance;
     set_input "orbit-angle" draft.angle;
     set_select "orbit-parent" (string_of_int draft.parent);
@@ -1130,6 +1149,7 @@ let bind_material_inputs ?(prefix = "") change =
       add label field;
       add container label)
     Materials.catalog;
+
   List.iter
     (fun (id, field) ->
       let id = prefix ^ id in
@@ -1143,6 +1163,17 @@ let bind_material_inputs ?(prefix = "") change =
         Materials.catalog;
       on menu Dom_html.Event.change (fun _ -> change (field, get_select id)))
     [ "core-material", Core; "mantle-material", Mantle ]
+
+let bind_dynamo ?(prefix = "") ~change ~apply refresh =
+  List.iter (fun (id, field) ->
+    let target = input (prefix ^ "dynamo-" ^ id) in
+    on target Dom_html.Event.input (fun _ -> change (field, Js.to_string target##.value)))
+    [ "flux", Dynamo_flux; "ohmic", Dynamo_ohmic; "equatorial", Dynamo_equatorial ];
+  on (get (prefix ^ "dynamo-estimate")) (Dom_html.Event.make "toggle") (fun _ ->
+    if details_open (prefix ^ "dynamo-estimate") then refresh ());
+  click (prefix ^ "dynamo-apply") (fun () ->
+    apply ();
+    (input (prefix ^ "field-strength"))##focus)
 
 let bind ~model ~probe_changed dispatch =
   handler := dispatch;
@@ -1205,6 +1236,14 @@ let bind ~model ~probe_changed dispatch =
   on cutaway Dom_html.Event.lostpointercapture finish_probe;
   bind_material_inputs (fun (field, value) -> dispatch (Change (field, value)));
   bind_material_inputs ~prefix:"edit-" (fun (field, value) -> dispatch (Change_recipe (field, value)));
+  bind_dynamo
+    ~change:(fun (field, value) -> dispatch (Change (field, value)))
+    ~apply:(fun () -> dispatch Apply_dynamo)
+    (fun () -> let state = model () in render_form state (state.mode = Setup));
+  bind_dynamo ~prefix:"edit-"
+    ~change:(fun (field, value) -> dispatch (Change_recipe (field, value)))
+    ~apply:(fun () -> dispatch Apply_edit_dynamo)
+    (fun () -> render_recipe_editor (model ()));
   let core_share = input "edit-core-share" in
   on core_share Dom_html.Event.input (fun _ -> dispatch (Change_recipe (Core_share, Js.to_string core_share##.value)));
   let radius = input "edit-radius" in

@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Estimate the magnetic field from a layered core
+
+In `v1.145.0`, **Estimate from the core** uses the core's reference density, its radius fraction, and user-supplied assumptions about convection and dipole strength. The preview shows the internal RMS field and the planet's surface equatorial field. Copy the result when ready and save the body through the existing dipole settings. The trajectory solver continues to use gravity, maneuvers, and collisions. [Calculation and example](../README.md#estimate-a-dipole-from-the-core)
+
+The Windows build passed the native tests and compiled both browser bundles. Edge verified the Project images and 16 demo links, the add and edit flows at 320 px, validation, cancel, and setup-link reload. The 532-body benchmark exported a CSV in worker and offline modes. The compact worker run recorded 16.8 ms playback p95 on desktop Edge with a mobile viewport.
+
+The portfolio site stays private. The remaining device check needs a physical phone and can use the benchmark already on the Project page. [Phone benchmark steps](browser-benchmark.md#run-on-a-phone)
+
 ## 2026-12-01 Reuse magnetic probe curves
 
 In `v1.144.0`, the cutaway builds its field lines once and the latitude chart reuses sampled strengths for the live and pinned distances. In the 532-body belt, an open comparison recorded zero magnetic canvas clears during steady playback. Moving the probe latitude still draws its marker, with seven sine calls per update compared with 617 previously.

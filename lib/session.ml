@@ -6,6 +6,7 @@ type field =
   | Eccentricity | Orbit_direction
   | Percentage of Materials.ingredient
   | Core | Mantle | Core_share | Conducting_liquid | Convection | Field_mode | Field_strength
+  | Dynamo_flux | Dynamo_ohmic | Dynamo_equatorial
 
 type draft =
   { name : string
@@ -20,6 +21,9 @@ type draft =
   ; core_assumptions : Magnetism.conditions
   ; dipole : bool
   ; field_strength : string
+  ; dynamo_flux : string
+  ; dynamo_ohmic : string
+  ; dynamo_equatorial : string
   ; parent : int
   ; distance : string
   ; angle : string
@@ -75,11 +79,13 @@ type action =
   | Change_orientation of string
   | Set_recipe_sizing of sizing
   | Change_recipe of field * string
+  | Apply_edit_dynamo
   | Save_recipe
   | Close_recipe_editor
   | Set_sizing of sizing
   | Set_kind of Scenario.kind
   | Change of field * string
+  | Apply_dynamo
   | Add
   | Remove of int
   | Change_velocity of int * Maneuver.direction * float
@@ -127,6 +133,9 @@ let default_draft ~kind bodies =
   ; core_assumptions = { conducting_liquid = false; convection = false }
   ; dipole = false
   ; field_strength = "25"
+  ; dynamo_flux = ""
+  ; dynamo_ohmic = "100"
+  ; dynamo_equatorial = "10"
   ; parent = (Option.get (Array.find_opt (fun body -> not (is_tracer body)) bodies)).id
   ; distance
   ; angle = "140"
@@ -217,6 +226,9 @@ let edit_draft draft field value =
   | Convection -> { draft with core_assumptions = { draft.core_assumptions with convection = (value = "true") } }
   | Field_mode -> { draft with dipole = (value = "dipole") }
   | Field_strength -> { draft with field_strength = value }
+  | Dynamo_flux -> { draft with dynamo_flux = value }
+  | Dynamo_ohmic -> { draft with dynamo_ohmic = value }
+  | Dynamo_equatorial -> { draft with dynamo_equatorial = value }
   | Percentage element ->
     let percentages =
       List.map (fun (key, old) -> key, (if key = element then value else old)) draft.percentages
@@ -277,6 +289,10 @@ let draft_spin_hours draft =
   if hours < 0. then Error "Spin period must be zero or positive."
   else Ok (if draft.clockwise then -.hours else hours)
 
+let draft_spin draft =
+  let* hours = draft_spin_hours draft in
+  if Scenario.valid_spin_hours hours then Ok (spin_from_hours hours) else Error Scenario.spin_hours_error
+
 let edited_spin edit =
   let draft = edit.recipe_draft in
   let value = String.trim draft.spin_hours in
@@ -289,9 +305,7 @@ let edited_spin edit =
   if unchanged_period then
     Ok (if (edit.starting_spin < 0.) = draft.clockwise || edit.starting_spin = 0.
       then edit.starting_spin else -.edit.starting_spin)
-  else
-    let* hours = draft_spin_hours draft in
-    if Scenario.valid_spin_hours hours then Ok (spin_from_hours hours) else Error Scenario.spin_hours_error
+  else draft_spin draft
 
 let edited_orientation edit =
   let* degrees = parse_number "starting orientation" edit.orientation_input in
@@ -336,6 +350,26 @@ let draft_magnetism ?(keep_empty_core = true) draft =
     let has_assumptions = keep_empty_core || assumptions.conducting_liquid || assumptions.convection in
     let core = if draft.sizing = Layered && has_assumptions then Some assumptions else None in
     Ok { Magnetism.field; core }
+
+let draft_dynamo draft spin =
+  let* rate = spin in
+  let missing = Magnetism.missing_conditions ~rotating:(rate <> 0.) (Some draft.core_assumptions) in
+  if draft.sizing <> Layered || draft.kind = Scenario.Tracer then Error "Choose core + mantle sizing."
+  else if missing <> [] then Error ("Required for the estimate: " ^ String.concat ", " missing ^ ".")
+  else
+    let* recipe = draft_layers draft in
+    let* effective_flux = parse_number "effective convective flux" draft.dynamo_flux in
+    let* ohmic_percent = parse_number "Ohmic dissipation share" draft.dynamo_ohmic in
+    let* equatorial_percent = parse_number "equatorial dipole share" draft.dynamo_equatorial in
+    let estimate = Option.bind (Materials.layers recipe) (fun layers ->
+      Magnetism.estimate_dynamo layers ~effective_flux
+        ~ohmic_fraction:(ohmic_percent /. 100.) ~equatorial_fraction:(equatorial_percent /. 100.)) in
+    match estimate with
+    | Some estimate -> Ok estimate
+    | None -> Error "Use positive flux and shares above 0% and at most 100%."
+
+let with_dynamo_estimate draft (estimate : Magnetism.dynamo_estimate) =
+  { draft with dipole = true; field_strength = Printf.sprintf "%.17g" estimate.surface_equator_microteslas }
 
 let set_system model (system : Scenario.system) =
   { model with system; timeline = Scenario.timeline model.preset system
@@ -618,17 +652,31 @@ let update model action =
   | Set_recipe_sizing sizing, Setup ->
     Option.fold ~none:model ~some:(fun edit -> set_recipe_sizing model edit sizing) model.recipe_edit
   | Change_recipe ((Mass | Radius | Spin_hours | Spin_direction | Percentage _ | Core | Mantle | Core_share
-                   | Field_mode | Field_strength | Conducting_liquid | Convection) as field, value), Setup ->
+                   | Field_mode | Field_strength | Conducting_liquid | Convection
+                   | Dynamo_flux | Dynamo_ohmic | Dynamo_equatorial) as field, value), Setup ->
     (match model.recipe_edit with
      | Some edit ->
        let recipe_draft = edit_draft edit.recipe_draft field value in
        { model with recipe_edit = Some { edit with recipe_draft; recipe_error = None } }
+     | None -> model)
+  | Apply_edit_dynamo, Setup ->
+    (match model.recipe_edit with
+     | Some edit ->
+       (match draft_dynamo edit.recipe_draft (edited_spin edit) with
+        | Ok estimate ->
+          let recipe_draft = with_dynamo_estimate edit.recipe_draft estimate in
+          { model with recipe_edit = Some { edit with recipe_draft; recipe_error = None } }
+        | Error _ -> model)
      | None -> model)
   | Save_recipe, Setup -> Option.fold ~none:model ~some:(save_recipe model) model.recipe_edit
   | Close_recipe_editor, Setup when Option.is_some model.recipe_edit -> { model with recipe_edit = None }
   | Set_sizing sizing, Setup -> { model with draft = { model.draft with sizing }; error = None }
   | Set_kind kind, Setup -> change_kind model kind
   | Change (field, value), Setup -> { model with draft = edit_draft model.draft field value; error = None }
+  | Apply_dynamo, Setup ->
+    (match draft_dynamo model.draft (draft_spin model.draft) with
+     | Ok estimate -> { model with draft = with_dynamo_estimate model.draft estimate; error = None }
+     | Error _ -> model)
   | Add, Setup -> submit model
   | Change_velocity (reference, direction, delta_km_s), Setup ->
     change_velocity model reference direction delta_km_s

@@ -432,6 +432,23 @@
                       <input id="field-strength" type="number" step="any" inputmode="decimal" disabled>
                     </label>
                     <p class="field-note">Set the surface field strength directly to visualize a dipole.</p>
+                    <details id="dynamo-estimate" class="dynamo-estimate" hidden>
+                      <summary>Estimate from the core</summary>
+                      <div class="magnetic-inputs">
+                        <p class="field-note" id="dynamo-help">Assumes a rapidly rotating dynamo. Enter effective convective flux (F × q₀), including the efficiency factor.</p>
+                        <label class="field">Effective convective flux (W/m²)
+                          <input id="dynamo-flux" type="text" inputmode="decimal" placeholder="e.g. 2" aria-describedby="dynamo-help">
+                        </label>
+                        <label class="field">Ohmic dissipation share (%)
+                          <input id="dynamo-ohmic" type="text" inputmode="decimal">
+                        </label>
+                        <label class="field">Core equatorial dipole / core RMS (%)
+                          <input id="dynamo-equatorial" type="text" inputmode="decimal">
+                        </label>
+                        <output id="dynamo-result" class="field-note" aria-live="polite"></output>
+                        <button id="dynamo-apply" class="button" type="button" disabled>Copy estimate into dipole</button>
+                      </div>
+                    </details>
                   </div>
                 </details>
               </div>
@@ -738,6 +755,23 @@
                       <label><input id="edit-core-convection" type="checkbox"> Core is convecting</label>
                       <p id="edit-dynamo-preview" class="field-note" hidden></p>
                     </fieldset>
+                    <details id="edit-dynamo-estimate" class="dynamo-estimate" hidden>
+                      <summary>Estimate from the core</summary>
+                      <div class="magnetic-inputs">
+                        <p class="field-note" id="edit-dynamo-help">Assumes a rapidly rotating dynamo. Enter effective convective flux (F × q₀), including the efficiency factor.</p>
+                        <label class="field">Effective convective flux (W/m²)
+                          <input id="edit-dynamo-flux" type="text" inputmode="decimal" placeholder="e.g. 2" aria-describedby="edit-dynamo-help">
+                        </label>
+                        <label class="field">Ohmic dissipation share (%)
+                          <input id="edit-dynamo-ohmic" type="text" inputmode="decimal">
+                        </label>
+                        <label class="field">Core equatorial dipole / core RMS (%)
+                          <input id="edit-dynamo-equatorial" type="text" inputmode="decimal">
+                        </label>
+                        <output id="edit-dynamo-result" class="field-note" aria-live="polite"></output>
+                        <button id="edit-dynamo-apply" class="button" type="button" disabled>Copy estimate into dipole</button>
+                      </div>
+                    </details>
                   </div>
                 </details>
                 <p id="edit-field-error" class="error" role="alert" hidden></p>
