@@ -33,6 +33,9 @@ val preview_steps : int
 val default_preview_span : int
 val valid_preview_span : int -> bool
 val relaxation_times_at_step : ?span:int -> int -> float
+(** Smallest supported span at least [minimum] with a finite endpoint that
+    includes the requested elapsed time. *)
+val preview_span_covering : minimum:int -> synchronization -> years:float -> int option
 val default_reduction_percent : float
 val valid_reduction_percent : float -> bool
 

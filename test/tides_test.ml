@@ -290,6 +290,17 @@ let test_spin_reduction_target () =
     let orbit = Option.get (Orbit_estimate.estimate ~reference body) in
     Option.get (Tides.synchronization ~reference body orbit ~response_seconds) in
   let model = forecast body 1. in
+  let span ~minimum times =
+    Tides.preview_span_covering ~minimum model ~years:(times *. model.relaxation_years) in
+  require (span ~minimum:5 0.5 = Some 5
+    && span ~minimum:1 5. = Some 5
+    && span ~minimum:5 9.25 = Some 10
+    && span ~minimum:10 11. = Some 20
+    && span ~minimum:20 50. = Some 50
+    && span ~minimum:5 50.1 = None
+    && span ~minimum:5 (-1.) = None
+    && span ~minimum:5 infinity = None)
+    "an event should use the smallest finite supported span that covers its time and does not shrink the preview";
   let read model percent = Option.get (Tides.spin_reduction_target model ~percent) in
   let ninety = read model Tides.default_reduction_percent in
   let at_target = Option.get (Tides.spin_after model ~years:ninety.elapsed_years) in

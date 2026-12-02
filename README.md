@@ -94,6 +94,8 @@ Set **Reduce spin difference (%)** to see the time needed to reach a target betw
 
 Use **Forecast span (relaxation times)** to choose 1, 5, 10, 20, or 50 primary relaxation times. Changing the span snaps the cursor to the nearest sample at the same elapsed time, or to the new endpoint if the time falls outside it. The charts and both CSV downloads use the selected span.
 
+For a spin target or heat peak outside the current preview, **Extend and jump** chooses the smallest available span that includes the event. Spin targets still seek the first sample that meets the target. The heat peak seeks the nearest sample. Events beyond all available spans keep their calculated times in the readout.
+
 Open **Heating and torque** to see how braking torque and heating power fall while accumulated heat rises. In the example the initial power is about \(6.20\times10^{18}\) W, and the generated heat approaches \(5.21\times10^{27}\) J.
 
 Open **Compare tidal responses** and enter a second response. The two forecasts use the same body, orbit, and elapsed time selected by the primary forecast slider. The table shows each time to the chosen reduction target, spin difference remaining, heating power, and accumulated heat.
@@ -1234,6 +1236,10 @@ Calculate the peak heat gap at the heating power crossing. Show its time, magnit
 
 Choose a span between one and fifty primary relaxation times. Remap the cursor, charts, jumps, and CSV samples to the selected time grid. Verify default links, saved spans, and late events.
 
-### v1.163 · Seek the second response’s spin target (current)
+### v1.163 · Seek the second response’s spin target
 
 Mark each response’s target time on the comparison chart. Jump to the first sample on the primary grid that meets the second response’s target. Verify faster and slower responses, coincident targets, and spans that exclude the second target.
+
+### v1.164 · Extend the forecast to a target or peak (current)
+
+Extend to the smallest usable span when jumping to a late spin target or heat peak. Keep the same sample rules and verify eligible jumps, out-of-range events, and saved extensions.

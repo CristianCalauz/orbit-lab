@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Extend the forecast to a target or peak
+
+In `v1.164.0`, the jump controls can extend the forecast when a target or peak falls outside the current span. They choose the smallest supported span that contains the event. For example, a 99.99% spin reduction needs about 9.21 relaxation times. Starting from a five-relaxation-time preview, the jump extends it to ten and selects the first sample that reaches the target.
+
+Native tests checked span selection and its limits. Browser checks verified all three jump actions, the calculated times beyond the largest span, ordinary jumps within range, and sharing an extended forecast.
+
 ## 2026-12-02 Seek the second response’s spin target
 
 In `v1.163.0`, colored dots mark where both spin curves meet the target. **Jump to second target** uses the primary time grid. In Nacre’s saved comparison, the second response reaches a 95% reduction at about 39.92 years, and the jump selects step 150. A late second target keeps its calculated time in the table.

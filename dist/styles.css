@@ -240,6 +240,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .tidal-arrow-track.far .tidal-arrow::after { left: 0; border-right: 0.44rem solid #8edccb; }
 #tidal-roche-status[data-inside='true'] { color: #ffd27f; }
 #tidal-lock-remaining { width: 100%; height: 0.75rem; }
+:is(#tidal-lock-jump, #tidal-lock-second-jump, #tidal-lock-heat-jump) { min-width: 0; white-space: normal; }
 .tidal-comparison { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.75rem; }
 .tidal-comparison caption { padding-bottom: 0.35rem; color: var(--muted); text-align: left; }
 .tidal-comparison :is(th, td) { padding: 0.35rem 0.125rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; text-align: left; }

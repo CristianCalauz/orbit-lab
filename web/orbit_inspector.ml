@@ -47,11 +47,13 @@ let render_tides pair =
         reading.fluid_roche_distance)
       estimate)
 
+type forecast_jump = { span : int; step : int }
+
 type comparison_reading =
   { seconds : float
   ; model : Tides.synchronization
-  ; peak_step : int option
-  ; target_step : int option
+  ; peak_jump : forecast_jump option
+  ; target_jump : forecast_jump option
   }
 
 type locking_reading =
@@ -61,7 +63,7 @@ type locking_reading =
   ; forecast : Tides.synchronization
   ; preview_span : int
   ; reduction_percent : float option
-  ; target_step : int option
+  ; target_jump : forecast_jump option
   ; comparison : comparison_reading option
   }
 
@@ -81,6 +83,34 @@ let forecast_end_years ~span (model : Tides.synchronization) =
   float_of_int span *. model.relaxation_years
 
 let forecast_end_label ~span model = period_label (forecast_end_years ~span model)
+
+let extend_jump ~span ~clock ~years step_at =
+  Option.bind (Tides.preview_span_covering ~minimum:(span + 1) clock ~years) (fun span ->
+    Option.map (fun step -> { span; step }) (step_at span))
+
+let plan_target_jump ~span ~clock ~model ~percent = function
+  | None -> None
+  | Some target ->
+    (match target.Tides.preview_step with
+     | Some step -> Some { span; step }
+     | None ->
+       extend_jump ~span ~clock ~years:target.elapsed_years (fun span ->
+         Option.bind percent (fun percent ->
+           Option.bind (Tides.spin_reduction_target ~span ~preview_clock:clock model ~percent)
+             (fun target -> target.Tides.preview_step))))
+
+let set_jump_label id ~span ~label jump =
+  let label =
+    match jump with
+    | Some jump when jump.span > span -> "Extend and " ^ String.uncapitalize_ascii label
+    | _ -> label in
+  set id label
+
+let span_note subject jump =
+  match jump with
+  | Some jump -> Printf.sprintf "%s falls beyond the selected forecast span. The jump extends it to %d relaxation times."
+      subject jump.span
+  | None -> subject ^ " falls beyond the available forecast spans."
 
 let render_locking_power ~span ~primary ~comparison ~step =
   let start model = Option.map (fun heat -> heat.Tides.power_watts) (Tides.heating_after model ~years:0.) in
@@ -124,11 +154,16 @@ let render_locking_heat ~span ~primary ~(comparison : Tides.synchronization) ~st
     match peak with
     | Some peak when peak.peak_years <= horizon -> Some (peak.peak_years /. horizon)
     | _ -> None in
-  let peak_step = Option.map (fun fraction ->
-    int_of_float (Float.round (fraction *. float_of_int Tides.preview_steps))) peak_fraction in
+  let peak_jump = Option.bind peak (fun peak ->
+    Option.map (fun span ->
+      let fraction = peak.peak_years /. forecast_end_years ~span primary in
+      let step = int_of_float (Float.round (fraction *. float_of_int Tides.preview_steps)) in
+      { span; step })
+      (Tides.preview_span_covering ~minimum:span primary ~years:peak.peak_years)) in
   hide "tidal-lock-heat-figure" (Option.fold ~none:true ~some:(fun heat -> heat = 0.) limit);
   hide "tidal-lock-heat-gap-key" (Option.is_none peak_fraction);
-  hide "tidal-lock-heat-jump" (Option.is_none peak_step);
+  hide "tidal-lock-heat-jump" (Option.is_none peak_jump);
+  set_jump_label "tidal-lock-heat-jump" ~span ~label:"Jump to peak difference" peak_jump;
   let note =
     match limit with
     | Some limit_joules when limit_joules > 0. ->
@@ -142,17 +177,21 @@ let render_locking_heat ~span ~primary ~(comparison : Tides.synchronization) ~st
     match peak, limit with
     | Some peak, _ ->
       let delta = peak.comparison_minus_primary_joules in
-      Printf.sprintf "Peak heat difference at %s%s. %s response leads by %s."
+      let span_hint =
+        match peak_fraction, peak_jump with
+        | None, Some jump -> Printf.sprintf " The jump extends the preview to %d relaxation times." jump.span
+        | _ -> "" in
+      Printf.sprintf "Peak heat difference at %s%s. %s response leads by %s.%s"
         (period_label peak.peak_years)
         (if Option.is_some peak_fraction then "" else " (beyond the preview)")
-        (if delta > 0. then "Second" else "Primary") (quantity "J" (abs_float delta))
+        (if delta > 0. then "Second" else "Primary") (quantity "J" (abs_float delta)) span_hint
     | None, Some limit_joules when limit_joules > 0. && primary.relaxation_years = comparison.relaxation_years ->
       "Both responses generate the same amount of heat."
     | _ -> "" in
   set "tidal-lock-heat-note" note;
   set "tidal-lock-heat-gap" gap;
   hide "tidal-lock-heat-gap" (gap = "");
-  peak_step
+  peak_jump
 
 let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years ~percent ~step =
   if not (details_open "tidal-lock-comparison") then None
@@ -177,12 +216,15 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
     let second_target = Option.bind alternate (fun model ->
       Option.bind percent (fun percent -> Tides.spin_reduction_target ~span ~preview_clock:primary model ~percent)) in
     let second_step = Option.bind second_target (fun target -> target.Tides.preview_step) in
+    let target_jump = Option.bind alternate (fun model ->
+      plan_target_jump ~span ~clock:primary ~model ~percent second_target) in
     let target_note =
       match alternate, percent, second_target with
-      | Some _, Some _, Some _ when Option.is_none second_step -> "The second target falls beyond the selected forecast span."
+      | Some _, Some _, Some _ when Option.is_none second_step -> span_note "The second target" target_jump
       | Some _, Some _, None when not synchronized -> "The second target time exceeds the forecast’s numeric range."
       | _ -> "" in
-    hide "tidal-lock-second-jump" (Option.is_none second_step);
+    hide "tidal-lock-second-jump" (Option.is_none target_jump);
+    set_jump_label "tidal-lock-second-jump" ~span ~label:"Jump to second target" target_jump;
     set "tidal-lock-second-target-note" target_note;
     hide "tidal-lock-second-target-note" (target_note = "");
     Option.bind alternate (fun (alternate : Tides.synchronization) ->
@@ -199,7 +241,7 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
       render_column "primary" primary primary_target;
       render_column "alternate" alternate second_target;
       render_locking_power ~span ~primary ~comparison:alternate ~step;
-      let peak_step = render_locking_heat ~span ~primary ~comparison:alternate ~step in
+      let peak_jump = render_locking_heat ~span ~primary ~comparison:alternate ~step in
       if not synchronized then (
         let horizon = forecast_end_years ~span primary in
         let plot_time target = Option.bind target (fun target ->
@@ -212,7 +254,7 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
         let relaxation_ratio = primary.relaxation_years /. alternate.relaxation_years in
         Tidal_forecast_plot.draw Tidal_forecast_plot.comparison ~span ~step ~end_label:(forecast_end_label ~span primary)
           (Comparison { relaxation_ratio; target }));
-      Option.map (fun seconds -> { seconds; model = alternate; peak_step; target_step = second_step }) response))
+      Option.map (fun seconds -> { seconds; model = alternate; peak_jump; target_jump }) response))
 
 let render_locking ~span pair estimate =
   let available = Option.is_some (massive_pair pair) in
@@ -245,19 +287,21 @@ let render_locking ~span pair estimate =
       let percent = if Tides.valid_reduction_percent value then Some value else None in
       let target = Option.bind percent (fun percent -> Tides.spin_reduction_target ~span forecast ~percent) in
       let target_step = Option.bind target (fun target -> target.Tides.preview_step) in
+      let target_jump = plan_target_jump ~span ~clock:forecast ~model:forecast ~percent target in
       let target_time = target_time_label ~synchronized ~percent target in
       let target_message =
         match percent, target with
         | None, _ -> "Enter a percentage greater than 0 and less than 100."
         | Some _, None when not synchronized -> "The target time exceeds the forecast’s numeric range."
-        | Some _, Some _ when Option.is_none target_step -> "This target falls beyond the selected forecast span."
+        | Some _, Some _ when Option.is_none target_step -> span_note "This target" target_jump
         | _ -> ""
       in
       attribute target_input "aria-invalid" (string_of_bool (Option.is_none percent));
       set "tidal-lock-target-time" target_time;
       set "tidal-lock-target-note" target_message;
       hide "tidal-lock-target-note" (target_message = "");
-      disable "tidal-lock-jump" (Option.is_none target_step);
+      disable "tidal-lock-jump" (Option.is_none target_jump);
+      set_jump_label "tidal-lock-jump" ~span ~label:"Jump to target" target_jump;
       let remaining = Tides.spin_remaining_percent forecast ~relaxation_times:e_folds in
       set "tidal-lock-start" (spin_label forecast.initial_spin);
       set "tidal-lock-target" (spin_label forecast.synchronous_spin);
@@ -283,7 +327,7 @@ let render_locking ~span pair estimate =
           Tidal_forecast_plot.draw Tidal_forecast_plot.primary ~span ~step ~end_label:(forecast_end_label ~span forecast)
             (Forecast marker)));
       Some { body_id = body.Physics.id; reference_id = reference.Physics.id
-           ; response_seconds; forecast; preview_span = span; reduction_percent = percent; target_step; comparison }
+           ; response_seconds; forecast; preview_span = span; reduction_percent = percent; target_jump; comparison }
     | _ ->
       set "tidal-lock-unavailable"
         (if Option.is_none response then "Enter a finite tidal response greater than zero."
@@ -517,14 +561,20 @@ let bind ~model ~view_changed dispatch =
     ; Tidal_forecast_plot.comparison, "tidal-lock-comparison"
     ; Tidal_forecast_plot.heating_power, "tidal-lock-comparison"
     ; Tidal_forecast_plot.accumulated_heat, "tidal-lock-comparison" ];
-  click "tidal-lock-jump" (fun () ->
-    Option.iter seek_forecast (Option.bind !locking (fun reading -> reading.target_step)));
-  let seek_comparison step () =
-    let comparison = Option.bind !locking (fun reading -> reading.comparison) in
-    Option.iter seek_forecast (Option.bind comparison step)
+  let seek_jump jump =
+    if jump.span <> !preview_span then (
+      preview_span := jump.span;
+      set_select "tidal-lock-span" (string_of_int jump.span));
+    seek_forecast jump.step
   in
-  click "tidal-lock-second-jump" (seek_comparison (fun reading -> reading.target_step));
-  click "tidal-lock-heat-jump" (seek_comparison (fun reading -> reading.peak_step));
+  click "tidal-lock-jump" (fun () ->
+    Option.iter seek_jump (Option.bind !locking (fun reading -> reading.target_jump)));
+  let seek_comparison event () =
+    let comparison = Option.bind !locking (fun reading -> reading.comparison) in
+    Option.iter seek_jump (Option.bind comparison event)
+  in
+  click "tidal-lock-second-jump" (seek_comparison (fun reading -> reading.target_jump));
+  click "tidal-lock-heat-jump" (seek_comparison (fun reading -> reading.peak_jump));
   click "tidal-forecast-export" (fun () ->
     Option.iter (fun { body_id; reference_id; response_seconds; forecast; preview_span; _ } ->
       download_csv ~link_id:"tidal-forecast-download" ~filename:"orbit-lab-tidal-forecast.csv"

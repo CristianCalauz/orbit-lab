@@ -74,10 +74,17 @@ let is_synchronous model =
 
 let preview_steps = 500
 let default_preview_span = 5
-let valid_preview_span span = List.mem span [ 1; 5; 10; 20; 50 ]
+let preview_spans = [ 1; 5; 10; 20; 50 ]
+let valid_preview_span span = List.mem span preview_spans
 let steps_per_relaxation span = float_of_int preview_steps /. float_of_int span
 let relaxation_times_at_step ?(span = default_preview_span) step =
   float_of_int step /. steps_per_relaxation span
+
+let preview_span_covering ~minimum model ~years =
+  if not (Float.is_finite years) || years < 0. then None
+  else List.find_opt (fun span ->
+    let limit = float_of_int span *. model.relaxation_years in
+    span >= minimum && Float.is_finite limit && years <= limit) preview_spans
 let default_reduction_percent = 90.
 let valid_reduction_percent percent = percent > 0. && percent < 100.
 
