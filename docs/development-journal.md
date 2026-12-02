@@ -12,6 +12,8 @@ In `v1.145.0`, **Estimate from the core** uses the core's reference density, its
 
 The Windows build passed the native tests and compiled both browser bundles. Edge verified the Project images and 16 demo links, the add and edit flows at 320 px, validation, cancel, and setup-link reload. The 532-body benchmark exported a CSV in worker and offline modes. The compact worker run recorded 16.8 ms playback p95 on desktop Edge with a mobile viewport.
 
+The tagged commit also passed the native tests and browser build on Ubuntu. Chrome passed the demo links and the same narrow-layout estimator checks. Three desktop Chrome runs of the 532-body belt with a mobile viewport and 4× CPU throttling recorded a median playback p95 of 33.4 ms. [Ubuntu CI](https://github.com/CristianCalauz/orbit-lab/actions/runs/46948787808) · [Release benchmark](browser-benchmark.md#v11450-throttled-release-check)
+
 The portfolio site stays private. The remaining device check needs a physical phone and can use the benchmark already on the Project page. [Phone benchmark steps](browser-benchmark.md#run-on-a-phone)
 
 ## 2026-12-01 Reuse magnetic probe curves

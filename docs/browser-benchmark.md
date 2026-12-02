@@ -124,6 +124,19 @@ Each cell reports the median of the five per-run measurements. Both builds recor
 
 v1.144.0 computes the fixed cutaway curves once and reuses the two latitude sweeps while each distance and field strength are fixed. Counting sine calls separately across five warm latitude updates gave 617 per update before and seven after. Canvas checksums agreed for the cutaway and both charts at five probe positions across all runs.
 
+## v1.145.0 throttled release check
+
+Three fresh headless Chrome 158 sessions ran the tagged release on Windows on an AMD Ryzen 7 9800X3D. Each session ran the 532-body Large asteroid belt at a 390 × 844 CSS-pixel viewport with 4× DevTools page CPU throttling.
+
+| Metric | Median | Range |
+| --- | ---: | ---: |
+| First playback frame | 219.4 ms | 167.5–240.7 ms |
+| Full replay available | 1,467.6 ms | 1,391.3–1,797.8 ms |
+| Playback frame interval p95 | 33.4 ms | 33.3–50.0 ms |
+| Saved frames advanced per second | 30.5 | 30.5–30.5 |
+
+All three runs used the Web Worker and recorded a 15.61 MiB replay buffer. These are desktop measurements with an emulated viewport and page slowdown. Physical-device measurements are pending.
+
 ## Run on a phone
 
 Open **Run the browser benchmark** from the site's Project page, or open `index.html?benchmark=1` in a local build. Press **Run benchmark** to start a fresh 532-body Large asteroid belt replay at 1× speed with trails enabled. Keep the tab visible and leave the replay controls alone until the run finishes.
