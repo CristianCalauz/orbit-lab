@@ -15,6 +15,7 @@ type synchronization = private
   { initial_spin : float
   ; synchronous_spin : float
   ; relaxation_years : float
+  ; inertia_kg_m2 : float
   }
 
 (** Fixed circular orbit approximation with a uniform spherical satellite.
@@ -26,3 +27,9 @@ val synchronization :
   response_seconds:float -> synchronization option
 
 val spin_after : synchronization -> years:float -> float option
+
+type heating = { torque_nm : float; power_watts : float; heat_joules : float }
+
+(** Positive torque acts counterclockwise. Heating is the energy dissipated
+    by reducing the spin offset in the fixed orbit's co-rotating frame. *)
+val heating_after : synchronization -> years:float -> heating option

@@ -90,6 +90,8 @@ In **Tidal encounter**, select **Nacre** and open **Orbit estimate → Tidal for
 
 In **Tidal locking**, select **Nacre** and open **Orbit estimate → Tidal locking forecast**. With the example tidal response of 1 s, the moon starts with a 4-hour spin and approaches a synchronous period of about 18.69 hours. Use the slider to preview different forecast times. Doubling the response halves the time to reach the same spin.
 
+Open **Heating and torque** to see how braking torque and heating power fall while accumulated heat rises. In the example the initial power is about \(6.20\times10^{18}\) W, and the generated heat approaches \(5.21\times10^{27}\) J.
+
 Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
 
 Choose **High-speed impact** to start with **Fragment when fast** selected. A purple diamond marks a breakup. After the impact, select **Remnant 1** or **Debris 1** to inspect the mass, composition, and trajectory of either product. The same starting setup can be run with any of the three impact outcomes.
@@ -499,6 +501,8 @@ For a reference at least ten times heavier, the panel also shows the classic flu
 ### Tidal locking forecast
 
 The analytic forecast holds the orbit at the fitted semimajor axis \(a\) and uses uniform-sphere inertia \(I=0.4MR^2\). For the signed orbital angular rate \(n\), the circular constant-time-lag torque is \(-C(\omega-n)\), with \(C=3(k_2\Delta t)GM_\mathrm{ref}^2R^5/a^6\). In solver units the entered lag in seconds is converted to years. The remaining spin offset therefore decays exponentially with time constant \(I/C\), and a 90% reduction takes \(\log(10)I/C\). The forecast accepts a bound, non-overlapping fit with eccentricity at most 0.05 and spans five time constants. Its time slider belongs to the analytic forecast. Coupled orbital evolution and tidal deformation remain future extensions. [Constant-time-lag torque, equation 9](https://doi.org/10.1088/0004-637X/810/2/110)
+
+With torque \(T=-C(\omega-n)\), the heating power is \(-T(\omega-n)=C(\omega-n)^2\). Integrating it gives the loss of spin energy measured relative to the fixed orbit, \(\tfrac12 I[(\omega_0-n)^2-(\omega(t)-n)^2]\). The panel converts angular rates to radians per second and inertia to kg·m² before reporting torque in N·m, power in W, and accumulated heat in J. [Torque and dissipated power in the rotating frame](https://doi.org/10.1088/0004-637X/696/2/2054)
 
 ## Development roadmap
 
@@ -1160,6 +1164,10 @@ Shade saved frames at or inside the fluid Roche distance, estimate crossing time
 
 Restore the tide measurement, reference body, pinned frame, and Roche passage panel from a setup file or link. Verify legacy snapshots, malformed metadata, older and later pins, and references that appear during replay.
 
-### v1.151 · Forecast circular tidal locking (current)
+### v1.151 · Forecast circular tidal locking
 
 Estimate time to spin synchronization for a fixed, nearly circular orbit. Change the tidal response and use the elapsed-time slider to follow the spin. Verify prograde and retrograde convergence, distance and time-lag scaling, and invalid inputs. [Forecast model](#tidal-locking-forecast)
+
+### v1.152 · Read tidal heating and torque (current)
+
+Show signed torque, heating power, and accumulated heat at the forecast time. Verify the energy limit, both torque directions, the lag response, and numerical behavior at very small elapsed times. [Forecast model](#tidal-locking-forecast)

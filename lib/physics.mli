@@ -52,6 +52,8 @@ val orientation_at : time:float -> body -> float
 val phase_from_degrees : float -> float
 val orientation_degrees : float -> float
 val center_of_mass : body array -> vector
+(** Axial moment of inertia of a uniform sphere in the supplied units. *)
+val inertia : mass:float -> radius:float -> float
 val recenter : body array -> body array
 val circular_orbit : around:body -> mass:float -> distance:float -> phase:float -> vector * vector
 val periapsis_orbit :

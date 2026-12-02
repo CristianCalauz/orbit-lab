@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Read tidal heating and torque
+
+In `v1.152.0`, **Heating and torque** follows the spin offset in the fixed-orbit forecast. Torque falls with the signed spin offset, power falls with its square, and heat rises toward the available co-rotating spin energy. Doubling the assumed response increases power at the same spin offset while leaving the accumulated heat at that offset equal. [Forecast model](../README.md#tidal-locking-forecast)
+
+Native tests checked SI conversions, torque direction, exact synchrony, the heat limit, and small elapsed times. Edge checked the values along the slider, response changes, and the layout at 320 px. In the demo, initial power is about 6.20 × 10¹⁸ W and total heat approaches 5.21 × 10²⁷ J.
+
 ## 2026-12-02 Forecast circular tidal locking
 
 In `v1.151.0`, the **Tidal locking forecast** follows a body's spin under a constant time lag on a fixed, nearly circular orbit. The model uses a uniform spherical body and a user-entered Love number times lag. In the example, a response of 1 s reduces the spin difference by 90% in about 123 years as Nacre approaches its 18.69-hour orbital period. [Forecast model](../README.md#tidal-locking-forecast)

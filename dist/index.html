@@ -671,6 +671,17 @@
                         <meter id="tidal-lock-remaining" min="0" max="100" value="100"></meter>
                         <span id="tidal-lock-remaining-label"></span>
                       </label>
+                      <details id="tidal-lock-heating" class="tidal-forces">
+                        <summary>Heating and torque</summary>
+                        <div class="tidal-content">
+                          <p class="field-note">Heat comes from damping the spin difference in the fixed-orbit forecast. Positive torque acts counterclockwise.</p>
+                          <dl class="stats-grid">
+                            <div class="stat"><dt>Spin torque</dt><dd id="tidal-heat-torque"></dd></div>
+                            <div class="stat"><dt>Heating power</dt><dd id="tidal-heat-power"></dd></div>
+                            <div class="stat"><dt>Heat generated</dt><dd id="tidal-heat-total"></dd></div>
+                          </dl>
+                        </div>
+                      </details>
                     </div>
                   </div>
                 </details>

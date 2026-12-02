@@ -39,6 +39,7 @@ type synchronization =
   { initial_spin : float
   ; synchronous_spin : float
   ; relaxation_years : float
+  ; inertia_kg_m2 : float
   }
 
 let synchronization ~(reference : body) body (orbit : Orbit_estimate.t) ~response_seconds =
@@ -50,13 +51,15 @@ let synchronization ~(reference : body) body (orbit : Orbit_estimate.t) ~respons
       && eccentricity <= 0.05 && nearest >= body.radius +. reference.radius ->
     let sign = match direction with Orbit_shape.Clockwise -> -1. | Counterclockwise -> 1. in
     let synchronous_spin = sign *. 2. *. Float.pi /. period in
-    (* Uniform-sphere inertia divided by the linear constant-time-lag torque coefficient. *)
-    let relaxation_years = (0.4 /. 3.) *. (body.mass /. reference.mass)
-      *. (axis ** 3. /. (gravity *. reference.mass))
-      *. ((axis /. body.radius) ** 3.) *. (seconds_per_year /. response_seconds) in
+    let moment = inertia ~mass:body.mass ~radius:body.radius in
+    let inertia_kg_m2 =
+      inertia ~mass:(Materials.kilograms body.mass) ~radius:(Materials.kilometers body.radius *. 1000.) in
+    let coupling = 3. *. gravity *. reference.mass *. reference.mass
+      *. ((body.radius /. axis) ** 5.) /. axis *. (response_seconds /. seconds_per_year) in
+    let relaxation_years = moment /. coupling in
     if Float.is_finite synchronous_spin && positive relaxation_years
-       && Float.is_finite (5. *. relaxation_years) then
-      Some { initial_spin = body.spin; synchronous_spin; relaxation_years }
+       && Float.is_finite (5. *. relaxation_years) && positive inertia_kg_m2 then
+      Some { initial_spin = body.spin; synchronous_spin; relaxation_years; inertia_kg_m2 }
     else None
   | _ -> None
 
@@ -65,3 +68,19 @@ let spin_after model ~years =
   else
     let fraction = -.expm1 (-.years /. model.relaxation_years) in
     Some (((1. -. fraction) *. model.initial_spin) +. (fraction *. model.synchronous_spin))
+
+type heating = { torque_nm : float; power_watts : float; heat_joules : float }
+
+let heating_after model ~years =
+  if not (Float.is_finite years) || years < 0. then None
+  else
+    let elapsed = years /. model.relaxation_years in
+    let initial_offset = (model.initial_spin -. model.synchronous_spin) /. seconds_per_year in
+    let offset = initial_offset *. exp (-.elapsed) in
+    let torque_nm = -.offset /. (model.relaxation_years *. seconds_per_year) *. model.inertia_kg_m2 in
+    let power_watts = -.torque_nm *. offset in
+    let heat_joules = 0.5 *. model.inertia_kg_m2 *. initial_offset *. initial_offset
+      *. (-.expm1 (-2. *. elapsed)) in
+    if Float.is_finite torque_nm && Float.is_finite power_watts && Float.is_finite heat_joules then
+      Some { torque_nm; power_watts; heat_joules }
+    else None

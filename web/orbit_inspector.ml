@@ -82,7 +82,13 @@ let render_locking pair estimate =
       set "tidal-lock-elapsed" elapsed;
       attribute slider "aria-valuetext" elapsed;
       attribute (get "tidal-lock-remaining") "value" (Printf.sprintf "%.8g" remaining);
-      set "tidal-lock-remaining-label" (numeric remaining ^ "%"))
+      set "tidal-lock-remaining-label" (numeric remaining ^ "%");
+      if details_open "tidal-lock-heating" then (
+        let heating = Tides.heating_after forecast ~years in
+        let quantity unit value = numeric (if value = 0. then 0. else value) ^ " " ^ unit in
+        show "tidal-heat-torque" (quantity "N·m") (Option.map (fun result -> result.Tides.torque_nm) heating);
+        show "tidal-heat-power" (quantity "W") (Option.map (fun result -> result.Tides.power_watts) heating);
+        show "tidal-heat-total" (quantity "J") (Option.map (fun result -> result.Tides.heat_joules) heating)))
 
 let render_elements reference (orbit : Orbit_estimate.t) ~proposed =
   set "orbit-conic" (path_label orbit.path);
@@ -241,6 +247,7 @@ let bind ~model dispatch =
   on panel (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   on (get "tidal-forces") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   on (get "tidal-locking") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
+  on (get "tidal-lock-heating") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ -> render (model ())))
     [ "tidal-lock-response"; "tidal-lock-time" ];
   on (select "orbit-reference") Dom_html.Event.change (fun _ ->

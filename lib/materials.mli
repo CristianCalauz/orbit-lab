@@ -38,3 +38,4 @@ val density : recipe -> float
 val radius_au : mass:float -> recipe -> float
 val bulk_density : mass:float -> radius:float -> float
 val kilometers : float -> float
+val kilograms : float -> float

@@ -88,7 +88,42 @@ let test_synchronization () =
   require (Tides.synchronization ~reference eccentric orbit ~response_seconds:1. = None)
     "the circular forecast should decline an eccentric orbit"
 
+let test_tidal_heating () =
+  let demo = Scenario.initial Scenario.Tidal_lock_demo in
+  let reference = demo.bodies.(0) and moon = demo.bodies.(1) in
+  let model body response_seconds =
+    let orbit = Option.get (Orbit_estimate.estimate ~reference body) in
+    Option.get (Tides.synchronization ~reference body orbit ~response_seconds) in
+  let heat model years = Option.get (Tides.heating_after model ~years) in
+  let forecast = model moon 1. in
+  let start = heat forecast 0. and later = heat forecast forecast.relaxation_years in
+  require (start.torque_nm < 0. && abs_float ((start.power_watts /. 6.196e18) -. 1.) < 0.005
+    && start.heat_joules = 0.)
+    "the fast-spinning demo should start with a braking torque, positive SI heating, and no accumulated heat";
+  require (close later.torque_nm (start.torque_nm /. exp 1.)
+    && close later.power_watts (start.power_watts /. exp 2.))
+    "torque should decay with the spin offset and heating power with its square";
+  let limit = 0.5 *. start.power_watts *. forecast.relaxation_years *. (365.25 *. 86_400.) in
+  require (close later.heat_joules (limit *. (1. -. exp (-2.)))
+    && close (heat forecast (100. *. forecast.relaxation_years)).heat_joules limit)
+    "the integrated power should approach the spin energy relative to the orbit";
+  let doubled = model moon 2. in
+  let at_same_offset = heat doubled doubled.relaxation_years in
+  require (close at_same_offset.heat_joules later.heat_joules
+    && close at_same_offset.power_watts (2. *. later.power_watts))
+    "doubling the lag should dissipate the same heat in half the time at the same spin offset";
+  let stationary = heat (model { moon with spin = 0. } 1.) 0. in
+  let synchronized = heat (model { moon with spin = forecast.synchronous_spin } 1.) 100. in
+  require (stationary.torque_nm > 0. && stationary.power_watts > 0.
+    && synchronized.torque_nm = 0. && synchronized.power_watts = 0. && synchronized.heat_joules = 0.)
+    "a slow spin should accelerate while dissipating heat, and exact synchrony should have no torque";
+  let tiny = heat forecast 1e-16 in
+  require (close tiny.heat_joules (start.power_watts *. (365.25 *. 86_400.) *. 1e-16)
+    && Tides.heating_after forecast ~years:(-1.) = None)
+    "small positive times should retain their heat increment and negative times should be unavailable"
+
 let () =
   test_acceleration ();
   test_close_pass ();
-  test_synchronization ()
+  test_synchronization ();
+  test_tidal_heating ()

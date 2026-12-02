@@ -129,15 +129,16 @@ let density recipe =
 
 let au_meters = 149_597_870_700.
 let solar_mass_kg = 1.9884e30
+let kilograms mass = mass *. solar_mass_kg
 let sphere_factor = 4. *. Float.pi /. 3.
 
 let radius_au ~mass recipe =
-  let volume_m3 = mass *. solar_mass_kg /. (1000. *. density recipe) in
+  let volume_m3 = kilograms mass /. (1000. *. density recipe) in
   Float.cbrt (volume_m3 /. sphere_factor) /. au_meters
 
 let bulk_density ~mass ~radius =
   let radius_m = radius *. au_meters in
   let volume_m3 = sphere_factor *. radius_m *. radius_m *. radius_m in
-  mass *. solar_mass_kg /. volume_m3 /. 1000.
+  kilograms mass /. volume_m3 /. 1000.
 
 let kilometers au = au *. au_meters /. 1000.
