@@ -39,9 +39,10 @@ val valid_reduction_percent : float -> bool
 type spin_target = { elapsed_years : float; relaxation_times : float; preview_step : int option }
 
 (** Exact model time for a reduction of the starting absolute spin offset.
-    [preview_step] is the first slider position at or after that time. It is
-    absent when the target falls past the endpoint. *)
-val spin_reduction_target : ?span:int -> synchronization -> percent:float -> spin_target option
+    [preview_step] is the first slider sample at or after that time. [preview_clock]
+    sets the relaxation time for the slider when comparing a second response. *)
+val spin_reduction_target :
+  ?span:int -> ?preview_clock:synchronization -> synchronization -> percent:float -> spin_target option
 
 type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
 

@@ -98,7 +98,7 @@ Open **Heating and torque** to see how braking torque and heating power fall whi
 
 Open **Compare tidal responses** and enter a second response. The two forecasts use the same body, orbit, and elapsed time selected by the primary forecast slider. The table shows each time to the chosen reduction target, spin difference remaining, heating power, and accumulated heat.
 
-Below the comparison table, the spin curves share an axis from the start through the selected forecast span. The dashed horizontal line shows how much spin difference can remain at the chosen reduction target. Click the chart to move the forecast slider and update both columns.
+Below the comparison table, the spin curves share an axis from the start through the selected forecast span. The dashed horizontal line shows how much spin difference can remain at the chosen reduction target. Colored dots show when each response reaches it. **Jump to second target** moves to the first shared slider sample that meets the second response’s target. Click anywhere on the chart to move the slider and update both columns.
 
 The heating power chart uses watts for both responses on the same elapsed-time axis. It marks when the curves cross and reports the crossing time even when it falls past the preview. Click the power chart to seek the same forecast slider.
 
@@ -1230,6 +1230,10 @@ Plot both heat totals in joules on the shared timeline and show the common energ
 
 Calculate the peak heat gap at the heating power crossing. Show its time, magnitude, and leading response. Verify the jump, beyond-preview results, equal responses, and near-equal inputs.
 
-### v1.162 · Change the tidal forecast span (current)
+### v1.162 · Change the tidal forecast span
 
 Choose a span between one and fifty primary relaxation times. Remap the cursor, charts, jumps, and CSV samples to the selected time grid. Verify default links, saved spans, and late events.
+
+### v1.163 · Seek the second response’s spin target (current)
+
+Mark each response’s target time on the comparison chart. Jump to the first sample on the primary grid that meets the second response’s target. Verify faster and slower responses, coincident targets, and spans that exclude the second target.

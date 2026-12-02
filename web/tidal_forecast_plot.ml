@@ -1,9 +1,15 @@
 open Js_of_ocaml
 open Orbit
 
+type comparison_target =
+  { remaining : float
+  ; primary_time_fraction : float option
+  ; second_time_fraction : float option
+  }
+
 type curves =
   | Forecast of float option
-  | Comparison of { relaxation_ratio : float; target_remaining : float option }
+  | Comparison of { relaxation_ratio : float; target : comparison_target option }
   | Heating_power of
       { relaxation_ratio : float
       ; primary_fraction : float
@@ -28,6 +34,8 @@ let accumulated_heat = create ~left:65. "tidal-lock-heat-canvas"
 let canvas plot = Dom_html.getElementById_coerce plot.id Dom_html.CoerceTo.canvas |> Option.get
 let n = Js.number_of_float
 let right width = width -. 10.
+let primary_color = "#79f2c1"
+let comparison_color = "#74c9ff"
 
 let observe_size plot refresh =
   Plot.observe_dimensions (canvas plot) (fun dimensions ->
@@ -96,19 +104,19 @@ let draw plot ~span ~step ~end_label curves =
       let heat index = samples.(index).Tides.heat_fraction in
       (match curves with
        | Forecast _ ->
-         trace "#79f2c1" [||] spin;
+         trace primary_color [||] spin;
          trace "#ffd27f" [| 5.; 3. |] power;
          trace "#b4a5ff" [| 2.; 3. |] heat
        | Comparison { relaxation_ratio; _ } ->
-         trace "#79f2c1" [||] spin;
-         trace "#74c9ff" [| 5.; 3. |] (exponential end_time relaxation_ratio)
+         trace primary_color [||] spin;
+         trace comparison_color [| 5.; 3. |] (exponential end_time relaxation_ratio)
        | Heating_power { relaxation_ratio; primary_fraction; comparison_fraction; _ } ->
-         trace "#79f2c1" [||] (fun index -> primary_fraction *. power index);
-         trace "#74c9ff" [| 5.; 3. |] (fun index ->
+         trace primary_color [||] (fun index -> primary_fraction *. power index);
+         trace comparison_color [| 5.; 3. |] (fun index ->
            comparison_fraction *. exponential end_time (2. *. relaxation_ratio) index)
        | Accumulated_heat { relaxation_ratio; _ } ->
-         trace "#79f2c1" [||] heat;
-         trace "#74c9ff" [| 5.; 3. |] (fun index ->
+         trace primary_color [||] heat;
+         trace comparison_color [| 5.; 3. |] (fun index ->
            if index = 0 then 0. else -.expm1 (-2. *. end_time *. progress index *. relaxation_ratio)));
       ctx##.lineWidth := n 1.;
       let cursor = x (float_of_int step /. float_of_int Tides.preview_steps) in
@@ -129,9 +137,15 @@ let draw plot ~span ~step ~end_label curves =
       | Forecast target -> Option.iter (fun time -> mark_column (time /. end_time)) target
       | Heating_power { crossing_fraction; _ } -> Option.iter mark_column crossing_fraction
       | Accumulated_heat { peak_fraction; _ } -> Option.iter mark_column peak_fraction
-      | Comparison { target_remaining; _ } -> Option.iter (fun fraction ->
-          let row = y fraction in
-          mark left row (right width) row) target_remaining)
+      | Comparison { target; _ } -> Option.iter (fun target ->
+          let row = y target.remaining in
+          mark left row (right width) row;
+          let dot color radius fraction =
+            ctx##.fillStyle := Js.string color;
+            Plot.circle ctx (x fraction) row radius;
+            ctx##fill in
+          Option.iter (dot primary_color 4.) target.primary_time_fraction;
+          Option.iter (dot comparison_color 2.5) target.second_time_fraction) target)
 
 let step_at plot (event : Dom_html.mouseEvent Js.t) =
   let bounds = (canvas plot)##getBoundingClientRect in

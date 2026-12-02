@@ -304,6 +304,22 @@ let test_spin_reduction_target () =
     && fast.preview_step = half.preview_step
     && remaining first_step <= 0.5 && remaining (first_step - 1) > 0.5)
     "response should rescale the elapsed time while the first satisfying slider step remains fixed";
+  let faster = forecast body 2. in
+  let own_target = read faster 95. in
+  let shared = Option.get (Tides.spin_reduction_target ~preview_clock:model faster ~percent:95.) in
+  let time step = Tides.relaxation_times_at_step step *. model.relaxation_years in
+  let second_remaining step =
+    Tides.spin_remaining_percent faster ~relaxation_times:(time step /. faster.relaxation_years) in
+  require (shared.elapsed_years = own_target.elapsed_years && own_target.preview_step = Some 300
+    && shared.preview_step = Some 150 && second_remaining 149 > 5. && second_remaining 150 <= 5.)
+    "the faster response should jump to the first qualifying position on the primary time grid";
+  let slower = forecast body 0.25 in
+  let late = Option.get (Tides.spin_reduction_target ~preview_clock:model slower ~percent:95.) in
+  let extended_late = Option.get (Tides.spin_reduction_target ~span:20 ~preview_clock:model slower ~percent:95.) in
+  require (late.preview_step = None && extended_late.preview_step = Some 300
+    && extended_late.elapsed_years = late.elapsed_years
+    && Tides.spin_reduction_target ~preview_clock:model model ~percent:90. = Some ninety)
+    "a longer shared grid should reveal the late target, and equal responses should seek the same position";
   let retrograde = forecast { body with spin = -.body.spin } 1. in
   let retrograde_half = read retrograde 50. in
   let spin = Option.get (Tides.spin_after retrograde ~years:retrograde_half.elapsed_years) in

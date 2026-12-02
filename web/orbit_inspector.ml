@@ -51,6 +51,7 @@ type comparison_reading =
   { seconds : float
   ; model : Tides.synchronization
   ; peak_step : int option
+  ; target_step : int option
   }
 
 type locking_reading =
@@ -70,6 +71,11 @@ let positive_response field =
 
 let format_quantity value = numeric (if value = 0. then 0. else value)
 let quantity unit value = format_quantity value ^ " " ^ unit
+
+let target_time_label ~synchronized ~percent = function
+  | Some target -> period_label target.Tides.elapsed_years
+  | None when synchronized && Option.is_some percent -> "Already synchronous"
+  | None -> "—"
 
 let forecast_end_years ~span (model : Tides.synchronization) =
   float_of_int span *. model.relaxation_years
@@ -168,35 +174,45 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
     hide "tidal-lock-heat" (Option.is_none alternate);
     let synchronized = Tides.is_synchronous primary in
     hide "tidal-lock-comparison-figure" (synchronized || Option.is_none alternate);
+    let second_target = Option.bind alternate (fun model ->
+      Option.bind percent (fun percent -> Tides.spin_reduction_target ~span ~preview_clock:primary model ~percent)) in
+    let second_step = Option.bind second_target (fun target -> target.Tides.preview_step) in
+    let target_note =
+      match alternate, percent, second_target with
+      | Some _, Some _, Some _ when Option.is_none second_step -> "The second target falls beyond the selected forecast span."
+      | Some _, Some _, None when not synchronized -> "The second target time exceeds the forecast’s numeric range."
+      | _ -> "" in
+    hide "tidal-lock-second-jump" (Option.is_none second_step);
+    set "tidal-lock-second-target-note" target_note;
+    hide "tidal-lock-second-target-note" (target_note = "");
     Option.bind alternate (fun (alternate : Tides.synchronization) ->
-      let alternate_target =
-        match percent with
-        | Some _ when synchronized -> "Already synchronous"
-        | Some percent ->
-          Option.fold ~none:"—" ~some:(fun target -> period_label target.Tides.elapsed_years)
-            (Tides.spin_reduction_target alternate ~percent)
-        | None -> "—" in
       let render_column column (model : Tides.synchronization) target =
         let id key = "tidal-compare-" ^ column ^ "-" ^ key in
         let remaining = Tides.spin_remaining_percent model ~relaxation_times:(years /. model.relaxation_years) in
         let heating = Tides.heating_after model ~years in
-        set (id "target") target;
+        set (id "target") (target_time_label ~synchronized ~percent target);
         set (id "remaining") (numeric remaining ^ "%");
         show (id "power") format_quantity (Option.map (fun result -> result.Tides.power_watts) heating);
         show (id "heat") format_quantity (Option.map (fun result -> result.Tides.heat_joules) heating)
       in
       set "tidal-lock-comparison-elapsed" (if years = 0. then "the start" else period_label years);
       render_column "primary" primary primary_target;
-      render_column "alternate" alternate alternate_target;
+      render_column "alternate" alternate second_target;
       render_locking_power ~span ~primary ~comparison:alternate ~step;
       let peak_step = render_locking_heat ~span ~primary ~comparison:alternate ~step in
       if not synchronized then (
-        let target_remaining = Option.map (fun value -> (100. -. value) /. 100.) percent in
-        hide "tidal-lock-comparison-target" (Option.is_none target_remaining);
+        let horizon = forecast_end_years ~span primary in
+        let plot_time target = Option.bind target (fun target ->
+          Option.map (fun _ -> target.Tides.elapsed_years /. horizon) target.Tides.preview_step) in
+        let target =
+          Option.map (fun value ->
+            { Tidal_forecast_plot.remaining = (100. -. value) /. 100.
+            ; primary_time_fraction = plot_time primary_target; second_time_fraction = plot_time second_target }) percent in
+        hide "tidal-lock-comparison-target" (Option.is_none target);
         let relaxation_ratio = primary.relaxation_years /. alternate.relaxation_years in
         Tidal_forecast_plot.draw Tidal_forecast_plot.comparison ~span ~step ~end_label:(forecast_end_label ~span primary)
-          (Comparison { relaxation_ratio; target_remaining }));
-      Option.map (fun seconds -> { seconds; model = alternate; peak_step }) response))
+          (Comparison { relaxation_ratio; target }));
+      Option.map (fun seconds -> { seconds; model = alternate; peak_step; target_step = second_step }) response))
 
 let render_locking ~span pair estimate =
   let available = Option.is_some (massive_pair pair) in
@@ -229,14 +245,13 @@ let render_locking ~span pair estimate =
       let percent = if Tides.valid_reduction_percent value then Some value else None in
       let target = Option.bind percent (fun percent -> Tides.spin_reduction_target ~span forecast ~percent) in
       let target_step = Option.bind target (fun target -> target.Tides.preview_step) in
-      let target_time, target_message =
+      let target_time = target_time_label ~synchronized ~percent target in
+      let target_message =
         match percent, target with
-        | None, _ -> "—", "Enter a percentage greater than 0 and less than 100."
-        | Some _, None when synchronized -> "Already synchronous", ""
-        | Some _, None -> "—", "The target time exceeds the forecast’s numeric range."
-        | Some _, Some target ->
-          let message = if Option.is_some target_step then "" else "This target falls beyond the selected forecast span." in
-          period_label target.elapsed_years, message
+        | None, _ -> "Enter a percentage greater than 0 and less than 100."
+        | Some _, None when not synchronized -> "The target time exceeds the forecast’s numeric range."
+        | Some _, Some _ when Option.is_none target_step -> "This target falls beyond the selected forecast span."
+        | _ -> ""
       in
       attribute target_input "aria-invalid" (string_of_bool (Option.is_none percent));
       set "tidal-lock-target-time" target_time;
@@ -252,7 +267,7 @@ let render_locking ~span pair estimate =
       attribute (get "tidal-lock-remaining") "value" (Printf.sprintf "%.8g" remaining);
       set "tidal-lock-remaining-label" (numeric remaining ^ "%");
       let comparison =
-        render_locking_comparison ~span ~forecast_at ~primary:forecast ~primary_target:target_time ~years ~percent ~step in
+        render_locking_comparison ~span ~forecast_at ~primary:forecast ~primary_target:target ~years ~percent ~step in
       if details_open "tidal-lock-heating" then (
         let heating = Tides.heating_after forecast ~years in
         show "tidal-heat-torque" (quantity "N·m") (Option.map (fun result -> result.Tides.torque_nm) heating);
@@ -504,9 +519,12 @@ let bind ~model ~view_changed dispatch =
     ; Tidal_forecast_plot.accumulated_heat, "tidal-lock-comparison" ];
   click "tidal-lock-jump" (fun () ->
     Option.iter seek_forecast (Option.bind !locking (fun reading -> reading.target_step)));
-  click "tidal-lock-heat-jump" (fun () ->
+  let seek_comparison step () =
     let comparison = Option.bind !locking (fun reading -> reading.comparison) in
-    Option.iter seek_forecast (Option.bind comparison (fun reading -> reading.peak_step)));
+    Option.iter seek_forecast (Option.bind comparison step)
+  in
+  click "tidal-lock-second-jump" (seek_comparison (fun reading -> reading.target_step));
+  click "tidal-lock-heat-jump" (seek_comparison (fun reading -> reading.peak_step));
   click "tidal-forecast-export" (fun () ->
     Option.iter (fun { body_id; reference_id; response_seconds; forecast; preview_span; _ } ->
       download_csv ~link_id:"tidal-forecast-download" ~filename:"orbit-lab-tidal-forecast.csv"

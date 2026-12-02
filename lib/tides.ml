@@ -83,7 +83,7 @@ let valid_reduction_percent percent = percent > 0. && percent < 100.
 
 type spin_target = { elapsed_years : float; relaxation_times : float; preview_step : int option }
 
-let spin_reduction_target ?(span = default_preview_span) model ~percent =
+let spin_reduction_target ?(span = default_preview_span) ?preview_clock model ~percent =
   if not (valid_reduction_percent percent) || is_synchronous model then None
   else
     (* Near 100%, compute the surviving fraction before dividing. Keep
@@ -94,9 +94,17 @@ let spin_reduction_target ?(span = default_preview_span) model ~percent =
     let elapsed_years = relaxation_times *. model.relaxation_years in
     if not (Float.is_finite elapsed_years) then None
     else
-      let preview_step =
-        if relaxation_times > float_of_int span then None
-        else Some (max 1 (int_of_float (ceil (relaxation_times *. steps_per_relaxation span)))) in
+      let reached =
+        match preview_clock with
+        | Some clock when clock.relaxation_years <> model.relaxation_years ->
+          fun step -> relaxation_times_at_step ~span step *. clock.relaxation_years >= elapsed_years
+        | _ -> fun step -> relaxation_times_at_step ~span step >= relaxation_times in
+      let rec first low high =
+        if low = high then low
+        else
+          let middle = (low + high) / 2 in
+          if reached middle then first low middle else first (middle + 1) high in
+      let preview_step = if reached preview_steps then Some (first 1 preview_steps) else None in
       Some { elapsed_years; relaxation_times; preview_step }
 
 type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }

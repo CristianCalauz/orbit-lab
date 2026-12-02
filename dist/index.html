@@ -704,8 +704,10 @@
                               <tr><th scope="row">Heat generated (J)</th><td id="tidal-compare-primary-heat"></td><td id="tidal-compare-alternate-heat"></td></tr>
                             </tbody>
                           </table>
+                          <button id="tidal-lock-second-jump" class="button small" type="button" hidden>Jump to second target</button>
+                          <p id="tidal-lock-second-target-note" class="field-note" hidden></p>
                           <figure id="tidal-lock-comparison-figure" class="tidal-forecast-figure" hidden>
-                            <canvas id="tidal-lock-comparison-canvas" role="img" aria-label="Spin difference remaining as a percentage of the starting difference for both responses at the same elapsed time. Use the forecast time slider to move the cursor."></canvas>
+                            <canvas id="tidal-lock-comparison-canvas" role="img" aria-label="Spin difference remaining as a percentage of the starting difference for both responses at the same elapsed time. Colored dots mark when each response meets the target. Use the forecast time slider to move the cursor."></canvas>
                             <figcaption>
                               <span>Primary spin difference (% of start)</span>
                               <span class="forecast-second">Second spin difference (% of start)</span>

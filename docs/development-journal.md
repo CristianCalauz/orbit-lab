@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Seek the second response’s spin target
+
+In `v1.163.0`, colored dots mark where both spin curves meet the target. **Jump to second target** uses the primary time grid. In Nacre’s saved comparison, the second response reaches a 95% reduction at about 39.92 years, and the jump selects step 150. A late second target keeps its calculated time in the table.
+
+Native checks verified the first qualifying sample and a slower response that becomes reachable with a longer span. Browser checks verified both marks, both jump controls, and restoration of a shared sample from an offline link.
+
 ## 2026-12-02 Change the tidal forecast span
 
 In `v1.162.0`, the forecast supports spans of 1, 5, 10, 20, or 50 primary relaxation times. The slider and both CSVs still have 501 samples. Changing the span moves the cursor to the nearest sample at the current elapsed time or clamps it at the end of a shorter preview. Older links continue to open at five relaxation times.
