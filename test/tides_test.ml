@@ -149,9 +149,51 @@ let test_forecast_series () =
     && last.(3) = "5.00" && float_of_string last.(4) = 5. *. model.relaxation_years)
     "exported readings must match the model at the start, on the slider grid, and at the endpoint"
 
+let test_spin_reduction_target () =
+  let demo = Scenario.initial Scenario.Tidal_lock_demo in
+  let reference = demo.bodies.(0) and body = demo.bodies.(1) in
+  let forecast body response_seconds =
+    let orbit = Option.get (Orbit_estimate.estimate ~reference body) in
+    Option.get (Tides.synchronization ~reference body orbit ~response_seconds) in
+  let model = forecast body 1. in
+  let read model percent = Option.get (Tides.spin_reduction_target model ~percent) in
+  let ninety = read model Tides.default_reduction_percent in
+  let at_target = Option.get (Tides.spin_after model ~years:ninety.elapsed_years) in
+  require (close ninety.elapsed_years (log 10. *. model.relaxation_years)
+    && close (at_target -. model.synchronous_spin) (0.1 *. (model.initial_spin -. model.synchronous_spin))
+    && ninety.preview_step = Some 231)
+    "the original 90 percent target should preserve its time and jump to the next satisfying preview position";
+  let half = read model 50. and fast = read (forecast body 2.) 50. in
+  let first_step = Option.get half.preview_step in
+  let remaining step = (Tides.forecast_fractions (Tides.relaxation_times_at_step step)).spin_remaining in
+  require (close fast.elapsed_years (half.elapsed_years /. 2.)
+    && fast.preview_step = half.preview_step
+    && remaining first_step <= 0.5 && remaining (first_step - 1) > 0.5)
+    "response should rescale the elapsed time while the first satisfying slider step remains fixed";
+  let retrograde = forecast { body with spin = -.body.spin } 1. in
+  let retrograde_half = read retrograde 50. in
+  let spin = Option.get (Tides.spin_after retrograde ~years:retrograde_half.elapsed_years) in
+  require (retrograde_half.elapsed_years = half.elapsed_years
+    && close (spin -. retrograde.synchronous_spin) (0.5 *. (retrograde.initial_spin -. retrograde.synchronous_spin)))
+    "the reduction target should apply to the absolute offset for either starting spin direction";
+  let end_inside = read model 99.325 and beyond = read model 99.99 in
+  let tiny = read model 1e-12 in
+  let almost_total = read model 99.99999999999999 in
+  require (end_inside.preview_step = Some Tides.preview_steps && beyond.preview_step = None
+    && beyond.elapsed_years > 5. *. model.relaxation_years
+    && tiny.preview_step = Some 1 && close tiny.relaxation_times 1e-14
+    && close almost_total.relaxation_times (-.log ((100. -. 99.99999999999999) /. 100.)))
+    "edge targets should retain precision and keep beyond-preview times available";
+  List.iter (fun percent -> require (Tides.spin_reduction_target model ~percent = None)
+    "a reduction target must lie strictly between zero and 100 percent") [ -1.; 0.; 100.; 101.; nan; infinity ];
+  let synchronous = forecast { body with spin = model.synchronous_spin } 1. in
+  require (Tides.is_synchronous synchronous && Tides.spin_reduction_target synchronous ~percent:50. = None)
+    "an already synchronous start has no spin reduction target"
+
 let () =
   test_acceleration ();
   test_close_pass ();
   test_synchronization ();
   test_tidal_heating ();
-  test_forecast_series ()
+  test_forecast_series ();
+  test_spin_reduction_target ()

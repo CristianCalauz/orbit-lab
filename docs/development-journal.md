@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Set a tidal locking target
+
+In `v1.155.0`, **Reduce spin difference (%)** gives the elapsed time needed to reach a chosen reduction from the starting spin offset. The dashed chart marker shows the calculated time and **Jump to target** moves to the first slider sample that reaches it. At a 2 s response, Nacre reaches the saved 95% target in about 79.84 years.
+
+Native tests checked small reductions, targets near 100%, response scaling, and exact synchrony. Browser checks verified the marker, jump, out-of-range target, and restoration of a custom target from an offline link or paused replay. Previous forecast links open with the 90% default.
+
 ## 2026-12-02 Share a tidal locking forecast
 
 In `v1.154.0`, setup links and files can carry an open tidal locking forecast. The saved view records the reference body, response, slider position, and open panels. A paused replay restores the forecast once its saved frame becomes available. Ordinary setups keep the existing compact format.

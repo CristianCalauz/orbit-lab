@@ -69,6 +69,33 @@ let spin_after model ~years =
     let fraction = -.expm1 (-.years /. model.relaxation_years) in
     Some (((1. -. fraction) *. model.initial_spin) +. (fraction *. model.synchronous_spin))
 
+let is_synchronous model =
+  abs_float (model.initial_spin -. model.synchronous_spin) <= 1e-12 *. abs_float model.synchronous_spin
+
+let preview_steps = 500
+let steps_per_relaxation = 100.
+let relaxation_times_at_step step = float_of_int step /. steps_per_relaxation
+let default_reduction_percent = 90.
+let valid_reduction_percent percent = percent > 0. && percent < 100.
+
+type spin_target = { elapsed_years : float; relaxation_times : float; preview_step : int option }
+
+let spin_reduction_target model ~percent =
+  if not (valid_reduction_percent percent) || is_synchronous model then None
+  else
+    (* Near 100%, compute the surviving fraction before dividing. Keep
+       log1p at the other end to preserve very small reductions. *)
+    let relaxation_times =
+      if percent <= 50. then -.log1p (-.percent /. 100.)
+      else -.log ((100. -. percent) /. 100.) in
+    let elapsed_years = relaxation_times *. model.relaxation_years in
+    if not (Float.is_finite elapsed_years) then None
+    else
+      let preview_step =
+        if relaxation_times > relaxation_times_at_step preview_steps then None
+        else Some (max 1 (int_of_float (ceil (relaxation_times *. steps_per_relaxation)))) in
+      Some { elapsed_years; relaxation_times; preview_step }
+
 type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
 
 let forecast_fractions relaxation_times =
@@ -95,8 +122,8 @@ let forecast_csv ~body_id ~reference_id ~response_seconds model =
   let csv = Buffer.create 60_000 in
   Buffer.add_string csv
     "body_id,reference_body_id,response_seconds,relaxation_times,elapsed_years,spin_rad_per_year,synchronous_spin_rad_per_year,torque_nm,heating_power_w,heat_generated_j\r\n";
-  for step = 0 to 500 do
-    let relaxation_times = float_of_int step /. 100. in
+  for step = 0 to preview_steps do
+    let relaxation_times = relaxation_times_at_step step in
     let years = relaxation_times *. model.relaxation_years in
     Printf.bprintf csv "%d,%d,%.17g,%.2f,%.17g," body_id reference_id response_seconds relaxation_times years;
     Option.iter (Printf.bprintf csv "%.17g") (spin_after model ~years);

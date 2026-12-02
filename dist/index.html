@@ -660,9 +660,14 @@
                       <dl class="stats-grid">
                         <div class="stat"><dt>Starting spin</dt><dd id="tidal-lock-start"></dd></div>
                         <div class="stat"><dt>Synchronous spin</dt><dd id="tidal-lock-target"></dd></div>
-                        <div class="stat"><dt>Time to 90% reduction</dt><dd id="tidal-lock-ninety"></dd></div>
+                        <div class="stat"><dt>Time to target</dt><dd id="tidal-lock-target-time"></dd></div>
                         <div class="stat"><dt>Predicted spin</dt><dd id="tidal-lock-prediction"></dd></div>
                       </dl>
+                      <label class="field">Reduce spin difference (%)
+                        <input id="tidal-lock-reduction" type="number" step="any" inputmode="decimal" value="90" aria-describedby="tidal-lock-target-note">
+                      </label>
+                      <p id="tidal-lock-target-note" class="field-note" hidden></p>
+                      <button id="tidal-lock-jump" class="button small" type="button" disabled>Jump to target</button>
                       <label class="field">Forecast time
                         <input id="tidal-lock-time" type="range" min="0" max="500" step="1" value="0">
                         <output id="tidal-lock-elapsed" for="tidal-lock-time"></output>
@@ -687,11 +692,12 @@
                         <div class="tidal-content">
                           <p id="tidal-forecast-synchronous" class="field-note" hidden>The starting spin is already synchronous.</p>
                           <figure id="tidal-forecast-figure" class="tidal-forecast-figure">
-                            <canvas id="tidal-forecast-canvas" role="img" aria-label="Fractions of spin difference, heating power, and accumulated heat over forecast time. Use the forecast time slider to move the cursor."></canvas>
+                            <canvas id="tidal-forecast-canvas" role="img" aria-label="Fractions of spin difference, heating power, and accumulated heat over forecast time. A dashed line marks an in-range reduction target. Use the forecast time slider to move the cursor."></canvas>
                             <figcaption>
                               <span class="forecast-spin">Spin difference (% of start)</span>
                               <span class="forecast-power">Heating power (% of start)</span>
                               <span class="forecast-heat">Heat generated (% of limit)</span>
+                              <span id="tidal-forecast-target-key" class="forecast-target" hidden>Reduction target</span>
                             </figcaption>
                           </figure>
                           <button id="tidal-forecast-export" class="button small" type="button">Download forecast CSV</button>

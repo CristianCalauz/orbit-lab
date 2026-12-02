@@ -24,6 +24,7 @@ type tidal_locking =
   { reference_id : int
   ; response_seconds : float
   ; forecast_step : int
+  ; reduction_percent : float
   ; heating_open : bool
   ; curves_open : bool
   }
@@ -76,12 +77,13 @@ let encode_tidal_telemetry (view : tidal_telemetry) =
 
 let encode_tidal_locking view =
   [ "tidal_locking", `Assoc
-      [ "reference", `Int view.reference_id
+      ([ "reference", `Int view.reference_id
       ; "response_seconds", `Float view.response_seconds
       ; "step", `Int view.forecast_step
       ; "heating_open", `Bool view.heating_open
       ; "curves_open", `Bool view.curves_open
-      ] ]
+      ] @ (if view.reduction_percent = Tides.default_reduction_percent then []
+           else [ "reduction_percent", `Float view.reduction_percent ])) ]
 
 let encode_maneuver (maneuver : Physics.maneuver) =
   `Assoc [ "frame", `Int maneuver.frame; "body", `Int maneuver.body_id; "delta_velocity", vector maneuver.delta ]
@@ -211,12 +213,17 @@ let read_tidal_locking ~system ~selected ~frame ~generated_ids value =
   let reference_id = int (read fields "reference") in
   let response_seconds = float (read fields "response_seconds") in
   let forecast_step = int (read fields "step") in
+  let reduction_percent =
+    Option.fold ~none:Tides.default_reduction_percent ~some:float
+      (List.assoc_opt "reduction_percent" fields) in
   let generated_ids = if Option.is_some frame then generated_ids else 0 in
   require (massive_pair system ~generated_ids selected reference_id)
     "A tidal locking forecast needs two distinct massive bodies.";
   require (response_seconds > 0.) "The tidal response must be greater than zero.";
-  require (forecast_step >= 0 && forecast_step <= 500) "The tidal forecast time is out of range.";
-  { reference_id; response_seconds; forecast_step
+  require (forecast_step >= 0 && forecast_step <= Tides.preview_steps) "The tidal forecast time is out of range.";
+  require (Tides.valid_reduction_percent reduction_percent)
+    "The spin reduction target must be greater than 0 and less than 100.";
+  { reference_id; response_seconds; forecast_step; reduction_percent
   ; heating_open = bool (read fields "heating_open")
   ; curves_open = bool (read fields "curves_open")
   }

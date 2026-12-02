@@ -90,11 +90,13 @@ In **Tidal encounter**, select **Nacre** and open **Orbit estimate → Tidal for
 
 In **Tidal locking**, select **Nacre** and open **Orbit estimate → Tidal locking forecast**. With the example tidal response of 1 s, the moon starts with a 4-hour spin and approaches a synchronous period of about 18.69 hours. Use the slider to preview different forecast times. Doubling the response halves the time to reach the same spin.
 
+Set **Reduce spin difference (%)** to see the time needed to reach a target between 0% and 100%. **Jump to target** moves the slider to the first position that reaches it. The chart marks the calculated time with a dashed line. Targets past the end of the five-relaxation-time preview still show their elapsed time.
+
 Open **Heating and torque** to see how braking torque and heating power fall while accumulated heat rises. In the example the initial power is about \(6.20\times10^{18}\) W, and the generated heat approaches \(5.21\times10^{27}\) J.
 
 Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, and generated heat in labeled units.
 
-With a forecast open, **Share setup** captures its reference body, response, elapsed-time slider position, and open panels. **Project → Open the saved tidal locking forecast** opens Nacre's forecast with a 2 s response and the slider at one relaxation time.
+With a forecast open, **Share setup** captures its reference body, response, reduction target, elapsed-time slider position, and open panels. **Project → Open the saved tidal locking forecast** opens Nacre's forecast with a 2 s response and a 95% reduction target.
 
 Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
 
@@ -452,7 +454,7 @@ Version 6 stores fragmentation mode, with optional maneuvers and rotation settin
 
 An optional `tidal_telemetry` object stores the massive reference body's ID, the pinned frame, and the open state of the Roche passage panel. The field applies to saved replays with a near-side tide selected. Omitted fields keep ordinary setup links compact.
 
-An optional `tidal_locking` object stores the reference body, response in seconds, forecast slider step from 0 to 500, and open states of **Heating and torque** and **Forecast curves**. Opening a link or file restores an available forecast in the initial setup or at its paused replay frame.
+An optional `tidal_locking` object stores the reference body, response in seconds, forecast slider step from 0 to 500, and open states of **Heating and torque** and **Forecast curves**. Its optional `reduction_percent` field defaults to 90 when omitted. Opening a link or file restores an available forecast in the initial setup or at its paused replay frame.
 
 ## Replay telemetry
 
@@ -506,7 +508,7 @@ For a reference at least ten times heavier, the panel also shows the classic flu
 
 ### Tidal locking forecast
 
-The analytic forecast holds the orbit at the fitted semimajor axis \(a\) and uses uniform-sphere inertia \(I=0.4MR^2\). For the signed orbital angular rate \(n\), the circular constant-time-lag torque is \(-C(\omega-n)\), with \(C=3(k_2\Delta t)GM_\mathrm{ref}^2R^5/a^6\). In solver units the entered lag in seconds is converted to years. The remaining spin offset therefore decays exponentially with time constant \(I/C\), and a 90% reduction takes \(\log(10)I/C\). The forecast accepts a bound, non-overlapping fit with eccentricity at most 0.05 and spans five time constants. Its time slider belongs to the analytic forecast. Coupled orbital evolution and tidal deformation remain future extensions. [Constant-time-lag torque, equation 9](https://doi.org/10.1088/0004-637X/810/2/110)
+The analytic forecast holds the orbit at the fitted semimajor axis \(a\) and uses uniform-sphere inertia \(I=0.4MR^2\). For the signed orbital angular rate \(n\), the circular constant-time-lag torque is \(-C(\omega-n)\), with \(C=3(k_2\Delta t)GM_\mathrm{ref}^2R^5/a^6\). In solver units the entered lag in seconds is converted to years. The remaining spin offset decays exponentially with time constant \(I/C\), so removing a fraction \(f\) of the starting offset takes \(-(I/C)\log(1-f)\). The forecast accepts a bound, non-overlapping fit with eccentricity at most 0.05 and spans five time constants. Its time slider belongs to the analytic forecast. Coupled orbital evolution and tidal deformation remain future extensions. [Constant-time-lag torque, equation 9](https://doi.org/10.1088/0004-637X/810/2/110)
 
 With torque \(T=-C(\omega-n)\), the heating power is \(-T(\omega-n)=C(\omega-n)^2\). Integrating it gives the loss of spin energy measured relative to the fixed orbit, \(\tfrac12 I[(\omega_0-n)^2-(\omega(t)-n)^2]\). The panel converts angular rates to radians per second and inertia to kg·m² before reporting torque in N·m, power in W, and accumulated heat in J. [Torque and dissipated power in the rotating frame](https://doi.org/10.1088/0004-637X/696/2/2054)
 
@@ -1182,6 +1184,10 @@ Show signed torque, heating power, and accumulated heat at the forecast time. Ve
 
 Compare the normalized spin, power, and heat curves on a shared time axis. Seek from the chart or the slider and download the absolute quantities at each slider position. Verify chart sizing, time rescaling, and export agreement with the forecast at synchronous and asynchronous starts.
 
-### v1.154 · Share a tidal locking forecast (current)
+### v1.154 · Share a tidal locking forecast
 
 Save an open forecast with its reference body, response, slider position, and panels. Verify setup file and offline link round trips, paused replay restoration, legacy setups, and refresh after edits.
+
+### v1.155 · Set a tidal locking target (current)
+
+Calculate when the spin difference falls by a chosen percentage. Mark the time on the forecast and jump to the first slider position that meets the target. Verify beyond-preview targets, signed and synchronous starts, and saved custom targets.

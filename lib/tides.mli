@@ -28,6 +28,19 @@ val synchronization :
 
 val spin_after : synchronization -> years:float -> float option
 
+val is_synchronous : synchronization -> bool
+val preview_steps : int
+val relaxation_times_at_step : int -> float
+val default_reduction_percent : float
+val valid_reduction_percent : float -> bool
+
+type spin_target = { elapsed_years : float; relaxation_times : float; preview_step : int option }
+
+(** Exact model time for a reduction of the starting absolute spin offset.
+    [preview_step] is the first slider position at or after that time. It is
+    absent when the target falls past the endpoint. *)
+val spin_reduction_target : synchronization -> percent:float -> spin_target option
+
 type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
 
 (** Fractions of initial absolute spin offset, initial power, and limiting heat,

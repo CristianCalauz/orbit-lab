@@ -14,12 +14,13 @@ let observe_size refresh =
     size := Some dimensions;
     refresh ())
 
-let samples = Array.init 101 (fun point -> Tides.forecast_fractions (float_of_int point /. 20.))
+let end_time = Tides.relaxation_times_at_step Tides.preview_steps
+let samples = Array.init 101 (fun point -> Tides.forecast_fractions (end_time *. float_of_int point /. 100.))
 
-let draw ~steps ~end_label =
+let draw ~step ~target ~end_label =
   let width, height = match !size with Some dimensions -> dimensions | None -> Plot.dimensions (canvas ()) in
   let ratio = Js.float_of_number Dom_html.window##.devicePixelRatio in
-  let key = Some (width, height, ratio, steps, end_label) in
+  let key = Some (width, height, ratio, step, target, end_label) in
   if width > 80. && height > 50. && !last <> key then (
     last := key;
     Plot.draw_on id (fun ctx width height ->
@@ -52,11 +53,17 @@ let draw ~steps ~end_label =
       trace "#79f2c1" [||] (fun reading -> reading.Tides.spin_remaining);
       trace "#ffd27f" [| 5.; 3. |] (fun reading -> reading.Tides.power_remaining);
       trace "#b4a5ff" [| 2.; 3. |] (fun reading -> reading.Tides.heat_fraction);
+      ctx##.lineWidth := n 1.;
+      let cursor = x (float_of_int step /. float_of_int Tides.preview_steps) in
       Plot.set_dash ctx [||];
       ctx##.strokeStyle := Js.string "#c7d5e2";
-      ctx##.lineWidth := n 1.;
-      let cursor = x (steps /. 500.) in
-      Plot.line ctx cursor top cursor bottom))
+      Plot.line ctx cursor top cursor bottom;
+      Option.iter (fun time ->
+        let marker = x (time /. end_time) in
+        ctx##.strokeStyle := Js.string "#ffad9d";
+        Plot.set_dash ctx [| 4.; 3. |];
+        Plot.line ctx marker top marker bottom;
+        Plot.set_dash ctx [||]) target))
 
 let step_at (event : Dom_html.mouseEvent Js.t) =
   let bounds = (canvas ())##getBoundingClientRect in
@@ -65,4 +72,4 @@ let step_at (event : Dom_html.mouseEvent Js.t) =
   else
     let column = Js.float_of_number event##.clientX -. Js.float_of_number bounds##.left in
     let progress = max 0. (min 1. ((column -. left) /. (right width -. left))) in
-    Some (int_of_float (Float.round (500. *. progress)))
+    Some (int_of_float (Float.round (float_of_int Tides.preview_steps *. progress)))

@@ -47,6 +47,15 @@ let render_tides pair =
         reading.fluid_roche_distance)
       estimate)
 
+type locking_reading =
+  { body_id : int
+  ; reference_id : int
+  ; response_seconds : float
+  ; forecast : Tides.synchronization
+  ; reduction_percent : float
+  ; target_step : int option
+  }
+
 let render_locking pair estimate =
   let available = Option.is_some (massive_pair pair) in
   hide "tidal-locking" (not available);
@@ -61,27 +70,44 @@ let render_locking pair estimate =
     attribute (input "tidal-lock-response") "aria-invalid" (string_of_bool (Option.is_none response));
     hide "tidal-lock-results" (Option.is_none forecast);
     hide "tidal-lock-unavailable" (Option.is_some forecast);
-    (match forecast with
+    match forecast with
     | None ->
       set "tidal-lock-unavailable"
         (if Option.is_none response then "Enter a finite tidal response greater than zero."
-         else "The forecast requires a usable response and a bound, non-overlapping orbit with eccentricity at most 0.05.")
-    | Some (_, _, _, forecast) ->
+         else "The forecast requires a usable response and a bound, non-overlapping orbit with eccentricity at most 0.05.");
+      None
+    | Some (body_id, reference_id, response_seconds, forecast) ->
       let spin_label spin =
         if spin = 0. then "No spin"
         else numeric (Physics.spin_hours spin) ^ " hr · " ^ (if spin < 0. then "CW" else "CCW") in
       let slider = input "tidal-lock-time" in
-      let steps = Option.value (float_of_string_opt (Js.to_string slider##.value)) ~default:0. in
-      let e_folds = steps /. 100. in
+      let step = Option.value (int_of_string_opt (Js.to_string slider##.value)) ~default:0 in
+      let e_folds = Tides.relaxation_times_at_step step in
       let years = e_folds *. forecast.relaxation_years in
       let elapsed = if years = 0. then "Start" else period_label years in
-      let synchronized = abs_float (forecast.initial_spin -. forecast.synchronous_spin)
-        <= 1e-12 *. abs_float forecast.synchronous_spin in
+      let synchronized = Tides.is_synchronous forecast in
+      let target_input = input "tidal-lock-reduction" in
+      let value = Js.float_of_number target_input##.valueAsNumber in
+      let percent = if Tides.valid_reduction_percent value then Some value else None in
+      let target = Option.bind percent (fun percent -> Tides.spin_reduction_target forecast ~percent) in
+      let target_step = Option.bind target (fun target -> target.Tides.preview_step) in
+      let target_time, target_message =
+        match percent, target with
+        | None, _ -> "—", "Enter a percentage greater than 0 and less than 100."
+        | Some _, None when synchronized -> "Already synchronous", ""
+        | Some _, None -> "—", "The target time exceeds the forecast’s numeric range."
+        | Some _, Some target ->
+          let message = if Option.is_some target_step then "" else "This target falls beyond the five-relaxation-time preview." in
+          period_label target.elapsed_years, message
+      in
+      attribute target_input "aria-invalid" (string_of_bool (Option.is_none percent));
+      set "tidal-lock-target-time" target_time;
+      set "tidal-lock-target-note" target_message;
+      hide "tidal-lock-target-note" (target_message = "");
+      disable "tidal-lock-jump" (Option.is_none target_step);
       let remaining = if synchronized then 0. else 100. *. (Tides.forecast_fractions e_folds).spin_remaining in
       set "tidal-lock-start" (spin_label forecast.initial_spin);
       set "tidal-lock-target" (spin_label forecast.synchronous_spin);
-      set "tidal-lock-ninety"
-        (if synchronized then "Already synchronous" else period_label (log 10. *. forecast.relaxation_years));
       show "tidal-lock-prediction" spin_label (Tides.spin_after forecast ~years);
       set "tidal-lock-elapsed" elapsed;
       attribute slider "aria-valuetext" elapsed;
@@ -96,8 +122,14 @@ let render_locking pair estimate =
       if details_open "tidal-forecast-curves" then (
         hide "tidal-forecast-figure" synchronized;
         hide "tidal-forecast-synchronous" (not synchronized);
-        if not synchronized then Tidal_forecast_plot.draw ~steps ~end_label:(period_label (5. *. forecast.relaxation_years))));
-    forecast)
+        hide "tidal-forecast-target-key" (Option.is_none target_step);
+        if not synchronized then (
+          let marker = Option.bind target (fun target ->
+            Option.map (fun _ -> target.Tides.relaxation_times) target.Tides.preview_step) in
+          let last = Tides.relaxation_times_at_step Tides.preview_steps in
+          Tidal_forecast_plot.draw ~step ~target:marker ~end_label:(period_label (last *. forecast.relaxation_years))));
+      let reduction_percent = Option.value percent ~default:Tides.default_reduction_percent in
+      Some { body_id; reference_id; response_seconds; forecast; reduction_percent; target_step })
 
 let render_elements reference (orbit : Orbit_estimate.t) ~proposed =
   set "orbit-conic" (path_label orbit.path);
@@ -152,16 +184,18 @@ let bind ~model ~view_changed dispatch =
   let locking = ref None in
   let staged_locking = ref None in
   let context = ref None in
-  let set_locking_controls ~response_seconds ~step ~heating_open ~curves_open =
+  let set_locking_controls ~response_seconds ~step ~reduction_percent ~heating_open ~curves_open =
     set_input "tidal-lock-response" (Printf.sprintf "%.17g" response_seconds);
     set_input "tidal-lock-time" (string_of_int step);
+    (input "tidal-lock-reduction")##.valueAsNumber := Js.number_of_float reduction_percent;
     flag "tidal-lock-heating" "open" heating_open;
     flag "tidal-forecast-curves" "open" curves_open
   in
   let restore (setup : Shared_setup.t) =
     staged_locking := Option.map (fun view -> setup.selected, setup.frame, view) setup.tidal_locking;
     flag "tidal-locking" "open" false;
-    set_locking_controls ~response_seconds:1. ~step:0 ~heating_open:false ~curves_open:false
+    set_locking_controls ~response_seconds:1. ~step:0 ~reduction_percent:Tides.default_reduction_percent
+      ~heating_open:false ~curves_open:false
   in
   let apply_staged_locking (state : Session.t) =
     match !staged_locking, state.mode with
@@ -176,7 +210,7 @@ let bind ~model ~view_changed dispatch =
       if selected = state.selected && frame = current_frame && reference_available then (
         preferred := Some view.reference_id;
         set_locking_controls ~response_seconds:view.response_seconds ~step:view.forecast_step
-          ~heating_open:view.heating_open ~curves_open:view.curves_open;
+          ~reduction_percent:view.reduction_percent ~heating_open:view.heating_open ~curves_open:view.curves_open;
         flag "orbit-inspector" "open" true;
         flag "tidal-locking" "open" true)
     | None, _ -> ()
@@ -290,16 +324,20 @@ let bind ~model ~view_changed dispatch =
     render (model ());
     view_changed ()
   in
+  let seek_forecast step =
+    staged_locking := None;
+    set_input "tidal-lock-time" (string_of_int step);
+    locking_changed ()
+  in
   List.iter (fun id -> on (get id) (Dom_html.Event.make "toggle") (fun _ -> locking_changed ()))
     [ "orbit-inspector"; "tidal-locking"; "tidal-lock-heating"; "tidal-forecast-curves" ];
   on (get "tidal-forces") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   on (get Tidal_forecast_plot.id) Dom_html.Event.click (fun event ->
-    Option.iter (fun step ->
-      staged_locking := None;
-      set_input "tidal-lock-time" (string_of_int step);
-      locking_changed ()) (Tidal_forecast_plot.step_at event));
+    Option.iter seek_forecast (Tidal_forecast_plot.step_at event));
+  click "tidal-lock-jump" (fun () ->
+    Option.iter seek_forecast (Option.bind !locking (fun reading -> reading.target_step)));
   click "tidal-forecast-export" (fun () ->
-    Option.iter (fun (body_id, reference_id, response_seconds, forecast) ->
+    Option.iter (fun { body_id; reference_id; response_seconds; forecast; _ } ->
       download_csv ~link_id:"tidal-forecast-download" ~filename:"orbit-lab-tidal-forecast.csv"
         (Tides.forecast_csv ~body_id ~reference_id ~response_seconds forecast)) !locking);
   Tidal_forecast_plot.observe_size (fun () ->
@@ -307,7 +345,7 @@ let bind ~model ~view_changed dispatch =
   List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ ->
     staged_locking := None;
     locking_changed ()))
-    [ "tidal-lock-response"; "tidal-lock-time" ];
+    [ "tidal-lock-response"; "tidal-lock-time"; "tidal-lock-reduction" ];
   on (select "orbit-reference") Dom_html.Event.change (fun _ ->
     staged_locking := None;
     preferred := int_of_string_opt (get_select "orbit-reference");
@@ -332,11 +370,11 @@ let bind ~model ~view_changed dispatch =
     if (model () : Session.t).system != before.system then status "Previous velocity restored.");
   let snapshot (state : Session.t) : Shared_setup.tidal_locking option =
     match !locking with
-    | Some (body_id, reference_id, response_seconds, _)
+    | Some { body_id; reference_id; response_seconds; reduction_percent; _ }
       when body_id = state.selected && details_open "orbit-inspector" && details_open "tidal-locking" ->
       let step = int_of_string_opt (Js.to_string (input "tidal-lock-time")##.value) in
       Option.map (fun forecast_step ->
-        { Shared_setup.reference_id; response_seconds; forecast_step
+        { Shared_setup.reference_id; response_seconds; forecast_step; reduction_percent
         ; heating_open = details_open "tidal-lock-heating"
         ; curves_open = details_open "tidal-forecast-curves" }) step
     | _ -> None
