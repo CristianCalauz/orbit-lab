@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Forecast circular tidal locking
+
+In `v1.151.0`, the **Tidal locking forecast** follows a body's spin under a constant time lag on a fixed, nearly circular orbit. The model uses a uniform spherical body and a user-entered Love number times lag. In the example, a response of 1 s reduces the spin difference by 90% in about 123 years as Nacre approaches its 18.69-hour orbital period. [Forecast model](../README.md#tidal-locking-forecast)
+
+Native tests checked signed convergence, sixth-power separation scaling, inverse lag scaling, and invalid orbits. Edge checked the time slider, doubling the response, invalid inputs, and the layout at 320 px. Chrome checked the new link among all 20 Project links.
+
 ## 2026-12-02 Share tidal investigations
 
 In `v1.150.0`, sharing a replay with **Near-side tide** selected also saves the reference body, frame pin, and open Roche panel. The view waits for the replay to regenerate so a pin ahead of the playhead and a reference created by an impact can both be restored. Project links to the saved passage at frame 426 with frame 800 pinned.

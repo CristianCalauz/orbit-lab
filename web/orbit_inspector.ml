@@ -16,9 +16,12 @@ let show id format = function None -> set id "—" | Some value -> set id (forma
 
 let drawable (orbit : Orbit_estimate.t) = orbit.path <> Radial
 
+let massive_pair = function
+  | Some (_, body) as pair when not (Physics.is_tracer body) -> pair
+  | _ -> None
+
 let render_tides pair =
-  let pair =
-    match pair with Some (_, body) when not (Physics.is_tracer body) -> pair | _ -> None in
+  let pair = massive_pair pair in
   hide "tidal-forces" (Option.is_none pair);
   if details_open "tidal-forces" then (
     let estimate = Option.bind pair (fun (reference, body) -> Tides.estimate ~reference body) in
@@ -43,6 +46,43 @@ let render_tides pair =
         set "tidal-roche-status" (if inside then "Inside the fluid Roche estimate" else "At or outside the fluid Roche estimate"))
         reading.fluid_roche_distance)
       estimate)
+
+let render_locking pair estimate =
+  hide "tidal-locking" (Option.is_none (massive_pair pair));
+  if details_open "tidal-locking" then (
+    let response = float_of_string_opt (Js.to_string (input "tidal-lock-response")##.value) in
+    let response = match response with Some lag when Float.is_finite lag && lag > 0. -> Some lag | _ -> None in
+    let forecast = Option.bind response (fun response_seconds ->
+      Option.bind estimate (fun (reference, body, orbit) -> Tides.synchronization ~reference body orbit ~response_seconds)) in
+    attribute (input "tidal-lock-response") "aria-invalid" (string_of_bool (Option.is_none response));
+    hide "tidal-lock-results" (Option.is_none forecast);
+    hide "tidal-lock-unavailable" (Option.is_some forecast);
+    match forecast with
+    | None ->
+      set "tidal-lock-unavailable"
+        (if Option.is_none response then "Enter a finite tidal response greater than zero."
+         else "The forecast requires a usable response and a bound, non-overlapping orbit with eccentricity at most 0.05.")
+    | Some forecast ->
+      let spin_label spin =
+        if spin = 0. then "No spin"
+        else numeric (Physics.spin_hours spin) ^ " hr · " ^ (if spin < 0. then "CW" else "CCW") in
+      let slider = input "tidal-lock-time" in
+      let steps = Option.value (float_of_string_opt (Js.to_string slider##.value)) ~default:0. in
+      let e_folds = steps /. 100. in
+      let years = e_folds *. forecast.relaxation_years in
+      let elapsed = if years = 0. then "Start" else period_label years in
+      let synchronized = abs_float (forecast.initial_spin -. forecast.synchronous_spin)
+        <= 1e-12 *. abs_float forecast.synchronous_spin in
+      let remaining = if synchronized then 0. else 100. *. exp (-.e_folds) in
+      set "tidal-lock-start" (spin_label forecast.initial_spin);
+      set "tidal-lock-target" (spin_label forecast.synchronous_spin);
+      set "tidal-lock-ninety"
+        (if synchronized then "Already synchronous" else period_label (log 10. *. forecast.relaxation_years));
+      show "tidal-lock-prediction" spin_label (Tides.spin_after forecast ~years);
+      set "tidal-lock-elapsed" elapsed;
+      attribute slider "aria-valuetext" elapsed;
+      attribute (get "tidal-lock-remaining") "value" (Printf.sprintf "%.8g" remaining);
+      set "tidal-lock-remaining-label" (numeric remaining ^ "%"))
 
 let render_elements reference (orbit : Orbit_estimate.t) ~proposed =
   set "orbit-conic" (path_label orbit.path);
@@ -181,6 +221,7 @@ let bind ~model dispatch =
       render_tides pair;
       let estimate = Option.bind pair (fun (reference, body) ->
         Option.map (fun orbit -> reference, body, orbit) (Orbit_estimate.estimate ~reference body)) in
+      render_locking pair estimate;
       hide "orbit-elements" (Option.is_none estimate);
       hide "orbit-inspector-empty" (Option.is_some estimate);
       let can_plan = Option.is_some estimate && (state.mode = Setup || Session.can_schedule_maneuver state) in
@@ -199,6 +240,9 @@ let bind ~model dispatch =
   in
   on panel (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   on (get "tidal-forces") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
+  on (get "tidal-locking") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
+  List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ -> render (model ())))
+    [ "tidal-lock-response"; "tidal-lock-time" ];
   on (select "orbit-reference") Dom_html.Event.change (fun _ ->
     preferred := int_of_string_opt (get_select "orbit-reference");
     render (model ()));

@@ -88,6 +88,8 @@ Choose **Earth & Moon** for a 180-day run with the camera centered on Earth. **A
 
 In **Tidal encounter**, select **Nacre** and open **Orbit estimate → Tidal forces**. Run the replay and scrub toward frame 426 to compare the farthest distance with the close pass. The near-side tide rises from about 0.032 m/s² to 0.699 m/s², and the separation falls below the fluid Roche estimate.
 
+In **Tidal locking**, select **Nacre** and open **Orbit estimate → Tidal locking forecast**. With the example tidal response of 1 s, the moon starts with a 4-hour spin and approaches a synchronous period of about 18.69 hours. Use the slider to preview different forecast times. Doubling the response halves the time to reach the same spin.
+
 Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
 
 Choose **High-speed impact** to start with **Fragment when fast** selected. A purple diamond marks a breakup. After the impact, select **Remnant 1** or **Debris 1** to inspect the mass, composition, and trajectory of either product. The same starting setup can be run with any of the three impact outcomes.
@@ -492,7 +494,11 @@ Each product uses an existing replay slot. Later contacts involving either produ
 
 The Inspector compares a reference body's Newtonian pull at the selected body's center and its two surface points along the line of centers. If center separation is \(d\) and the selected radius is \(R\), the near-side acceleration relative to the center is \(GM_\mathrm{ref}[(d-R)^{-2}-d^{-2}]\). The far-side magnitude is \(GM_\mathrm{ref}[d^{-2}-(d+R)^{-2}]\). Both point outward in this frame. Factoring the differences keeps the readings stable for small bodies at large distances. The panel compares both to the body's self-gravity at the surface.
 
-For a reference at least ten times heavier, the panel also shows the classic fluid Roche distance \(2.44R(M_\mathrm{ref}/M)^{1/3}\). It describes a small, incompressible fluid satellite on a circular, synchronous orbit and is shown as a comparison for the eccentric demo. The orbit solver continues to advance the bodies as softened point masses. Tidal deformation, spin torques, and dissipation remain future extensions. [Roche density in the fluid model](https://doi.org/10.1088/0004-637X/764/1/20) · [Roche disruption during a close pass](https://ntrs.nasa.gov/api/citations/19920001682/downloads/19920001682.pdf)
+For a reference at least ten times heavier, the panel also shows the classic fluid Roche distance \(2.44R(M_\mathrm{ref}/M)^{1/3}\). It describes a small, incompressible fluid satellite on a circular, synchronous orbit and is shown as a comparison for the eccentric demo. The orbit solver continues to advance the bodies as softened point masses. [Roche density in the fluid model](https://doi.org/10.1088/0004-637X/764/1/20) · [Roche disruption during a close pass](https://ntrs.nasa.gov/api/citations/19920001682/downloads/19920001682.pdf)
+
+### Tidal locking forecast
+
+The analytic forecast holds the orbit at the fitted semimajor axis \(a\) and uses uniform-sphere inertia \(I=0.4MR^2\). For the signed orbital angular rate \(n\), the circular constant-time-lag torque is \(-C(\omega-n)\), with \(C=3(k_2\Delta t)GM_\mathrm{ref}^2R^5/a^6\). In solver units the entered lag in seconds is converted to years. The remaining spin offset therefore decays exponentially with time constant \(I/C\), and a 90% reduction takes \(\log(10)I/C\). The forecast accepts a bound, non-overlapping fit with eccentricity at most 0.05 and spans five time constants. Its time slider belongs to the analytic forecast. Coupled orbital evolution and tidal deformation remain future extensions. [Constant-time-lag torque, equation 9](https://doi.org/10.1088/0004-637X/810/2/110)
 
 ## Development roadmap
 
@@ -1150,6 +1156,10 @@ Plot the near-side tide from a chosen massive body, jump to the highest saved re
 
 Shade saved frames at or inside the fluid Roche distance, estimate crossing times from adjacent samples, and jump to the minimum separation. Verify the demo passage, interrupted and incomplete passes, ineligible references, and the existing manual distance finder.
 
-### v1.150 · Share tidal investigations (current)
+### v1.150 · Share tidal investigations
 
 Restore the tide measurement, reference body, pinned frame, and Roche passage panel from a setup file or link. Verify legacy snapshots, malformed metadata, older and later pins, and references that appear during replay.
+
+### v1.151 · Forecast circular tidal locking (current)
+
+Estimate time to spin synchronization for a fixed, nearly circular orbit. Change the tidal response and use the elapsed-time slider to follow the spin. Verify prograde and retrograde convergence, distance and time-lag scaling, and invalid inputs. [Forecast model](#tidal-locking-forecast)

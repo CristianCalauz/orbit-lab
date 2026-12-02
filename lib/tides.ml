@@ -34,3 +34,34 @@ let estimate ~(reference : body) body =
     if positive near_outward && positive far_outward && positive surface_gravity then
       Some { separation; near_outward; far_outward; surface_gravity; fluid_roche_distance }
     else None
+
+type synchronization =
+  { initial_spin : float
+  ; synchronous_spin : float
+  ; relaxation_years : float
+  }
+
+let synchronization ~(reference : body) body (orbit : Orbit_estimate.t) ~response_seconds =
+  match orbit.path, orbit.eccentricity, orbit.period, orbit.direction, orbit.periapsis with
+  | Elliptic axis, Some eccentricity, Some period, Some direction, Some nearest
+    when body.id <> reference.id && positive body.mass && positive reference.mass
+      && positive body.radius && positive reference.radius && Float.is_finite body.spin
+      && positive response_seconds && positive axis && positive period
+      && eccentricity <= 0.05 && nearest >= body.radius +. reference.radius ->
+    let sign = match direction with Orbit_shape.Clockwise -> -1. | Counterclockwise -> 1. in
+    let synchronous_spin = sign *. 2. *. Float.pi /. period in
+    (* Uniform-sphere inertia divided by the linear constant-time-lag torque coefficient. *)
+    let relaxation_years = (0.4 /. 3.) *. (body.mass /. reference.mass)
+      *. (axis ** 3. /. (gravity *. reference.mass))
+      *. ((axis /. body.radius) ** 3.) *. (seconds_per_year /. response_seconds) in
+    if Float.is_finite synchronous_spin && positive relaxation_years
+       && Float.is_finite (5. *. relaxation_years) then
+      Some { initial_spin = body.spin; synchronous_spin; relaxation_years }
+    else None
+  | _ -> None
+
+let spin_after model ~years =
+  if not (Float.is_finite years) || years < 0. then None
+  else
+    let fraction = -.expm1 (-.years /. model.relaxation_years) in
+    Some (((1. -. fraction) *. model.initial_spin) +. (fraction *. model.synchronous_spin))

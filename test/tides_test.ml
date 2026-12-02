@@ -54,6 +54,41 @@ let test_close_pass () =
     && strongest.near_outward > 15. *. start.near_outward)
     "the replay should cross the fluid Roche estimate and show a much stronger near-side tide"
 
+let test_synchronization () =
+  let reference = world 0 1. 0.01 0. in
+  let circular radius sign =
+    let moon = world 1 0.001 0.001 radius in
+    { moon with spin = spin_from_hours 12.
+    ; velocity = { x = 0.; y = sign *. sqrt (gravity *. (reference.mass +. moon.mass) /. radius) } }
+  in
+  let forecast body response =
+    let orbit = Option.get (Orbit_estimate.estimate ~reference body) in
+    Tides.synchronization ~reference body orbit ~response_seconds:response in
+  let moon = circular 0.25 1. in
+  let model = Option.get (forecast moon 1.) in
+  let faster = Option.get (forecast moon 2.) in
+  let farther = Option.get (forecast (circular 0.5 1.) 1.) in
+  require (close faster.relaxation_years (0.5 *. model.relaxation_years)
+    && close farther.relaxation_years (64. *. model.relaxation_years))
+    "synchronization time should scale with the sixth power of distance and the inverse response";
+  let initial = Option.get (Tides.spin_after model ~years:0.) in
+  let at_ninety = Option.get (Tides.spin_after model ~years:(log 10. *. model.relaxation_years)) in
+  require (initial = moon.spin && close (at_ninety -. model.synchronous_spin)
+    (0.1 *. (initial -. model.synchronous_spin)))
+    "after log(10) time constants only a tenth of the spin difference should remain";
+  let clockwise = Option.get (forecast (circular 0.25 (-1.)) 1.) in
+  let late_spin = Option.get (Tides.spin_after clockwise ~years:(100. *. clockwise.relaxation_years)) in
+  require (clockwise.synchronous_spin < 0. && close late_spin clockwise.synchronous_spin)
+    "the spin should approach the signed orbital rate for a clockwise orbit";
+  require (Tides.spin_after model ~years:(-1.) = None && forecast moon nan = None && forecast moon 0. = None)
+    "invalid elapsed time or response must not produce a forecast";
+  let system = Scenario.initial Scenario.Tidal_demo in
+  let reference = system.bodies.(0) and eccentric = system.bodies.(1) in
+  let orbit = Option.get (Orbit_estimate.estimate ~reference eccentric) in
+  require (Tides.synchronization ~reference eccentric orbit ~response_seconds:1. = None)
+    "the circular forecast should decline an eccentric orbit"
+
 let () =
   test_acceleration ();
-  test_close_pass ()
+  test_close_pass ();
+  test_synchronization ()

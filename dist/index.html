@@ -287,6 +287,7 @@
               <option value="composition">Compare compositions</option>
               <option value="moon">Earth &amp; Moon</option>
               <option value="tidal">Tidal encounter</option>
+              <option value="tidal-lock">Tidal locking</option>
               <option value="belt">Asteroid belt</option>
               <option value="large-belt">Large asteroid belt</option>
               <option value="impact">Glancing impact</option>
@@ -643,6 +644,33 @@
                         <p id="tidal-roche-status" class="field-note"></p>
                         <p class="field-note">The Roche estimate assumes a small fluid satellite in a circular, synchronous orbit.</p>
                       </div>
+                    </div>
+                  </div>
+                </details>
+                <details id="tidal-locking" class="tidal-forces" hidden>
+                  <summary>Tidal locking forecast</summary>
+                  <div class="tidal-content">
+                    <p class="field-note">The forecast uses a fixed, nearly circular orbit and a uniform spherical body.</p>
+                    <label class="field">Tidal response k₂Δt (s)
+                      <input id="tidal-lock-response" type="number" step="any" inputmode="decimal" value="1" aria-describedby="tidal-lock-response-help">
+                    </label>
+                    <p id="tidal-lock-response-help" class="field-note">Multiply the Love number k₂ by the assumed time lag Δt.</p>
+                    <p id="tidal-lock-unavailable" class="field-note" hidden></p>
+                    <div id="tidal-lock-results" class="tidal-reading" hidden>
+                      <dl class="stats-grid">
+                        <div class="stat"><dt>Starting spin</dt><dd id="tidal-lock-start"></dd></div>
+                        <div class="stat"><dt>Synchronous spin</dt><dd id="tidal-lock-target"></dd></div>
+                        <div class="stat"><dt>Time to 90% reduction</dt><dd id="tidal-lock-ninety"></dd></div>
+                        <div class="stat"><dt>Predicted spin</dt><dd id="tidal-lock-prediction"></dd></div>
+                      </dl>
+                      <label class="field">Forecast time
+                        <input id="tidal-lock-time" type="range" min="0" max="500" step="1" value="0">
+                        <output id="tidal-lock-elapsed" for="tidal-lock-time"></output>
+                      </label>
+                      <label class="field">Spin difference remaining
+                        <meter id="tidal-lock-remaining" min="0" max="100" value="100"></meter>
+                        <span id="tidal-lock-remaining-label"></span>
+                      </label>
                     </div>
                   </div>
                 </details>

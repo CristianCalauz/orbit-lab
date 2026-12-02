@@ -239,6 +239,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .tidal-arrow-track.near .tidal-arrow::after { right: 0; border-left: 0.44rem solid #8edccb; }
 .tidal-arrow-track.far .tidal-arrow::after { left: 0; border-right: 0.44rem solid #8edccb; }
 #tidal-roche-status[data-inside='true'] { color: #ffd27f; }
+#tidal-lock-remaining { width: 100%; height: 0.75rem; }
 .elemental-bar { display: flex; height: 0.7rem; overflow: hidden; border-radius: 0.25rem; background: var(--border); }
 .elemental-bar span { flex: none; background: var(--element-color); }
 .elemental-shares { display: grid; gap: 0.3rem; }
