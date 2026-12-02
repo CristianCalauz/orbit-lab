@@ -102,6 +102,8 @@ The heating power chart uses watts for both responses on the same elapsed-time a
 
 The accumulated heat chart shows both responses in joules. Each curve starts at zero and approaches the shared energy limit at a rate set by the response. The starting spin difference and the body's rotational inertia determine that limit. Clicking this chart seeks the same forecast slider.
 
+The accumulated heat chart also marks the largest gap and identifies which response leads. The gap peaks when the heating powers cross because power is the rate of heat accumulation. **Jump to peak difference** moves to the nearest slider position. For a peak beyond the chart, the readout still gives the calculated time and amount.
+
 **Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes the elapsed time in years, the body IDs and responses, and both sets of spin and heating readings. The target and each time to reach it travel with the rows when available. Unavailable numeric readings have empty cells.
 
 Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, and generated heat in labeled units.
@@ -1218,6 +1220,10 @@ Download side-by-side values at every shared forecast time. Verify the response 
 
 Plot both heating powers in watts at shared elapsed times. Calculate when their order reverses, mark the crossing within the preview, and verify the cursor, equal responses, and synchronous starts.
 
-### v1.160 · Compare accumulated tidal heat (current)
+### v1.160 · Compare accumulated tidal heat
 
 Plot both heat totals in joules on the shared timeline and show the common energy limit. Verify the curves, cursor, limits, and offline comparisons.
+
+### v1.161 · Find the largest accumulated heat difference (current)
+
+Calculate the peak heat gap at the heating power crossing. Show its time, magnitude, and leading response. Verify the jump, beyond-preview results, equal responses, and near-equal inputs.

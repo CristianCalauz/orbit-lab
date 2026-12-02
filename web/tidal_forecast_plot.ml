@@ -11,7 +11,7 @@ type curves =
       ; peak_watts : float
       ; crossing_fraction : float option
       }
-  | Accumulated_heat of { relaxation_ratio : float; limit_joules : float }
+  | Accumulated_heat of { relaxation_ratio : float; limit_joules : float; peak_fraction : float option }
 
 type t =
   { id : string
@@ -118,7 +118,7 @@ let draw plot ~step ~end_label curves =
       match curves with
       | Forecast target -> Option.iter (fun time -> mark_column (time /. end_time)) target
       | Heating_power { crossing_fraction; _ } -> Option.iter mark_column crossing_fraction
-      | Accumulated_heat _ -> ()
+      | Accumulated_heat { peak_fraction; _ } -> Option.iter mark_column peak_fraction
       | Comparison { target_remaining; _ } -> Option.iter (fun fraction ->
           let row = y fraction in
           mark left row (right width) row) target_remaining)

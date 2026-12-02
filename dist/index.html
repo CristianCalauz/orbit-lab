@@ -716,13 +716,16 @@
                           </div>
                           <div id="tidal-lock-heat" class="tidal-reading" hidden>
                             <figure id="tidal-lock-heat-figure" class="tidal-forecast-figure" hidden>
-                              <canvas id="tidal-lock-heat-canvas" role="img" aria-label="Accumulated heat in joules for both responses at the same elapsed time. Use the forecast time slider to move the cursor."></canvas>
+                              <canvas id="tidal-lock-heat-canvas" role="img" aria-label="Accumulated heat in joules for both responses at the same elapsed time. A dashed line marks the largest heat difference when it falls within the preview. Use the forecast time slider to move the cursor."></canvas>
                               <figcaption>
                                 <span>Primary accumulated heat (J)</span>
                                 <span class="forecast-second">Second accumulated heat (J)</span>
+                                <span id="tidal-lock-heat-gap-key" class="forecast-target" hidden>Peak heat difference</span>
                               </figcaption>
                             </figure>
                             <p id="tidal-lock-heat-note" class="field-note"></p>
+                            <p id="tidal-lock-heat-gap" class="field-note" hidden></p>
+                            <button id="tidal-lock-heat-jump" class="button small" type="button" hidden>Jump to peak difference</button>
                           </div>
                           <button id="tidal-lock-comparison-export" class="button small" type="button" hidden>Download comparison CSV</button>
                           <a id="tidal-lock-comparison-download" hidden download></a>

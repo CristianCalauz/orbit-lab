@@ -64,6 +64,12 @@ val heating_after : synchronization -> years:float -> heating option
     the same body, starting spin, and orbit. *)
 val heating_power_crossing_years : synchronization -> synchronization -> float option
 
+type heat_difference_peak = { peak_years : float; comparison_minus_primary_joules : float }
+
+(** Largest absolute difference in accumulated heat for two responses of the
+    same body, starting spin, and orbit. The signed difference gives the lead. *)
+val peak_heat_difference : synchronization -> synchronization -> heat_difference_peak option
+
 (** Exports the 501 positions of the forecast slider from zero to five relaxation times. *)
 val forecast_csv : body_id:int -> reference_id:int -> response_seconds:float -> synchronization -> string
 

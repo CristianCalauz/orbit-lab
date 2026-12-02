@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Find the largest accumulated heat difference
+
+In `v1.161.0`, the accumulated heat comparison shows the largest difference and which response leads. The gap peaks at the heating power crossing. In Nacre’s saved example, the 4 s response leads by about \(1.30\times10^{27}\) J at 9.24 years. The marker shows the continuous forecast time, and **Jump to peak difference** moves to the nearest slider position.
+
+Native checks covered reversed and nearly equal responses, synchronous starts, and peaks outside the preview. Browser checks verified the marker, jump, values, and restoration from a saved setup link.
+
 ## 2026-12-02 Compare accumulated tidal heat
 
 In `v1.160.0`, the tidal response comparison plots accumulated heat in joules. In Nacre’s example, the 4 s response generates about \(5.12\times10^{27}\) J by 26.65 years, compared with about \(4.51\times10^{27}\) J for the 2 s response. Both approach the same limit of about \(5.21\times10^{27}\) J.

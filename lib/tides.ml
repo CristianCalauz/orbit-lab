@@ -143,6 +143,20 @@ let heating_power_crossing_years primary comparison =
     let years = short *. (0.5 *. log_ratio /. (gap /. long)) in
     if positive years then Some years else None
 
+type heat_difference_peak = { peak_years : float; comparison_minus_primary_joules : float }
+
+let peak_heat_difference primary comparison =
+  Option.bind (heating_power_crossing_years primary comparison) (fun peak_years ->
+    Option.bind (heat_limit_joules primary) (fun limit ->
+      let first = primary.relaxation_years and second = comparison.relaxation_years in
+      let slower = max first second in
+      (* At the crossing, the power curves give the ratio of their remaining
+         spin energies. Using that ratio avoids subtracting nearly equal heats. *)
+      let fraction = exp (-2. *. (peak_years /. slower)) *. ((first -. second) /. slower) in
+      let comparison_minus_primary_joules = limit *. fraction in
+      if comparison_minus_primary_joules = 0. then None
+      else Some { peak_years; comparison_minus_primary_joules }))
+
 let append_heating csv model ~years =
   match heating_after model ~years with
   | Some heat -> Printf.bprintf csv "%.17g,%.17g,%.17g" heat.torque_nm heat.power_watts heat.heat_joules

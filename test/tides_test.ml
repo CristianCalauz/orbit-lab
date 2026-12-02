@@ -150,18 +150,40 @@ let test_heating_power_crossing () =
     && power primary (1.1 *. cross) > power faster (1.1 *. cross)
     && Tides.heating_power_crossing_years faster primary = Some cross)
     "the stronger response should start above, cross once, and fall below the other power curve";
+  let heat model years = (Option.get (Tides.heating_after model ~years)).heat_joules in
+  let gap years = heat faster years -. heat primary years in
+  let peak = Option.get (Tides.peak_heat_difference primary faster) in
+  let reversed = Option.get (Tides.peak_heat_difference faster primary) in
+  require (peak.peak_years = cross && close peak.comparison_minus_primary_joules (gap cross)
+    && close peak.comparison_minus_primary_joules (0.25 *. Option.get (Tides.heat_limit_joules primary))
+    && gap (0.9 *. cross) < peak.comparison_minus_primary_joules
+    && gap (1.1 *. cross) < peak.comparison_minus_primary_joules
+    && reversed.comparison_minus_primary_joules = -.peak.comparison_minus_primary_joules)
+    "the power crossing should have the largest heat gap and reversing the responses should reverse the lead";
   let nearby = forecast body (2. +. 1e-10) in
   let nearby_cross = Option.get (Tides.heating_power_crossing_years primary nearby) in
   require (close nearby_cross (0.5 *. primary.relaxation_years))
     "nearby responses should cross close to half a relaxation time";
+  let nearby_peak = Option.get (Tides.peak_heat_difference primary nearby) in
+  let relative_change = (primary.relaxation_years -. nearby.relaxation_years) /. primary.relaxation_years in
+  require (close nearby_peak.comparison_minus_primary_joules
+    (Option.get (Tides.heat_limit_joules primary) *. exp (-1.) *. relative_change))
+    "a nearly equal response should retain its small positive heat lead";
   let slow = forecast body 1e-8 in
   let late = Option.get (Tides.heating_power_crossing_years primary slow) in
-  require (late > 5. *. primary.relaxation_years && close (power primary late) (power slow late))
+  let late_peak = Option.get (Tides.peak_heat_difference primary slow) in
+  require (late > 5. *. primary.relaxation_years && close (power primary late) (power slow late)
+    && late_peak.peak_years = late && late_peak.comparison_minus_primary_joules < 0.)
     "late crossings should remain available past the preview";
   let synchronous = { body with spin = primary.synchronous_spin } in
   require (Tides.heating_power_crossing_years primary primary = None
     && Tides.heating_power_crossing_years (forecast synchronous 2.) (forecast synchronous 4.) = None)
-    "equal response and synchronous starts have no distinct crossing"
+    "equal response and synchronous starts have no distinct crossing";
+  require (Tides.peak_heat_difference primary primary = None
+    && Tides.peak_heat_difference (forecast synchronous 2.) (forecast synchronous 4.) = None
+    && Tides.peak_heat_difference (forecast { body with spin = 1e200 } 2.)
+         (forecast { body with spin = 1e200 } 4.) = None)
+    "equal, synchronous, and unavailable heat comparisons have no reportable peak"
 
 let test_forecast_series () =
   let start = Tides.forecast_fractions 0. in
