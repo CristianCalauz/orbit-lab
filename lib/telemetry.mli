@@ -1,4 +1,4 @@
-type metric = Speed of int | Separation of int * int | Energy_drift
+type metric = Speed of int | Separation of int * int | Near_tide of int * int | Energy_drift
 type point = { frame : int; value : float }
 type bounds = { lowest : point; highest : point }
 type csv = { filename : string; contents : string }

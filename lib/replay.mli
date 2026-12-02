@@ -8,6 +8,7 @@ type event =
   }
 
 val remnant : event -> Physics.body option
+val products : event -> Physics.body list
 val buffer : int -> buffer
 val width : int -> int
 val create : ?maneuvers:Physics.maneuver list -> duration:float -> intervals:int -> recipes:(int * Materials.recipe) list -> Physics.sample -> t
@@ -20,6 +21,8 @@ val complete : t -> bool
 val bytes : t -> int
 val position : t -> frame:int -> body:int -> Physics.vector option
 val velocity : t -> frame:int -> body:int -> Physics.vector option
+(** Looks up a body by its exact saved identity at the requested frame. *)
+val body : t -> frame:int -> int -> Physics.body option
 (** Visits available positions in the requested inclusive range, in frame order. *)
 val iter_positions : t -> body:int -> first:int -> last:int -> (int -> Physics.vector -> unit) -> unit
 val sample : t -> int -> Physics.sample

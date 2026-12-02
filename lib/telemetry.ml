@@ -1,4 +1,4 @@
-type metric = Speed of int | Separation of int * int | Energy_drift
+type metric = Speed of int | Separation of int * int | Near_tide of int * int | Energy_drift
 type point = { frame : int; value : float }
 type bounds = { lowest : point; highest : point }
 type csv = { filename : string; contents : string }
@@ -26,6 +26,11 @@ let measure track metric frame =
   | Separation (first, second) ->
     (match Replay.position track ~frame ~body:first, Replay.position track ~frame ~body:second with
      | Some first, Some second -> Some (Physics.distance first second)
+     | _ -> None)
+  | Near_tide (id, reference) ->
+    (match Replay.body track ~frame id, Replay.body track ~frame reference with
+     | Some body, Some reference ->
+       Option.map (fun reading -> reading.Tides.near_outward) (Tides.estimate ~reference body)
      | _ -> None)
   | Energy_drift -> Replay.energy_drift track ~frame
 
@@ -93,6 +98,8 @@ let csv series =
     | Speed id -> "speed", "body_id,speed_au_per_year", Printf.sprintf "%d," id
     | Separation (id, reference) ->
       "separation", "body_id,reference_body_id,separation_au", Printf.sprintf "%d,%d," id reference
+    | Near_tide (id, reference) ->
+      "near-side-tide", "body_id,reference_body_id,near_side_tide_m_per_s2", Printf.sprintf "%d,%d," id reference
     | Energy_drift -> "energy-drift", "energy_drift_percent", ""
   in
   let output = Buffer.create ((series.available + 1) * 48) in

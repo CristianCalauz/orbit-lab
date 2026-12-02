@@ -14,6 +14,12 @@ let remnant event =
   | Merger body | Breakup { remnant = body; _ } -> Some body
   | Elastic_rebound _ -> None
 
+let products event =
+  match event.impact.outcome with
+  | Merger body -> [ body ]
+  | Breakup { remnant; debris } -> [ remnant; debris ]
+  | Elastic_rebound _ -> []
+
 type layout = { frame : int; slots : body option array; energy_change : float }
 
 type occupant =
@@ -206,13 +212,18 @@ let has_frame track frame = frame >= 0 && frame <= track.available
 let last_occupied_frame track occupant =
   match occupant.successor with Some (frame, _) -> frame - 1 | None -> track.available
 
-let body_vector offset track ~frame ~body =
+let occupant_at track ~frame body =
   if not (has_frame track frame) then None
   else
     match Hashtbl.find_opt track.occupants body with
-    | Some occupant when occupant.first_frame <= frame && frame <= last_occupied_frame track occupant ->
-      Some (vector track ((frame * track.width) + 1 + (4 * occupant.slot) + offset))
+    | Some occupant as present when occupant.first_frame <= frame && frame <= last_occupied_frame track occupant ->
+      present
     | _ -> None
+
+let body_vector offset track ~frame ~body =
+  Option.map (fun occupant ->
+    vector track ((frame * track.width) + 1 + (4 * occupant.slot) + offset))
+    (occupant_at track ~frame body)
 
 let position = body_vector 0
 let velocity = body_vector 2
@@ -229,6 +240,14 @@ let iter_positions track ~body ~first ~last visit =
 
 let layout track frame = List.find (fun (layout : layout) -> layout.frame <= frame) track.layouts
 let topology_frame track frame = (layout track frame).frame
+
+let read_body track offset slot body =
+  let cursor = offset + 1 + (4 * slot) in
+  { body with position = vector track cursor; velocity = vector track (cursor + 2) }
+
+let body track ~frame id =
+  Option.bind (occupant_at track ~frame id) (fun occupant ->
+    Option.map (read_body track (frame * track.width) occupant.slot) (layout track frame).slots.(occupant.slot))
 
 let events track = List.rev track.events
 let event_count track = track.event_count
@@ -276,9 +295,7 @@ let sample track index =
     for i = Array.length layout.slots - 1 downto 0 do
       match layout.slots.(i) with
       | None -> ()
-      | Some body ->
-        let cursor = offset + 1 + (4 * i) in
-        active := { body with position = vector track cursor; velocity = vector track (cursor + 2) } :: !active
+      | Some body -> active := read_body track offset i body :: !active
     done;
     let bodies = Array.of_list !active in
     { time = time_at track index

@@ -50,6 +50,8 @@ Shared setups also remember the magnetic probe distance, latitude, cutaway side,
 
 After starting a simulation, use **Replay telemetry** below the timeline. Plot the selected body’s speed, its separation from a reference body, or the system’s energy drift. Click the chart or either extreme value to jump to its saved frame. Use **Pin current frame** to compare another point on the timeline, or **Download CSV** to export the selected series.
 
+Choose **Near-side tide** and a massive reference body to plot the same outward acceleration shown in **Orbit estimate → Tidal forces**. In **Tidal encounter**, select **Nacre**, set **Haven** as the reference, and click **Highest saved value** to jump to frame 426. The chart and CSV keep gaps when either body is absent or the pair overlaps.
+
 With **Body separation** selected, open **Find close approaches** and enter a distance in AU. Each highlighted pass shows the closest saved distance and relative speed, with a button to jump there. Try **Close encounter** with Kepler selected, Tess as the reference, and a threshold of 0.7 AU.
 
 Open **Orbit estimate** in the Inspector to read the selected body’s instantaneous orbit relative to a massive body. The estimate follows the playhead and draws a bound ellipse or a portion of an open path.
@@ -1130,6 +1132,10 @@ The private portfolio release covers the original sandbox development milestones
 
 Offer a high-speed collision preset with a resolved remnant and debris body. Verify mass and momentum conservation, materials in both products, playback across the event, and restoration of a selected fragment from a shared setup. [Impact model](#impact-outcomes)
 
-### v1.147 · Measure tides during a close pass (current)
+### v1.147 · Measure tides during a close pass
 
 Show the near-side and far-side acceleration relative to the selected body's center. Compare each to surface gravity, and use the fluid Roche distance to reference a close pass. Verify stable distant readings, a changing tide across the demo orbit, and shared replay restoration. [Tidal model](#tidal-forces)
+
+### v1.148 · Plot tidal acceleration across replay (current)
+
+Plot the near-side tide from a chosen massive body, jump to the highest saved reading, and export the series in m/s². Verify pinning, body identities across impacts, and gaps when the pair has no valid reading.

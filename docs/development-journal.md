@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Plot tidal acceleration across replay
+
+In `v1.148.0`, **Near-side tide** in replay telemetry plots acceleration from a chosen massive reference. The demo peaks at 0.699338 m/s² on frame 426. The chart can jump to that frame, compare it with a pin, and export the series with body IDs and units. Replay reads the two exact body identities from each saved frame, so an impact leaves a gap when either one is retired.
+
+Native tests compared the stream with the Inspector calculation and checked missing frames, overlap, and both breakup products. Edge verified the peak, pin, 961-frame CSV, and mobile-sized layout. It also checked that switching to tides preserves the reference chosen for body separation.
+
 ## 2026-12-02 Measure tides during a close pass
 
 In `v1.147.0`, **Tidal forces** in the Orbit estimate compares the pull at the near and far surfaces with the pull at the center. The arrows show the difference in strength and direction. The **Tidal encounter** preset takes Nacre from about 1.96 times the fluid Roche distance to about 0.73 times that distance. The near-side tide rises roughly 22-fold between the start and the closest saved pass. [Tidal model](../README.md#tidal-forces)

@@ -70,6 +70,44 @@ let test_zero_energy () =
   refresh drift;
   require (bounds drift = None && value drift ~frame:0 = None) "zero reference energy is undefined"
 
+let test_tidal_stream () =
+  let first = world 1 0. 0. 0. and reference = world 2 0.01 0. 0. in
+  let tracer = { (world 3 1. 0. 0.) with mass = 0.; radius = 0. } in
+  let bodies = [| first; reference; tracer |] in
+  let track = Replay.create ~duration:3. ~intervals:3 ~recipes:[] { time = 0.; bodies; energy = 0. } in
+  let original = create track (Near_tide (1, 2)) in
+  let product = create track (Near_tide (4, 5)) in
+  let estimate reference body = (Option.get (Tides.estimate ~reference body)).near_outward in
+  refresh original;
+  require (value original ~frame:0 = Some (estimate reference first) && value original ~frame:1 = None)
+    "the tide should match the Inspector calculation and skip frames that have not arrived";
+  append track 1 [ 0.; 0.; 0.; 0.; 0.; 0.005; 0.; 0.; 0.; 1.; 0.; 0.; 0. ];
+  refresh original;
+  let maximum = (Option.get (bounds original)).highest in
+  require (maximum.frame = 1 && maximum.value = estimate { reference with position = { x = 0.005; y = 0. } } first)
+    "the peak should point to the nearer saved frame";
+  let remnant = { (world 4 0. 0. 0.) with mass = 1.6 } in
+  let debris = { (world 5 0.006 0. 0.) with mass = 0.4 } in
+  let hit = { time = 1.5; first_slot = 0; second_slot = 1; outcome = Breakup { remnant; debris }
+    ; kinetic_loss = 1.; energy_change = -1. } in
+  append track 2 ~impacts:[ 2, hit ] [ -1.; 0.; 0.; 0.; 0.; 0.006; 0.; 0.; 0.; 1.; 0.; 0.; 0. ];
+  append track 3 [ -1.; 0.; 0.; 0.; 0.; 0.001; 0.; 0.; 0.; 1.; 0.; 0.; 0. ];
+  List.iter refresh [ original; product ];
+  let products = Replay.products (List.hd (Replay.events track)) in
+  require (List.map (fun body -> body.id) products = [ 4; 5 ]) "both breakup products must be selectable";
+  require (value original ~frame:2 = None && value product ~frame:1 = None
+    && value product ~frame:2 = Some (estimate debris remnant) && value product ~frame:3 = None)
+    "tides must leave gaps before a body exists, after it retires, and during overlap";
+  let tracer_series = create track (Near_tide (3, 1)) in
+  refresh tracer_series;
+  require (bounds tracer_series = None) "massless tracers have no surface tide";
+  let archive = csv product in
+  require (archive.filename = "orbit-lab-near-side-tide.csv"
+    && archive.contents = Printf.sprintf
+      "frame,time_years,body_id,reference_body_id,near_side_tide_m_per_s2\r\n0,0,4,5,\r\n1,1,4,5,\r\n2,2,4,5,%.17g\r\n3,3,4,5,\r\n"
+      (estimate debris remnant))
+    "the CSV must retain both exact identities, units, and gaps"
+
 let test_encounters () =
   let bodies = [| world 1 0. 3. 4.; world 2 3. 0. 0. |] in
   let track = Replay.create ~duration:7. ~intervals:7 ~recipes:[] { time = 0.; bodies; energy = 0. } in
@@ -100,4 +138,5 @@ let test_encounters () =
 let () =
   test_stream ();
   test_zero_energy ();
+  test_tidal_stream ();
   test_encounters ()

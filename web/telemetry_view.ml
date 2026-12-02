@@ -2,7 +2,7 @@ open Js_of_ocaml
 open Orbit
 open Browser
 
-type measurement = Speed | Separation | Energy
+type measurement = Speed | Separation | Tide | Energy
 
 let value_label unit value =
   let separator = if unit = "%" then "" else " " in
@@ -15,6 +15,8 @@ let change_label unit value =
 let bind ~model dispatch =
   let measurement = ref Speed in
   let target = ref None in
+  let tide_target = ref None in
+  let reference_choice () = if !measurement = Tide then tide_target else target in
   let events_cache = ref None in
   let target_menu = ref None in
   let active = ref None in
@@ -23,20 +25,24 @@ let bind ~model dispatch =
   let observe_visibility = IntersectionObserver.is_supported () in
   let chart_visible = ref (not observe_visibility) in
   let encounter_overlay = Encounter_view.create ~seek:(fun frame -> dispatch (Session.Seek frame)) in
-  let targets (model : Session.t) remnants =
+  let targets (model : Session.t) track products =
     let initial = model.initial.bodies in
-    let menu_key = initial, model.selected, List.length remnants in
+    let massive_only = !measurement = Tide in
+    let count = List.length products in
+    let menu_key = track, model.selected, count, massive_only in
     let same =
       match !target_menu with
-      | Some (old, selected, impacts) ->
-        old == initial && selected = model.selected && impacts = List.length remnants
+      | Some (old, selected, previous_count, previous_massive_only) ->
+        old == track && selected = model.selected && previous_count = count && previous_massive_only = massive_only
       | None -> false
     in
     if not same then (
       target_menu := Some menu_key;
       let menu = select "telemetry-target" in
       let candidates =
-        Array.to_list initial @ remnants |> List.filter (fun body -> body.Physics.id <> model.selected)
+        Array.to_list initial @ products
+        |> List.filter (fun body ->
+          body.Physics.id <> model.selected && (not massive_only || not (Physics.is_tracer body)))
       in
       text menu "";
       List.iter (fun (body : Physics.body) ->
@@ -44,12 +50,13 @@ let bind ~model dispatch =
         option##.value := string (string_of_int body.id);
         text option body.name;
         add menu option) candidates;
+      let preference = reference_choice () in
       let selected =
-        match !target with
+        match !preference with
         | Some id when List.exists (fun body -> body.Physics.id = id) candidates -> Some id
         | _ -> Option.map (fun body -> body.Physics.id) (List.nth_opt candidates 0)
       in
-      target := selected;
+      preference := selected;
       set_select "telemetry-target" (Option.fold ~none:"" ~some:string_of_int selected);
       disable "telemetry-target" (Option.is_none selected))
   in
@@ -104,31 +111,33 @@ let bind ~model dispatch =
     | Replay replay ->
       hide "telemetry-panel" false;
       let count = Replay.event_count replay.track in
-      let events, remnants =
+      let events, products =
         match !events_cache with
-        | Some (track, previous, events, remnants) when track == replay.track && previous = count -> events, remnants
+        | Some (track, previous, events, products) when track == replay.track && previous = count -> events, products
         | _ ->
           let events = Replay.events replay.track in
-          let remnants = List.filter_map Replay.remnant events in
-          events_cache := Some (replay.track, count, events, remnants);
-          events, remnants
+          let products = List.concat_map Replay.products events in
+          events_cache := Some (replay.track, count, events, products);
+          events, products
       in
-      let body_name =
-        match Array.find_opt (fun body -> body.Physics.id = model.selected) replay.sample.bodies with
-        | Some body -> body.name
-        | None -> "Selected body"
-      in
-      hide "telemetry-target-field" (!measurement <> Separation);
+      let selected = Array.find_opt (fun body -> body.Physics.id = model.selected) replay.sample.bodies in
+      let body_name = Option.fold ~none:"Selected body" ~some:(fun body -> body.Physics.name) selected in
+      let massive = Option.fold ~none:false ~some:(fun body -> not (Physics.is_tracer body)) selected in
+      hide "telemetry-target-field" (!measurement <> Separation && !measurement <> Tide);
       let metric, scope, unit =
         match !measurement with
         | Speed -> Some (Telemetry.Speed model.selected), body_name ^ " · Orbital speed", "AU/yr"
         | Energy -> Some Telemetry.Energy_drift, "System · Energy drift after accounting for impacts and maneuvers", "%"
-        | Separation ->
-          targets model remnants;
+        | (Separation | Tide) as paired ->
+          targets model replay.track products;
           let menu = select "telemetry-target" in
           let option = Js.Opt.to_option (menu##.options##item menu##.selectedIndex) in
           let label = Option.fold ~none:"Reference body" ~some:(fun option -> Js.to_string option##.text) option in
-          Option.map (fun id -> Telemetry.Separation (model.selected, id)) !target, body_name ^ " ↔ " ^ label, "AU"
+          if paired = Separation then
+            Option.map (fun id -> Telemetry.Separation (model.selected, id)) !target, body_name ^ " ↔ " ^ label, "AU"
+          else
+            let metric = if massive then Option.map (fun id -> Telemetry.Near_tide (model.selected, id)) !tide_target else None in
+            metric, body_name ^ " · Near-side tide from " ^ label, "m/s²"
       in
       set "telemetry-series" (scope ^ " · " ^ unit);
       let trace = Option.map (series replay.track) metric in
@@ -175,6 +184,8 @@ let bind ~model dispatch =
         set "telemetry-empty"
           (match !measurement with
            | Energy -> "Energy drift is unavailable when the initial energy is zero."
+           | Tide when not massive -> "Select a massive body to plot its surface tide."
+           | Tide -> "Surface tides need two separate massive bodies in the same saved frame."
            | Separation when not (Replay.complete replay.track) -> "Waiting for a frame with both bodies."
            | Separation -> "These bodies share no saved frames."
            | Speed -> "No speed samples are available for this body.")
@@ -182,10 +193,11 @@ let bind ~model dispatch =
   let update state = render ~plot:!chart_visible state in
   let redraw_chart () = if !chart_visible then update (model ()) in
   on (select "telemetry-metric") Dom_html.Event.change (fun _ ->
-    measurement := (match get_select "telemetry-metric" with "separation" -> Separation | "energy" -> Energy | _ -> Speed);
+    measurement := (match get_select "telemetry-metric" with
+      | "separation" -> Separation | "tide" -> Tide | "energy" -> Energy | _ -> Speed);
     update (model ()));
   on (select "telemetry-target") Dom_html.Event.change (fun _ ->
-    target := int_of_string_opt (get_select "telemetry-target");
+    (reference_choice ()) := int_of_string_opt (get_select "telemetry-target");
     update (model ()));
   on (get "telemetry-encounters") (Dom_html.Event.make "toggle") (fun _ -> update (model ()));
   on (input "telemetry-encounter-distance") Dom_html.Event.input (fun _ -> update (model ()));
