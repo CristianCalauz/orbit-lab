@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Change the tidal forecast span
+
+In `v1.162.0`, the forecast supports spans of 1, 5, 10, 20, or 50 primary relaxation times. The slider and both CSVs still have 501 samples. Changing the span moves the cursor to the nearest sample at the current elapsed time or clamps it at the end of a shorter preview. Older links continue to open at five relaxation times.
+
+Native checks covered target jumps, export sampling, and saved settings. Browser checks extended the preview to reveal a late spin target and heat peak, then restored the selected span from setup files, offline links, and paused replays.
+
 ## 2026-12-02 Find the largest accumulated heat difference
 
 In `v1.161.0`, the accumulated heat comparison shows the largest difference and which response leads. The gap peaks at the heating power crossing. In Nacre’s saved example, the 4 s response leads by about \(1.30\times10^{27}\) J at 9.24 years. The marker shows the continuous forecast time, and **Jump to peak difference** moves to the nearest slider position.

@@ -17,7 +17,7 @@ type t =
   { id : string
   ; left : float
   ; mutable size : (float * float) option
-  ; mutable last : (float * float * float * int * string * curves) option
+  ; mutable last : (float * float * float * int * int * string * curves) option
   }
 
 let create ?(left = 40.) id = { id; left; size = None; last = None }
@@ -34,20 +34,30 @@ let observe_size plot refresh =
     plot.size <- Some dimensions;
     refresh ())
 
-let end_time = Tides.relaxation_times_at_step Tides.preview_steps
 let segments = 100
 let progress point = float_of_int point /. float_of_int segments
-let samples = Array.init (segments + 1) (fun point -> Tides.forecast_fractions (end_time *. progress point))
-let exponential rate index =
+let samples_by_span = Hashtbl.create 5
+let samples_for span =
+  match Hashtbl.find_opt samples_by_span span with
+  | Some samples -> samples
+  | None ->
+    let duration = float_of_int span in
+    let samples = Array.init (segments + 1) (fun point -> Tides.forecast_fractions (duration *. progress point)) in
+    Hashtbl.add samples_by_span span samples;
+    samples
+
+let exponential end_time rate index =
   if index = 0 then 1. else exp (-.end_time *. progress index *. rate)
 
-let draw plot ~step ~end_label curves =
+let draw plot ~span ~step ~end_label curves =
   let width, height = match plot.size with Some dimensions -> dimensions | None -> Plot.dimensions (canvas plot) in
   let ratio = Js.float_of_number Dom_html.window##.devicePixelRatio in
-  let key = Some (width, height, ratio, step, end_label, curves) in
+  let key = Some (width, height, ratio, span, step, end_label, curves) in
   if width > 80. && height > 50. && plot.last <> key then
     Plot.draw_on plot.id (fun ctx width height ->
       plot.last <- key;
+      let end_time = float_of_int span in
+      let samples = samples_for span in
       let left = plot.left in
       let top = 11. and bottom = height -. 25. in
       let x progress = left +. ((right width -. left) *. progress) in
@@ -91,11 +101,11 @@ let draw plot ~step ~end_label curves =
          trace "#b4a5ff" [| 2.; 3. |] heat
        | Comparison { relaxation_ratio; _ } ->
          trace "#79f2c1" [||] spin;
-         trace "#74c9ff" [| 5.; 3. |] (exponential relaxation_ratio)
+         trace "#74c9ff" [| 5.; 3. |] (exponential end_time relaxation_ratio)
        | Heating_power { relaxation_ratio; primary_fraction; comparison_fraction; _ } ->
          trace "#79f2c1" [||] (fun index -> primary_fraction *. power index);
          trace "#74c9ff" [| 5.; 3. |] (fun index ->
-           comparison_fraction *. exponential (2. *. relaxation_ratio) index)
+           comparison_fraction *. exponential end_time (2. *. relaxation_ratio) index)
        | Accumulated_heat { relaxation_ratio; _ } ->
          trace "#79f2c1" [||] heat;
          trace "#74c9ff" [| 5.; 3. |] (fun index ->

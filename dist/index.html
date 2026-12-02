@@ -655,6 +655,15 @@
                       <input id="tidal-lock-response" type="number" step="any" inputmode="decimal" value="1" aria-describedby="tidal-lock-response-help">
                     </label>
                     <p id="tidal-lock-response-help" class="field-note">Multiply the Love number k₂ by the assumed time lag Δt.</p>
+                    <label class="field">Forecast span (relaxation times)
+                      <select id="tidal-lock-span">
+                        <option value="1">1</option>
+                        <option value="5" selected>5</option>
+                        <option value="10">10</option>
+                        <option value="20">20</option>
+                        <option value="50">50</option>
+                      </select>
+                    </label>
                     <p id="tidal-lock-unavailable" class="field-note" hidden></p>
                     <div id="tidal-lock-results" class="tidal-reading" hidden>
                       <dl class="stats-grid">

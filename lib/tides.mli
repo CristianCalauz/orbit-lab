@@ -30,7 +30,9 @@ val spin_after : synchronization -> years:float -> float option
 
 val is_synchronous : synchronization -> bool
 val preview_steps : int
-val relaxation_times_at_step : int -> float
+val default_preview_span : int
+val valid_preview_span : int -> bool
+val relaxation_times_at_step : ?span:int -> int -> float
 val default_reduction_percent : float
 val valid_reduction_percent : float -> bool
 
@@ -39,7 +41,7 @@ type spin_target = { elapsed_years : float; relaxation_times : float; preview_st
 (** Exact model time for a reduction of the starting absolute spin offset.
     [preview_step] is the first slider position at or after that time. It is
     absent when the target falls past the endpoint. *)
-val spin_reduction_target : synchronization -> percent:float -> spin_target option
+val spin_reduction_target : ?span:int -> synchronization -> percent:float -> spin_target option
 
 type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
 
@@ -70,11 +72,12 @@ type heat_difference_peak = { peak_years : float; comparison_minus_primary_joule
     same body, starting spin, and orbit. The signed difference gives the lead. *)
 val peak_heat_difference : synchronization -> synchronization -> heat_difference_peak option
 
-(** Exports the 501 positions of the forecast slider from zero to five relaxation times. *)
-val forecast_csv : body_id:int -> reference_id:int -> response_seconds:float -> synchronization -> string
+(** Exports the 501 positions of the forecast slider over the chosen span in
+    relaxation times. The default span is five. *)
+val forecast_csv : ?span:int -> body_id:int -> reference_id:int -> response_seconds:float -> synchronization -> string
 
 (** Exports both responses in columns at the 501 physical times of the
     primary slider. Each response carries its assumed response in seconds. *)
 val comparison_csv :
-  body_id:int -> reference_id:int -> reduction_percent:float option ->
+  span:int -> body_id:int -> reference_id:int -> reduction_percent:float option ->
   primary:float * synchronization -> comparison:float * synchronization -> string

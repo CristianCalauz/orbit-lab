@@ -24,6 +24,7 @@ type tidal_locking =
   { reference_id : int
   ; response_seconds : float
   ; forecast_step : int
+  ; preview_span : int
   ; reduction_percent : float
   ; comparison_seconds : float option
   ; heating_open : bool
@@ -83,7 +84,9 @@ let encode_tidal_locking view =
       ; "step", `Int view.forecast_step
       ; "heating_open", `Bool view.heating_open
       ; "curves_open", `Bool view.curves_open
-      ] @ (if view.reduction_percent = Tides.default_reduction_percent then []
+      ] @ (if view.preview_span = Tides.default_preview_span then []
+           else [ "preview_span", `Int view.preview_span ])
+      @ (if view.reduction_percent = Tides.default_reduction_percent then []
            else [ "reduction_percent", `Float view.reduction_percent ])
       @ Option.fold ~none:[] ~some:(fun seconds -> [ "comparison_seconds", `Float seconds ]) view.comparison_seconds) ]
 
@@ -215,6 +218,8 @@ let read_tidal_locking ~system ~selected ~frame ~generated_ids value =
   let reference_id = int (read fields "reference") in
   let response_seconds = float (read fields "response_seconds") in
   let forecast_step = int (read fields "step") in
+  let preview_span =
+    Option.fold ~none:Tides.default_preview_span ~some:int (List.assoc_opt "preview_span" fields) in
   let reduction_percent =
     Option.fold ~none:Tides.default_reduction_percent ~some:float
       (List.assoc_opt "reduction_percent" fields) in
@@ -224,11 +229,12 @@ let read_tidal_locking ~system ~selected ~frame ~generated_ids value =
     "A tidal locking forecast needs two distinct massive bodies.";
   require (response_seconds > 0.) "The tidal response must be greater than zero.";
   require (forecast_step >= 0 && forecast_step <= Tides.preview_steps) "The tidal forecast time is out of range.";
+  require (Tides.valid_preview_span preview_span) "The tidal forecast span is unsupported.";
   require (Tides.valid_reduction_percent reduction_percent)
     "The spin reduction target must be greater than 0 and less than 100.";
   Option.iter (fun seconds -> require (seconds > 0.) "The comparison response must be greater than zero.")
     comparison_seconds;
-  { reference_id; response_seconds; forecast_step; reduction_percent; comparison_seconds
+  { reference_id; response_seconds; forecast_step; preview_span; reduction_percent; comparison_seconds
   ; heating_open = bool (read fields "heating_open")
   ; curves_open = bool (read fields "curves_open")
   }

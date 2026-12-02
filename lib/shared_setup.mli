@@ -18,6 +18,7 @@ type tidal_locking =
   { reference_id : int
   ; response_seconds : float
   ; forecast_step : int
+  ; preview_span : int
   ; reduction_percent : float
   ; comparison_seconds : float option
   ; heating_open : bool

@@ -73,14 +73,17 @@ let is_synchronous model =
   abs_float (model.initial_spin -. model.synchronous_spin) <= 1e-12 *. abs_float model.synchronous_spin
 
 let preview_steps = 500
-let steps_per_relaxation = 100.
-let relaxation_times_at_step step = float_of_int step /. steps_per_relaxation
+let default_preview_span = 5
+let valid_preview_span span = List.mem span [ 1; 5; 10; 20; 50 ]
+let steps_per_relaxation span = float_of_int preview_steps /. float_of_int span
+let relaxation_times_at_step ?(span = default_preview_span) step =
+  float_of_int step /. steps_per_relaxation span
 let default_reduction_percent = 90.
 let valid_reduction_percent percent = percent > 0. && percent < 100.
 
 type spin_target = { elapsed_years : float; relaxation_times : float; preview_step : int option }
 
-let spin_reduction_target model ~percent =
+let spin_reduction_target ?(span = default_preview_span) model ~percent =
   if not (valid_reduction_percent percent) || is_synchronous model then None
   else
     (* Near 100%, compute the surviving fraction before dividing. Keep
@@ -92,8 +95,8 @@ let spin_reduction_target model ~percent =
     if not (Float.is_finite elapsed_years) then None
     else
       let preview_step =
-        if relaxation_times > relaxation_times_at_step preview_steps then None
-        else Some (max 1 (int_of_float (ceil (relaxation_times *. steps_per_relaxation)))) in
+        if relaxation_times > float_of_int span then None
+        else Some (max 1 (int_of_float (ceil (relaxation_times *. steps_per_relaxation span)))) in
       Some { elapsed_years; relaxation_times; preview_step }
 
 type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
@@ -162,14 +165,15 @@ let append_heating csv model ~years =
   | Some heat -> Printf.bprintf csv "%.17g,%.17g,%.17g" heat.torque_nm heat.power_watts heat.heat_joules
   | None -> Buffer.add_string csv ",,"
 
-let forecast_csv ~body_id ~reference_id ~response_seconds model =
+let forecast_csv ?(span = default_preview_span) ~body_id ~reference_id ~response_seconds model =
   let csv = Buffer.create 60_000 in
+  let decimals = if span = 1 then 3 else 2 in
   Buffer.add_string csv
     "body_id,reference_body_id,response_seconds,relaxation_times,elapsed_years,spin_rad_per_year,synchronous_spin_rad_per_year,torque_nm,heating_power_w,heat_generated_j\r\n";
   for step = 0 to preview_steps do
-    let relaxation_times = relaxation_times_at_step step in
+    let relaxation_times = relaxation_times_at_step ~span step in
     let years = relaxation_times *. model.relaxation_years in
-    Printf.bprintf csv "%d,%d,%.17g,%.2f,%.17g," body_id reference_id response_seconds relaxation_times years;
+    Printf.bprintf csv "%d,%d,%.17g,%.*f,%.17g," body_id reference_id response_seconds decimals relaxation_times years;
     Option.iter (Printf.bprintf csv "%.17g") (spin_after model ~years);
     Printf.bprintf csv ",%.17g," model.synchronous_spin;
     append_heating csv model ~years;
@@ -177,7 +181,7 @@ let forecast_csv ~body_id ~reference_id ~response_seconds model =
   done;
   Buffer.contents csv
 
-let comparison_csv ~body_id ~reference_id ~reduction_percent ~primary:(primary_seconds, primary)
+let comparison_csv ~span ~body_id ~reference_id ~reduction_percent ~primary:(primary_seconds, primary)
     ~comparison:(comparison_seconds, comparison) =
   let csv = Buffer.create 150_000 in
   let columns prefix = List.map (fun name -> prefix ^ "_" ^ name)
@@ -201,7 +205,7 @@ let comparison_csv ~body_id ~reference_id ~reduction_percent ~primary:(primary_s
     append_heating csv model ~years
   in
   for step = 0 to preview_steps do
-    let years = relaxation_times_at_step step *. primary.relaxation_years in
+    let years = relaxation_times_at_step ~span step *. primary.relaxation_years in
     Printf.bprintf csv "%d,%d,%.17g,%.17g,%d,%.17g,"
       body_id reference_id primary_seconds comparison_seconds step years;
     Option.iter number reduction_percent;

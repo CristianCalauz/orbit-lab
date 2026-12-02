@@ -210,7 +210,13 @@ let test_forecast_series () =
     && float_of_string middle.(4) = model.relaxation_years
     && float_of_string middle.(8) = heat.power_watts && float_of_string middle.(9) = heat.heat_joules
     && last.(3) = "5.00" && float_of_string last.(4) = 5. *. model.relaxation_years)
-    "exported readings must match the model at the start, on the slider grid, and at the endpoint"
+    "exported readings must match the model at the start, on the slider grid, and at the endpoint";
+  let short = Tides.forecast_csv ~span:1 ~body_id:body.id ~reference_id:reference.id ~response_seconds:1. model in
+  let rows = String.split_on_char '\n' (String.trim short) |> Array.of_list in
+  let second = String.split_on_char ',' (String.trim rows.(2)) |> Array.of_list in
+  require (Array.length rows = 502 && second.(3) = "0.002"
+    && float_of_string second.(4) = 0.002 *. model.relaxation_years)
+    "zooming in should keep 501 samples and export the fractional relaxation times accurately"
 
 let test_comparison_csv () =
   let demo = Scenario.initial Scenario.Tidal_lock_demo in
@@ -218,9 +224,9 @@ let test_comparison_csv () =
   let forecast body response_seconds =
     let orbit = Option.get (Orbit_estimate.estimate ~reference body) in
     Option.get (Tides.synchronization ~reference body orbit ~response_seconds) in
-  let export ?reduction_percent body =
+  let export ?(span = Tides.default_preview_span) ?reduction_percent body =
     let primary = forecast body 2. and comparison = forecast body 4. in
-    let csv = Tides.comparison_csv ~body_id:body.id ~reference_id:reference.id
+    let csv = Tides.comparison_csv ~span ~body_id:body.id ~reference_id:reference.id
       ~reduction_percent ~primary:(2., primary) ~comparison:(4., comparison) in
     let rows = String.split_on_char '\n' (String.trim csv)
       |> List.map (fun line -> String.trim line |> String.split_on_char ',' |> Array.of_list)
@@ -253,6 +259,15 @@ let test_comparison_csv () =
     check_response primary row 8 years;
     check_response comparison row 14 years
   done;
+  let extended, _, _ = export ~span:20 ~reduction_percent:95. body in
+  let end_time = 20. *. primary.relaxation_years in
+  require (Array.length extended = 502 && extended.(501).(4) = "500"
+    && float_of_string extended.(501).(5) = end_time
+    && extended.(26).(5) = rows.(101).(5))
+    "an extended comparison should preserve physical readings where the two time grids coincide";
+  check_response primary extended.(26) 8 primary.relaxation_years;
+  check_response comparison extended.(26) 14 primary.relaxation_years;
+  check_response comparison extended.(501) 14 end_time;
   let no_target, _, _ = export body in
   require (no_target.(101).(6) = "" && no_target.(101).(8) = "" && no_target.(101).(14) = ""
     && no_target.(101).(18) = rows.(101).(18))
@@ -296,6 +311,9 @@ let test_spin_reduction_target () =
     && close (spin -. retrograde.synchronous_spin) (0.5 *. (retrograde.initial_spin -. retrograde.synchronous_spin)))
     "the reduction target should apply to the absolute offset for either starting spin direction";
   let end_inside = read model 99.325 and beyond = read model 99.99 in
+  let extended = Option.get (Tides.spin_reduction_target ~span:20 model ~percent:99.99) in
+  require (extended.elapsed_years = beyond.elapsed_years && extended.preview_step = Some 231)
+    "changing the span should make a late target seekable while preserving its elapsed time";
   let tiny = read model 1e-12 in
   let almost_total = read model 99.99999999999999 in
   require (end_inside.preview_step = Some Tides.preview_steps && beyond.preview_step = None

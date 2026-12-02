@@ -90,13 +90,15 @@ In **Tidal encounter**, select **Nacre** and open **Orbit estimate → Tidal for
 
 In **Tidal locking**, select **Nacre** and open **Orbit estimate → Tidal locking forecast**. With the example tidal response of 1 s, the moon starts with a 4-hour spin and approaches a synchronous period of about 18.69 hours. Use the slider to preview different forecast times. Doubling the response halves the time to reach the same spin.
 
-Set **Reduce spin difference (%)** to see the time needed to reach a target between 0% and 100%. **Jump to target** moves the slider to the first position that reaches it. The chart marks the calculated time with a dashed line. Targets past the end of the five-relaxation-time preview still show their elapsed time.
+Set **Reduce spin difference (%)** to see the time needed to reach a target between 0% and 100%. **Jump to target** moves the slider to the first position that reaches it. The chart marks the calculated time with a dashed line. Targets past the selected span still show their elapsed time.
+
+Use **Forecast span (relaxation times)** to choose 1, 5, 10, 20, or 50 primary relaxation times. Changing the span snaps the cursor to the nearest sample at the same elapsed time, or to the new endpoint if the time falls outside it. The charts and both CSV downloads use the selected span.
 
 Open **Heating and torque** to see how braking torque and heating power fall while accumulated heat rises. In the example the initial power is about \(6.20\times10^{18}\) W, and the generated heat approaches \(5.21\times10^{27}\) J.
 
 Open **Compare tidal responses** and enter a second response. The two forecasts use the same body, orbit, and elapsed time selected by the primary forecast slider. The table shows each time to the chosen reduction target, spin difference remaining, heating power, and accumulated heat.
 
-Below the comparison table, the spin curves share an axis from the start through five primary relaxation times. The dashed horizontal line shows how much spin difference can remain at the chosen reduction target. Click the chart to move the forecast slider and update both columns.
+Below the comparison table, the spin curves share an axis from the start through the selected forecast span. The dashed horizontal line shows how much spin difference can remain at the chosen reduction target. Click the chart to move the forecast slider and update both columns.
 
 The heating power chart uses watts for both responses on the same elapsed-time axis. It marks when the curves cross and reports the crossing time even when it falls past the preview. Click the power chart to seek the same forecast slider.
 
@@ -466,7 +468,7 @@ Version 6 stores fragmentation mode, with optional maneuvers and rotation settin
 
 An optional `tidal_telemetry` object stores the massive reference body's ID, the pinned frame, and the open state of the Roche passage panel. The field applies to saved replays with a near-side tide selected. Omitted fields keep ordinary setup links compact.
 
-An optional `tidal_locking` object stores the reference body, response in seconds, forecast slider step from 0 to 500, and open states of **Heating and torque** and **Forecast curves**. Its optional `reduction_percent` field defaults to 90 when omitted. The optional `comparison_seconds` field opens the comparison with the saved response. Opening a link or file restores an available forecast in the initial setup or at its paused replay frame.
+An optional `tidal_locking` object stores the reference body, response in seconds, forecast slider step from 0 to 500, and open states of **Heating and torque** and **Forecast curves**. Its optional `reduction_percent` field defaults to 90, and `preview_span` defaults to five relaxation times. The optional `comparison_seconds` field opens the comparison with the saved response. Opening a link or file restores an available forecast in the initial setup or at its paused replay frame.
 
 ## Replay telemetry
 
@@ -520,7 +522,7 @@ For a reference at least ten times heavier, the panel also shows the classic flu
 
 ### Tidal locking forecast
 
-The analytic forecast holds the orbit at the fitted semimajor axis \(a\) and uses uniform-sphere inertia \(I=0.4MR^2\). For the signed orbital angular rate \(n\), the circular constant-time-lag torque is \(-C(\omega-n)\), with \(C=3(k_2\Delta t)GM_\mathrm{ref}^2R^5/a^6\). In solver units the entered lag in seconds is converted to years. The remaining spin offset decays exponentially with time constant \(I/C\), so removing a fraction \(f\) of the starting offset takes \(-(I/C)\log(1-f)\). The forecast accepts a bound, non-overlapping fit with eccentricity at most 0.05 and spans five time constants. Its time slider belongs to the analytic forecast. Coupled orbital evolution and tidal deformation remain future extensions. [Constant-time-lag torque, equation 9](https://doi.org/10.1088/0004-637X/810/2/110)
+The analytic forecast holds the orbit at the fitted semimajor axis \(a\) and uses uniform-sphere inertia \(I=0.4MR^2\). For the signed orbital angular rate \(n\), the circular constant-time-lag torque is \(-C(\omega-n)\), with \(C=3(k_2\Delta t)GM_\mathrm{ref}^2R^5/a^6\). In solver units the entered lag in seconds is converted to years. The remaining spin offset decays exponentially with time constant \(I/C\), so removing a fraction \(f\) of the starting offset takes \(-(I/C)\log(1-f)\). The forecast accepts a bound, non-overlapping fit with eccentricity at most 0.05 and spans five time constants by default. Its time slider belongs to the analytic forecast. Coupled orbital evolution and tidal deformation remain future extensions. [Constant-time-lag torque, equation 9](https://doi.org/10.1088/0004-637X/810/2/110)
 
 With torque \(T=-C(\omega-n)\), the heating power is \(-T(\omega-n)=C(\omega-n)^2\). Integrating it gives the loss of spin energy measured relative to the fixed orbit, \(\tfrac12 I[(\omega_0-n)^2-(\omega(t)-n)^2]\). The panel converts angular rates to radians per second and inertia to kg·m² before reporting torque in N·m, power in W, and accumulated heat in J. [Torque and dissipated power in the rotating frame](https://doi.org/10.1088/0004-637X/696/2/2054)
 
@@ -1224,6 +1226,10 @@ Plot both heating powers in watts at shared elapsed times. Calculate when their 
 
 Plot both heat totals in joules on the shared timeline and show the common energy limit. Verify the curves, cursor, limits, and offline comparisons.
 
-### v1.161 · Find the largest accumulated heat difference (current)
+### v1.161 · Find the largest accumulated heat difference
 
 Calculate the peak heat gap at the heating power crossing. Show its time, magnitude, and leading response. Verify the jump, beyond-preview results, equal responses, and near-equal inputs.
+
+### v1.162 · Change the tidal forecast span (current)
+
+Choose a span between one and fifty primary relaxation times. Remap the cursor, charts, jumps, and CSV samples to the selected time grid. Verify default links, saved spans, and late events.
