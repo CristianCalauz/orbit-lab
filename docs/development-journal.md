@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Compare tidal responses at the same elapsed time
+
+In `v1.156.0`, **Compare tidal responses** evaluates two assumptions at the primary forecast's elapsed time. In the saved Nacre example, the 95% reduction takes 79.84 years with a 2 s response and 39.92 years with a 4 s response. At 26.65 years, 36.79% and 13.53% of the starting spin difference remain, respectively.
+
+Native tests checked spin and heating at a shared elapsed time. Edge and Chrome checked the readings, mobile layout, and preservation of the second response in offline setup files and paused replays. A forecast link without a comparison still opens with the panel closed.
+
 ## 2026-12-02 Set a tidal locking target
 
 In `v1.155.0`, **Reduce spin difference (%)** gives the elapsed time needed to reach a chosen reduction from the starting spin offset. The dashed chart marker shows the calculated time and **Jump to target** moves to the first slider sample that reaches it. At a 2 s response, Nacre reaches the saved 95% target in about 79.84 years.

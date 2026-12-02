@@ -112,6 +112,13 @@ let test_tidal_heating () =
   require (close at_same_offset.heat_joules later.heat_joules
     && close at_same_offset.power_watts (2. *. later.power_watts))
     "doubling the lag should dissipate the same heat in half the time at the same spin offset";
+  let at_same_time = heat doubled forecast.relaxation_years in
+  let faster_spin = Option.get (Tides.spin_after doubled ~years:forecast.relaxation_years) in
+  require (close at_same_time.power_watts (2. *. start.power_watts *. exp (-4.))
+    && close at_same_time.heat_joules (limit *. (1. -. exp (-4.)))
+    && close (faster_spin -. doubled.synchronous_spin)
+      ((doubled.initial_spin -. doubled.synchronous_spin) *. exp (-2.)))
+    "comparison at the same elapsed time should evaluate the faster response at twice the relaxation times";
   let stationary = heat (model { moon with spin = 0. } 1.) 0. in
   let synchronized = heat (model { moon with spin = forecast.synchronous_spin } 1.) 100. in
   require (stationary.torque_nm > 0. && stationary.power_watts > 0.

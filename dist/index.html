@@ -676,6 +676,27 @@
                         <meter id="tidal-lock-remaining" min="0" max="100" value="100"></meter>
                         <span id="tidal-lock-remaining-label"></span>
                       </label>
+                      <details id="tidal-lock-comparison" class="tidal-forces">
+                        <summary>Compare tidal responses</summary>
+                        <div class="tidal-content">
+                          <label class="field">Comparison response k₂Δt (s)
+                            <input id="tidal-lock-comparison-response" type="number" step="any" inputmode="decimal" value="2" aria-describedby="tidal-lock-comparison-note">
+                          </label>
+                          <p id="tidal-lock-comparison-note" class="field-note" role="status" hidden></p>
+                          <table id="tidal-lock-comparison-table" class="tidal-comparison" hidden>
+                            <caption>Spin and heating at <span id="tidal-lock-comparison-elapsed"></span></caption>
+                            <thead>
+                              <tr><th scope="col">Reading</th><th scope="col">Primary</th><th scope="col">Second</th></tr>
+                            </thead>
+                            <tbody>
+                              <tr><th scope="row">Time to target</th><td id="tidal-compare-primary-target"></td><td id="tidal-compare-alternate-target"></td></tr>
+                              <tr><th scope="row">Spin difference remaining</th><td id="tidal-compare-primary-remaining"></td><td id="tidal-compare-alternate-remaining"></td></tr>
+                              <tr><th scope="row">Heating power (W)</th><td id="tidal-compare-primary-power"></td><td id="tidal-compare-alternate-power"></td></tr>
+                              <tr><th scope="row">Heat generated (J)</th><td id="tidal-compare-primary-heat"></td><td id="tidal-compare-alternate-heat"></td></tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </details>
                       <details id="tidal-lock-heating" class="tidal-forces">
                         <summary>Heating and torque</summary>
                         <div class="tidal-content">

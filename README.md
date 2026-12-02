@@ -94,9 +94,11 @@ Set **Reduce spin difference (%)** to see the time needed to reach a target betw
 
 Open **Heating and torque** to see how braking torque and heating power fall while accumulated heat rises. In the example the initial power is about \(6.20\times10^{18}\) W, and the generated heat approaches \(5.21\times10^{27}\) J.
 
+Open **Compare tidal responses** and enter a second response. The two forecasts use the same body, orbit, and elapsed time selected by the primary forecast slider. The table shows each time to the chosen reduction target, spin difference remaining, heating power, and accumulated heat.
+
 Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, and generated heat in labeled units.
 
-With a forecast open, **Share setup** captures its reference body, response, reduction target, elapsed-time slider position, and open panels. **Project → Open the saved tidal locking forecast** opens Nacre's forecast with a 2 s response and a 95% reduction target.
+With a forecast open, **Share setup** captures its reference body, response, reduction target, elapsed-time slider position, and open panels. An open comparison with a valid response travels with the setup. **Project → Open the saved tidal response comparison** opens Nacre's 2 s and 4 s responses at about 26.65 years with a 95% reduction target.
 
 Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
 
@@ -454,7 +456,7 @@ Version 6 stores fragmentation mode, with optional maneuvers and rotation settin
 
 An optional `tidal_telemetry` object stores the massive reference body's ID, the pinned frame, and the open state of the Roche passage panel. The field applies to saved replays with a near-side tide selected. Omitted fields keep ordinary setup links compact.
 
-An optional `tidal_locking` object stores the reference body, response in seconds, forecast slider step from 0 to 500, and open states of **Heating and torque** and **Forecast curves**. Its optional `reduction_percent` field defaults to 90 when omitted. Opening a link or file restores an available forecast in the initial setup or at its paused replay frame.
+An optional `tidal_locking` object stores the reference body, response in seconds, forecast slider step from 0 to 500, and open states of **Heating and torque** and **Forecast curves**. Its optional `reduction_percent` field defaults to 90 when omitted. The optional `comparison_seconds` field opens the comparison with the saved response. Opening a link or file restores an available forecast in the initial setup or at its paused replay frame.
 
 ## Replay telemetry
 
@@ -1188,6 +1190,10 @@ Compare the normalized spin, power, and heat curves on a shared time axis. Seek 
 
 Save an open forecast with its reference body, response, slider position, and panels. Verify setup file and offline link round trips, paused replay restoration, legacy setups, and refresh after edits.
 
-### v1.155 · Set a tidal locking target (current)
+### v1.155 · Set a tidal locking target
 
 Calculate when the spin difference falls by a chosen percentage. Mark the time on the forecast and jump to the first slider position that meets the target. Verify beyond-preview targets, signed and synchronous starts, and saved custom targets.
+
+### v1.156 · Compare tidal responses at the same elapsed time (current)
+
+Compare two responses for the same orbit and starting spin. Show time to a shared reduction target, spin difference remaining, heating power, and accumulated heat. Verify equal and invalid responses, common-time calculations, and saved comparisons.

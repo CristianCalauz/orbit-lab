@@ -25,6 +25,7 @@ type tidal_locking =
   ; response_seconds : float
   ; forecast_step : int
   ; reduction_percent : float
+  ; comparison_seconds : float option
   ; heating_open : bool
   ; curves_open : bool
   }
@@ -83,7 +84,8 @@ let encode_tidal_locking view =
       ; "heating_open", `Bool view.heating_open
       ; "curves_open", `Bool view.curves_open
       ] @ (if view.reduction_percent = Tides.default_reduction_percent then []
-           else [ "reduction_percent", `Float view.reduction_percent ])) ]
+           else [ "reduction_percent", `Float view.reduction_percent ])
+      @ Option.fold ~none:[] ~some:(fun seconds -> [ "comparison_seconds", `Float seconds ]) view.comparison_seconds) ]
 
 let encode_maneuver (maneuver : Physics.maneuver) =
   `Assoc [ "frame", `Int maneuver.frame; "body", `Int maneuver.body_id; "delta_velocity", vector maneuver.delta ]
@@ -216,6 +218,7 @@ let read_tidal_locking ~system ~selected ~frame ~generated_ids value =
   let reduction_percent =
     Option.fold ~none:Tides.default_reduction_percent ~some:float
       (List.assoc_opt "reduction_percent" fields) in
+  let comparison_seconds = Option.map float (List.assoc_opt "comparison_seconds" fields) in
   let generated_ids = if Option.is_some frame then generated_ids else 0 in
   require (massive_pair system ~generated_ids selected reference_id)
     "A tidal locking forecast needs two distinct massive bodies.";
@@ -223,7 +226,9 @@ let read_tidal_locking ~system ~selected ~frame ~generated_ids value =
   require (forecast_step >= 0 && forecast_step <= Tides.preview_steps) "The tidal forecast time is out of range.";
   require (Tides.valid_reduction_percent reduction_percent)
     "The spin reduction target must be greater than 0 and less than 100.";
-  { reference_id; response_seconds; forecast_step; reduction_percent
+  Option.iter (fun seconds -> require (seconds > 0.) "The comparison response must be greater than zero.")
+    comparison_seconds;
+  { reference_id; response_seconds; forecast_step; reduction_percent; comparison_seconds
   ; heating_open = bool (read fields "heating_open")
   ; curves_open = bool (read fields "curves_open")
   }

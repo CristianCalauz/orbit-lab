@@ -137,7 +137,7 @@ let test_tidal_locking_archive () =
   compare legacy (valid (Shared_setup.decode (Yojson.Safe.to_string encoded)));
   let view : Shared_setup.tidal_locking =
     { reference_id = 0; response_seconds = 2.125; forecast_step = 500; reduction_percent = 99.99
-    ; heating_open = true; curves_open = true } in
+    ; comparison_seconds = Some 4.25; heating_open = true; curves_open = true } in
   let setup = { (Session.shared_setup ~tidal_locking:view model) with selected = 1 } in
   let replay =
     { setup with frame = Some 384
@@ -148,11 +148,13 @@ let test_tidal_locking_archive () =
     [ true; false ];
   let encoded = Shared_setup.encode ~compact:true setup |> Yojson.Safe.from_string in
   let metadata = Yojson.Safe.Util.member "tidal_locking" encoded in
-  let default_view = { setup with tidal_locking = Some { view with reduction_percent = Tides.default_reduction_percent } } in
+  let default_view = { setup with tidal_locking =
+    Some { view with reduction_percent = Tides.default_reduction_percent; comparison_seconds = None } } in
   let default_archive = Shared_setup.encode ~compact:true default_view in
   let default_metadata = Yojson.Safe.Util.member "tidal_locking" (Yojson.Safe.from_string default_archive) in
-  require (Yojson.Safe.Util.member "reduction_percent" default_metadata = `Null)
-    "existing tidal forecasts should keep the compact encoding for the default target";
+  require (Yojson.Safe.Util.member "reduction_percent" default_metadata = `Null
+    && Yojson.Safe.Util.member "comparison_seconds" default_metadata = `Null)
+    "the default target and closed comparison should keep older forecasts compact";
   compare default_view (valid (Shared_setup.decode default_archive));
   List.iter (fun (key, value) ->
     let input = replace "tidal_locking" (replace key value metadata) encoded |> Yojson.Safe.to_string in
@@ -160,6 +162,7 @@ let test_tidal_locking_archive () =
     [ "reference", `Int 1; "reference", `Int 2; "step", `Int (-1); "step", `Int 501
     ; "step", `Float 0.5; "response_seconds", `Float 0.; "response_seconds", `Float (-2.)
     ; "reduction_percent", `Int 0; "reduction_percent", `Int 100; "reduction_percent", `String "50"
+    ; "comparison_seconds", `Float (-0.5); "comparison_seconds", `Int 0; "comparison_seconds", `String "2"
     ; "heating_open", `Int 1; "curves_open", `String "true"
     ];
   let overflow = {|{"version":1,"preset":"tidal-lock","selected":1,"frame":null,"bodies":null,
