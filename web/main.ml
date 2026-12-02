@@ -18,8 +18,8 @@ let sandbox ~benchmark preset =
   let render () =
     Browser.render !model;
     !render_telemetry !model;
-    !reconcile_share !model;
     !render_orbit !model;
+    !reconcile_share !model;
     !render_maneuver_comparison !model;
     !render_flyby ()
   in
@@ -86,14 +86,18 @@ let sandbox ~benchmark preset =
       frame_request := None)
     else schedule_frame ());
   Browser.bind ~model:(fun () -> !model) ~probe_changed:(fun () -> !reconcile_share !model) dispatch;
-  render_orbit := Orbit_inspector.bind ~model:(fun () -> !model) dispatch;
+  let view_changed () = !reconcile_share !model in
+  let orbit, tidal_locking, restore_tidal_locking =
+    Orbit_inspector.bind ~model:(fun () -> !model) ~view_changed dispatch in
+  render_orbit := orbit;
   let telemetry, tidal_telemetry, restore_tidal_telemetry =
-    Telemetry_view.bind ~model:(fun () -> !model) ~view_changed:(fun () -> !reconcile_share !model) dispatch in
+    Telemetry_view.bind ~model:(fun () -> !model) ~view_changed dispatch in
   render_telemetry := telemetry;
   render_maneuver_comparison := Maneuver_comparison_view.bind ~model:(fun () -> !model) ~refresh:schedule_render dispatch;
   render_flyby := Flyby_view.bind ~model:(fun () -> !model) dispatch;
   render ();
-  reconcile_share := Share_setup.bind ~model:(fun () -> !model) ~tidal_telemetry ~restore_tidal_telemetry dispatch;
+  reconcile_share := Share_setup.bind ~model:(fun () -> !model)
+    ~tidal_telemetry ~restore_tidal_telemetry ~tidal_locking ~restore_tidal_locking dispatch;
   if benchmark then Benchmark_view.bind ~model:(fun () -> !model) dispatch
 
 let () =

@@ -20,6 +20,14 @@ type tidal_telemetry =
   ; roche_open : bool
   }
 
+type tidal_locking =
+  { reference_id : int
+  ; response_seconds : float
+  ; forecast_step : int
+  ; heating_open : bool
+  ; curves_open : bool
+  }
+
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
@@ -30,6 +38,7 @@ type t =
   ; rotation : rotation
   ; magnetic_probe : magnetic_probe
   ; tidal_telemetry : tidal_telemetry option
+  ; tidal_locking : tidal_locking option
   }
 
 let max_bytes = 512 * 1024
@@ -58,11 +67,20 @@ let encode_magnetic_probe probe =
       ; "latitude_profile_open", `Bool probe.latitude_profile_open
       ] ]
 
-let encode_tidal_telemetry view =
+let encode_tidal_telemetry (view : tidal_telemetry) =
   [ "tidal_telemetry", `Assoc
       [ "reference", `Int view.reference_id
       ; "pin", nullable (fun frame -> `Int frame) view.pinned_frame
       ; "roche_open", `Bool view.roche_open
+      ] ]
+
+let encode_tidal_locking view =
+  [ "tidal_locking", `Assoc
+      [ "reference", `Int view.reference_id
+      ; "response_seconds", `Float view.response_seconds
+      ; "step", `Int view.forecast_step
+      ; "heating_open", `Bool view.heating_open
+      ; "curves_open", `Bool view.curves_open
       ] ]
 
 let encode_maneuver (maneuver : Physics.maneuver) =
@@ -131,7 +149,8 @@ let encode ~compact setup =
       ; "selected", `Int setup.selected; "frame", nullable (fun value -> `Int value) setup.frame
       ; "bodies", bodies
       ] @ (if setup.magnetic_probe = default_magnetic_probe then [] else encode_magnetic_probe setup.magnetic_probe)
-      @ Option.fold ~none:[] ~some:encode_tidal_telemetry setup.tidal_telemetry)
+      @ Option.fold ~none:[] ~some:encode_tidal_telemetry setup.tidal_telemetry
+      @ Option.fold ~none:[] ~some:encode_tidal_locking setup.tidal_locking)
   in
   if compact then Yojson.Safe.to_string json else Yojson.Safe.pretty_to_string json
 
@@ -168,21 +187,39 @@ let read_magnetic_probe value =
   ; latitude_profile_open = bool (read fields "latitude_profile_open")
   }
 
-let read_tidal_telemetry ~(system : Scenario.system) ~selected ~frame ~intervals ~generated_ids value =
-  let fields = object_fields value in
-  let reference_id = int (read fields "reference") in
-  let pinned_frame = option int (read fields "pin") in
+let massive_pair (system : Scenario.system) ~generated_ids selected reference_id =
   let highest = Array.fold_left (fun highest body -> max highest body.id) (-1) system.bodies in
   let massive id =
     match Array.find_opt (fun body -> body.id = id) system.bodies with
     | Some body -> not (is_tracer body)
     | None -> id > highest && id <= highest + generated_ids
   in
+  reference_id <> selected && massive reference_id && massive selected
+
+let read_tidal_telemetry ~system ~selected ~frame ~intervals ~generated_ids value =
+  let fields = object_fields value in
+  let reference_id = int (read fields "reference") in
+  let pinned_frame = option int (read fields "pin") in
   require (Option.is_some frame) "Tidal telemetry needs a saved replay frame.";
-  require (reference_id <> selected && massive reference_id && massive selected)
+  require (massive_pair system ~generated_ids selected reference_id)
     "Tidal telemetry needs two distinct massive bodies.";
   Option.iter (fun index -> require (index >= 0 && index <= intervals) "The pinned tidal frame is out of range.") pinned_frame;
   { reference_id; pinned_frame; roche_open = bool (read fields "roche_open") }
+
+let read_tidal_locking ~system ~selected ~frame ~generated_ids value =
+  let fields = object_fields value in
+  let reference_id = int (read fields "reference") in
+  let response_seconds = float (read fields "response_seconds") in
+  let forecast_step = int (read fields "step") in
+  let generated_ids = if Option.is_some frame then generated_ids else 0 in
+  require (massive_pair system ~generated_ids selected reference_id)
+    "A tidal locking forecast needs two distinct massive bodies.";
+  require (response_seconds > 0.) "The tidal response must be greater than zero.";
+  require (forecast_step >= 0 && forecast_step <= 500) "The tidal forecast time is out of range.";
+  { reference_id; response_seconds; forecast_step
+  ; heating_open = bool (read fields "heating_open")
+  ; curves_open = bool (read fields "curves_open")
+  }
 
 let find key value items message =
   match List.find_opt (fun item -> key item = value) items with Some item -> item | None -> invalid message
@@ -356,7 +393,11 @@ let decode input =
         Option.map (read_tidal_telemetry ~system ~selected ~frame ~intervals ~generated_ids)
           (List.assoc_opt "tidal_telemetry" fields)
       in
-      Ok { preset; system; collision; maneuvers; selected; frame; rotation; magnetic_probe; tidal_telemetry }
+      let tidal_locking =
+        Option.map (read_tidal_locking ~system ~selected ~frame ~generated_ids)
+          (List.assoc_opt "tidal_locking" fields)
+      in
+      Ok { preset; system; collision; maneuvers; selected; frame; rotation; magnetic_probe; tidal_telemetry; tidal_locking }
     with
     | Invalid message -> Error message
     | Yojson.Json_error _ | Stack_overflow -> Error "This file does not contain a valid Orbit Lab setup."

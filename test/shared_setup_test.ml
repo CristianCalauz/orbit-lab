@@ -9,7 +9,8 @@ let compare (original : Shared_setup.t) (restored : Shared_setup.t) =
            && original.collision = restored.collision && original.maneuvers = restored.maneuvers
            && original.frame = restored.frame && original.rotation = restored.rotation
            && original.magnetic_probe = restored.magnetic_probe
-           && original.tidal_telemetry = restored.tidal_telemetry)
+           && original.tidal_telemetry = restored.tidal_telemetry
+           && original.tidal_locking = restored.tidal_locking)
     "setup metadata changed on restore";
   require (original.system.bodies = restored.system.bodies) "starting conditions changed on restore";
   Array.iter (fun body ->
@@ -49,7 +50,8 @@ let test_roundtrip () =
   let system = Scenario.remove (valid (Scenario.add ~magnetism:field base planet)) ~id:1 in
   let setup : Shared_setup.t =
     { preset = Solar; system; collision = Merge; maneuvers = []; selected = 2; frame = None
-    ; rotation = Default; magnetic_probe = Shared_setup.default_magnetic_probe; tidal_telemetry = None }
+    ; rotation = Default; magnetic_probe = Shared_setup.default_magnetic_probe
+    ; tidal_telemetry = None; tidal_locking = None }
   in
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:true setup)));
   compare setup (valid (Shared_setup.decode (Shared_setup.encode ~compact:false setup)));
@@ -125,6 +127,44 @@ let test_tidal_telemetry_archive () =
     ; tidal_telemetry = Some { view with reference_id = tracer.id } } in
   require (Result.is_error (Shared_setup.decode (Shared_setup.encode ~compact:true invalid)))
     "a massless reference cannot be stored in a tidal view"
+
+let test_tidal_locking_archive () =
+  let model = Session.make Scenario.Tidal_lock_demo in
+  let legacy = { (Session.shared_setup model) with selected = 1 } in
+  let encoded = Shared_setup.encode ~compact:true legacy |> Yojson.Safe.from_string in
+  require (Yojson.Safe.Util.member "tidal_locking" encoded = `Null)
+    "a setup without an open forecast needs no extra metadata";
+  compare legacy (valid (Shared_setup.decode (Yojson.Safe.to_string encoded)));
+  let view : Shared_setup.tidal_locking =
+    { reference_id = 0; response_seconds = 2.125; forecast_step = 500; heating_open = true; curves_open = true } in
+  let setup = { (Session.shared_setup ~tidal_locking:view model) with selected = 1 } in
+  let replay =
+    { setup with frame = Some 384
+    ; tidal_locking = Some { view with forecast_step = 0; heating_open = false } } in
+  List.iter (fun compact ->
+    List.iter (fun archive -> compare archive (valid (Shared_setup.decode (Shared_setup.encode ~compact archive))))
+      [ setup; replay ])
+    [ true; false ];
+  let encoded = Shared_setup.encode ~compact:true setup |> Yojson.Safe.from_string in
+  let metadata = Yojson.Safe.Util.member "tidal_locking" encoded in
+  List.iter (fun (key, value) ->
+    let input = replace "tidal_locking" (replace key value metadata) encoded |> Yojson.Safe.to_string in
+    require (Result.is_error (Shared_setup.decode input)) ("invalid locking forecast " ^ key))
+    [ "reference", `Int 1; "reference", `Int 2; "step", `Int (-1); "step", `Int 501
+    ; "step", `Float 0.5; "response_seconds", `Float 0.; "response_seconds", `Float (-2.)
+    ; "heating_open", `Int 1; "curves_open", `String "true"
+    ];
+  let overflow = {|{"version":1,"preset":"tidal-lock","selected":1,"frame":null,"bodies":null,
+    "tidal_locking":{"reference":0,"response_seconds":1e999,"step":100,"heating_open":true,"curves_open":true}}|} in
+  require (Result.is_error (Shared_setup.decode overflow)) "the response must be finite";
+  let belt = Session.shared_setup (Session.make Scenario.Large_belt) in
+  let tracer = Option.get (Array.find_opt Physics.is_tracer belt.system.bodies) in
+  let invalid = { belt with selected = tracer.id; tidal_locking = Some view } in
+  require (Result.is_error (Shared_setup.decode (Shared_setup.encode ~compact:true invalid)))
+    "a massless selection cannot be stored in a tidal locking forecast";
+  let fragment = { (Session.shared_setup (Session.make Scenario.Fragmentation_demo)) with
+    selected = 2; frame = Some 500; tidal_locking = Some { view with reference_id = 3 } } in
+  compare fragment (valid (Shared_setup.decode (Shared_setup.encode ~compact:false fragment)))
 
 let test_rotation_archive () =
   let model = Session.make Scenario.Belt_demo in
@@ -222,6 +262,7 @@ let () =
   test_roundtrip ();
   test_magnetic_probe_archive ();
   test_tidal_telemetry_archive ();
+  test_tidal_locking_archive ();
   test_rotation_archive ();
   test_rejection ();
   test_restore_replay ()

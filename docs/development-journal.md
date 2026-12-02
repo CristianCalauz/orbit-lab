@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Share a tidal locking forecast
+
+In `v1.154.0`, setup links and files can carry an open tidal locking forecast. The saved view records the reference body, response, slider position, and open panels. A paused replay restores the forecast once its saved frame becomes available. Ordinary setups keep the existing compact format.
+
+Native tests checked legacy archives, both archive formats, and invalid values. Edge restored forecasts from files and offline links, verified that changing a control refreshes sharing, and opened the new example from the Project page.
+
 ## 2026-12-02 Plot and export the locking forecast
 
 In `v1.153.0`, **Forecast curves** compares the remaining spin difference, remaining heating power, and accumulated heat over five relaxation times. Clicking the plot updates the forecast slider and its readouts. The chart rescales elapsed time when the response changes. The CSV preserves signed and absolute quantities at every slider position, with body IDs and the assumed response on each row.

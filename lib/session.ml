@@ -193,7 +193,7 @@ let experiment model =
 let body_position (sample : sample) id =
   Option.map (fun body -> body.position) (Array.find_opt (fun body -> body.id = id) sample.bodies)
 
-let shared_setup ?(magnetic_probe = Shared_setup.default_magnetic_probe) ?tidal_telemetry model : Shared_setup.t =
+let shared_setup ?(magnetic_probe = Shared_setup.default_magnetic_probe) ?tidal_telemetry ?tidal_locking model : Shared_setup.t =
   let frame = match model.mode with Setup -> None | Replay replay -> Some replay.index in
   let default = if model.maneuvers = [] then default_rotation model.preset model.system else None in
   let rotation =
@@ -203,7 +203,7 @@ let shared_setup ?(magnetic_probe = Shared_setup.default_magnetic_probe) ?tidal_
     | None -> Shared_setup.Off
   in
   { preset = model.preset; system = model.system; collision = model.collision; maneuvers = model.maneuvers
-  ; selected = model.selected; frame; rotation; magnetic_probe; tidal_telemetry }
+  ; selected = model.selected; frame; rotation; magnetic_probe; tidal_telemetry; tidal_locking }
 
 let edit_draft draft field value =
   match field with

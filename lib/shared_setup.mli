@@ -14,6 +14,14 @@ type tidal_telemetry =
   ; roche_open : bool
   }
 
+type tidal_locking =
+  { reference_id : int
+  ; response_seconds : float
+  ; forecast_step : int
+  ; heating_open : bool
+  ; curves_open : bool
+  }
+
 type t =
   { preset : Scenario.preset
   ; system : Scenario.system
@@ -24,6 +32,7 @@ type t =
   ; rotation : rotation
   ; magnetic_probe : magnetic_probe
   ; tidal_telemetry : tidal_telemetry option
+  ; tidal_locking : tidal_locking option
   }
 
 val default_magnetic_probe : magnetic_probe

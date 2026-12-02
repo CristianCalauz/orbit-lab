@@ -142,7 +142,7 @@ let render_forecast ~(reference : Physics.body) (body : Physics.body) velocity (
   show "maneuver-apoapsis" length orbit.apoapsis;
   show "maneuver-period" period_label orbit.period
 
-let bind ~model dispatch =
+let bind ~model ~view_changed dispatch =
   let preferred = ref None in
   let menu_state = ref None in
   let panel = get "orbit-inspector" in
@@ -150,7 +150,37 @@ let bind ~model dispatch =
   let amount = input "maneuver-delta" in
   let pending = ref None in
   let locking = ref None in
+  let staged_locking = ref None in
   let context = ref None in
+  let set_locking_controls ~response_seconds ~step ~heating_open ~curves_open =
+    set_input "tidal-lock-response" (Printf.sprintf "%.17g" response_seconds);
+    set_input "tidal-lock-time" (string_of_int step);
+    flag "tidal-lock-heating" "open" heating_open;
+    flag "tidal-forecast-curves" "open" curves_open
+  in
+  let restore (setup : Shared_setup.t) =
+    staged_locking := Option.map (fun view -> setup.selected, setup.frame, view) setup.tidal_locking;
+    flag "tidal-locking" "open" false;
+    set_locking_controls ~response_seconds:1. ~step:0 ~heating_open:false ~curves_open:false
+  in
+  let apply_staged_locking (state : Session.t) =
+    match !staged_locking, state.mode with
+    | Some _, Replay replay when Option.is_some replay.requested -> ()
+    | Some (selected, frame, (view : Shared_setup.tidal_locking)), mode ->
+      staged_locking := None;
+      let current_frame = match mode with Setup -> None | Replay replay -> Some replay.index in
+      let reference_available =
+        Array.exists (fun (body : Physics.body) -> body.id = view.reference_id && not (Physics.is_tracer body))
+          (Session.current state).bodies
+      in
+      if selected = state.selected && frame = current_frame && reference_available then (
+        preferred := Some view.reference_id;
+        set_locking_controls ~response_seconds:view.response_seconds ~step:view.forecast_step
+          ~heating_open:view.heating_open ~curves_open:view.curves_open;
+        flag "orbit-inspector" "open" true;
+        flag "tidal-locking" "open" true)
+    | None, _ -> ()
+  in
   let status message =
     set "maneuver-status" message;
     hide "maneuver-status" (message = "")
@@ -198,6 +228,7 @@ let bind ~model dispatch =
     Option.map (fun (_, velocity, orbit) -> render_forecast ~reference body velocity orbit; orbit) preview
   in
   let render (state : Session.t) =
+    apply_staged_locking state;
     pending := None;
     locking := None;
     if Js.Opt.test (panel##getAttribute (string "open")) then (
@@ -255,26 +286,32 @@ let bind ~model dispatch =
           (if candidates = [] then "An estimate needs another massive body in this frame."
            else "There isn’t enough separation to estimate an orbit in this frame."))
   in
-  on panel (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
+  let locking_changed () =
+    render (model ());
+    view_changed ()
+  in
+  List.iter (fun id -> on (get id) (Dom_html.Event.make "toggle") (fun _ -> locking_changed ()))
+    [ "orbit-inspector"; "tidal-locking"; "tidal-lock-heating"; "tidal-forecast-curves" ];
   on (get "tidal-forces") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
-  on (get "tidal-locking") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
-  on (get "tidal-lock-heating") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
-  on (get "tidal-forecast-curves") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   on (get Tidal_forecast_plot.id) Dom_html.Event.click (fun event ->
     Option.iter (fun step ->
+      staged_locking := None;
       set_input "tidal-lock-time" (string_of_int step);
-      render (model ())) (Tidal_forecast_plot.step_at event));
+      locking_changed ()) (Tidal_forecast_plot.step_at event));
   click "tidal-forecast-export" (fun () ->
     Option.iter (fun (body_id, reference_id, response_seconds, forecast) ->
       download_csv ~link_id:"tidal-forecast-download" ~filename:"orbit-lab-tidal-forecast.csv"
         (Tides.forecast_csv ~body_id ~reference_id ~response_seconds forecast)) !locking);
   Tidal_forecast_plot.observe_size (fun () ->
     if details_open "tidal-forecast-curves" then render (model ()));
-  List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ -> render (model ())))
+  List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ ->
+    staged_locking := None;
+    locking_changed ()))
     [ "tidal-lock-response"; "tidal-lock-time" ];
   on (select "orbit-reference") Dom_html.Event.change (fun _ ->
+    staged_locking := None;
     preferred := int_of_string_opt (get_select "orbit-reference");
-    render (model ()));
+    locking_changed ());
   on planner (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   let edit () = status ""; render (model ()) in
   on amount Dom_html.Event.input (fun _ -> edit ());
@@ -293,4 +330,15 @@ let bind ~model dispatch =
     let before : Session.t = model () in
     dispatch Session.Undo_velocity;
     if (model () : Session.t).system != before.system then status "Previous velocity restored.");
-  render
+  let snapshot (state : Session.t) : Shared_setup.tidal_locking option =
+    match !locking with
+    | Some (body_id, reference_id, response_seconds, _)
+      when body_id = state.selected && details_open "orbit-inspector" && details_open "tidal-locking" ->
+      let step = int_of_string_opt (Js.to_string (input "tidal-lock-time")##.value) in
+      Option.map (fun forecast_step ->
+        { Shared_setup.reference_id; response_seconds; forecast_step
+        ; heating_open = details_open "tidal-lock-heating"
+        ; curves_open = details_open "tidal-forecast-curves" }) step
+    | _ -> None
+  in
+  render, snapshot, restore

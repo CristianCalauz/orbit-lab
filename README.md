@@ -94,6 +94,8 @@ Open **Heating and torque** to see how braking torque and heating power fall whi
 
 Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, and generated heat in labeled units.
 
+With a forecast open, **Share setup** captures its reference body, response, elapsed-time slider position, and open panels. **Project → Open the saved tidal locking forecast** opens Nacre's forecast with a 2 s response and the slider at one relaxation time.
+
 Choose **Glancing impact**, then select **Merge bodies** or **Elastic rebound** under **Impact outcome**. Start the simulation and use **Before** and **After** to compare the saved frames around contact. A gold diamond marks a merger. A blue dot marks a rebound. Use **Spin period** and **Spin direction** when placing a massive body to customize its rotation.
 
 Choose **High-speed impact** to start with **Fragment when fast** selected. A purple diamond marks a breakup. After the impact, select **Remnant 1** or **Debris 1** to inspect the mass, composition, and trajectory of either product. The same starting setup can be run with any of the three impact outcomes.
@@ -449,6 +451,8 @@ Setups with the default view and no maneuvers use version 1 for mergers and vers
 Version 6 stores fragmentation mode, with optional maneuvers and rotation settings. A replay snapshot can select either breakup product. Reopening the snapshot regenerates both products from the original setup and impact rule.
 
 An optional `tidal_telemetry` object stores the massive reference body's ID, the pinned frame, and the open state of the Roche passage panel. The field applies to saved replays with a near-side tide selected. Omitted fields keep ordinary setup links compact.
+
+An optional `tidal_locking` object stores the reference body, response in seconds, forecast slider step from 0 to 500, and open states of **Heating and torque** and **Forecast curves**. Opening a link or file restores an available forecast in the initial setup or at its paused replay frame.
 
 ## Replay telemetry
 
@@ -1174,6 +1178,10 @@ Estimate time to spin synchronization for a fixed, nearly circular orbit. Change
 
 Show signed torque, heating power, and accumulated heat at the forecast time. Verify the energy limit, both torque directions, the lag response, and numerical behavior at very small elapsed times. [Forecast model](#tidal-locking-forecast)
 
-### v1.153 · Plot and export the locking forecast (current)
+### v1.153 · Plot and export the locking forecast
 
 Compare the normalized spin, power, and heat curves on a shared time axis. Seek from the chart or the slider and download the absolute quantities at each slider position. Verify chart sizing, time rescaling, and export agreement with the forecast at synchronous and asynchronous starts.
+
+### v1.154 · Share a tidal locking forecast (current)
+
+Save an open forecast with its reference body, response, slider position, and panels. Verify setup file and offline link round trips, paused replay restoration, legacy setups, and refresh after edits.
