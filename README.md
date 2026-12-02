@@ -96,6 +96,8 @@ Open **Heating and torque** to see how braking torque and heating power fall whi
 
 Open **Compare tidal responses** and enter a second response. The two forecasts use the same body, orbit, and elapsed time selected by the primary forecast slider. The table shows each time to the chosen reduction target, spin difference remaining, heating power, and accumulated heat.
 
+Below the comparison table, the spin curves share an axis from the start through five primary relaxation times. The dashed horizontal line shows how much spin difference can remain at the chosen reduction target. Click the chart to move the forecast slider and update both columns.
+
 Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, and generated heat in labeled units.
 
 With a forecast open, **Share setup** captures its reference body, response, reduction target, elapsed-time slider position, and open panels. An open comparison with a valid response travels with the setup. **Project → Open the saved tidal response comparison** opens Nacre's 2 s and 4 s responses at about 26.65 years with a 95% reduction target.
@@ -1194,6 +1196,10 @@ Save an open forecast with its reference body, response, slider position, and pa
 
 Calculate when the spin difference falls by a chosen percentage. Mark the time on the forecast and jump to the first slider position that meets the target. Verify beyond-preview targets, signed and synchronous starts, and saved custom targets.
 
-### v1.156 · Compare tidal responses at the same elapsed time (current)
+### v1.156 · Compare tidal responses at the same elapsed time
 
 Compare two responses for the same orbit and starting spin. Show time to a shared reduction target, spin difference remaining, heating power, and accumulated heat. Verify equal and invalid responses, common-time calculations, and saved comparisons.
+
+### v1.157 · Plot spin curves for both responses (current)
+
+Overlay the two spin differences on the same elapsed-time axis. Show the reduction threshold, seek the shared forecast slider from the chart, and verify curve values, resizing, and existing saved comparisons.

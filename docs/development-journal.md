@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-02 Plot spin curves for both responses
+
+In `v1.157.0`, the comparison plots spin difference remaining against the shared elapsed-time axis. A horizontal line marks the chosen reduction threshold. Clicking the graph moves the forecast slider and updates both columns. The saved Nacre comparison shows the 4 s response crossing the 95% reduction threshold at about 39.92 years and the 2 s response crossing at about 79.84 years.
+
+Browser checks verified both curves against the tabulated model, the target line, the shared cursor, resizing, and offline restoration. An already synchronous start keeps both columns available.
+
 ## 2026-12-02 Compare tidal responses at the same elapsed time
 
 In `v1.156.0`, **Compare tidal responses** evaluates two assumptions at the primary forecast's elapsed time. In the saved Nacre example, the 95% reduction takes 79.84 years with a 2 s response and 39.92 years with a 4 s response. At 26.65 years, 36.79% and 13.53% of the starting spin difference remain, respectively.

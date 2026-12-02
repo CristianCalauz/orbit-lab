@@ -1,29 +1,40 @@
 open Js_of_ocaml
 open Orbit
 
-let id = "tidal-forecast-canvas"
-let canvas () = Dom_html.getElementById_coerce id Dom_html.CoerceTo.canvas |> Option.get
+type curves =
+  | Forecast of float option
+  | Comparison of { relaxation_ratio : float; target_remaining : float option }
+
+type t =
+  { id : string
+  ; mutable size : (float * float) option
+  ; mutable last : (float * float * float * int * string * curves) option
+  }
+
+let primary = { id = "tidal-forecast-canvas"; size = None; last = None }
+let comparison = { id = "tidal-lock-comparison-canvas"; size = None; last = None }
+let canvas plot = Dom_html.getElementById_coerce plot.id Dom_html.CoerceTo.canvas |> Option.get
 let n = Js.number_of_float
-let size = ref None
-let last = ref None
 let left = 40.
 let right width = width -. 10.
 
-let observe_size refresh =
-  Plot.observe_dimensions (canvas ()) (fun dimensions ->
-    size := Some dimensions;
+let observe_size plot refresh =
+  Plot.observe_dimensions (canvas plot) (fun dimensions ->
+    plot.size <- Some dimensions;
     refresh ())
 
 let end_time = Tides.relaxation_times_at_step Tides.preview_steps
-let samples = Array.init 101 (fun point -> Tides.forecast_fractions (end_time *. float_of_int point /. 100.))
+let segments = 100
+let progress point = float_of_int point /. float_of_int segments
+let samples = Array.init (segments + 1) (fun point -> Tides.forecast_fractions (end_time *. progress point))
 
-let draw ~step ~target ~end_label =
-  let width, height = match !size with Some dimensions -> dimensions | None -> Plot.dimensions (canvas ()) in
+let draw plot ~step ~end_label curves =
+  let width, height = match plot.size with Some dimensions -> dimensions | None -> Plot.dimensions (canvas plot) in
   let ratio = Js.float_of_number Dom_html.window##.devicePixelRatio in
-  let key = Some (width, height, ratio, step, target, end_label) in
-  if width > 80. && height > 50. && !last <> key then (
-    last := key;
-    Plot.draw_on id (fun ctx width height ->
+  let key = Some (width, height, ratio, step, end_label, curves) in
+  if width > 80. && height > 50. && plot.last <> key then
+    Plot.draw_on plot.id (fun ctx width height ->
+      plot.last <- key;
       let top = 11. and bottom = height -. 25. in
       let x progress = left +. ((right width -. left) *. progress) in
       let y fraction = bottom -. ((bottom -. top) *. fraction) in
@@ -40,33 +51,46 @@ let draw ~step ~target ~end_label =
       ctx##fillText (Js.string end_label) (n (right width)) (n (height -. 6.));
       ctx##.textAlign := Js.string "left";
       ctx##fillText (Js.string "0") (n left) (n (height -. 6.));
-      let trace color pattern project =
+      let trace color pattern fraction =
         ctx##.strokeStyle := Js.string color;
         ctx##.lineWidth := n 1.7;
         Plot.set_dash ctx pattern;
         ctx##beginPath;
-        Array.iteri (fun index reading ->
-          let column = n (x (float_of_int index /. 100.)) and row = n (y (project reading)) in
-          if index = 0 then ctx##moveTo column row else ctx##lineTo column row) samples;
+        ctx##moveTo (n (x 0.)) (n (y (fraction 0)));
+        for index = 1 to segments do
+          ctx##lineTo (n (x (progress index))) (n (y (fraction index)))
+        done;
         ctx##stroke
       in
-      trace "#79f2c1" [||] (fun reading -> reading.Tides.spin_remaining);
-      trace "#ffd27f" [| 5.; 3. |] (fun reading -> reading.Tides.power_remaining);
-      trace "#b4a5ff" [| 2.; 3. |] (fun reading -> reading.Tides.heat_fraction);
+      trace "#79f2c1" [||] (fun index -> samples.(index).Tides.spin_remaining);
+      (match curves with
+       | Forecast _ ->
+         trace "#ffd27f" [| 5.; 3. |] (fun index -> samples.(index).Tides.power_remaining);
+         trace "#b4a5ff" [| 2.; 3. |] (fun index -> samples.(index).Tides.heat_fraction)
+       | Comparison { relaxation_ratio; _ } ->
+         trace "#74c9ff" [| 5.; 3. |] (fun index ->
+           if index = 0 then 1. else exp (-.end_time *. progress index *. relaxation_ratio)));
       ctx##.lineWidth := n 1.;
       let cursor = x (float_of_int step /. float_of_int Tides.preview_steps) in
       Plot.set_dash ctx [||];
       ctx##.strokeStyle := Js.string "#c7d5e2";
       Plot.line ctx cursor top cursor bottom;
-      Option.iter (fun time ->
-        let marker = x (time /. end_time) in
+      let mark x1 y1 x2 y2 =
         ctx##.strokeStyle := Js.string "#ffad9d";
         Plot.set_dash ctx [| 4.; 3. |];
-        Plot.line ctx marker top marker bottom;
-        Plot.set_dash ctx [||]) target))
+        Plot.line ctx x1 y1 x2 y2;
+        Plot.set_dash ctx [||]
+      in
+      match curves with
+      | Forecast target -> Option.iter (fun time ->
+          let column = x (time /. end_time) in
+          mark column top column bottom) target
+      | Comparison { target_remaining; _ } -> Option.iter (fun fraction ->
+          let row = y fraction in
+          mark left row (right width) row) target_remaining)
 
-let step_at (event : Dom_html.mouseEvent Js.t) =
-  let bounds = (canvas ())##getBoundingClientRect in
+let step_at plot (event : Dom_html.mouseEvent Js.t) =
+  let bounds = (canvas plot)##getBoundingClientRect in
   let width = Js.float_of_number bounds##.right -. Js.float_of_number bounds##.left in
   if width <= 80. then None
   else
