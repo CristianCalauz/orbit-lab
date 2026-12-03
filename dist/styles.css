@@ -229,6 +229,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .tidal-forces { min-width: 0; border: 1px solid var(--border); border-radius: 0.52rem; background: #111d29; }
 .tidal-content, .tidal-reading, .tidal-roche { display: grid; gap: 0.65rem; min-width: 0; }
 .tidal-content { padding: 0.65rem; border-top: 1px solid var(--border); }
+#tidal-lock-heat-interval .button.small { min-width: 0; padding-inline: 0.35rem; white-space: normal; }
 .tidal-roche { padding-top: 0.65rem; border-top: 1px solid var(--border); }
 .tidal-diagram { display: grid; grid-template-columns: 1fr 2.15rem 1fr; align-items: center; gap: 0.6rem; padding-inline: 0.55rem; }
 .tidal-body { aspect-ratio: 1; border: 1px solid #94b7c9; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #638fa7, #234050 68%); }

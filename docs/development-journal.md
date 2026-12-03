@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Set heat interval endpoints from the cursor
+
+In `v1.173.0`, **Use cursor** takes the exact elapsed time from the current forecast sample and places it in the start or end field. The interval panel shows the cursor time while the inputs retain the precision needed to reproduce the measurement. The saved setup stores the captured times through the existing interval fields.
+
+Edge and Chrome matched captures to the CSV sample times, checked keyboard activation and chart clicks, and restored a captured interval offline. In Nacre’s example, the samples at about 26.65 and 79.96 years bound an interval that generates \(6.925\times10^{26}\) J at a 2 s response and \(9.544\times10^{25}\) J at 4 s.
+
 ## 2026-12-03 Compare heat generated in an interval
 
 In `v1.172.0`, **Heat in an interval** measures how much each response heats the body between two elapsed times. It multiplies the remaining heat at the start by the fraction dissipated during the interval. This keeps late, short intervals measurable even when both accumulated totals round to the same value. The chart shades the visible part of the interval, and the setup stores both times.

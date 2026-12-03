@@ -792,13 +792,20 @@
                             <details id="tidal-lock-heat-interval" class="tidal-forces">
                               <summary>Heat in an interval</summary>
                               <div class="tidal-content">
+                                <p class="field-note">Forecast cursor at <span id="tidal-lock-heat-interval-cursor"></span></p>
                                 <div class="field-pair">
-                                  <label class="field">Start (yr)
-                                    <input id="tidal-lock-heat-interval-start" type="number" min="0" step="any" inputmode="decimal" value="0" aria-describedby="tidal-lock-heat-interval-note">
-                                  </label>
-                                  <label class="field">End (yr)
-                                    <input id="tidal-lock-heat-interval-end" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-heat-interval-note">
-                                  </label>
+                                  <div class="tidal-reading">
+                                    <label class="field">Start (yr)
+                                      <input id="tidal-lock-heat-interval-start" type="number" min="0" step="any" inputmode="decimal" value="0" aria-describedby="tidal-lock-heat-interval-note">
+                                    </label>
+                                    <button id="tidal-lock-heat-interval-use-start" class="button small" type="button" aria-label="Use cursor for interval start" aria-describedby="tidal-lock-heat-interval-cursor">Use cursor</button>
+                                  </div>
+                                  <div class="tidal-reading">
+                                    <label class="field">End (yr)
+                                      <input id="tidal-lock-heat-interval-end" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-heat-interval-note">
+                                    </label>
+                                    <button id="tidal-lock-heat-interval-use-end" class="button small" type="button" aria-label="Use cursor for interval end" aria-describedby="tidal-lock-heat-interval-cursor">Use cursor</button>
+                                  </div>
                                 </div>
                                 <p id="tidal-lock-heat-interval-note" class="field-note" role="status" hidden></p>
                                 <dl id="tidal-lock-heat-interval-results" class="stats-grid" hidden>
