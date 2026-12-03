@@ -91,7 +91,7 @@
               <p id="replay-announcement" class="visually-hidden" role="status"></p>
               <p id="run-error" class="error run-progress" role="alert" hidden></p>
               <div class="playhead-region">
-                <input id="playhead" type="range" min="0" max="960" value="0" aria-label="Simulation time" aria-describedby="sim-time" disabled>
+                <input id="playhead" type="range" min="0" max="960" value="0" aria-label="Simulation time" disabled>
                 <div id="impact-markers" class="impact-markers" role="group" aria-label="Impact markers"></div>
                 <div id="maneuver-markers" class="impact-markers"></div>
               </div>
@@ -1318,7 +1318,7 @@
                 </div>
                 <button id="compare-share" type="button" class="button" aria-expanded="false" aria-controls="compare-share-box" disabled>Share this frame</button>
               </div>
-              <input id="compare-playhead" type="range" min="0" max="480" value="0" aria-label="Comparison time" aria-describedby="compare-time" disabled>
+              <input id="compare-playhead" type="range" min="0" max="480" value="0" aria-label="Comparison time" disabled>
               <div class="ticks" aria-hidden="true"><span>0 yr</span><span>0.75 yr</span><span>1.5 yr</span><span>2.25 yr</span><span>3 yr</span></div>
               <div id="compare-share-box" class="compare-share-box" hidden>
                 <label class="field">Link to this setup and time<input id="compare-url" type="text" readonly></label>
@@ -1407,7 +1407,7 @@
                 </div>
                 <button id="transfer-share" class="button" type="button" aria-expanded="false" aria-controls="transfer-share-box" disabled>Share this frame</button>
               </div>
-              <input id="transfer-playhead" type="range" min="0" value="0" aria-label="Transfer time" aria-describedby="transfer-time" disabled>
+              <input id="transfer-playhead" type="range" min="0" value="0" aria-label="Transfer time" disabled>
               <div class="experiment-moments">
                 <button id="transfer-departure" class="button small" type="button" disabled>Departure<span id="transfer-departure-time"></span></button>
                 <button id="transfer-arrive" class="button small" type="button" disabled>Arrival<span id="transfer-arrive-time"></span></button>
@@ -1523,7 +1523,7 @@
                 </div>
                 <button id="transit-share" class="button" type="button" aria-expanded="false" aria-controls="transit-share-box">Share this frame</button>
               </div>
-              <input id="transit-playhead" type="range" min="0" max="480" value="240" aria-label="Time from conjunction" aria-describedby="transit-time">
+              <input id="transit-playhead" type="range" min="0" max="480" value="240" aria-label="Time from conjunction">
               <div class="experiment-moments">
                 <button id="transit-ingress" class="button small" type="button">First dimming<span id="transit-ingress-time"></span></button>
                 <button id="transit-deepest" class="button small" type="button">Deepest<span id="transit-deepest-time"></span></button>
@@ -1918,7 +1918,7 @@
               </div>
               <button id="accuracy-share" class="button" type="button" aria-expanded="false" aria-controls="accuracy-share-box">Share this frame</button>
             </div>
-            <input id="accuracy-playhead" type="range" min="0" max="120" value="0" aria-label="Elapsed time" aria-describedby="accuracy-time">
+            <input id="accuracy-playhead" type="range" min="0" max="120" value="0" aria-label="Elapsed time">
             <div id="accuracy-share-box" class="compare-share-box" hidden>
               <label class="field">Link to this comparison<input id="accuracy-url" type="text" readonly></label>
               <button id="accuracy-copy" class="button small" type="button">Copy link</button>

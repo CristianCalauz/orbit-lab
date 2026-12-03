@@ -46,11 +46,19 @@ The table compares median timings from three fresh Edge runs per build on Window
 | 390 × 844 (emulated) | v1.188.0 | 88.7 ms | 1,073.7 ms | 16.8 ms |
 | 390 × 844 (emulated) | v1.189.0 | 79.4 ms | 928.9 ms | 16.8 ms |
 
+At 4× CPU throttling in the emulated phone viewport, seven runs per build produced the same median p95 display interval of 16.7 ms. Median time to the first frame rose from 139.7 to 156.5 ms, while median time to the full replay fell from 1,048.5 to 1,011.0 ms. One v1.189.0 run stalled, with a 199.9 ms p95 display interval. These observations cover desktop hardware at phone dimensions.
+
+## v1.189.1 desktop screen-reader verification
+
+The NVDA 2026.3 speech capture on Windows 11 and Chrome verified the skip link, replay readiness, playback controls, invalid seek feedback, Earth selection, the Edit body dialog and mass field, and focus return after saving. The test also opened Nacre’s analysis from the stock preset, selected an interval, jumped to its endpoint, heard the chart cursor in years, and downloaded its CSV.
+
+NVDA read the Sandbox time twice in v1.189.0. The five playback sliders now provide their formatted time through `aria-valuetext`, and the neighbouring clocks remain visible. NVDA read the elapsed value once on Sandbox focus and arrow-key changes, and once on focus in each of the four labs. [W3C media seek slider example](https://www.w3.org/WAI/ARIA/apg/patterns/slider/examples/slider-seek/)
+
 ## Hands-on acceptance
 
-These checks are open. Use the existing owner-only site while signed in. Record the device, browser, assistive technology, and any action that required backtracking.
+The physical-phone checks and first-time observer feedback are open. Use the existing owner-only site while signed in. Record the device, browser, assistive technology, and any action that required backtracking.
 
-1. On a physical phone in portrait, open the Sandbox and run **Sun & Earth**. Pause, drag the timeline, and use **Playback options** to go to 2 years. Select Earth. Return to setup and add a body using **Pick position on map**. Repeat one placement using the numeric fields.
-2. Choose the **Tidal lock** preset and select Nacre. Open **Compare tidal heat**, choose an interval under **Best modelled lengths**, jump to its end, and download its CSV. Use **Share setup** to save a file and open it offline. Check that the interval remains selected.
-3. Repeat the playback, selection, editing, and interval checks with desktop NVDA and with VoiceOver or TalkBack on the phone. Check the announced control names, time and units, replay status, invalid time feedback, and where focus returns after closing Edit body. Listen for unwanted announcements during playback.
-4. Open **Run the browser benchmark** from the Project page on the same phone. Run it three times in fresh page loads and save the CSVs. [Browser benchmark instructions](browser-benchmark.md)
+1. On a phone in portrait, open the Sandbox and run **Sun & Earth**. Pause, drag the timeline, and use **Playback options** to go to 2 years. Select Earth. Return to setup and add a body using **Pick position on map**. Repeat one placement using the numeric fields.
+2. Choose **Tidal locking**. With Nacre selected, open **Compare tidal heat**, choose an interval under **Best modelled lengths**, jump to its end, and download its CSV. Use **Share setup** to download the setup file. Keep the tab open, disconnect from the network, and use **Open setup file** to import it. Check that Nacre and the interval endpoints restore.
+3. Repeat the playback, selection, editing, and interval checks with VoiceOver or TalkBack. Check the announced control names, time and units, replay status, invalid time feedback, and where focus returns after closing **Edit body**. Listen for unwanted announcements during playback.
+4. Reconnect and open **Run the browser benchmark** from the Project page on the same phone. Run it three times in fresh page loads and save the CSVs. [Browser benchmark instructions](browser-benchmark.md)

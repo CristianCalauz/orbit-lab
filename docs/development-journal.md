@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Verify timeline speech with NVDA
+
+NVDA 2026.3 identified a duplicated elapsed-time announcement on the Sandbox timeline. In `v1.189.1`, the five playback sliders use their formatted accessible values. The Windows and Chrome speech capture verified one elapsed value per Sandbox adjustment, one on focus across each lab, and announcements for body editing, invalid seek, and Nacre’s interval and CSV controls. The [acceptance checklist](design-usability-accessibility-plan.md#hands-on-acceptance) records the remaining phone and observer checks.
+
 ## 2026-12-03 Bring playback and body analysis forward
 
 In `v1.189.0`, the Sandbox puts the preset, transport, and clock above the orbit map. The first Tab reaches a skip link that takes keyboard users to playback. The timeline supports arrow keys, single steps, and seeking by elapsed time. People can add a body with numerical inputs or tap the map to fill in the starting position. The inspector links directly to tidal analysis and replay telemetry. Compare, Transfer, Transit, and Accuracy put their playback actions before the plots.
