@@ -320,6 +320,15 @@ let render_heat_duration ~span ~primary ~comparison =
         show (id ^ "-heat") (quantity "J") (Option.map (fun point -> point.Tides.lead_joules) peak) in
       show_best (panel ^ "-best-primary") best_lengths.primary_duration_peak;
       show_best (panel ^ "-best-second") best_lengths.comparison_duration_peak;
+      let model_best = curve.model_best_lengths in
+      hide (panel ^ "-model-best") (Option.is_none model_best.primary_maximum
+        && Option.is_none model_best.comparison_maximum);
+      let show_model_best id peak =
+        show_interval_peak id peak;
+        show (id ^ "-length") interval_time_label
+          (Option.map (fun (interval, _) -> Tides.heat_interval_duration interval) peak) in
+      show_model_best (panel ^ "-model-best-primary") model_best.primary_maximum;
+      show_model_best (panel ^ "-model-best-second") model_best.comparison_maximum;
       let peaks = selected.model_peaks in
       show_interval_peak (panel ^ "-primary") peaks.primary_maximum;
       show_interval_peak (panel ^ "-second") peaks.comparison_maximum;
@@ -961,13 +970,19 @@ let bind ~model ~view_changed dispatch =
     | _ -> () in
   click "tidal-lock-heat-interval-model-primary-use" (use_interval_model_peak (fun peaks -> peaks.Tides.primary_maximum));
   click "tidal-lock-heat-interval-model-second-use" (use_interval_model_peak (fun peaks -> peaks.Tides.comparison_maximum));
-  let use_duration_peak select () =
+  let use_duration_peak peaks select () =
     match !locking with
-    | Some { comparison = Some { duration_reading = Some { selected; _ }; _ }; _ } ->
-      Option.iter (fun (interval, _) -> set_interval interval) (select selected.model_peaks)
+    | Some { comparison = Some { duration_reading = Some reading; _ }; _ } ->
+      Option.iter (fun (interval, _) -> set_interval interval) (select (peaks reading))
     | _ -> () in
-  click "tidal-lock-heat-duration-primary-use" (use_duration_peak (fun peaks -> peaks.Tides.primary_maximum));
-  click "tidal-lock-heat-duration-second-use" (use_duration_peak (fun peaks -> peaks.Tides.comparison_maximum));
+  let selected_length reading = reading.selected.model_peaks in
+  let model_best_length reading = reading.curve.model_best_lengths in
+  click "tidal-lock-heat-duration-primary-use" (use_duration_peak selected_length (fun peaks -> peaks.Tides.primary_maximum));
+  click "tidal-lock-heat-duration-second-use" (use_duration_peak selected_length (fun peaks -> peaks.Tides.comparison_maximum));
+  click "tidal-lock-heat-duration-model-best-primary-use"
+    (use_duration_peak model_best_length (fun peaks -> peaks.Tides.primary_maximum));
+  click "tidal-lock-heat-duration-model-best-second-use"
+    (use_duration_peak model_best_length (fun peaks -> peaks.Tides.comparison_maximum));
   click "tidal-lock-heat-interval-move" (fun () ->
     match !locking with
     | Some { elapsed_years; comparison = Some { heat_interval = Some interval; _ }; _ } ->

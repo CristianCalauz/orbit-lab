@@ -80,6 +80,9 @@ let steps_per_relaxation span = float_of_int preview_steps /. float_of_int span
 let relaxation_times_at_step ?(span = default_preview_span) step =
   float_of_int step /. steps_per_relaxation span
 
+let preview_horizon ~span model =
+  relaxation_times_at_step ~span preview_steps *. model.relaxation_years
+
 let preview_span_covering ~minimum model ~years =
   if not (Float.is_finite years) || years < 0. then None
   else List.find_opt (fun span ->
@@ -329,9 +332,10 @@ type heat_interval_model_peaks =
   ; comparison_maximum : (heat_interval * float) option
   }
 
+let no_heat_interval_peaks = { primary_maximum = None; comparison_maximum = None }
+
 let heat_interval_model_peaks ~span ~primary ~comparison interval =
-  let empty = { primary_maximum = None; comparison_maximum = None } in
-  let horizon = relaxation_times_at_step ~span preview_steps *. primary.relaxation_years in
+  let horizon = preview_horizon ~span primary in
   match equal_heat_interval_start primary comparison interval, heating_power_crossing_years primary comparison with
   | Some balance, Some power_crossing when positive horizon ->
     (* The interval heats are exponentials with fixed coefficients. Their
@@ -351,8 +355,26 @@ let heat_interval_model_peaks ~span ~primary ~comparison interval =
         | Some gap when gap > 0. && exceeds peaks.comparison_maximum gap ->
           { peaks with comparison_maximum = Some (window, gap) }
         | _ -> peaks in
-    List.fold_left measure empty [ 0.; min horizon turning_point; horizon ]
-  | _ -> empty
+    List.fold_left measure no_heat_interval_peaks [ 0.; min horizon turning_point; horizon ]
+  | _ -> no_heat_interval_peaks
+
+let heat_duration_model_peaks ~span ~primary ~comparison =
+  let horizon = preview_horizon ~span primary in
+  if not (positive horizon) then no_heat_interval_peaks
+  else
+    let measure end_years = heat_interval_model_peaks ~span ~primary ~comparison { start_years = 0.; end_years } in
+    let longest = measure horizon in
+    (* The faster response's cumulative lead has one maximum, at the power
+       crossing. Its best interval starts at zero and ends at that crossing
+       or at the horizon. Once an interval favors the slower response,
+       extending its end increases the slower response's lead. *)
+    match heating_power_crossing_years primary comparison with
+    | Some crossing when crossing < horizon ->
+      let shorter = measure crossing in
+      if primary.relaxation_years < comparison.relaxation_years then
+        { longest with primary_maximum = shorter.primary_maximum }
+      else { longest with comparison_maximum = shorter.comparison_maximum }
+    | _ -> longest
 
 type heat_duration_sample =
   { duration_years : float
@@ -362,7 +384,7 @@ type heat_duration_sample =
 let heat_duration_steps = 100
 
 let heat_duration_sweep ~span ~primary ~comparison =
-  let horizon = relaxation_times_at_step ~span preview_steps *. primary.relaxation_years in
+  let horizon = preview_horizon ~span primary in
   match heat_limit_joules primary, heat_limit_joules comparison with
   | Some first, Some second when first = second && positive horizon ->
     Some (Array.init (heat_duration_steps + 1) (fun step ->

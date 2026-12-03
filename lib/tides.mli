@@ -144,6 +144,11 @@ type heat_interval_model_peaks =
 val heat_interval_model_peaks :
   span:int -> primary:synchronization -> comparison:synchronization -> heat_interval -> heat_interval_model_peaks
 
+(** Strongest leads over all interval starts and lengths from zero to the
+    preview horizon. Each result contains the interval and the signed gap. *)
+val heat_duration_model_peaks :
+  span:int -> primary:synchronization -> comparison:synchronization -> heat_interval_model_peaks
+
 type heat_duration_sample =
   { duration_years : float
   ; model_peaks : heat_interval_model_peaks

@@ -326,7 +326,28 @@ let test_heating_power_crossing () =
     && (Option.get tied_lengths.comparison_duration_peak).duration_step = 1
     && equal_responses.primary_duration_peak = None && equal_responses.comparison_duration_peak = None
     && Option.is_some only_primary.primary_duration_peak && only_primary.comparison_duration_peak = None)
-    "the best lengths should favor the first tie and omit any response without a lead"
+    "the best lengths should favor the first tie and omit any response without a lead";
+  let best_modelled span primary comparison = Tides.heat_duration_model_peaks ~span ~primary ~comparison in
+  let exact = best_modelled 5 primary faster in
+  let short_window, short_lead = Option.get exact.comparison_maximum in
+  let long_window, long_lead = Option.get exact.primary_maximum in
+  require (short_window.start_years = 0. && short_window.end_years = cross
+    && short_lead = (Option.get (Tides.compare_interval_heat primary faster short_window).comparison_minus_primary_joules)
+    && short_lead > second_best.lead_joules && close short_lead (Option.get (Tides.heat_limit_joules primary) /. 4.)
+    && close (Tides.heat_interval_duration long_window) final_sample.duration_years
+    && exact.primary_maximum = final_sample.model_peaks.primary_maximum && -.long_lead = primary_best.lead_joules)
+    "the best modelled lengths should find the faster power crossing and the slower preview boundary";
+  let reversed_exact = best_modelled 5 faster primary in
+  let slow_response = forecast body 2e-6 in
+  let clipped = best_modelled 1 primary slow_response in
+  let clipped_window, clipped_lead = Option.get clipped.primary_maximum in
+  require (reversed_exact.primary_maximum = Some (short_window, -.short_lead)
+    && close (Tides.heat_interval_duration (fst (Option.get reversed_exact.comparison_maximum))) (5. *. faster.relaxation_years)
+    && Option.get (Tides.heating_power_crossing_years primary slow_response) > tau
+    && clipped_window.start_years = 0. && clipped_window.end_years = tau && clipped_lead < 0.
+    && clipped.comparison_maximum = None && no_peak (best_modelled 5 primary primary)
+    && no_peak (best_modelled 5 primary (forecast { body with spin = 1e200 } 4.)))
+    "modelled lengths should respect the preview boundary, response order, and unavailable or equal heat"
 
 let test_forecast_series () =
   let start = Tides.forecast_fractions 0. in

@@ -17,6 +17,7 @@ type interval_curve =
 type duration_curve =
   { samples : Tides.heat_duration_sample array
   ; best_lengths : Tides.heat_duration_peaks
+  ; model_best_lengths : Tides.heat_interval_model_peaks
   ; maximum : float
   }
 
@@ -113,9 +114,10 @@ let duration_curve ~span primary comparison =
   | _ ->
     let curve = Tides.heat_duration_sweep ~span ~primary ~comparison |> Option.map (fun samples ->
       let best_lengths = Tides.heat_duration_sweep_peaks samples in
+      let model_best_lengths = Tides.heat_duration_model_peaks ~span ~primary ~comparison in
       let magnitude = Option.fold ~none:0. ~some:(fun peak -> peak.Tides.lead_joules) in
       let maximum = max (magnitude best_lengths.primary_duration_peak) (magnitude best_lengths.comparison_duration_peak) in
-      { samples; best_lengths; maximum }) in
+      { samples; best_lengths; model_best_lengths; maximum }) in
     duration_curve_cache := Some (key, curve);
     curve
 
