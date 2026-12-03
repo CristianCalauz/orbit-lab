@@ -2,6 +2,10 @@
 
 Build on the dark palette, mint accent, and large orbit plot. Make the first run easy to start, keep playback and the selected body in view, and give detailed analysis enough space to read and operate.
 
+## Current scope
+
+Desktop is the current release target. The software checks cover keyboard and pointer use, desktop layouts and zoom, NVDA, offline and shared setups, and playback performance. Mobile-specific refinements and physical-phone acceptance are deferred. Desktop first-use feedback is still open.
+
 ## Where to start
 
 In the v1.188.0 Sandbox, **Start simulation** sits below the first screen at 390 × 844 CSS pixels. In the 1440 × 900 desktop check, it took 13 Tab presses from the top of a fresh page to reach it. In Nacre’s inspector, **Best modelled lengths** sits six disclosures deep. At 320 pixels, its timeline is 128 pixels wide even though the page itself fits. These are the first three things to improve.
@@ -13,7 +17,7 @@ In the v1.188.0 Sandbox, **Start simulation** sits below the first screen at 390
 - Add a **Skip to simulation controls** link. Make the scrubber’s hit area more generous and keep elapsed time and units in its accessible value. Pair it with **Step** and a direct time control so someone can seek with a keyboard or a tap. Announce changes such as replay ready or run failed without announcing every frame. [W3C slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/)
 - Give the first screen a stronger visual hierarchy. Use distinct page, panel, and active-control surfaces, fewer nested borders, a consistent spacing scale, and more readable labels. Reserve the mint accent for the main action and active selections. Use aligned numerals and consistent units for live readouts. Keep transitions brief and respect the user’s reduced-motion preference.
 
-**Done when** a new visitor can see the primary action at 390 × 844, run Sun & Earth, pause it, seek a frame, and select Earth with either touch or keyboard. Tab order follows the visible controls and focus remains visible while scrolling.
+**Desktop acceptance** means a new visitor can see the primary action, run Sun & Earth, pause it, seek a frame, and select Earth using the keyboard or a pointer. Tab order follows the visible controls and focus remains visible while scrolling.
 
 ## Body inspector and analysis
 
@@ -27,8 +31,8 @@ In the v1.188.0 Sandbox, **Start simulation** sits below the first screen at 390
 
 - Apply the Sandbox patterns to Compare runs, Transfer lab, Transit lab, and Accuracy lab. Give repeated actions consistent labels, placement, and selected states. Check loading, empty, error, and invalid-input states as part of each view.
 - Use WCAG 2.2 AA as the accessibility target. Check ordinary text at 4.5:1 and essential controls and graphics at 3:1 against adjacent colours where applicable. Aim for 44 × 44 CSS pixels on primary touch controls and check dense controls against the AA target-size and spacing criteria. Verify reflow at 320 CSS pixels and text resize at 200%. [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
-- Run an automated accessibility scan alongside manual keyboard and screen-reader checks. Start with NVDA on Windows and add a touch screen-reader pass on a physical phone. Use the same tasks for each pass, including play and pause, finding a body, changing a field, seeking a chart value, and exporting a report. Check that Windows high contrast preserves focus indicators and chart controls.
-- Before spreading the design, compare the Sandbox prototype with the current build at desktop and phone widths. Observe a first-time run, record where the person hesitates or backtracks, and use that evidence to adjust the layout. Rerun shared-link and offline scenarios and compare startup and playback timing using the [existing browser benchmark](browser-benchmark.md).
+- Run an automated accessibility scan alongside manual keyboard and NVDA checks. Test play and pause, finding a body, changing a field, seeking a chart value, and exporting a report. Check that Windows high contrast preserves focus indicators and chart controls.
+- Compare the Sandbox prototype with the current desktop build. Observe a first-time desktop run and record where the person hesitates or backtracks. Rerun shared-link and offline scenarios and compare startup and playback timing using the [existing browser benchmark](browser-benchmark.md).
 
 ## v1.189.0 verification
 
@@ -64,7 +68,11 @@ The labs restored usable defaults from invalid saved options. Transit explained 
 
 ## Hands-on acceptance
 
-The physical-phone checks and first-time observer feedback are open. Use the existing owner-only site while signed in. Record the device, browser, assistive technology, and any action that required backtracking.
+First-use feedback is open on desktop. On the owner-only site, observe a first-time visitor running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Record where the visitor pauses, backtracks, or needs help.
+
+### Deferred phone checks
+
+Record the device, browser, assistive technology, and any action that requires backtracking when phone work resumes. Use the existing owner-only site while signed in.
 
 1. On a phone in portrait, open the Sandbox and run **Sun & Earth**. Pause, drag the timeline, and use **Playback options** to go to 2 years. Select Earth. Return to setup and add a body using **Pick position on map**. Repeat one placement using the numeric fields.
 2. Choose **Tidal locking**. With Nacre selected, open **Compare tidal heat**, choose an interval under **Best modelled lengths**, jump to its end, and download its CSV. Use **Share setup** to download the setup file. Keep the tab open, disconnect from the network, and use **Open setup file** to import it. Check that Nacre and the interval endpoints restore.
