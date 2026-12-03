@@ -565,7 +565,31 @@ let test_heat_interval_csv () =
   let equal = Tides.heat_interval_sweep_peaks (Tides.heat_interval_sweep ~span:5 ~primary ~comparison:primary early) in
   require (ties.primary_peak = None && (Option.get ties.comparison_peak).step = 0
     && equal.primary_peak = None && equal.comparison_peak = None)
-    "tied peak values should select the earliest sample and a tied curve should have no leader"
+    "tied peak values should select the earliest sample and a tied curve should have no leader";
+  let report span seconds comparison =
+    let peaks = Tides.heat_duration_model_peaks ~span ~primary ~comparison in
+    let rows = Tides.heat_duration_model_peaks_csv ~span ~body_id:body.id ~reference_id:reference.id
+      ~primary:(2., primary) ~comparison:(seconds, comparison) peaks
+      |> String.trim |> String.split_on_char '\n'
+      |> List.map (fun row -> Array.of_list (String.split_on_char ',' (String.trim row))) |> Array.of_list in
+    peaks, rows in
+  let optima, optimal_rows = report 5 4. comparison in
+  let matches row leader peak =
+    let interval, gap = Option.get peak in
+    let _, measured = export primary comparison interval in
+    Array.length row = 12 && Array.sub row 0 4 = Array.sub measured 0 4
+    && row.(4) = "5" && row.(5) = leader && Array.sub row 6 2 = Array.sub measured 4 2
+    && float_of_string row.(8) = Tides.heat_interval_duration interval
+    && Array.sub row 9 3 = Array.sub measured 6 3 && float_of_string row.(11) = gap in
+  require (Array.length optimal_rows = 3 && optimal_rows.(0).(5) = "leading_response"
+    && matches optimal_rows.(1) "primary" optima.primary_maximum
+    && matches optimal_rows.(2) "comparison" optima.comparison_maximum)
+    "the best-interval report should preserve both single-interval exports and label their leads";
+  let _, clipped = report 1 2e-6 (forecast body 2e-6) in
+  let _, equal_report = report 5 2. primary in
+  require (Array.length clipped = 2 && clipped.(1).(4) = "1" && clipped.(1).(5) = "primary"
+    && float_of_string clipped.(1).(7) = primary.relaxation_years && Array.length equal_report = 1)
+    "the best-interval report should omit a response that never leads and retain the clipped interval"
 
 let test_spin_reduction_target () =
   let demo = Scenario.initial Scenario.Tidal_lock_demo in

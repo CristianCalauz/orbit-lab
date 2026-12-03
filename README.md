@@ -134,6 +134,8 @@ Open **Strongest modelled leads** to include starts between chart samples. The m
 
 **Best modelled lengths** finds the strongest lead for each response across all start times and lengths in the duration chart’s range. Select **Use interval** to apply the computed start and end. **Download interval CSV** records those exact endpoints, including lengths between chart samples.
 
+Each modelled result shows the endpoints and the heat produced by both responses over that interval. **Download best intervals CSV** saves one row per available optimum, with its leading response, exact endpoints, duration, both heat totals, and the signed difference.
+
 **Download curve CSV** exports a row for each of the 501 sampled starts, with both interval endpoints, the chosen length, both heat totals, and their signed difference. If the interval cannot be represented at a sampled start, the start remains in the file and the unavailable fields are blank.
 
 The interval readout shows which response generated more heat and by how many joules. **Download interval CSV** saves a single row with both body IDs, response settings, exact start and end times, both heat totals, and the signed difference. A positive difference means the second response generated more heat.
@@ -1354,6 +1356,10 @@ Sweep the interval length and solve for the strongest lead each response reaches
 
 Mark the best length for each response on the duration chart and select it from the readout. Compare both markers with the CSV and verify ties, range changes, and keyboard activation.
 
-### v1.185 · Solve for the best interval lengths (current)
+### v1.185 · Solve for the best interval lengths
 
 Find the largest heat leads over all starts and lengths within the preview bounds. Verify an off-grid length, a preview boundary, reversed responses, and exact measurement after offline restoration.
+
+### v1.186 · Compare and export the best modelled intervals (current)
+
+Show the complete heat comparison for both best intervals and export them together. Verify that each row matches its single-interval measurement and that changing the preview updates the report.

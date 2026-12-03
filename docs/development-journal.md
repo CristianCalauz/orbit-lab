@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Compare and export the best modelled intervals
+
+In `v1.186.0`, the best modelled intervals show their start, end, duration, and both responses’ heat totals. A combined CSV records every available optimum with its leading response and signed heat difference. It uses the same interval measurement as the individual CSV, so each row can be checked by applying that interval. Chrome and Edge verified both rows against their individual exports, the single-row report when only one response leads, and a byte-identical offline export.
+
 ## 2026-12-03 Solve for the best interval lengths
 
 In `v1.185.0`, **Best modelled lengths** finds the strongest heat leads over both start time and interval length. The faster response’s largest lead starts at zero and ends at the heating-power crossing or the preview horizon, whichever comes first. For the slower response, extending an interval that already leads improves its lead, so the solver uses the longest length and finds its best start. **Use interval** sends the calculated endpoints to the measurement, interval CSV, and saved setup. Chrome and Edge verified the exact CSV in both response orders and restored the measurement offline. In Nacre’s default preview, the 4-second response reaches its largest lead at a length of 9.237 years and the 2-second response at a length of 133.26 years.

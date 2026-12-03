@@ -455,6 +455,22 @@ let heat_interval_csv ~body_id ~reference_id ~primary:(primary_seconds, primary)
     body_id reference_id primary_seconds comparison_seconds interval.start_years interval.end_years
     (heat_interval_cells (Some result))
 
+let heat_duration_model_peaks_csv ~span ~body_id ~reference_id ~primary:(primary_seconds, primary)
+    ~comparison:(comparison_seconds, comparison) peaks =
+  let csv = Buffer.create 512 in
+  Buffer.add_string csv
+    "body_id,reference_body_id,primary_response_seconds,comparison_response_seconds,preview_span,leading_response,\
+     start_elapsed_years,end_elapsed_years,interval_duration_years,primary_interval_heat_j,\
+     comparison_interval_heat_j,comparison_minus_primary_heat_j\r\n";
+  let append leader = Option.iter (fun (interval, _) ->
+    let result = compare_interval_heat primary comparison interval in
+    Printf.bprintf csv "%d,%d,%.17g,%.17g,%d,%s,%.17g,%.17g,%.17g,%s\r\n"
+      body_id reference_id primary_seconds comparison_seconds span leader interval.start_years interval.end_years
+      (heat_interval_duration interval) (heat_interval_cells (Some result))) in
+  append "primary" peaks.primary_maximum;
+  append "comparison" peaks.comparison_maximum;
+  Buffer.contents csv
+
 let heat_interval_sweep_csv ~span ~body_id ~reference_id ~primary:(primary_seconds, primary)
     ~comparison:(comparison_seconds, comparison) interval =
   let csv = Buffer.create 70_000 in

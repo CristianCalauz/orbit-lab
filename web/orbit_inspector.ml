@@ -325,8 +325,14 @@ let render_heat_duration ~span ~primary ~comparison =
         && Option.is_none model_best.comparison_maximum);
       let show_model_best id peak =
         show_interval_peak id peak;
+        let interval = Option.map fst peak in
         show (id ^ "-length") interval_time_label
-          (Option.map (fun (interval, _) -> Tides.heat_interval_duration interval) peak) in
+          (Option.map Tides.heat_interval_duration interval);
+        show (id ^ "-end") interval_time_label
+          (Option.map (fun (interval : Tides.heat_interval) -> interval.end_years) interval);
+        let heat = Option.map (Tides.compare_interval_heat primary comparison) interval in
+        show (id ^ "-primary-heat") (quantity "J") (Option.bind heat (fun heat -> heat.Tides.primary_joules));
+        show (id ^ "-comparison-heat") (quantity "J") (Option.bind heat (fun heat -> heat.Tides.comparison_joules)) in
       show_model_best (panel ^ "-model-best-primary") model_best.primary_maximum;
       show_model_best (panel ^ "-model-best-second") model_best.comparison_maximum;
       let peaks = selected.model_peaks in
@@ -1041,6 +1047,14 @@ let bind ~model ~view_changed dispatch =
       download_csv ~link_id:"tidal-lock-heat-duration-download" ~filename:"orbit-lab-tidal-heat-duration.csv"
         (Tides.heat_duration_csv ~span:preview_span ~body_id ~reference_id ~primary_seconds:response_seconds
            ~comparison_seconds:seconds curve.samples)
+    | _ -> ());
+  click "tidal-lock-heat-duration-model-best-export" (fun () ->
+    match !locking with
+    | Some { body_id; reference_id; response_seconds; preview_span; forecast
+           ; comparison = Some { seconds; model; duration_reading = Some { curve; _ }; _ }; _ } ->
+      download_csv ~link_id:"tidal-lock-heat-duration-model-best-download" ~filename:"orbit-lab-tidal-best-intervals.csv"
+        (Tides.heat_duration_model_peaks_csv ~span:preview_span ~body_id ~reference_id
+           ~primary:(response_seconds, forecast) ~comparison:(seconds, model) curve.model_best_lengths)
     | _ -> ());
   List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ ->
     staged_locking := None;

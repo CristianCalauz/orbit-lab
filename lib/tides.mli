@@ -203,6 +203,13 @@ val heat_interval_csv :
   body_id:int -> reference_id:int -> primary:float * synchronization ->
   comparison:float * synchronization -> heat_interval -> string
 
+(** Export each available modelled optimum with its exact endpoints, duration,
+    both heat totals, and signed difference. Use [heat_duration_model_peaks]
+    with the same span and responses to produce the intervals. *)
+val heat_duration_model_peaks_csv :
+  span:int -> body_id:int -> reference_id:int -> primary:float * synchronization ->
+  comparison:float * synchronization -> heat_interval_model_peaks -> string
+
 (** Export both heat totals and the signed difference at every sampled interval start. *)
 val heat_interval_sweep_csv :
   span:int -> body_id:int -> reference_id:int -> primary:float * synchronization ->

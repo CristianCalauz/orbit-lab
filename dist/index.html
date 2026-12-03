@@ -930,23 +930,37 @@
                                           <div class="field-pair">
                                             <div id="tidal-lock-heat-duration-model-best-primary" class="tidal-reading" hidden>
                                               <dl class="stat">
-                                                <dt class="forecast-interval-primary-peak">Primary</dt>
-                                                <dd id="tidal-lock-heat-duration-model-best-primary-length"></dd>
+                                                <dt class="forecast-interval-primary-peak">Primary lead</dt>
                                                 <dd id="tidal-lock-heat-duration-model-best-primary-heat"></dd>
+                                                <dt>Length</dt>
+                                                <dd id="tidal-lock-heat-duration-model-best-primary-length"></dd>
                                                 <dd>Start at <span id="tidal-lock-heat-duration-model-best-primary-time"></span></dd>
+                                                <dd>End at <span id="tidal-lock-heat-duration-model-best-primary-end"></span></dd>
+                                                <dt>Primary heat</dt>
+                                                <dd id="tidal-lock-heat-duration-model-best-primary-primary-heat"></dd>
+                                                <dt>Second heat</dt>
+                                                <dd id="tidal-lock-heat-duration-model-best-primary-comparison-heat"></dd>
                                               </dl>
                                               <button id="tidal-lock-heat-duration-model-best-primary-use" class="button small" type="button" aria-label="Use the best modelled primary interval">Use interval</button>
                                             </div>
                                             <div id="tidal-lock-heat-duration-model-best-second" class="tidal-reading" hidden>
                                               <dl class="stat">
-                                                <dt class="forecast-interval-second-peak">Second</dt>
-                                                <dd id="tidal-lock-heat-duration-model-best-second-length"></dd>
+                                                <dt class="forecast-interval-second-peak">Second lead</dt>
                                                 <dd id="tidal-lock-heat-duration-model-best-second-heat"></dd>
+                                                <dt>Length</dt>
+                                                <dd id="tidal-lock-heat-duration-model-best-second-length"></dd>
                                                 <dd>Start at <span id="tidal-lock-heat-duration-model-best-second-time"></span></dd>
+                                                <dd>End at <span id="tidal-lock-heat-duration-model-best-second-end"></span></dd>
+                                                <dt>Primary heat</dt>
+                                                <dd id="tidal-lock-heat-duration-model-best-second-primary-heat"></dd>
+                                                <dt>Second heat</dt>
+                                                <dd id="tidal-lock-heat-duration-model-best-second-comparison-heat"></dd>
                                               </dl>
                                               <button id="tidal-lock-heat-duration-model-best-second-use" class="button small" type="button" aria-label="Use the best modelled second interval">Use interval</button>
                                             </div>
                                           </div>
+                                          <button id="tidal-lock-heat-duration-model-best-export" class="button small" type="button">Download best intervals CSV</button>
+                                          <a id="tidal-lock-heat-duration-model-best-download" hidden download></a>
                                         </div>
                                       </details>
                                       <p id="tidal-lock-heat-duration-tie" class="field-note" hidden>No lead is available at this length.</p>
