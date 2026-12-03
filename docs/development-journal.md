@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Compare heat generated in an interval
+
+In `v1.172.0`, **Heat in an interval** measures how much each response heats the body between two elapsed times. It multiplies the remaining heat at the start by the fraction dissipated during the interval. This keeps late, short intervals measurable even when both accumulated totals round to the same value. The chart shades the visible part of the interval, and the setup stores both times.
+
+From year 10 to year 50, Nacre generates about \(2.339\times10^{27}\) J at a 2 s response and \(1.159\times10^{27}\) J at 4 s. Native tests checked precision, invalid endpoints, and archive round trips. Edge and Chrome verified chart shading, results beyond the preview, the 320 px layout, and offline restoration.
+
 ## 2026-12-03 Track the heat left to generate
 
 In `v1.171.0`, **Heating and torque** and the response comparison show the heat the forecast can generate after the selected time. The model evaluates the remaining spin energy directly as \(E_0\exp(-2t/\tau)\). This preserves small amounts after the generated heat rounds to its limit. Both CSVs append the remaining joules to the existing sample columns.

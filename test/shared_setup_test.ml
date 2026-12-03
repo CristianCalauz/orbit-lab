@@ -137,7 +137,9 @@ let test_tidal_locking_archive () =
   compare legacy (valid (Shared_setup.decode (Yojson.Safe.to_string encoded)));
   let view : Shared_setup.tidal_locking =
     { reference_id = 0; response_seconds = 2.125; forecast_step = 500; preview_span = 20; reduction_percent = 99.99
-    ; comparison_seconds = Some 4.25; heat_target_percent = Some 87.5; heating_open = true; curves_open = true } in
+    ; comparison_seconds = Some 4.25; heat_target_percent = Some 87.5
+    ; heat_interval = Tides.heat_interval ~start_years:10.25 ~end_years:50.75
+    ; heating_open = true; curves_open = true } in
   let setup = { (Session.shared_setup ~tidal_locking:view model) with selected = 1 } in
   let replay =
     { setup with frame = Some 384
@@ -150,12 +152,13 @@ let test_tidal_locking_archive () =
   let metadata = Yojson.Safe.Util.member "tidal_locking" encoded in
   let default_view = { setup with tidal_locking =
     Some { view with reduction_percent = Tides.default_reduction_percent; comparison_seconds = None
-                   ; heat_target_percent = None; preview_span = Tides.default_preview_span } } in
+                   ; heat_target_percent = None; heat_interval = None; preview_span = Tides.default_preview_span } } in
   let default_archive = Shared_setup.encode ~compact:true default_view in
   let default_metadata = Yojson.Safe.Util.member "tidal_locking" (Yojson.Safe.from_string default_archive) in
   require (Yojson.Safe.Util.member "reduction_percent" default_metadata = `Null
     && Yojson.Safe.Util.member "comparison_seconds" default_metadata = `Null
     && Yojson.Safe.Util.member "heat_target_percent" default_metadata = `Null
+    && Yojson.Safe.Util.member "heat_interval" default_metadata = `Null
     && Yojson.Safe.Util.member "preview_span" default_metadata = `Null)
     "default settings should keep older forecasts compact";
   compare default_view (valid (Shared_setup.decode default_archive));
@@ -168,6 +171,9 @@ let test_tidal_locking_archive () =
     ; "reduction_percent", `Int 0; "reduction_percent", `Int 100; "reduction_percent", `String "50"
     ; "comparison_seconds", `Float (-0.5); "comparison_seconds", `Int 0; "comparison_seconds", `String "2"
     ; "heat_target_percent", `Int 0; "heat_target_percent", `Int 100; "heat_target_percent", `String "90"
+    ; "heat_interval", `Assoc [ "start_years", `Int 50; "end_years", `Int 10 ]
+    ; "heat_interval", `Assoc [ "start_years", `Int (-1); "end_years", `Int 10 ]
+    ; "heat_interval", `Assoc [ "start_years", `Int 10 ]
     ; "heating_open", `Int 1; "curves_open", `String "true"
     ];
   let overflow = {|{"version":1,"preset":"tidal-lock","selected":1,"frame":null,"bodies":null,

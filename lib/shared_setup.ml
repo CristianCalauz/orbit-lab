@@ -28,6 +28,7 @@ type tidal_locking =
   ; reduction_percent : float
   ; comparison_seconds : float option
   ; heat_target_percent : float option
+  ; heat_interval : Tides.heat_interval option
   ; heating_open : bool
   ; curves_open : bool
   }
@@ -90,7 +91,10 @@ let encode_tidal_locking view =
       @ (if view.reduction_percent = Tides.default_reduction_percent then []
            else [ "reduction_percent", `Float view.reduction_percent ])
       @ Option.fold ~none:[] ~some:(fun seconds -> [ "comparison_seconds", `Float seconds ]) view.comparison_seconds
-      @ Option.fold ~none:[] ~some:(fun percent -> [ "heat_target_percent", `Float percent ]) view.heat_target_percent) ]
+      @ Option.fold ~none:[] ~some:(fun percent -> [ "heat_target_percent", `Float percent ]) view.heat_target_percent
+      @ Option.fold ~none:[] ~some:(fun (interval : Tides.heat_interval) ->
+        [ "heat_interval", `Assoc [ "start_years", `Float interval.start_years; "end_years", `Float interval.end_years ] ])
+        view.heat_interval) ]
 
 let encode_maneuver (maneuver : Physics.maneuver) =
   `Assoc [ "frame", `Int maneuver.frame; "body", `Int maneuver.body_id; "delta_velocity", vector maneuver.delta ]
@@ -227,6 +231,13 @@ let read_tidal_locking ~system ~selected ~frame ~generated_ids value =
       (List.assoc_opt "reduction_percent" fields) in
   let comparison_seconds = Option.map float (List.assoc_opt "comparison_seconds" fields) in
   let heat_target_percent = Option.map float (List.assoc_opt "heat_target_percent" fields) in
+  let heat_interval = Option.map (fun value ->
+    let fields = object_fields value in
+    let start_years = float (read fields "start_years") and end_years = float (read fields "end_years") in
+    match Tides.heat_interval ~start_years ~end_years with
+    | Some interval -> interval
+    | None -> invalid "The heat interval needs a nonnegative start and an end at or after the start.")
+    (List.assoc_opt "heat_interval" fields) in
   let generated_ids = if Option.is_some frame then generated_ids else 0 in
   require (massive_pair system ~generated_ids selected reference_id)
     "A tidal locking forecast needs two distinct massive bodies.";
@@ -239,7 +250,7 @@ let read_tidal_locking ~system ~selected ~frame ~generated_ids value =
     comparison_seconds;
   Option.iter (fun percent -> require (Tides.valid_target_percent percent)
     "The heat target must be greater than 0 and less than 100.") heat_target_percent;
-  { reference_id; response_seconds; forecast_step; preview_span; reduction_percent; comparison_seconds; heat_target_percent
+  { reference_id; response_seconds; forecast_step; preview_span; reduction_percent; comparison_seconds; heat_target_percent; heat_interval
   ; heating_open = bool (read fields "heating_open")
   ; curves_open = bool (read fields "curves_open")
   }

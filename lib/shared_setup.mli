@@ -22,6 +22,7 @@ type tidal_locking =
   ; reduction_percent : float
   ; comparison_seconds : float option
   ; heat_target_percent : float option
+  ; heat_interval : Tides.heat_interval option
   ; heating_open : bool
   ; curves_open : bool
   }

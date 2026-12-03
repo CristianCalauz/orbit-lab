@@ -83,6 +83,14 @@ val heat_limit_joules : synchronization -> float option
 (** Spin energy still available to dissipate as heat at the given elapsed time. *)
 val heat_remaining_after : synchronization -> years:float -> float option
 
+type heat_interval = private { start_years : float; end_years : float }
+
+(** Both elapsed times must be finite and nonnegative, and the end must be at or after the start. *)
+val heat_interval : start_years:float -> end_years:float -> heat_interval option
+
+(** Heat generated in joules during the interval, including intervals beyond the preview. *)
+val heat_in_interval : synchronization -> heat_interval -> float option
+
 (** Energy for the given share of a positive available heat limit. *)
 val heat_target_joules : synchronization -> percent:float -> float option
 

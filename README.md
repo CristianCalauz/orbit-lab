@@ -114,6 +114,8 @@ The accumulated heat chart also marks the largest gap and identifies which respo
 
 Enter a **Target share of final heat (%)** below the accumulated heat chart to compare the times each response needs to generate that amount. The chart shows the target line and marks each crossing within the preview. The readout gives the target in joules and offers a jump to each available crossing on the shared timeline. Clear the field to remove the target.
 
+Open **Heat in an interval** to measure how many joules each response generates between two elapsed times. The calculation uses the entered times, including times beyond the preview. The accumulated heat chart shades the part of the interval in view. **Share setup** saves both times with the comparison.
+
 **Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes elapsed years, body IDs, responses, spin and heating readings, and heat remaining in joules. The spin reduction target and each time to reach it travel with the rows when available. The heat target columns record the percentage, target joules, and the exact crossing time in years for each response. Crossing times remain available beyond the plotted span. Unavailable readings have empty cells.
 
 Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, heat generated, and heat remaining in labeled units.
@@ -1274,6 +1276,10 @@ Include the heat share, its energy in joules, and both exact crossing times in t
 
 Enter an energy and a deadline, show the available heat limit and equivalent share, and apply the response to the comparison. Verify scientific notation, limits, the forward forecast, and offline sharing.
 
-### v1.171 · Track the heat left to generate (current)
+### v1.171 · Track the heat left to generate
 
 Show the remaining heat in joules at the selected time for each response and include it in both forecast CSVs. Verify that generated and remaining heat sum to the modeled limit and that late residuals stay visible.
+
+### v1.172 · Compare heat generated in an interval (current)
+
+Measure the heat each response generates between two elapsed times and shade the interval on the accumulated heat chart. Save the times with the comparison and verify late intervals, input bounds, and offline sharing.

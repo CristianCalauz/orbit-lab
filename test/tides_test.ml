@@ -118,6 +118,24 @@ let test_tidal_heating () =
     "the heat budget should close and retain a late residual after generated heat rounds to the limit";
   require (classify_float (remaining forecast (400. *. forecast.relaxation_years)) = FP_subnormal)
     "remaining joules should survive underflow of the exponential fraction when the energy is representable";
+  let interval start_years end_years = Tides.heat_interval ~start_years ~end_years in
+  let interval_heat forecast start finish =
+    Option.get (Tides.heat_in_interval forecast (Option.get (interval start finish))) in
+  let tau = forecast.relaxation_years in
+  require (close (interval_heat forecast 0. tau) later.heat_joules
+    && close (interval_heat forecast tau (2. *. tau)) ((heat forecast (2. *. tau)).heat_joules -. later.heat_joules)
+    && interval_heat forecast tau tau = 0.)
+    "the heat in an interval should agree with the change in generated heat at ordinary times";
+  let finish = late_years +. (1e-12 *. tau) in
+  let late_increment = interval_heat forecast late_years finish in
+  let rate = 2. *. remaining forecast late_years /. tau in
+  require ((heat forecast finish).heat_joules = (heat forecast late_years).heat_joules
+    && close late_increment (rate *. (finish -. late_years))
+    && interval_heat forecast 0. (Int64.float_of_bits 1L) > 0.)
+    "short intervals should retain physical heat after rounding and fraction underflow";
+  require (interval 2. 1. = None && interval (-1.) 3. = None
+    && interval nan 1. = None && interval 0. infinity = None)
+    "interval endpoints must be ordered, finite, and nonnegative";
   let doubled = model moon 2. in
   let at_same_offset = heat doubled doubled.relaxation_years in
   require (close at_same_offset.heat_joules later.heat_joules
@@ -138,7 +156,8 @@ let test_tidal_heating () =
   let synchronized = heat synchronous_model 100. in
   require (stationary.torque_nm > 0. && stationary.power_watts > 0.
     && synchronized.torque_nm = 0. && synchronized.power_watts = 0. && synchronized.heat_joules = 0.
-    && Tides.heat_limit_joules synchronous_model = Some 0. && remaining synchronous_model 100. = 0.)
+    && Tides.heat_limit_joules synchronous_model = Some 0. && remaining synchronous_model 100. = 0.
+    && interval_heat synchronous_model 10. 50. = 0.)
     "a slow spin should accelerate while dissipating heat, and exact synchrony should have no torque";
   let tiny = heat forecast 1e-16 in
   require (close tiny.heat_joules (start.power_watts *. (365.25 *. 86_400.) *. 1e-16)

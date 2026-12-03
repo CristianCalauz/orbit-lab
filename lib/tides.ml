@@ -114,6 +114,22 @@ let heat_remaining_after model ~years =
       (* The fraction can underflow while the energy in joules is still representable. *)
       exp (log limit +. log_fraction)) (heat_limit_joules model)
 
+type heat_interval = { start_years : float; end_years : float }
+
+let heat_interval ~start_years ~end_years =
+  if Float.is_finite start_years && Float.is_finite end_years && start_years >= 0. && end_years >= start_years
+  then Some { start_years; end_years } else None
+
+let heat_in_interval model interval =
+  let duration = interval.end_years -. interval.start_years in
+  let fraction = -.expm1 (-2. *. (duration /. model.relaxation_years)) in
+  Option.map (fun remaining ->
+    if duration = 0. || classify_float fraction = FP_normal then remaining *. fraction
+    else
+      (* For a subnormal fraction, the exponential integral is linear to floating-point precision. *)
+      exp (log remaining +. (log 2. +. log duration -. log model.relaxation_years)))
+    (heat_remaining_after model ~years:interval.start_years)
+
 let positive_heat_limit model =
   match heat_limit_joules model with
   | Some limit when limit > 0. -> Some limit

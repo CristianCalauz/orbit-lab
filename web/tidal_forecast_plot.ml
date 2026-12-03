@@ -22,6 +22,7 @@ type curves =
       ; limit_joules : float
       ; peak_fraction : float option
       ; target : comparison_target option
+      ; interval_fraction : (float * float) option
       }
 
 type t =
@@ -75,6 +76,11 @@ let draw plot ~span ~step ~end_label curves =
       let top = 11. and bottom = height -. 25. in
       let x progress = left +. ((right width -. left) *. progress) in
       let y fraction = bottom -. ((bottom -. top) *. fraction) in
+      (match curves with
+       | Accumulated_heat { interval_fraction = Some (start, finish); _ } ->
+         ctx##.fillStyle := Js.string "#24394f";
+         ctx##fillRect (n (x start)) (n top) (n (x finish -. x start)) (n (bottom -. top))
+       | _ -> ());
       ctx##.font := Js.string Plot.label_font;
       ctx##.fillStyle := Js.string "#a6b6c6";
       ctx##.strokeStyle := Js.string "#283647";

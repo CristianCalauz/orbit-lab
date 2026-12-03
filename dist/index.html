@@ -764,12 +764,13 @@
                           </div>
                           <div id="tidal-lock-heat" class="tidal-reading" hidden>
                             <figure id="tidal-lock-heat-figure" class="tidal-forecast-figure" hidden>
-                              <canvas id="tidal-lock-heat-canvas" role="img" aria-label="Accumulated heat in joules for both responses. A vertical line marks the peak heat difference. Dots on the heat target line mark the forecast crossings within the preview. Use the forecast time slider to move the cursor."></canvas>
+                              <canvas id="tidal-lock-heat-canvas" role="img" aria-label="Accumulated heat in joules for both responses. A vertical line marks the peak heat difference. Dots mark heat target crossings. A shaded band marks the visible part of a measured interval. Use the forecast time slider to move the cursor."></canvas>
                               <figcaption>
                                 <span>Primary accumulated heat (J)</span>
                                 <span class="forecast-second">Second accumulated heat (J)</span>
                                 <span id="tidal-lock-heat-gap-key" class="forecast-target" hidden>Peak heat difference</span>
                                 <span id="tidal-lock-heat-target-key" class="forecast-heat-target" hidden>Heat target</span>
+                                <span id="tidal-lock-heat-interval-key" class="forecast-heat-interval" hidden>Measured interval</span>
                               </figcaption>
                             </figure>
                             <p id="tidal-lock-heat-note" class="field-note"></p>
@@ -788,6 +789,24 @@
                               <button id="tidal-lock-heat-primary-jump" class="button small" type="button" hidden>Jump to primary heat target</button>
                               <button id="tidal-lock-heat-second-jump" class="button small" type="button" hidden>Jump to second heat target</button>
                             </div>
+                            <details id="tidal-lock-heat-interval" class="tidal-forces">
+                              <summary>Heat in an interval</summary>
+                              <div class="tidal-content">
+                                <div class="field-pair">
+                                  <label class="field">Start (yr)
+                                    <input id="tidal-lock-heat-interval-start" type="number" min="0" step="any" inputmode="decimal" value="0" aria-describedby="tidal-lock-heat-interval-note">
+                                  </label>
+                                  <label class="field">End (yr)
+                                    <input id="tidal-lock-heat-interval-end" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-heat-interval-note">
+                                  </label>
+                                </div>
+                                <p id="tidal-lock-heat-interval-note" class="field-note" role="status" hidden></p>
+                                <dl id="tidal-lock-heat-interval-results" class="stats-grid" hidden>
+                                  <div class="stat"><dt>Primary heat</dt><dd id="tidal-lock-heat-interval-primary"></dd></div>
+                                  <div class="stat"><dt>Second heat</dt><dd id="tidal-lock-heat-interval-second"></dd></div>
+                                </dl>
+                              </div>
+                            </details>
                           </div>
                           <button id="tidal-lock-comparison-export" class="button small" type="button" hidden>Download comparison CSV</button>
                           <a id="tidal-lock-comparison-download" hidden download></a>
