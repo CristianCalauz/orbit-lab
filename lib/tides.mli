@@ -88,6 +88,12 @@ type heat_interval = private { start_years : float; end_years : float }
 (** Both elapsed times must be finite and nonnegative, and the end must be at or after the start. *)
 val heat_interval : start_years:float -> end_years:float -> heat_interval option
 
+val heat_interval_duration : heat_interval -> float
+
+(** Move the interval to a new start time while keeping its duration. A nonfinite
+    endpoint or a positive duration that rounds to zero makes the move unavailable. *)
+val move_heat_interval : heat_interval -> start_years:float -> heat_interval option
+
 (** Heat generated in joules during the interval, including intervals beyond the preview. *)
 val heat_in_interval : synchronization -> heat_interval -> float option
 

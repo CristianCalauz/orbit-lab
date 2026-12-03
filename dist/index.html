@@ -809,6 +809,9 @@
                                 </div>
                                 <p id="tidal-lock-heat-interval-note" class="field-note" role="status" hidden></p>
                                 <div id="tidal-lock-heat-interval-results" class="tidal-reading" hidden>
+                                  <p id="tidal-lock-heat-interval-duration-label" class="field-note">Interval length <span id="tidal-lock-heat-interval-duration"></span></p>
+                                  <button id="tidal-lock-heat-interval-move" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-duration-label tidal-lock-heat-interval-move-note" disabled>Start interval at cursor</button>
+                                  <p id="tidal-lock-heat-interval-move-note" class="field-note" role="status" hidden>The interval length is outside the numeric range at this cursor time.</p>
                                   <div class="field-pair">
                                     <button id="tidal-lock-heat-interval-jump-start" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-jump-note" disabled>Jump to start</button>
                                     <button id="tidal-lock-heat-interval-jump-end" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-jump-note" disabled>Jump to end</button>

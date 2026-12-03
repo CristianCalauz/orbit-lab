@@ -136,6 +136,16 @@ let test_tidal_heating () =
   require (interval 2. 1. = None && interval (-1.) 3. = None
     && interval nan 1. = None && interval 0. infinity = None)
     "interval endpoints must be ordered, finite, and nonnegative";
+  let move from finish start_years =
+    let measured = Option.get (interval from finish) in
+    Tides.move_heat_interval measured ~start_years in
+  let shifted = Option.get (move 1.25 3.75 20.) in
+  require (shifted.start_years = 20. && shifted.end_years = 22.5
+    && Tides.heat_interval_duration shifted = 2.5 && move 2. 2. 10. = interval 10. 10.)
+    "moving an interval should preserve its length, including a zero length";
+  require (move 0. 5. (-1.) = None && move 0. max_float max_float = None
+    && move 0. Float.min_float 10. = None)
+    "an invalid start, overflowing end, or collapsed positive duration should prevent a move";
   let doubled = model moon 2. in
   let at_same_offset = heat doubled doubled.relaxation_years in
   require (close at_same_offset.heat_joules later.heat_joules

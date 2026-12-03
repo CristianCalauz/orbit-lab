@@ -276,6 +276,11 @@ let render_heat_interval ~span ~primary ~comparison ~years =
   set "tidal-lock-heat-interval-cursor" (if years = 0. then "0 yr" else period_label years);
   hide "tidal-lock-heat-interval-note" (note = "");
   hide "tidal-lock-heat-interval-results" (Option.is_none interval);
+  let moved = Option.bind interval (fun interval -> Tides.move_heat_interval interval ~start_years:years) in
+  disable "tidal-lock-heat-interval-move" (Option.is_none moved);
+  show "tidal-lock-heat-interval-duration" (fun years -> if years = 0. then "0 yr" else period_label years)
+    (Option.map Tides.heat_interval_duration interval);
+  hide "tidal-lock-heat-interval-move-note" (Option.is_none interval || Option.is_some moved);
   let endpoint_jump id label years =
     let jump = Option.bind interval (fun _ -> nearest_jump ~span primary ~years) in
     disable id (Option.is_none jump);
@@ -809,6 +814,15 @@ let bind ~model ~view_changed dispatch =
     | _ -> () in
   click "tidal-lock-heat-interval-use-start" (use_cursor "tidal-lock-heat-interval-start");
   click "tidal-lock-heat-interval-use-end" (use_cursor "tidal-lock-heat-interval-end");
+  click "tidal-lock-heat-interval-move" (fun () ->
+    match !locking with
+    | Some { elapsed_years; comparison = Some { heat_interval = Some interval; _ }; _ } ->
+      Option.iter (fun (moved : Tides.heat_interval) ->
+        staged_locking := None;
+        (input "tidal-lock-heat-interval-start")##.valueAsNumber := Js.number_of_float moved.start_years;
+        (input "tidal-lock-heat-interval-end")##.valueAsNumber := Js.number_of_float moved.end_years;
+        locking_changed ()) (Tides.move_heat_interval interval ~start_years:elapsed_years)
+    | _ -> ());
   on (input "tidal-lock-plan-years") Dom_html.Event.input (fun _ -> render (model ()));
   on (input "tidal-lock-plan-heat-percent") Dom_html.Event.input (fun _ -> render (model ()));
   on (input "tidal-lock-plan-heat-joules") Dom_html.Event.input (fun _ -> render (model ()));

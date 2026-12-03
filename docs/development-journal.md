@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Move a heat interval to the cursor
+
+In `v1.177.0`, **Start interval at cursor** places the current measurement at the selected forecast sample while keeping its length. The new endpoints update the shaded range and heat totals and travel with the CSV and shared setup.
+
+Moving Nacre’s five-year interval to the sample at 26.65 years reverses the lead. The 2 s response generates about \(1.703\times10^{26}\) J more during the moved interval. Native tests checked length, overflow, and rounding that would erase a positive duration. Edge and Chrome verified keyboard activation, chart shading, CSV values, and offline restore at phone width.
+
 ## 2026-12-03 Jump to heat interval endpoints
 
 In `v1.176.0`, **Jump to start** and **Jump to end** move the forecast cursor to the closest sample. If the endpoint is outside the current preview, the jump expands to the smallest span that contains it. The interval retains its exact endpoints, so changing the cursor or sampled span preserves its heat totals and CSV.

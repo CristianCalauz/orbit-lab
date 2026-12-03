@@ -120,8 +120,16 @@ let heat_interval ~start_years ~end_years =
   if Float.is_finite start_years && Float.is_finite end_years && start_years >= 0. && end_years >= start_years
   then Some { start_years; end_years } else None
 
+let heat_interval_duration interval = interval.end_years -. interval.start_years
+
+let move_heat_interval interval ~start_years =
+  let duration = heat_interval_duration interval in
+  let end_years = start_years +. duration in
+  if duration > 0. && end_years = start_years then None
+  else heat_interval ~start_years ~end_years
+
 let heat_in_interval model interval =
-  let duration = interval.end_years -. interval.start_years in
+  let duration = heat_interval_duration interval in
   let fraction = -.expm1 (-2. *. (duration /. model.relaxation_years)) in
   Option.map (fun remaining ->
     if duration = 0. || classify_float fraction = FP_normal then remaining *. fraction
