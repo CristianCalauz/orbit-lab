@@ -348,6 +348,38 @@ let test_comparison_csv () =
     && row.(20) = "90" && List.for_all (fun index -> row.(index) = "") [ 11; 12; 13; 17; 18; 19; 21; 22; 23; 24; 25 ])
     "unavailable heating values should leave only their cells blank"
 
+let test_heat_interval_csv () =
+  let demo = Scenario.initial Scenario.Tidal_lock_demo in
+  let reference = demo.bodies.(0) and body = demo.bodies.(1) in
+  let forecast body response_seconds =
+    let orbit = Option.get (Orbit_estimate.estimate ~reference body) in
+    Option.get (Tides.synchronization ~reference body orbit ~response_seconds) in
+  let primary = forecast body 2. and comparison = forecast body 4. in
+  let export primary comparison interval =
+    let csv = Tides.heat_interval_csv ~body_id:body.id ~reference_id:reference.id
+      ~primary:(2., primary) ~comparison:(4., comparison) interval in
+    match String.split_on_char '\n' csv with
+    | [ header; row; "" ] -> String.trim header, Array.of_list (String.split_on_char ',' (String.trim row))
+    | _ -> failwith "an interval export must contain exactly one data row" in
+  let start_years = 30. *. primary.relaxation_years in
+  let end_years = start_years +. (1e-8 *. primary.relaxation_years) in
+  let interval = Option.get (Tides.heat_interval ~start_years ~end_years) in
+  let header, row = export primary comparison interval in
+  require (header = "body_id,reference_body_id,primary_response_seconds,comparison_response_seconds,\
+    start_elapsed_years,end_elapsed_years,primary_interval_heat_j,comparison_interval_heat_j"
+    && Array.length row = 8 && Array.sub row 0 4 = [| "1"; "0"; "2"; "4" |]
+    && float_of_string row.(4) = start_years && float_of_string row.(5) = end_years
+    && float_of_string row.(6) = Option.get (Tides.heat_in_interval primary interval)
+    && float_of_string row.(7) = Option.get (Tides.heat_in_interval comparison interval)
+    && float_of_string row.(6) > 0. && float_of_string row.(7) > 0.)
+    "interval export should retain the exact endpoints and both small beyond-preview measurements";
+  let instant = Option.get (Tides.heat_interval ~start_years ~end_years:start_years) in
+  let _, zero = export primary comparison instant in
+  let extreme = { body with spin = 1e200 } in
+  let _, unavailable = export (forecast extreme 2.) (forecast extreme 4.) interval in
+  require (Array.sub zero 6 2 = [| "0"; "0" |] && Array.sub unavailable 6 2 = [| ""; "" |])
+    "interval export should distinguish zero heating from unavailable values"
+
 let test_spin_reduction_target () =
   let demo = Scenario.initial Scenario.Tidal_lock_demo in
   let reference = demo.bodies.(0) and body = demo.bodies.(1) in
@@ -499,4 +531,5 @@ let () =
   test_heating_power_crossing ();
   test_forecast_series ();
   test_comparison_csv ();
+  test_heat_interval_csv ();
   test_spin_reduction_target ()

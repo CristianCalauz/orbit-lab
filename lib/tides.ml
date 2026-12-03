@@ -260,6 +260,16 @@ let append_remaining_heat csv model ~years =
   Buffer.add_char csv ',';
   Option.iter (Printf.bprintf csv "%.17g") (heat_remaining_after model ~years)
 
+let heat_interval_csv ~body_id ~reference_id ~primary:(primary_seconds, primary)
+    ~comparison:(comparison_seconds, comparison) interval =
+  let header = "body_id,reference_body_id,primary_response_seconds,comparison_response_seconds,\
+    start_elapsed_years,end_elapsed_years,primary_interval_heat_j,comparison_interval_heat_j\r\n" in
+  let joules model =
+    Option.fold ~none:"" ~some:(Printf.sprintf "%.17g") (heat_in_interval model interval) in
+  header ^ Printf.sprintf "%d,%d,%.17g,%.17g,%.17g,%.17g,%s,%s\r\n"
+    body_id reference_id primary_seconds comparison_seconds interval.start_years interval.end_years
+    (joules primary) (joules comparison)
+
 let forecast_csv ?(span = default_preview_span) ~body_id ~reference_id ~response_seconds model =
   let csv = Buffer.create 60_000 in
   let decimals = if span = 1 then 3 else 2 in

@@ -808,10 +808,14 @@
                                   </div>
                                 </div>
                                 <p id="tidal-lock-heat-interval-note" class="field-note" role="status" hidden></p>
-                                <dl id="tidal-lock-heat-interval-results" class="stats-grid" hidden>
-                                  <div class="stat"><dt>Primary heat</dt><dd id="tidal-lock-heat-interval-primary"></dd></div>
-                                  <div class="stat"><dt>Second heat</dt><dd id="tidal-lock-heat-interval-second"></dd></div>
-                                </dl>
+                                <div id="tidal-lock-heat-interval-results" class="tidal-reading" hidden>
+                                  <dl class="stats-grid">
+                                    <div class="stat"><dt>Primary heat</dt><dd id="tidal-lock-heat-interval-primary"></dd></div>
+                                    <div class="stat"><dt>Second heat</dt><dd id="tidal-lock-heat-interval-second"></dd></div>
+                                  </dl>
+                                  <button id="tidal-lock-heat-interval-export" class="button small" type="button">Download interval CSV</button>
+                                  <a id="tidal-lock-heat-interval-download" hidden download></a>
+                                </div>
                               </div>
                             </details>
                           </div>

@@ -804,6 +804,14 @@ let bind ~model ~view_changed dispatch =
              ~reduction_percent:reading.reduction_percent ~heat_target_percent:comparison.heat_target_percent
              ~primary:(reading.response_seconds, reading.forecast)
              ~comparison:(comparison.seconds, comparison.model))) reading.comparison) !locking);
+  click "tidal-lock-heat-interval-export" (fun () ->
+    match !locking with
+    | Some { body_id; reference_id; response_seconds; forecast
+           ; comparison = Some { seconds; model; heat_interval = Some interval; _ }; _ } ->
+      download_csv ~link_id:"tidal-lock-heat-interval-download" ~filename:"orbit-lab-tidal-heat-interval.csv"
+        (Tides.heat_interval_csv ~body_id ~reference_id ~primary:(response_seconds, forecast)
+           ~comparison:(seconds, model) interval)
+    | _ -> ());
   List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ ->
     staged_locking := None;
     locking_changed ()))
