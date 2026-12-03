@@ -120,6 +120,8 @@ Open **Heat in an interval** to measure how many joules each response generates 
 
 Use **Start interval at cursor** to move the whole interval to the current forecast sample and measure the same length of time there. The graph, totals, and interval CSV follow the moved endpoints.
 
+**Move to equal heat** places an interval of the current length where both responses generate the same modeled heat. The option appears for distinct responses with a positive heat budget and a positive interval length.
+
 The interval readout shows which response generated more heat and by how many joules. **Download interval CSV** saves a single row with both body IDs, response settings, exact start and end times, both heat totals, and the signed difference. A positive difference means the second response generated more heat.
 
 **Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes elapsed years, body IDs, responses, spin and heating readings, and heat remaining in joules. The spin reduction target and each time to reach it travel with the rows when available. The heat target columns record the percentage, target joules, and the exact crossing time in years for each response. Crossing times remain available beyond the plotted span. Unavailable readings have empty cells.
@@ -1306,6 +1308,10 @@ Show which response generated more heat in the interval and append the signed di
 
 Return to either endpoint on the forecast and extend the preview when needed. Verify the nearest sample, late endpoints, and that jumping preserves the measured interval and its export.
 
-### v1.177 · Move a heat interval to the cursor (current)
+### v1.177 · Move a heat interval to the cursor
 
 Keep the interval length while moving both endpoints to a new time. Verify that the chart, heat totals, CSV, and shared setup reflect the move.
+
+### v1.178 · Find an interval with equal heat (current)
+
+Find where both tidal responses generate equal heat over the chosen duration. Verify the analytic result, the lead on either side, small rate differences, and offline restoration.

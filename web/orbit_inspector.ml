@@ -281,6 +281,11 @@ let render_heat_interval ~span ~primary ~comparison ~years =
   show "tidal-lock-heat-interval-duration" (fun years -> if years = 0. then "0 yr" else period_label years)
     (Option.map Tides.heat_interval_duration interval);
   hide "tidal-lock-heat-interval-move-note" (Option.is_none interval || Option.is_some moved);
+  let equal_interval = Option.bind interval (Tides.equal_heat_interval primary comparison) in
+  hide "tidal-lock-heat-interval-equal" (Option.is_none equal_interval);
+  disable "tidal-lock-heat-interval-balance" (Option.is_none equal_interval);
+  show "tidal-lock-heat-interval-balance-time" (fun years -> if years = 0. then "0 yr" else period_label years)
+    (Option.map (fun (interval : Tides.heat_interval) -> interval.start_years) equal_interval);
   let endpoint_jump id label years =
     let jump = Option.bind interval (fun _ -> nearest_jump ~span primary ~years) in
     disable id (Option.is_none jump);
@@ -299,12 +304,15 @@ let render_heat_interval ~span ~primary ~comparison ~years =
   show "tidal-lock-heat-interval-primary" (quantity "J") (Option.bind result (fun result -> result.Tides.primary_joules));
   show "tidal-lock-heat-interval-second" (quantity "J") (Option.bind result (fun result -> result.Tides.comparison_joules));
   let lead =
-    match Option.bind result (fun result -> result.Tides.comparison_minus_primary_joules) with
-    | None -> ""
-    | Some gap when gap = 0. -> "Both responses generate the same heat."
-    | Some gap ->
-      Printf.sprintf "%s response generates %s more."
-        (if gap > 0. then "Second" else "Primary") (quantity "J" (abs_float gap)) in
+    match result with
+    | Some { Tides.primary_joules = Some first; comparison_joules = Some second
+           ; comparison_minus_primary_joules = Some gap } ->
+      if gap = 0. then "Both responses generate the same heat."
+      else if abs_float gap /. max first second <= 4. *. epsilon_float then
+        "Both responses generate the same heat to numerical precision."
+      else Printf.sprintf "%s response generates %s more."
+        (if gap > 0. then "Second" else "Primary") (quantity "J" (abs_float gap))
+    | _ -> "" in
   set "tidal-lock-heat-interval-lead" lead;
   hide "tidal-lock-heat-interval-lead" (lead = "");
   interval, start_jump, end_jump
@@ -814,14 +822,20 @@ let bind ~model ~view_changed dispatch =
     | _ -> () in
   click "tidal-lock-heat-interval-use-start" (use_cursor "tidal-lock-heat-interval-start");
   click "tidal-lock-heat-interval-use-end" (use_cursor "tidal-lock-heat-interval-end");
+  let set_interval (interval : Tides.heat_interval) =
+    staged_locking := None;
+    (input "tidal-lock-heat-interval-start")##.valueAsNumber := Js.number_of_float interval.start_years;
+    (input "tidal-lock-heat-interval-end")##.valueAsNumber := Js.number_of_float interval.end_years;
+    locking_changed () in
   click "tidal-lock-heat-interval-move" (fun () ->
     match !locking with
     | Some { elapsed_years; comparison = Some { heat_interval = Some interval; _ }; _ } ->
-      Option.iter (fun (moved : Tides.heat_interval) ->
-        staged_locking := None;
-        (input "tidal-lock-heat-interval-start")##.valueAsNumber := Js.number_of_float moved.start_years;
-        (input "tidal-lock-heat-interval-end")##.valueAsNumber := Js.number_of_float moved.end_years;
-        locking_changed ()) (Tides.move_heat_interval interval ~start_years:elapsed_years)
+      Option.iter set_interval (Tides.move_heat_interval interval ~start_years:elapsed_years)
+    | _ -> ());
+  click "tidal-lock-heat-interval-balance" (fun () ->
+    match !locking with
+    | Some { forecast; comparison = Some { model; heat_interval = Some interval; _ }; _ } ->
+      Option.iter set_interval (Tides.equal_heat_interval forecast model interval)
     | _ -> ());
   on (input "tidal-lock-plan-years") Dom_html.Event.input (fun _ -> render (model ()));
   on (input "tidal-lock-plan-heat-percent") Dom_html.Event.input (fun _ -> render (model ()));

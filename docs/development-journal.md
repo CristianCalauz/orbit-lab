@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Find an interval with equal heat
+
+In `v1.178.0`, **Move to equal heat** finds the start time where both tidal responses generate the same modeled heat across the current interval length. It solves the ratio of the two exponential heating curves. The chart, CSV, and share links use the resulting endpoints.
+
+Nacre’s five-year interval balances from about 6.97 to 11.97 years, with each response generating \(9.665\times10^{26}\) J. Native tests checked the leads on either side, close responses, long intervals, and the short-interval limit. Edge and Chrome verified the action, numerical ties, chart shading, and identical offline exports. The CSV retains the computed signed differences, including any rounding residual.
+
 ## 2026-12-03 Move a heat interval to the cursor
 
 In `v1.177.0`, **Start interval at cursor** places the current measurement at the selected forecast sample while keeping its length. The new endpoints update the shaded range and heat totals and travel with the CSV and shared setup.

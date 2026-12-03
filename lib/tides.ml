@@ -153,6 +153,36 @@ let compare_interval_heat primary comparison interval =
     | _ -> None in
   { primary_joules; comparison_joules; comparison_minus_primary_joules }
 
+let equal_heat_interval primary comparison interval =
+  let short = min primary.relaxation_years comparison.relaxation_years in
+  let long = max primary.relaxation_years comparison.relaxation_years in
+  let duration = heat_interval_duration interval in
+  match heat_limit_joules primary, heat_limit_joules comparison with
+  | Some first, Some second when first = second && first > 0.
+      && not (is_synchronous primary || is_synchronous comparison)
+      && duration > 0. && short < long ->
+    let gap_fraction = (long -. short) /. long in
+    let slow_time = 2. *. (duration /. long) in
+    let gap_time = (duration /. short) *. (2. *. gap_fraction) in
+    let log_duration = log 2. +. log duration in
+    let log_fraction time log_time =
+      let fraction = -.expm1 (-.time) in
+      if classify_float fraction = FP_normal then log fraction else log_time in
+    (* The faster response's heat fraction is the slower fraction plus
+       exp(-slow_time) times the fraction due to the difference in rates. *)
+    let log_gain = log_fraction gap_time (log_duration -. log short +. log gap_fraction)
+      -. log_fraction slow_time (log_duration -. log long) -. slow_time in
+    let log_epsilon = log epsilon_float in
+    let start_years =
+      (* A tiny gain can underflow before scaling by the relaxation time. *)
+      if log_gain <= log_epsilon then
+        exp (log short -. log 2. -. log gap_fraction +. log_gain)
+      else
+        let log_ratio = if log_gain >= -.log_epsilon then log_gain else log1p (exp log_gain) in
+        short *. (0.5 *. log_ratio /. gap_fraction) in
+    move_heat_interval interval ~start_years
+  | _ -> None
+
 let positive_heat_limit model =
   match heat_limit_joules model with
   | Some limit when limit > 0. -> Some limit

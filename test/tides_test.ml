@@ -225,7 +225,36 @@ let test_heating_power_crossing () =
     && Tides.peak_heat_difference (forecast synchronous 2.) (forecast synchronous 4.) = None
     && Tides.peak_heat_difference (forecast { body with spin = 1e200 } 2.)
          (forecast { body with spin = 1e200 } 4.) = None)
-    "equal, synchronous, and unavailable heat comparisons have no reportable peak"
+    "equal, synchronous, and unavailable heat comparisons have no reportable peak";
+  let interval length = Option.get (Tides.heat_interval ~start_years:0. ~end_years:length) in
+  let measured = interval 5. in
+  let balanced = Option.get (Tides.equal_heat_interval primary faster measured) in
+  let tau = primary.relaxation_years in
+  let expected_start length = 0.5 *. tau *. log1p (exp (-2. *. length /. tau)) in
+  let delta start_years =
+    let window = Option.get (Tides.move_heat_interval measured ~start_years) in
+    let reading = Tides.compare_interval_heat primary faster window in
+    Option.get reading.comparison_minus_primary_joules in
+  let reading = Tides.compare_interval_heat primary faster balanced in
+  require (close balanced.start_years (expected_start 5.) && close (Tides.heat_interval_duration balanced) 5.
+    && close (Option.get reading.primary_joules) (Option.get reading.comparison_joules)
+    && delta (balanced.start_years -. 1.) > 0. && delta (balanced.start_years +. 1.) < 0.
+    && Tides.equal_heat_interval faster primary measured = Some balanced)
+    "a fixed-duration balance should be symmetric and separate the early and late leads";
+  let long = 30. *. tau in
+  let long_balance = Option.get (Tides.equal_heat_interval primary faster (interval long)) in
+  let short = 1e-6 in
+  let short_balance = Option.get (Tides.equal_heat_interval primary faster (interval short)) in
+  let nearby_balance = Option.get (Tides.equal_heat_interval primary nearby measured) in
+  require (close long_balance.start_years (expected_start long)
+    && close (short_balance.start_years +. 0.5 *. short) cross
+    && close nearby_balance.start_years (5. /. expm1 (10. /. tau)))
+    "balancing should retain late-tail precision and the limits for short intervals and close responses";
+  require (Tides.equal_heat_interval primary primary measured = None
+    && Tides.equal_heat_interval primary faster (interval 0.) = None
+    && Tides.equal_heat_interval (forecast synchronous 2.) (forecast synchronous 4.) measured = None
+    && Tides.equal_heat_interval primary (forecast { body with spin = 0. } 4.) measured = None)
+    "equal, zero-width, synchronous, and mismatched energy cases have no unique balance interval"
 
 let test_forecast_series () =
   let start = Tides.forecast_fractions 0. in

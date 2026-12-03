@@ -107,6 +107,10 @@ type heat_interval_comparison =
     difference is available when both heat totals are finite. *)
 val compare_interval_heat : synchronization -> synchronization -> heat_interval -> heat_interval_comparison
 
+(** Place a positive-length interval where two distinct responses with the
+    same available spin energy generate equal heat. *)
+val equal_heat_interval : synchronization -> synchronization -> heat_interval -> heat_interval option
+
 (** Energy for the given share of a positive available heat limit. *)
 val heat_target_joules : synchronization -> percent:float -> float option
 
