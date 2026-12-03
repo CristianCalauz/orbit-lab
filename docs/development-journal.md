@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Plan a response for accumulated heat
+
+In `v1.167.0`, the response planner accepts a share of the eventual heat and a deadline. In Nacre’s saved comparison, generating 90% of the eventual heat in 50 years takes a response of about 1.227 s, and the target is about \(4.69\times10^{27}\) J. The estimate can be applied as the second response and inspected on the heat chart.
+
+Native tests checked the fraction at the requested time and the available energy limit. Browser checks verified the two planner modes, applied values, invalid inputs, and offline sharing.
+
 ## 2026-12-02 Plan a response for a spin target
 
 In `v1.166.0`, **Plan a tidal response** estimates the response that reaches the selected reduction at an entered time. The fixed-orbit model makes time to target inversely proportional to the response. Applying the estimate fills the second response. In Nacre’s saved comparison, a 95% reduction at 50 years requires about 3.194 s.

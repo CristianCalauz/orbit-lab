@@ -122,22 +122,6 @@ let spin_reduction_target ?(span = default_preview_span) ?preview_clock model ~p
       let preview_step = if reached preview_steps then Some (first 1 preview_steps) else None in
       Some { elapsed_years; relaxation_times; preview_step }
 
-let response_for_target model ~response_seconds ~percent ~years =
-  if not (positive years && positive response_seconds && valid_reduction_percent percent)
-     || is_synchronous model then None
-  else
-    let times = target_relaxation_times percent in
-    let ratio = model.relaxation_years /. years in
-    let normalized = times *. ratio in
-    let response = response_seconds *. normalized in
-    if positive response && classify_float ratio = FP_normal && classify_float normalized = FP_normal
-       && classify_float times = FP_normal then Some response
-    else
-      (* The ratio can overflow independently of the final response. *)
-      let log_times = if times = 0. then log percent -. log 100. else log times in
-      let response = exp (log response_seconds +. log model.relaxation_years +. log_times -. log years) in
-      if positive response then Some response else None
-
 type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
 
 let forecast_fractions relaxation_times =
@@ -157,6 +141,31 @@ let spin_energy model offset = 0.5 *. model.inertia_kg_m2 *. offset *. offset
 let heat_limit_joules model =
   let heat = spin_energy model (initial_spin_offset model) in
   if Float.is_finite heat then Some heat else None
+
+type response_goal = Spin_reduction | Heat_fraction
+
+let response_for_target ?(goal = Spin_reduction) model ~response_seconds ~percent ~years =
+  let scale =
+    match goal with
+    | Spin_reduction -> Some 1.
+    | Heat_fraction ->
+      (match heat_limit_joules model with
+       | Some limit when limit > 0. -> Some 0.5
+       | _ -> None) in
+  if not (positive years && positive response_seconds && valid_reduction_percent percent)
+     || is_synchronous model then None
+  else Option.bind scale (fun scale ->
+    let times = target_relaxation_times percent in
+    let ratio = model.relaxation_years /. years in
+    let normalized = scale *. times *. ratio in
+    let response = response_seconds *. normalized in
+    if positive response && classify_float ratio = FP_normal && classify_float normalized = FP_normal
+       && classify_float (scale *. times) = FP_normal then Some response
+    else
+      (* The ratio can overflow independently of the final response. *)
+      let log_times = if times = 0. then log percent -. log 100. else log times in
+      let response = exp (log response_seconds +. log model.relaxation_years +. log_times +. log scale -. log years) in
+      if positive response then Some response else None)
 
 let heating_after model ~years =
   if not (Float.is_finite years) || years < 0. then None

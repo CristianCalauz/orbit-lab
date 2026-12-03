@@ -328,6 +328,19 @@ let test_spin_reduction_target () =
     && close (Option.get (required (forecast body 3.) 3. deadline)) response
     && close (Option.get (required model 1. (2. *. deadline))) 1.)
     "the calculated response should meet the deadline and be independent of the starting response";
+  let heat_response model response_seconds percent years =
+    Tides.response_for_target ~goal:Tides.Heat_fraction model ~response_seconds ~percent ~years in
+  let heat_seconds = Option.get (heat_response model 1. 95. deadline) in
+  let heat_model = forecast body heat_seconds in
+  let generated = Option.get (Tides.heating_after heat_model ~years:deadline) in
+  let limit = Option.get (Tides.heat_limit_joules heat_model) in
+  require (close heat_seconds (response /. 2.) && close (generated.heat_joules /. limit) 0.95
+    && close (Option.get (heat_response (forecast body 3.) 3. 95. deadline)) heat_seconds)
+    "the heat estimate should reproduce the chosen heat share at the deadline for either starting response";
+  require (heat_response model 1. 0. deadline = None
+    && heat_response model 1. 100. deadline = None && heat_response model 1. 95. 0. = None
+    && heat_response (forecast { body with spin = 1e200 } 1.) 1. 95. deadline = None)
+    "heat targets need an attainable share, a positive deadline, and a finite energy limit";
   require (List.for_all (fun years -> required model 1. years = None) [ 0.; -1.; nan; infinity; Float.min_float /. 1024. ]
     && required model 0. deadline = None
     && Tides.response_for_target model ~response_seconds:1. ~percent:100. ~years:deadline = None)
@@ -377,7 +390,7 @@ let test_spin_reduction_target () =
   let synchronous = forecast { body with spin = model.synchronous_spin } 1. in
   require (Tides.is_synchronous synchronous && Tides.spin_reduction_target synchronous ~percent:50. = None)
     "an already synchronous start has no spin reduction target";
-  require (required synchronous 1. deadline = None)
+  require (required synchronous 1. deadline = None && heat_response synchronous 1. 95. deadline = None)
     "an already synchronous start requires no response estimate"
 
 let () =

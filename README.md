@@ -96,7 +96,7 @@ Use **Forecast span (relaxation times)** to choose 1, 5, 10, 20, or 50 primary r
 
 Enter a value in **Elapsed time to inspect (yr)** and choose **Go to time** to inspect the nearest forecast sample. The control offers to extend the span when needed, and the slider shows the elapsed time of the selected sample.
 
-Open **Plan a tidal response** to estimate the response needed to reach the selected spin-reduction target by a chosen elapsed time. **Use as second response** opens the comparison with the calculated value. Sharing then saves it with the comparison.
+Open **Plan a tidal response** to estimate the response needed to meet a goal by a chosen elapsed time. Choose **Spin reduction** to use the selected spin target, or **Accumulated heat** to enter a share of the eventual heat. The heat plan also shows the target energy in joules. **Use as second response** opens the comparison with the calculated value. Sharing then saves it with the comparison.
 
 For a spin target or heat peak outside the current preview, **Extend and jump** chooses the smallest available span that includes the event. Spin targets still seek the first sample that meets the target. The heat peak seeks the nearest sample. Events beyond all available spans keep their calculated times in the readout.
 
@@ -1252,6 +1252,10 @@ Extend to the smallest usable span when jumping to a late spin target or heat pe
 
 Enter an elapsed time in years and go to the nearest sampled position. Extend the preview when needed and verify the range, rounding, and saved cursor.
 
-### v1.166 · Plan a response for a spin target (current)
+### v1.166 · Plan a response for a spin target
 
 Calculate the response needed to reach the selected spin target at an entered elapsed time. Apply it to the second response and verify the round trip, valid inputs, and saved comparisons.
+
+### v1.167 · Plan a response for accumulated heat (current)
+
+Estimate the tidal response needed to generate a chosen share of the final heat by an entered time. Show the target in joules and verify the comparison, input bounds, and synchronous starts.
