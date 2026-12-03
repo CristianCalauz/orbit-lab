@@ -108,6 +108,16 @@ let test_tidal_heating () =
   require (close reported_limit limit && close later.heat_joules (limit *. (1. -. exp (-2.)))
     && close (heat forecast (100. *. forecast.relaxation_years)).heat_joules limit)
     "the integrated power should approach the spin energy relative to the orbit";
+  let remaining model years = Option.get (Tides.heat_remaining_after model ~years) in
+  let later_remaining = remaining forecast forecast.relaxation_years in
+  let late_years = 30. *. forecast.relaxation_years in
+  require (remaining forecast 0. = reported_limit && close later_remaining (reported_limit *. exp (-2.))
+    && close (later.heat_joules +. later_remaining) reported_limit
+    && (heat forecast late_years).heat_joules = reported_limit
+    && close (remaining forecast late_years) (reported_limit *. exp (-60.)))
+    "the heat budget should close and retain a late residual after generated heat rounds to the limit";
+  require (classify_float (remaining forecast (400. *. forecast.relaxation_years)) = FP_subnormal)
+    "remaining joules should survive underflow of the exponential fraction when the energy is representable";
   let doubled = model moon 2. in
   let at_same_offset = heat doubled doubled.relaxation_years in
   require (close at_same_offset.heat_joules later.heat_joules
@@ -128,12 +138,15 @@ let test_tidal_heating () =
   let synchronized = heat synchronous_model 100. in
   require (stationary.torque_nm > 0. && stationary.power_watts > 0.
     && synchronized.torque_nm = 0. && synchronized.power_watts = 0. && synchronized.heat_joules = 0.
-    && Tides.heat_limit_joules synchronous_model = Some 0.)
+    && Tides.heat_limit_joules synchronous_model = Some 0. && remaining synchronous_model 100. = 0.)
     "a slow spin should accelerate while dissipating heat, and exact synchrony should have no torque";
   let tiny = heat forecast 1e-16 in
   require (close tiny.heat_joules (start.power_watts *. (365.25 *. 86_400.) *. 1e-16)
     && Tides.heating_after forecast ~years:(-1.) = None)
-    "small positive times should retain their heat increment and negative times should be unavailable"
+    "small positive times should retain their heat increment and negative times should be unavailable";
+  require (List.for_all (fun years -> Tides.heat_remaining_after forecast ~years = None)
+    [ -1.; nan; infinity ] && Tides.heat_remaining_after (model { moon with spin = 1e200 } 1.) ~years:100. = None)
+    "remaining heat should be unavailable for invalid elapsed times and overflowing energy budgets"
 
 let test_heating_power_crossing () =
   let demo = Scenario.initial Scenario.Tidal_lock_demo in
@@ -201,15 +214,19 @@ let test_forecast_series () =
   let rows = String.split_on_char '\n' (String.trim archive) |> Array.of_list in
   let row step = String.trim rows.(step + 1) |> String.split_on_char ',' |> Array.of_list in
   require (Array.length rows = 502 && String.trim rows.(0) =
-    "body_id,reference_body_id,response_seconds,relaxation_times,elapsed_years,spin_rad_per_year,synchronous_spin_rad_per_year,torque_nm,heating_power_w,heat_generated_j")
+    "body_id,reference_body_id,response_seconds,relaxation_times,elapsed_years,spin_rad_per_year,synchronous_spin_rad_per_year,torque_nm,heating_power_w,heat_generated_j,heat_remaining_j")
     "export should include its parameters, units, and all 501 slider positions";
   let first = row 0 and middle = row 100 and last = row 500 in
   let heat = Option.get (Tides.heating_after model ~years:model.relaxation_years) in
+  let limit = Option.get (Tides.heat_limit_joules model) in
   require (first.(0) = "1" && first.(1) = "0" && first.(2) = "1" && first.(3) = "0.00"
     && float_of_string first.(5) = model.initial_spin && float_of_string first.(9) = 0.
+    && float_of_string first.(10) = limit
     && float_of_string middle.(4) = model.relaxation_years
     && float_of_string middle.(8) = heat.power_watts && float_of_string middle.(9) = heat.heat_joules
-    && last.(3) = "5.00" && float_of_string last.(4) = 5. *. model.relaxation_years)
+    && close (float_of_string middle.(10)) (limit *. exp (-2.))
+    && last.(3) = "5.00" && float_of_string last.(4) = 5. *. model.relaxation_years
+    && close (float_of_string last.(10)) (limit *. exp (-10.)))
     "exported readings must match the model at the start, on the slider grid, and at the endpoint";
   let short = Tides.forecast_csv ~span:1 ~body_id:body.id ~reference_id:reference.id ~response_seconds:1. model in
   let rows = String.split_on_char '\n' (String.trim short) |> Array.of_list in
@@ -235,11 +252,12 @@ let test_comparison_csv () =
   in
   let rows, primary, comparison = export ~reduction_percent:95. ~heat_target_percent:90. body in
   let header = rows.(0) in
-  require (Array.length rows = 502 && Array.for_all (fun row -> Array.length row = 24) rows
+  require (Array.length rows = 502 && Array.for_all (fun row -> Array.length row = 26) rows
     && header.(5) = "elapsed_years" && header.(10) = "primary_spin_difference_remaining_percent"
     && header.(18) = "comparison_heating_power_w"
     && Array.sub header 20 4 = [| "heat_target_percent"; "heat_target_j"; "primary_heat_target_elapsed_years"
-                               ; "comparison_heat_target_elapsed_years" |])
+                               ; "comparison_heat_target_elapsed_years" |]
+    && header.(24) = "primary_heat_remaining_j" && header.(25) = "comparison_heat_remaining_j")
     "both responses should have labeled columns at each of the 501 primary slider positions";
   let limit = Option.get (Tides.heat_limit_joules primary) in
   let heat_target_time (model : Tides.synchronization) = 0.5 *. log 10. *. model.relaxation_years in
@@ -262,6 +280,9 @@ let test_comparison_csv () =
       "comparison rows should record the pair, assumptions, and exact primary slider time";
     check_response primary row 8 years;
     check_response comparison row 14 years;
+    require (close (float_of_string row.(24)) (limit *. exp (-2. *. years /. primary.relaxation_years))
+      && close (float_of_string row.(25)) (limit *. exp (-2. *. years /. comparison.relaxation_years)))
+      "both remaining heat columns should use the same elapsed time and their own response";
     require (row.(20) = "90" && close (float_of_string row.(21)) (0.9 *. limit)
       && close (float_of_string row.(22)) (heat_target_time primary)
       && close (float_of_string row.(23)) (heat_target_time comparison))
@@ -281,8 +302,9 @@ let test_comparison_csv () =
   let empty_heat_target row = Array.sub row 20 4 = [| ""; ""; ""; "" |] in
   for index = 1 to Tides.preview_steps + 1 do
     require (Array.sub no_heat_target.(index) 0 20 = Array.sub rows.(index) 0 20
+      && Array.sub no_heat_target.(index) 24 2 = Array.sub rows.(index) 24 2
       && empty_heat_target no_heat_target.(index))
-      "clearing the heat target should only clear the appended fields"
+      "clearing the heat target should only clear its metadata"
   done;
   require (no_target.(101).(6) = "" && no_target.(101).(8) = "" && no_target.(101).(14) = ""
     && no_target.(101).(18) = rows.(101).(18))
@@ -299,12 +321,12 @@ let test_comparison_csv () =
   let row = synchronous.(101) in
   require (row.(8) = "" && row.(14) = "" && row.(10) = "0" && row.(16) = "0"
     && float_of_string row.(12) = 0. && float_of_string row.(19) = 0.
-    && Array.sub row 20 4 = [| "90"; ""; ""; "" |])
+    && Array.sub row 20 4 = [| "90"; ""; ""; "" |] && row.(24) = "0" && row.(25) = "0")
     "synchronous starts should have zero remaining spin and heating and no target time";
   let extreme, extreme_model, _ = export ~heat_target_percent:90. { body with spin = 1e200 } in
   let row = extreme.(101) in
   require (Tides.heat_limit_joules extreme_model = None && row.(9) <> "" && row.(15) <> ""
-    && row.(20) = "90" && List.for_all (fun index -> row.(index) = "") [ 11; 12; 13; 17; 18; 19; 21; 22; 23 ])
+    && row.(20) = "90" && List.for_all (fun index -> row.(index) = "") [ 11; 12; 13; 17; 18; 19; 21; 22; 23; 24; 25 ])
     "unavailable heating values should leave only their cells blank"
 
 let test_spin_reduction_target () =

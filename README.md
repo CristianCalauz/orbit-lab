@@ -100,9 +100,9 @@ Open **Plan a tidal response** to estimate the response needed to meet a goal by
 
 For a spin target, heat target, or heat peak outside the current preview, **Extend and jump** chooses the smallest available span that includes the event. Target jumps seek the first sample that meets the target. The heat peak seeks the nearest sample. Events beyond all available spans keep their calculated times in the readout.
 
-Open **Heating and torque** to see how braking torque and heating power fall while accumulated heat rises. In the example the initial power is about \(6.20\times10^{18}\) W, and the generated heat approaches \(5.21\times10^{27}\) J.
+Open **Heating and torque** to see how braking torque and heating power fall while accumulated heat rises. **Heat left** shows the energy the forecast can still generate after the selected time. In the example the initial power is about \(6.20\times10^{18}\) W, and the generated heat approaches \(5.21\times10^{27}\) J.
 
-Open **Compare tidal responses** and enter a second response. The two forecasts use the same body, orbit, and elapsed time selected by the primary forecast slider. The table shows each time to the chosen reduction target, spin difference remaining, heating power, and accumulated heat.
+Open **Compare tidal responses** and enter a second response. The two forecasts use the same body, orbit, and elapsed time selected by the primary forecast slider. The table shows each time to the chosen reduction target, spin difference remaining, heating power, heat generated, and heat left.
 
 Below the comparison table, the spin curves share an axis from the start through the selected forecast span. The dashed horizontal line shows how much spin difference can remain at the chosen reduction target. Colored dots show when each response reaches it. **Jump to second target** moves to the first shared slider sample that meets the second response’s target. Click anywhere on the chart to move the slider and update both columns.
 
@@ -114,9 +114,9 @@ The accumulated heat chart also marks the largest gap and identifies which respo
 
 Enter a **Target share of final heat (%)** below the accumulated heat chart to compare the times each response needs to generate that amount. The chart shows the target line and marks each crossing within the preview. The readout gives the target in joules and offers a jump to each available crossing on the shared timeline. Clear the field to remove the target.
 
-**Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes the elapsed time in years, the body IDs and responses, and both sets of spin and heating readings. The spin reduction target and each time to reach it travel with the rows when available. The last four columns record the heat target percentage, target joules, and the exact crossing time in years for each response. Crossing times remain available beyond the plotted span. Unavailable readings have empty cells.
+**Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes elapsed years, body IDs, responses, spin and heating readings, and heat remaining in joules. The spin reduction target and each time to reach it travel with the rows when available. The heat target columns record the percentage, target joules, and the exact crossing time in years for each response. Crossing times remain available beyond the plotted span. Unavailable readings have empty cells.
 
-Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, and generated heat in labeled units.
+Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, heat generated, and heat remaining in labeled units.
 
 With a forecast open, **Share setup** captures its reference body, response, reduction target, elapsed-time slider position, and open panels. An open comparison with a valid response travels with the setup, including its heat target if specified. **Project → Open the saved tidal response comparison** opens Nacre's 2 s and 4 s responses at about 26.65 years with a 95% reduction target.
 
@@ -1270,6 +1270,10 @@ Mark when each response reaches the same share of accumulated heat. Jump to the 
 
 Include the heat share, its energy in joules, and both exact crossing times in the comparison CSV. Keep the existing sample columns in place and verify late crossings, empty targets, and offline exports.
 
-### v1.170 · Plan a heat target in joules (current)
+### v1.170 · Plan a heat target in joules
 
 Enter an energy and a deadline, show the available heat limit and equivalent share, and apply the response to the comparison. Verify scientific notation, limits, the forward forecast, and offline sharing.
+
+### v1.171 · Track the heat left to generate (current)
+
+Show the remaining heat in joules at the selected time for each response and include it in both forecast CSVs. Verify that generated and remaining heat sum to the modeled limit and that late residuals stay visible.

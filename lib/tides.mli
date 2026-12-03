@@ -80,6 +80,9 @@ type heating = { torque_nm : float; power_watts : float; heat_joules : float }
 (** Limiting dissipated energy in the fixed orbit's co-rotating frame. *)
 val heat_limit_joules : synchronization -> float option
 
+(** Spin energy still available to dissipate as heat at the given elapsed time. *)
+val heat_remaining_after : synchronization -> years:float -> float option
+
 (** Energy for the given share of a positive available heat limit. *)
 val heat_target_joules : synchronization -> percent:float -> float option
 

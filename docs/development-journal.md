@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Track the heat left to generate
+
+In `v1.171.0`, **Heating and torque** and the response comparison show the heat the forecast can generate after the selected time. The model evaluates the remaining spin energy directly as \(E_0\exp(-2t/\tau)\). This preserves small amounts after the generated heat rounds to its limit. Both CSVs append the remaining joules to the existing sample columns.
+
+At 26.65 years, Nacre has about \(7.054\times10^{26}\) J left at a 2 s response and \(9.547\times10^{25}\) J at 4 s. Native tests checked the shared budget, very small residuals, and exact synchrony. Edge and Chrome verified the readings and both CSVs across all 501 samples, including offline restoration and the 320 px layout.
+
 ## 2026-12-03 Plan a heat target in joules
 
 In `v1.170.0`, the tidal planner accepts accumulated heat directly in joules. It displays the modeled heat limit and calculates the equivalent share, which lets the estimate use the same heat model as the comparison. Applying it copies the response and share, so existing setup links and CSVs can reproduce the heat target.

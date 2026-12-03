@@ -373,7 +373,8 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
         set (id "target") (target_time_label ~synchronized ~percent target);
         set (id "remaining") (numeric remaining ^ "%");
         show (id "power") format_quantity (Option.map (fun result -> result.Tides.power_watts) heating);
-        show (id "heat") format_quantity (Option.map (fun result -> result.Tides.heat_joules) heating)
+        show (id "heat") format_quantity (Option.map (fun result -> result.Tides.heat_joules) heating);
+        show (id "heat-left") format_quantity (Tides.heat_remaining_after model ~years)
       in
       set "tidal-lock-comparison-elapsed" (if years = 0. then "the start" else period_label years);
       render_column "primary" primary primary_target;
@@ -455,7 +456,8 @@ let render_locking ~span pair estimate =
         let heating = Tides.heating_after forecast ~years in
         show "tidal-heat-torque" (quantity "N·m") (Option.map (fun result -> result.Tides.torque_nm) heating);
         show "tidal-heat-power" (quantity "W") (Option.map (fun result -> result.Tides.power_watts) heating);
-        show "tidal-heat-total" (quantity "J") (Option.map (fun result -> result.Tides.heat_joules) heating));
+        show "tidal-heat-total" (quantity "J") (Option.map (fun result -> result.Tides.heat_joules) heating);
+        show "tidal-heat-left" (quantity "J") (Tides.heat_remaining_after forecast ~years));
       if details_open "tidal-forecast-curves" then (
         hide "tidal-forecast-figure" synchronized;
         hide "tidal-forecast-synchronous" (not synchronized);
