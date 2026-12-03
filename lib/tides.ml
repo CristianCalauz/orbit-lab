@@ -92,9 +92,26 @@ let nearest_preview_sample ~minimum model ~years =
     let step = int_of_float (Float.round (fraction *. float_of_int preview_steps)) in
     span, step) (preview_span_covering ~minimum model ~years)
 let default_reduction_percent = 90.
-let valid_reduction_percent percent = percent > 0. && percent < 100.
+let valid_target_percent percent = percent > 0. && percent < 100.
+let valid_reduction_percent = valid_target_percent
 
-type spin_target = { elapsed_years : float; relaxation_times : float; preview_step : int option }
+type forecast_target = { elapsed_years : float; relaxation_times : float; preview_step : int option }
+
+let initial_spin_offset model = (model.initial_spin -. model.synchronous_spin) /. seconds_per_year
+let spin_energy model offset = 0.5 *. model.inertia_kg_m2 *. offset *. offset
+
+let heat_limit_joules model =
+  let heat = spin_energy model (initial_spin_offset model) in
+  if Float.is_finite heat then Some heat else None
+
+type response_goal = Spin_reduction | Heat_fraction
+
+let goal_scale model = function
+  | Spin_reduction -> Some 1.
+  | Heat_fraction ->
+    (match heat_limit_joules model with
+     | Some limit when limit > 0. -> Some 0.5
+     | _ -> None)
 
 let target_relaxation_times percent =
   (* Near 100%, compute the surviving fraction before dividing. Keep
@@ -102,10 +119,10 @@ let target_relaxation_times percent =
   if percent <= 50. then -.log1p (-.percent /. 100.)
   else -.log ((100. -. percent) /. 100.)
 
-let spin_reduction_target ?(span = default_preview_span) ?preview_clock model ~percent =
-  if not (valid_reduction_percent percent) || is_synchronous model then None
-  else
-    let relaxation_times = target_relaxation_times percent in
+let forecast_target ?(goal = Spin_reduction) ?(span = default_preview_span) ?preview_clock model ~percent =
+  if not (valid_target_percent percent) || is_synchronous model then None
+  else Option.bind (goal_scale model goal) (fun scale ->
+    let relaxation_times = scale *. target_relaxation_times percent in
     let elapsed_years = relaxation_times *. model.relaxation_years in
     if not (Float.is_finite elapsed_years) then None
     else
@@ -120,7 +137,11 @@ let spin_reduction_target ?(span = default_preview_span) ?preview_clock model ~p
           let middle = (low + high) / 2 in
           if reached middle then first low middle else first (middle + 1) high in
       let preview_step = if reached preview_steps then Some (first 1 preview_steps) else None in
-      Some { elapsed_years; relaxation_times; preview_step }
+      Some { elapsed_years; relaxation_times; preview_step })
+
+type spin_target = forecast_target
+let spin_reduction_target ?span ?preview_clock model ~percent =
+  forecast_target ?span ?preview_clock model ~percent
 
 type forecast_fractions = { spin_remaining : float; power_remaining : float; heat_fraction : float }
 
@@ -135,26 +156,10 @@ let spin_remaining_percent model ~relaxation_times =
 
 type heating = { torque_nm : float; power_watts : float; heat_joules : float }
 
-let initial_spin_offset model = (model.initial_spin -. model.synchronous_spin) /. seconds_per_year
-let spin_energy model offset = 0.5 *. model.inertia_kg_m2 *. offset *. offset
-
-let heat_limit_joules model =
-  let heat = spin_energy model (initial_spin_offset model) in
-  if Float.is_finite heat then Some heat else None
-
-type response_goal = Spin_reduction | Heat_fraction
-
 let response_for_target ?(goal = Spin_reduction) model ~response_seconds ~percent ~years =
-  let scale =
-    match goal with
-    | Spin_reduction -> Some 1.
-    | Heat_fraction ->
-      (match heat_limit_joules model with
-       | Some limit when limit > 0. -> Some 0.5
-       | _ -> None) in
-  if not (positive years && positive response_seconds && valid_reduction_percent percent)
+  if not (positive years && positive response_seconds && valid_target_percent percent)
      || is_synchronous model then None
-  else Option.bind scale (fun scale ->
+  else Option.bind (goal_scale model goal) (fun scale ->
     let times = target_relaxation_times percent in
     let ratio = model.relaxation_years /. years in
     let normalized = scale *. times *. ratio in

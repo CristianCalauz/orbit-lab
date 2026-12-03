@@ -2,7 +2,7 @@ open Js_of_ocaml
 open Orbit
 
 type comparison_target =
-  { remaining : float
+  { fraction : float
   ; primary_time_fraction : float option
   ; second_time_fraction : float option
   }
@@ -17,7 +17,12 @@ type curves =
       ; peak_watts : float
       ; crossing_fraction : float option
       }
-  | Accumulated_heat of { relaxation_ratio : float; limit_joules : float; peak_fraction : float option }
+  | Accumulated_heat of
+      { relaxation_ratio : float
+      ; limit_joules : float
+      ; peak_fraction : float option
+      ; target : comparison_target option
+      }
 
 type t =
   { id : string
@@ -123,29 +128,33 @@ let draw plot ~span ~step ~end_label curves =
       Plot.set_dash ctx [||];
       ctx##.strokeStyle := Js.string "#c7d5e2";
       Plot.line ctx cursor top cursor bottom;
-      let mark x1 y1 x2 y2 =
-        ctx##.strokeStyle := Js.string "#ffad9d";
+      let mark color x1 y1 x2 y2 =
+        ctx##.strokeStyle := Js.string color;
         Plot.set_dash ctx [| 4.; 3. |];
         Plot.line ctx x1 y1 x2 y2;
         Plot.set_dash ctx [||]
       in
       let mark_column fraction =
         let column = x fraction in
-        mark column top column bottom
+        mark "#ffad9d" column top column bottom
+      in
+      let mark_target color target =
+        let row = y target.fraction in
+        mark color left row (right width) row;
+        let dot color radius fraction =
+          ctx##.fillStyle := Js.string color;
+          Plot.circle ctx (x fraction) row radius;
+          ctx##fill in
+        Option.iter (dot primary_color 4.) target.primary_time_fraction;
+        Option.iter (dot comparison_color 2.5) target.second_time_fraction
       in
       match curves with
       | Forecast target -> Option.iter (fun time -> mark_column (time /. end_time)) target
       | Heating_power { crossing_fraction; _ } -> Option.iter mark_column crossing_fraction
-      | Accumulated_heat { peak_fraction; _ } -> Option.iter mark_column peak_fraction
-      | Comparison { target; _ } -> Option.iter (fun target ->
-          let row = y target.remaining in
-          mark left row (right width) row;
-          let dot color radius fraction =
-            ctx##.fillStyle := Js.string color;
-            Plot.circle ctx (x fraction) row radius;
-            ctx##fill in
-          Option.iter (dot primary_color 4.) target.primary_time_fraction;
-          Option.iter (dot comparison_color 2.5) target.second_time_fraction) target)
+      | Accumulated_heat { peak_fraction; target; _ } ->
+        Option.iter mark_column peak_fraction;
+        Option.iter (mark_target "#b4a5ff") target
+      | Comparison { target; _ } -> Option.iter (mark_target "#ffad9d") target)
 
 let step_at plot (event : Dom_html.mouseEvent Js.t) =
   let bounds = (canvas plot)##getBoundingClientRect in

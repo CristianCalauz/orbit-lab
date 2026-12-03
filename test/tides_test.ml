@@ -341,6 +341,21 @@ let test_spin_reduction_target () =
     && heat_response model 1. 100. deadline = None && heat_response model 1. 95. 0. = None
     && heat_response (forecast { body with spin = 1e200 } 1.) 1. 95. deadline = None)
     "heat targets need an attainable share, a positive deadline, and a finite energy limit";
+  let heat_target ?span model = Tides.forecast_target ~goal:Tides.Heat_fraction ~preview_clock:(forecast body 1.)
+    ?span model ~percent:90. in
+  let primary_heat = Option.get (heat_target model) in
+  let slower_heat_model = forecast body 0.2 in
+  let slower_heat = Option.get (heat_target slower_heat_model) in
+  let extended_heat = Option.get (heat_target ~span:10 slower_heat_model) in
+  let share_at years =
+    (Option.get (Tides.heating_after slower_heat_model ~years)).heat_joules /. limit in
+  let share_at_step step = share_at (Tides.relaxation_times_at_step ~span:10 step *. model.relaxation_years) in
+  require (close primary_heat.elapsed_years (ninety.elapsed_years /. 2.)
+    && primary_heat.preview_step = Some 116 && slower_heat.preview_step = None
+    && extended_heat.preview_step = Some 288 && close (share_at slower_heat.elapsed_years) 0.9
+    && share_at_step 287 < 0.9 && share_at_step 288 >= 0.9
+    && heat_target (forecast { body with spin = model.synchronous_spin } 1.) = None)
+    "heat targets use the common clock and jump to the first sample that reaches the chosen share";
   require (List.for_all (fun years -> required model 1. years = None) [ 0.; -1.; nan; infinity; Float.min_float /. 1024. ]
     && required model 0. deadline = None
     && Tides.response_for_target model ~response_seconds:1. ~percent:100. ~years:deadline = None)

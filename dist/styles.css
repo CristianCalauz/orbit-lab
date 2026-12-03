@@ -240,7 +240,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .tidal-arrow-track.far .tidal-arrow::after { left: 0; border-right: 0.44rem solid #8edccb; }
 #tidal-roche-status[data-inside='true'] { color: #ffd27f; }
 #tidal-lock-remaining { width: 100%; height: 0.75rem; }
-:is(#tidal-lock-jump, #tidal-lock-second-jump, #tidal-lock-heat-jump, #tidal-lock-seek-submit) { min-width: 0; white-space: normal; }
+:is(#tidal-lock-jump, #tidal-lock-second-jump, #tidal-lock-heat-jump, #tidal-lock-heat-primary-jump,
+    #tidal-lock-heat-second-jump, #tidal-lock-seek-submit) { min-width: 0; white-space: normal; }
 .tidal-comparison { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 0.75rem; }
 .tidal-comparison caption { padding-bottom: 0.35rem; color: var(--muted); text-align: left; }
 .tidal-comparison :is(th, td) { padding: 0.35rem 0.125rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; text-align: left; }
@@ -254,11 +255,12 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .tidal-forecast-figure figcaption span::before { content: ""; width: 0.9rem; border-top: 2px solid #79f2c1; }
 .tidal-forecast-figure .forecast-power::before { border-top: 2px dashed #ffd27f; }
 .tidal-forecast-figure .forecast-heat::before { border-top: 2px dotted #b4a5ff; }
+.tidal-forecast-figure .forecast-heat-target::before { border-top: 2px dashed #b4a5ff; }
 .tidal-forecast-figure .forecast-second::before { border-top: 2px dashed #74c9ff; }
 .tidal-forecast-figure .forecast-target::before { border-top: 2px dashed #ffad9d; }
 #tidal-lock-reduction[aria-invalid="true"], #tidal-lock-comparison-response[aria-invalid="true"],
 #tidal-lock-seek-years[aria-invalid="true"], #tidal-lock-plan-years[aria-invalid="true"],
-#tidal-lock-plan-heat-percent[aria-invalid="true"] { border-color: #ffad9d; }
+#tidal-lock-plan-heat-percent[aria-invalid="true"], #tidal-lock-heat-target[aria-invalid="true"] { border-color: #ffad9d; }
 .elemental-bar { display: flex; height: 0.7rem; overflow: hidden; border-radius: 0.25rem; background: var(--border); }
 .elemental-bar span { flex: none; background: var(--element-color); }
 .elemental-shares { display: grid; gap: 0.3rem; }

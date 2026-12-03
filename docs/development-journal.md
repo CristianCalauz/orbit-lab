@@ -6,6 +6,14 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Compare the time to a heat target
+
+In `v1.168.0`, the accumulated heat comparison calculates when both responses reach a chosen share of their common energy limit. Each crossing is marked on the chart when it falls within the preview. The jump buttons use the first sample that reaches the target and extend the preview when necessary. Applying a heat plan fills the target automatically. The comparison saves the percentage with the setup.
+
+For Nacre, generating 90% of the eventual heat takes about 30.7 years at a response of 2 s and 15.3 years at 4 s. The forecast calculates these times from the decay of spin energy, so each heat target takes half as long as the same percentage of spin reduction.
+
+Native tests checked the first qualifying sample and setup archives. Edge and Chrome verified both crossings against the CSV, along with late targets, planner integration, offline setup links, and the 320 px layout.
+
 ## 2026-12-03 Plan a response for accumulated heat
 
 In `v1.167.0`, the response planner accepts a share of the eventual heat and a deadline. In Nacre’s saved comparison, generating 90% of the eventual heat in 50 years takes a response of about 1.227 s, and the target is about \(4.69\times10^{27}\) J. The estimate can be applied as the second response and inspected on the heat chart.

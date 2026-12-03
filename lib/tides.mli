@@ -41,17 +41,23 @@ val preview_span_covering : minimum:int -> synchronization -> years:float -> int
 val nearest_preview_sample : minimum:int -> synchronization -> years:float -> (int * int) option
 
 val default_reduction_percent : float
+val valid_target_percent : float -> bool
 val valid_reduction_percent : float -> bool
 
-type spin_target = { elapsed_years : float; relaxation_times : float; preview_step : int option }
+type response_goal = Spin_reduction | Heat_fraction
 
-(** Exact model time for a reduction of the starting absolute spin offset.
+type forecast_target = { elapsed_years : float; relaxation_times : float; preview_step : int option }
+
+(** Exact model time for a reduction of the starting absolute spin offset
+    or a share of the limiting heat.
     [preview_step] is the first slider sample at or after that time. [preview_clock]
     sets the relaxation time for the slider when comparing a second response. *)
+val forecast_target :
+  ?goal:response_goal -> ?span:int -> ?preview_clock:synchronization -> synchronization -> percent:float -> forecast_target option
+
+type spin_target = forecast_target
 val spin_reduction_target :
   ?span:int -> ?preview_clock:synchronization -> synchronization -> percent:float -> spin_target option
-
-type response_goal = Spin_reduction | Heat_fraction
 
 (** Required response in seconds to reduce the starting spin difference by
     a given percentage or generate a percentage of the limiting heat by a

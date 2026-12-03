@@ -757,16 +757,30 @@
                           </div>
                           <div id="tidal-lock-heat" class="tidal-reading" hidden>
                             <figure id="tidal-lock-heat-figure" class="tidal-forecast-figure" hidden>
-                              <canvas id="tidal-lock-heat-canvas" role="img" aria-label="Accumulated heat in joules for both responses at the same elapsed time. A dashed line marks the largest heat difference when it falls within the preview. Use the forecast time slider to move the cursor."></canvas>
+                              <canvas id="tidal-lock-heat-canvas" role="img" aria-label="Accumulated heat in joules for both responses. A vertical line marks the peak heat difference. Dots on the heat target line mark the forecast crossings within the preview. Use the forecast time slider to move the cursor."></canvas>
                               <figcaption>
                                 <span>Primary accumulated heat (J)</span>
                                 <span class="forecast-second">Second accumulated heat (J)</span>
                                 <span id="tidal-lock-heat-gap-key" class="forecast-target" hidden>Peak heat difference</span>
+                                <span id="tidal-lock-heat-target-key" class="forecast-heat-target" hidden>Heat target</span>
                               </figcaption>
                             </figure>
                             <p id="tidal-lock-heat-note" class="field-note"></p>
                             <p id="tidal-lock-heat-gap" class="field-note" hidden></p>
                             <button id="tidal-lock-heat-jump" class="button small" type="button" hidden>Jump to peak difference</button>
+                            <label id="tidal-lock-heat-target-field" class="field" hidden>Target share of final heat (%)
+                              <input id="tidal-lock-heat-target" type="number" min="0" max="100" step="any" inputmode="decimal" aria-describedby="tidal-lock-heat-target-note">
+                            </label>
+                            <p id="tidal-lock-heat-target-note" class="field-note" role="status" hidden>Enter a heat share greater than 0 and less than 100.</p>
+                            <div id="tidal-lock-heat-target-results" class="tidal-reading" hidden>
+                              <dl class="stats-grid">
+                                <div class="stat"><dt>Target heat</dt><dd id="tidal-lock-heat-target-joules"></dd></div>
+                                <div class="stat"><dt>Primary reaches target</dt><dd id="tidal-lock-heat-primary-time"></dd></div>
+                                <div class="stat"><dt>Second reaches target</dt><dd id="tidal-lock-heat-second-time"></dd></div>
+                              </dl>
+                              <button id="tidal-lock-heat-primary-jump" class="button small" type="button" hidden>Jump to primary heat target</button>
+                              <button id="tidal-lock-heat-second-jump" class="button small" type="button" hidden>Jump to second heat target</button>
+                            </div>
                           </div>
                           <button id="tidal-lock-comparison-export" class="button small" type="button" hidden>Download comparison CSV</button>
                           <a id="tidal-lock-comparison-download" hidden download></a>

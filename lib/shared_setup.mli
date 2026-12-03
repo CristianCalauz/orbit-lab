@@ -21,6 +21,7 @@ type tidal_locking =
   ; preview_span : int
   ; reduction_percent : float
   ; comparison_seconds : float option
+  ; heat_target_percent : float option
   ; heating_open : bool
   ; curves_open : bool
   }
