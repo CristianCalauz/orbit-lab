@@ -150,7 +150,9 @@ let start (setup : Transfer.setup) =
     if !frame = Transfer.intervals then frame := 0;
     playing := not !playing;
     render ());
-  click "transfer-retry" (fun () -> calculate !selection);
+  click "transfer-retry" (fun () ->
+    calculate !selection;
+    (get "transfer-transport")##focus);
   click "transfer-share" (fun () ->
     playing := false;
     sharing := not !sharing;

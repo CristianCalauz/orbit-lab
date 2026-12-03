@@ -113,7 +113,9 @@ let start (setup : Comparison.setup) =
     (fun _ -> Option.iter (fun multiplier ->
       let keep = if Option.is_some !key_moments then Some !frame else (!selection).frame in
       calculate { multiplier; frame = keep }) (Comparison.multiplier (get_select "compare-mass")));
-  click "compare-retry" (fun () -> calculate !selection);
+  click "compare-retry" (fun () ->
+    calculate !selection;
+    (get "compare-transport")##focus);
   click "compare-reset" (fun () -> seek 0);
   click "compare-play" (fun () ->
     if !frame = intervals then frame := 0;

@@ -54,6 +54,14 @@ The NVDA 2026.3 speech capture on Windows 11 and Chrome verified the skip link, 
 
 NVDA read the Sandbox time twice in v1.189.0. The five playback sliders now provide their formatted time through `aria-valuetext`, and the neighbouring clocks remain visible. NVDA read the elapsed value once on Sandbox focus and arrow-key changes, and once on focus in each of the four labs. [W3C media seek slider example](https://www.w3.org/WAI/ARIA/apg/patterns/slider/examples/slider-seek/)
 
+## v1.189.2 recovery checks
+
+Chrome and Edge verified that Sandbox, Compare, and Transfer show progress and announce a calculation error after a simulated worker failure. The Sandbox keeps focus on **Start simulation**. Compare and Transfer move focus to the timeline when **Retry calculation** disappears during the retry. When the result is ready, the next Tab reaches **Play**.
+
+NVDA in Chrome announced the errors in Compare and Transfer, the retry buttons, the timeline after retry, and **Play** on the next Tab.
+
+The labs restored usable defaults from invalid saved options. Transit explained that a flat light curve has no radius estimate. Accuracy marked an invalid force budget, explained when no run fit a valid budget, and offered a replay after a correction.
+
 ## Hands-on acceptance
 
 The physical-phone checks and first-time observer feedback are open. Use the existing owner-only site while signed in. Record the device, browser, assistive technology, and any action that required backtracking.

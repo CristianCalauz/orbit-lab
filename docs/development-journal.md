@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Preserve keyboard focus after retrying a calculation
+
+In Compare and Transfer, retrying a failed calculation used to hide the focused button and drop focus to the page. In `v1.189.2`, focus moves to the timeline. Chrome and Edge verified that a forced worker failure shows an alert and a retry action, the retry restores playback, and one Tab from the timeline reaches **Play**. The same pass checked a flat light curve in Transit and invalid and empty force budgets in Accuracy.
+
 ## 2026-12-03 Verify timeline speech with NVDA
 
 NVDA 2026.3 identified a duplicated elapsed-time announcement on the Sandbox timeline. In `v1.189.1`, the five playback sliders use their formatted accessible values. The Windows and Chrome speech capture verified one elapsed value per Sandbox adjustment, one on focus across each lab, and announcements for body editing, invalid seek, and Nacre’s interval and CSV controls. The [acceptance checklist](design-usability-accessibility-plan.md#hands-on-acceptance) records the remaining phone and observer checks.
