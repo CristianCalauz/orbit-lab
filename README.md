@@ -114,7 +114,7 @@ The accumulated heat chart also marks the largest gap and identifies which respo
 
 Enter a **Target share of final heat (%)** below the accumulated heat chart to compare the times each response needs to generate that amount. The chart shows the target line and marks each crossing within the preview. The readout gives the target in joules and offers a jump to each available crossing on the shared timeline. Clear the field to remove the target.
 
-**Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes the elapsed time in years, the body IDs and responses, and both sets of spin and heating readings. The spin reduction target and each time to reach it travel with the rows when available. Unavailable numeric readings have empty cells.
+**Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes the elapsed time in years, the body IDs and responses, and both sets of spin and heating readings. The spin reduction target and each time to reach it travel with the rows when available. The last four columns record the heat target percentage, target joules, and the exact crossing time in years for each response. Crossing times remain available beyond the plotted span. Unavailable readings have empty cells.
 
 Open **Forecast curves** to compare the spin difference and heating power as fractions of their starting values and heat generated as a fraction of its limit. Click the chart to set the forecast slider. **Download forecast CSV** exports all 501 slider positions, including the body IDs, response, elapsed time, signed spin and torque, power, and generated heat in labeled units.
 
@@ -1262,6 +1262,10 @@ Calculate the response needed to reach the selected spin target at an entered el
 
 Estimate the tidal response needed to generate a chosen share of the final heat by an entered time. Show the target in joules and verify the comparison, input bounds, and synchronous starts.
 
-### v1.168 · Compare the time to a heat target (current)
+### v1.168 · Compare the time to a heat target
 
 Mark when each response reaches the same share of accumulated heat. Jump to the first qualifying sample, extend late previews, and share the selected target. Verify the crossings against the forward forecast, including legacy setups and synchronous starts.
+
+### v1.169 · Export the heat target with both responses (current)
+
+Include the heat share, its energy in joules, and both exact crossing times in the comparison CSV. Keep the existing sample columns in place and verify late crossings, empty targets, and offline exports.

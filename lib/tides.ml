@@ -104,14 +104,20 @@ let heat_limit_joules model =
   let heat = spin_energy model (initial_spin_offset model) in
   if Float.is_finite heat then Some heat else None
 
+let positive_heat_limit model =
+  match heat_limit_joules model with
+  | Some limit when limit > 0. -> Some limit
+  | _ -> None
+
+let heat_target_joules model ~percent =
+  if not (valid_target_percent percent) || is_synchronous model then None
+  else Option.map (fun limit -> limit *. (percent /. 100.)) (positive_heat_limit model)
+
 type response_goal = Spin_reduction | Heat_fraction
 
 let goal_scale model = function
   | Spin_reduction -> Some 1.
-  | Heat_fraction ->
-    (match heat_limit_joules model with
-     | Some limit when limit > 0. -> Some 0.5
-     | _ -> None)
+  | Heat_fraction -> Option.map (fun _ -> 0.5) (positive_heat_limit model)
 
 let target_relaxation_times percent =
   (* Near 100%, compute the surviving fraction before dividing. Keep
@@ -234,7 +240,7 @@ let forecast_csv ?(span = default_preview_span) ~body_id ~reference_id ~response
   done;
   Buffer.contents csv
 
-let comparison_csv ~span ~body_id ~reference_id ~reduction_percent ~primary:(primary_seconds, primary)
+let comparison_csv ~span ~body_id ~reference_id ~reduction_percent ~heat_target_percent ~primary:(primary_seconds, primary)
     ~comparison:(comparison_seconds, comparison) =
   let csv = Buffer.create 150_000 in
   let columns prefix = List.map (fun name -> prefix ^ "_" ^ name)
@@ -243,12 +249,22 @@ let comparison_csv ~span ~body_id ~reference_id ~reduction_percent ~primary:(pri
   let headings =
     [ "body_id"; "reference_body_id"; "primary_response_seconds"; "comparison_response_seconds"
     ; "forecast_step"; "elapsed_years"; "target_reduction_percent"; "synchronous_spin_rad_per_year" ]
-    @ columns "primary" @ columns "comparison" in
+    @ columns "primary" @ columns "comparison"
+    @ [ "heat_target_percent"; "heat_target_j"; "primary_heat_target_elapsed_years"; "comparison_heat_target_elapsed_years" ] in
   Buffer.add_string csv (String.concat "," headings ^ "\r\n");
   let number = Printf.bprintf csv "%.17g" in
   let target model = Option.bind reduction_percent (fun percent ->
     Option.map (fun target -> target.elapsed_years) (spin_reduction_target model ~percent)) in
   let primary_target = target primary and comparison_target = target comparison in
+  let heat_target_percent = Option.bind heat_target_percent (fun percent ->
+    if valid_target_percent percent then Some percent else None) in
+  let target_heat = Option.bind heat_target_percent (fun percent -> heat_target_joules primary ~percent) in
+  let heat_target_time model = Option.bind heat_target_percent (fun percent ->
+    Option.map (fun target -> target.elapsed_years) (forecast_target ~goal:Heat_fraction model ~percent)) in
+  let heat_target_columns =
+    [ heat_target_percent; target_heat; heat_target_time primary; heat_target_time comparison ]
+    |> List.map (Option.fold ~none:"" ~some:(Printf.sprintf "%.17g"))
+    |> String.concat "," in
   let append_response model target ~years =
     Option.iter number target;
     Buffer.add_char csv ',';
@@ -266,6 +282,8 @@ let comparison_csv ~span ~body_id ~reference_id ~reduction_percent ~primary:(pri
     append_response primary primary_target ~years;
     Buffer.add_char csv ',';
     append_response comparison comparison_target ~years;
+    Buffer.add_char csv ',';
+    Buffer.add_string csv heat_target_columns;
     Buffer.add_string csv "\r\n"
   done;
   Buffer.contents csv

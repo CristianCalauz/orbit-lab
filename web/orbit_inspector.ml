@@ -155,8 +155,7 @@ let render_response_plan ~forecast_at ~model ~response_seconds ~percent =
         let percent = Js.float_of_number heat_field##.valueAsNumber in
         Tides.Heat_fraction, (if Tides.valid_target_percent percent then Some percent else None)
       else Tides.Spin_reduction, percent in
-    let heat = if heat_goal then Option.bind percent (fun percent ->
-        Option.map (fun limit -> limit *. (percent /. 100.)) (Tides.heat_limit_joules model))
+    let heat = if heat_goal then Option.bind percent (fun percent -> Tides.heat_target_joules model ~percent)
       else None in
     let response =
       Option.bind years (fun years ->
@@ -253,8 +252,7 @@ let render_locking_heat ~span ~primary ~(comparison : Tides.synchronization) ~st
   hide "tidal-lock-heat-target-results" (Option.is_none target_plot);
   hide "tidal-lock-heat-target-key" (Option.is_none target_plot);
   show "tidal-lock-heat-target-joules" (quantity "J")
-    (Option.bind target_plot (fun target ->
-      Option.map (fun limit -> limit *. target.Tidal_forecast_plot.fraction) limit));
+    (Option.bind heat_target_percent (fun percent -> Tides.heat_target_joules primary ~percent));
   set "tidal-lock-heat-primary-time" (time_label primary_target);
   set "tidal-lock-heat-second-time" (time_label second_target);
   hide "tidal-lock-heat-primary-jump" (Option.is_none primary_jump);
@@ -720,7 +718,8 @@ let bind ~model ~view_changed dispatch =
       Option.iter (fun comparison ->
         download_csv ~link_id:"tidal-lock-comparison-download" ~filename:"orbit-lab-tidal-response-comparison.csv"
           (Tides.comparison_csv ~span:reading.preview_span ~body_id:reading.body_id ~reference_id:reading.reference_id
-             ~reduction_percent:reading.reduction_percent ~primary:(reading.response_seconds, reading.forecast)
+             ~reduction_percent:reading.reduction_percent ~heat_target_percent:comparison.heat_target_percent
+             ~primary:(reading.response_seconds, reading.forecast)
              ~comparison:(comparison.seconds, comparison.model))) reading.comparison) !locking);
   List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ ->
     staged_locking := None;

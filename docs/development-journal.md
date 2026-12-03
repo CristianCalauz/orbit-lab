@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Export the heat target with both responses
+
+In `v1.169.0`, the tidal comparison CSV appends the selected heat share, target joules, and both exact crossing times to each of the 501 rows. The crossing times stay available when they fall beyond the selected span, so the export can reproduce the comparison even when the chart cannot show both events. The original columns keep their order.
+
+Native tests compared the new values with the heat model and checked invalid percentages, synchronous starts, and unavailable heating. Edge and Chrome confirmed that editing the target updates the export and that reopening a saved setup offline produces the same CSV.
+
 ## 2026-12-03 Compare the time to a heat target
 
 In `v1.168.0`, the accumulated heat comparison calculates when both responses reach a chosen share of their common energy limit. Each crossing is marked on the chart when it falls within the preview. The jump buttons use the first sample that reaches the target and extend the preview when necessary. Applying a heat plan fills the target automatically. The comparison saves the percentage with the setup.

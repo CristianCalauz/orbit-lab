@@ -224,21 +224,25 @@ let test_comparison_csv () =
   let forecast body response_seconds =
     let orbit = Option.get (Orbit_estimate.estimate ~reference body) in
     Option.get (Tides.synchronization ~reference body orbit ~response_seconds) in
-  let export ?(span = Tides.default_preview_span) ?reduction_percent body =
-    let primary = forecast body 2. and comparison = forecast body 4. in
+  let export ?(span = Tides.default_preview_span) ?(comparison_seconds = 4.) ?reduction_percent ?heat_target_percent body =
+    let primary = forecast body 2. and comparison = forecast body comparison_seconds in
     let csv = Tides.comparison_csv ~span ~body_id:body.id ~reference_id:reference.id
-      ~reduction_percent ~primary:(2., primary) ~comparison:(4., comparison) in
+      ~reduction_percent ~heat_target_percent ~primary:(2., primary) ~comparison:(comparison_seconds, comparison) in
     let rows = String.split_on_char '\n' (String.trim csv)
       |> List.map (fun line -> String.trim line |> String.split_on_char ',' |> Array.of_list)
       |> Array.of_list in
     rows, primary, comparison
   in
-  let rows, primary, comparison = export ~reduction_percent:95. body in
+  let rows, primary, comparison = export ~reduction_percent:95. ~heat_target_percent:90. body in
   let header = rows.(0) in
-  require (Array.length rows = 502 && Array.for_all (fun row -> Array.length row = 20) rows
+  require (Array.length rows = 502 && Array.for_all (fun row -> Array.length row = 24) rows
     && header.(5) = "elapsed_years" && header.(10) = "primary_spin_difference_remaining_percent"
-    && header.(18) = "comparison_heating_power_w")
+    && header.(18) = "comparison_heating_power_w"
+    && Array.sub header 20 4 = [| "heat_target_percent"; "heat_target_j"; "primary_heat_target_elapsed_years"
+                               ; "comparison_heat_target_elapsed_years" |])
     "both responses should have labeled columns at each of the 501 primary slider positions";
+  let limit = Option.get (Tides.heat_limit_joules primary) in
+  let heat_target_time (model : Tides.synchronization) = 0.5 *. log 10. *. model.relaxation_years in
   let check_response model row offset years =
     let spin = Option.get (Tides.spin_after model ~years) in
     let heat = Option.get (Tides.heating_after model ~years) in
@@ -257,30 +261,50 @@ let test_comparison_csv () =
       && row.(6) = "95" && float_of_string row.(7) = primary.synchronous_spin)
       "comparison rows should record the pair, assumptions, and exact primary slider time";
     check_response primary row 8 years;
-    check_response comparison row 14 years
+    check_response comparison row 14 years;
+    require (row.(20) = "90" && close (float_of_string row.(21)) (0.9 *. limit)
+      && close (float_of_string row.(22)) (heat_target_time primary)
+      && close (float_of_string row.(23)) (heat_target_time comparison))
+      "each sample should carry the same heat energy target and exact crossing times"
   done;
-  let extended, _, _ = export ~span:20 ~reduction_percent:95. body in
+  let extended, _, _ = export ~span:20 ~reduction_percent:95. ~heat_target_percent:90. body in
   let end_time = 20. *. primary.relaxation_years in
   require (Array.length extended = 502 && extended.(501).(4) = "500"
     && float_of_string extended.(501).(5) = end_time
-    && extended.(26).(5) = rows.(101).(5))
-    "an extended comparison should preserve physical readings where the two time grids coincide";
+    && extended.(26).(5) = rows.(101).(5) && Array.sub extended.(501) 20 4 = Array.sub rows.(501) 20 4)
+    "an extended comparison should preserve physical readings at common samples and exact heat target metadata";
   check_response primary extended.(26) 8 primary.relaxation_years;
   check_response comparison extended.(26) 14 primary.relaxation_years;
   check_response comparison extended.(501) 14 end_time;
   let no_target, _, _ = export body in
+  let no_heat_target, _, _ = export ~reduction_percent:95. body in
+  let empty_heat_target row = Array.sub row 20 4 = [| ""; ""; ""; "" |] in
+  for index = 1 to Tides.preview_steps + 1 do
+    require (Array.sub no_heat_target.(index) 0 20 = Array.sub rows.(index) 0 20
+      && empty_heat_target no_heat_target.(index))
+      "clearing the heat target should only clear the appended fields"
+  done;
   require (no_target.(101).(6) = "" && no_target.(101).(8) = "" && no_target.(101).(14) = ""
     && no_target.(101).(18) = rows.(101).(18))
     "without a target the shared-time comparison readings should still be available";
-  let synchronous, _, _ = export ~reduction_percent:95. { body with spin = primary.synchronous_spin } in
+  List.iter (fun percent ->
+    let invalid, _, _ = export ~heat_target_percent:percent body in
+    require (empty_heat_target invalid.(101)) "invalid percentages should leave the heat target blank") [ 0.; 100.; nan ];
+  let late, _, slower = export ~span:1 ~comparison_seconds:0.4 ~heat_target_percent:90. body in
+  require (float_of_string late.(501).(22) > float_of_string late.(501).(5)
+    && close (float_of_string late.(501).(23)) (heat_target_time slower))
+    "crossing times should still export when they fall outside the preview";
+  let synchronous, _, _ = export ~reduction_percent:95. ~heat_target_percent:90.
+    { body with spin = primary.synchronous_spin } in
   let row = synchronous.(101) in
   require (row.(8) = "" && row.(14) = "" && row.(10) = "0" && row.(16) = "0"
-    && float_of_string row.(12) = 0. && float_of_string row.(19) = 0.)
+    && float_of_string row.(12) = 0. && float_of_string row.(19) = 0.
+    && Array.sub row 20 4 = [| "90"; ""; ""; "" |])
     "synchronous starts should have zero remaining spin and heating and no target time";
-  let extreme, extreme_model, _ = export { body with spin = 1e200 } in
+  let extreme, extreme_model, _ = export ~heat_target_percent:90. { body with spin = 1e200 } in
   let row = extreme.(101) in
   require (Tides.heat_limit_joules extreme_model = None && row.(9) <> "" && row.(15) <> ""
-    && List.for_all (fun index -> row.(index) = "") [ 11; 12; 13; 17; 18; 19 ])
+    && row.(20) = "90" && List.for_all (fun index -> row.(index) = "") [ 11; 12; 13; 17; 18; 19; 21; 22; 23 ])
     "unavailable heating values should leave only their cells blank"
 
 let test_spin_reduction_target () =

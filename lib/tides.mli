@@ -80,6 +80,9 @@ type heating = { torque_nm : float; power_watts : float; heat_joules : float }
 (** Limiting dissipated energy in the fixed orbit's co-rotating frame. *)
 val heat_limit_joules : synchronization -> float option
 
+(** Energy for the given share of a positive available heat limit. *)
+val heat_target_joules : synchronization -> percent:float -> float option
+
 (** Positive torque acts counterclockwise. Heating is the energy dissipated
     by reducing the spin offset in the fixed orbit's co-rotating frame. *)
 val heating_after : synchronization -> years:float -> heating option
@@ -99,7 +102,9 @@ val peak_heat_difference : synchronization -> synchronization -> heat_difference
 val forecast_csv : ?span:int -> body_id:int -> reference_id:int -> response_seconds:float -> synchronization -> string
 
 (** Exports both responses in columns at the 501 physical times of the
-    primary slider. Each response carries its assumed response in seconds. *)
+    primary slider. Appends the chosen heat target and exact crossing times,
+    including crossings beyond the preview. *)
 val comparison_csv :
   span:int -> body_id:int -> reference_id:int -> reduction_percent:float option ->
+  heat_target_percent:float option ->
   primary:float * synchronization -> comparison:float * synchronization -> string
