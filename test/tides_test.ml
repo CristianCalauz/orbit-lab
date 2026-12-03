@@ -366,19 +366,27 @@ let test_heat_interval_csv () =
   let interval = Option.get (Tides.heat_interval ~start_years ~end_years) in
   let header, row = export primary comparison interval in
   require (header = "body_id,reference_body_id,primary_response_seconds,comparison_response_seconds,\
-    start_elapsed_years,end_elapsed_years,primary_interval_heat_j,comparison_interval_heat_j"
-    && Array.length row = 8 && Array.sub row 0 4 = [| "1"; "0"; "2"; "4" |]
+    start_elapsed_years,end_elapsed_years,primary_interval_heat_j,comparison_interval_heat_j,comparison_minus_primary_heat_j"
+    && Array.length row = 9 && Array.sub row 0 4 = [| "1"; "0"; "2"; "4" |]
     && float_of_string row.(4) = start_years && float_of_string row.(5) = end_years
     && float_of_string row.(6) = Option.get (Tides.heat_in_interval primary interval)
     && float_of_string row.(7) = Option.get (Tides.heat_in_interval comparison interval)
-    && float_of_string row.(6) > 0. && float_of_string row.(7) > 0.)
-    "interval export should retain the exact endpoints and both small beyond-preview measurements";
+    && float_of_string row.(6) > 0. && float_of_string row.(7) > 0.
+    && float_of_string row.(8) = float_of_string row.(7) -. float_of_string row.(6)
+    && float_of_string row.(8) < 0.)
+    "interval export should retain exact endpoints, both late measurements, and their negative difference";
+  let early = Option.get (Tides.heat_interval ~start_years:0. ~end_years:5.) in
+  let difference first second = (Tides.compare_interval_heat first second early).comparison_minus_primary_joules in
+  let gap = Option.get (difference primary comparison) in
   let instant = Option.get (Tides.heat_interval ~start_years ~end_years:start_years) in
   let _, zero = export primary comparison instant in
   let extreme = { body with spin = 1e200 } in
   let _, unavailable = export (forecast extreme 2.) (forecast extreme 4.) interval in
-  require (Array.sub zero 6 2 = [| "0"; "0" |] && Array.sub unavailable 6 2 = [| ""; "" |])
-    "interval export should distinguish zero heating from unavailable values"
+  require (gap > 0. && difference comparison primary = Some (-.gap) && difference primary primary = Some 0.)
+    "faster responses should lead early, swapping responses should invert the gap, and equal runs should tie";
+  require (Array.sub zero 6 3 = [| "0"; "0"; "0" |] && Array.sub unavailable 6 3 = [| ""; ""; "" |]
+    && difference primary (forecast extreme 4.) = None)
+    "interval export should distinguish a tie from unavailable values"
 
 let test_spin_reduction_target () =
   let demo = Scenario.initial Scenario.Tidal_lock_demo in

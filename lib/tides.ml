@@ -130,6 +130,21 @@ let heat_in_interval model interval =
       exp (log remaining +. (log 2. +. log duration -. log model.relaxation_years)))
     (heat_remaining_after model ~years:interval.start_years)
 
+type heat_interval_comparison =
+  { primary_joules : float option
+  ; comparison_joules : float option
+  ; comparison_minus_primary_joules : float option
+  }
+
+let compare_interval_heat primary comparison interval =
+  let primary_joules = heat_in_interval primary interval in
+  let comparison_joules = heat_in_interval comparison interval in
+  let comparison_minus_primary_joules =
+    match primary_joules, comparison_joules with
+    | Some first, Some second -> Some (second -. first)
+    | _ -> None in
+  { primary_joules; comparison_joules; comparison_minus_primary_joules }
+
 let positive_heat_limit model =
   match heat_limit_joules model with
   | Some limit when limit > 0. -> Some limit
@@ -263,12 +278,13 @@ let append_remaining_heat csv model ~years =
 let heat_interval_csv ~body_id ~reference_id ~primary:(primary_seconds, primary)
     ~comparison:(comparison_seconds, comparison) interval =
   let header = "body_id,reference_body_id,primary_response_seconds,comparison_response_seconds,\
-    start_elapsed_years,end_elapsed_years,primary_interval_heat_j,comparison_interval_heat_j\r\n" in
-  let joules model =
-    Option.fold ~none:"" ~some:(Printf.sprintf "%.17g") (heat_in_interval model interval) in
-  header ^ Printf.sprintf "%d,%d,%.17g,%.17g,%.17g,%.17g,%s,%s\r\n"
+    start_elapsed_years,end_elapsed_years,primary_interval_heat_j,comparison_interval_heat_j,\
+    comparison_minus_primary_heat_j\r\n" in
+  let result = compare_interval_heat primary comparison interval in
+  let joules = Option.fold ~none:"" ~some:(Printf.sprintf "%.17g") in
+  header ^ Printf.sprintf "%d,%d,%.17g,%.17g,%.17g,%.17g,%s,%s,%s\r\n"
     body_id reference_id primary_seconds comparison_seconds interval.start_years interval.end_years
-    (joules primary) (joules comparison)
+    (joules result.primary_joules) (joules result.comparison_joules) (joules result.comparison_minus_primary_joules)
 
 let forecast_csv ?(span = default_preview_span) ~body_id ~reference_id ~response_seconds model =
   let csv = Buffer.create 60_000 in

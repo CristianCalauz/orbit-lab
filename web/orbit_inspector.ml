@@ -274,8 +274,18 @@ let render_heat_interval ~primary ~comparison ~years =
   set "tidal-lock-heat-interval-cursor" (if years = 0. then "0 yr" else period_label years);
   hide "tidal-lock-heat-interval-note" (note = "");
   hide "tidal-lock-heat-interval-results" (Option.is_none interval);
-  show "tidal-lock-heat-interval-primary" (quantity "J") (Option.bind interval (Tides.heat_in_interval primary));
-  show "tidal-lock-heat-interval-second" (quantity "J") (Option.bind interval (Tides.heat_in_interval comparison));
+  let result = Option.map (Tides.compare_interval_heat primary comparison) interval in
+  show "tidal-lock-heat-interval-primary" (quantity "J") (Option.bind result (fun result -> result.Tides.primary_joules));
+  show "tidal-lock-heat-interval-second" (quantity "J") (Option.bind result (fun result -> result.Tides.comparison_joules));
+  let lead =
+    match Option.bind result (fun result -> result.Tides.comparison_minus_primary_joules) with
+    | None -> ""
+    | Some gap when gap = 0. -> "Both responses generate the same heat."
+    | Some gap ->
+      Printf.sprintf "%s response generates %s more."
+        (if gap > 0. then "Second" else "Primary") (quantity "J" (abs_float gap)) in
+  set "tidal-lock-heat-interval-lead" lead;
+  hide "tidal-lock-heat-interval-lead" (lead = "");
   interval
 
 let render_locking_heat ~span ~primary ~(comparison : Tides.synchronization) ~step ~heat_interval =
