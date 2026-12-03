@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Put validation beside the affected control
+
+In `v1.190.1`, invalid mass, radius, spin, or dipole strength appears beside its field when adding a body. The error is available as the field’s accessible description and clears after correction. The Add body form focuses the first invalid field on submission. Playback uses the same inline feedback for negative and empty seeks, and **Edit initial conditions** returns focus to **System**. Chrome and Edge verified correction, focus, playback, sharing, and offline restoration. The owner’s first-use review follows the desktop release checks. [Design, usability, and accessibility plan](design-usability-accessibility-plan.md#v11901-validation-and-focus)
+
 ## 2026-12-03 Calibrate the Earth presets
 
 In `v1.190.0`, **Sun & Earth** and **Earth & Moon** start at their closest approach in planar two-body models. The Inspector measures the distance to the companion body and the markers are enlarged so both bodies are visible. Native tests and desktop browser replays checked the near and far distances. Old compact links and the versioned mass comparison preserve their original starting conditions. [NASA Earth fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html) · [NASA Moon fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html)

@@ -25,6 +25,19 @@ let hide id = flag id "hidden"
 let disable id = flag id "disabled"
 let input id = Dom_html.getElementById_coerce id Dom_html.CoerceTo.input |> Option.get
 let select id = Dom_html.getElementById_coerce id Dom_html.CoerceTo.select |> Option.get
+
+let render_field_validation id error_id result =
+  let node = get id in
+  match result with
+  | Ok _ ->
+    flag_node node "aria-invalid" false;
+    hide error_id true;
+    set error_id ""
+  | Error message ->
+    attribute node "aria-invalid" "true";
+    hide error_id false;
+    set error_id message
+
 let on node event f =
   ignore (Dom_html.addEventListener node event (Dom_html.handler (fun e -> f e; Js._true)) Js._false)
 
@@ -226,8 +239,7 @@ let render_field_editor draft spin =
     Magnetism.equatorial_at ~radius_ratio:2. settings.Magnetism.field) in
   hide "edit-field-preview" (Option.is_none field_at_two);
   Option.iter (fun field -> set "edit-field-two" (numeric field ^ " µT")) field_at_two;
-  hide "edit-field-error" (Result.is_ok magnetism);
-  (match magnetism with Error message -> set "edit-field-error" message | Ok _ -> ());
+  render_field_validation "edit-field-strength" "edit-field-error" magnetism;
   Result.is_ok magnetism
 
 let render_recipe_editor model =
@@ -240,11 +252,9 @@ let render_recipe_editor model =
     set "recipe-editor-title" ("Edit body " ^ draft.name);
     set "recipe-editor-radius" (length edit.starting_radius);
     set_input "edit-mass" draft.mass;
-    let mass = match float_of_string_opt (String.trim draft.mass) with
-      | Some mass when Scenario.valid_mass mass -> Some mass
-      | _ -> None
-    in
-    hide "edit-mass-error" (Option.is_some mass);
+    let mass_check = draft_mass draft in
+    render_field_validation "edit-mass" "edit-mass-error" mass_check;
+    let mass = Result.to_option mass_check in
     set_select "edit-sizing" (sizing_key draft.sizing);
     let settings = Body_properties.magnetism model.system edit.target in
     let core_assumptions = Option.is_some settings.core in
@@ -267,13 +277,14 @@ let render_recipe_editor model =
       | Layered -> Option.is_some (render_layers ~prefix:"edit-" draft)
       | Manual ->
         set_input "edit-radius" draft.radius;
-        let radius = match draft_size draft with
-          | Ok (Scenario.Radius radius) when Scenario.valid_radius radius -> Some radius
+        let size = draft_size draft in
+        render_field_validation "edit-radius" "edit-radius-error" size;
+        let radius = match size with
+          | Ok (Scenario.Radius radius) -> Some radius
           | _ -> None
         in
         let estimate = Option.bind radius (fun radius ->
           Option.map (fun mass -> Materials.bulk_density ~mass ~radius) mass) in
-        hide "edit-radius-error" (Option.is_some radius);
         hide "edit-radius-estimate" (Option.is_none estimate);
         Option.iter (fun value -> set "edit-radius-density" (density value)) estimate;
         Option.is_some radius
@@ -283,14 +294,13 @@ let render_recipe_editor model =
     let legacy_period = not (Float.is_finite (spin_hours edit.starting_spin)) in
     attribute (input "edit-spin-hours") "placeholder" (if legacy_period then "Existing period" else "");
     let spin = edited_spin edit in
-    hide "edit-spin-error" (Result.is_ok spin);
-    (match spin with Error message -> set "edit-spin-error" message | Ok _ -> ());
+    render_field_validation "edit-spin-hours" "edit-spin-error" spin;
     set_input "edit-orientation" edit.orientation_input;
     let orientation = edited_orientation edit in
-    hide "edit-orientation-error" (Result.is_ok orientation);
+    render_field_validation "edit-orientation" "edit-orientation-error" orientation;
     hide "edit-orientation-preview" (Result.is_error orientation);
     (match orientation with
-     | Error message -> set "edit-orientation-error" message
+     | Error _ -> ()
      | Ok phase ->
        attribute (get "edit-orientation-preview") "style"
          (Printf.sprintf "--orientation: %.8fdeg" (-. (orientation_degrees phase))));
@@ -308,7 +318,7 @@ let period_label years =
   else if days *. 24. >= 1. then numeric (days *. 24.) ^ " hr"
   else numeric (days *. 1440.) ^ " min"
 
-let render_orbit model =
+let render_orbit ~show_error model =
   let draft = model.draft in
   set_input "orbit-eccentricity" draft.eccentricity;
   set_select "orbit-direction" (if draft.orbit_direction = Clockwise then "clockwise" else "counterclockwise");
@@ -320,10 +330,11 @@ let render_orbit model =
   let preview = orbit_preview model in
   hide "orbit-preview" (Result.is_error preview);
   hide "orbit-estimate" (Result.is_error preview);
-  hide "orbit-preview-error" (Result.is_ok preview);
+  hide "orbit-preview-error" (not show_error || Result.is_ok preview);
   match preview with
-  | Error message -> set "orbit-preview-error" message
+  | Error message -> set "orbit-preview-error" (if show_error then message else "")
   | Ok (shape, angle, primary, estimate) ->
+    set "orbit-preview-error" "";
     set "orbit-preview-primary" primary;
     set "orbit-periapsis" (length estimate.periapsis);
     set "orbit-apoapsis" (length estimate.apoapsis);
@@ -386,13 +397,23 @@ let render_form model setup =
     hide "dipole-input" (not using_dipole);
     disable "field-strength" (not using_dipole);
     set_input "field-strength" draft.field_strength;
-    render_dynamo draft (draft_spin draft);
+    let spin = draft_spin draft in
+    render_dynamo draft spin;
     set_input "orbit-distance" draft.distance;
     set_input "orbit-angle" draft.angle;
     set_select "orbit-parent" (string_of_int draft.parent);
-    render_orbit model;
-    hide "form-error" (Option.is_none model.error);
-    set "form-error" (Option.value model.error ~default:""))
+    let mass = if tracer then Ok 0. else draft_mass draft in
+    let radius = if tracer || draft.sizing <> Manual then Ok (Scenario.Radius 0.) else draft_size draft in
+    let magnetism = draft_magnetism draft in
+    render_field_validation "planet-mass" "planet-mass-error" mass;
+    render_field_validation "planet-radius" "planet-radius-error" radius;
+    render_field_validation "spin-hours" "spin-error" spin;
+    render_field_validation "field-strength" "field-strength-error" magnetism;
+    let size_valid = Result.is_ok mass && Result.is_ok radius in
+    render_orbit ~show_error:size_valid model;
+    let error = if size_valid && Result.is_ok spin && Result.is_ok magnetism then model.error else None in
+    hide "form-error" (Option.is_none error);
+    set "form-error" (Option.value error ~default:""))
 
 let followed_body model (sample : sample) =
   Option.bind model.followed (fun id -> Array.find_opt (fun body -> body.id = id) sample.bodies)
@@ -1378,7 +1399,9 @@ let bind ~model ~probe_changed dispatch =
   click "zoom-out" (fun () -> dispatch (Zoom 0.8));
   click "zoom-in" (fun () -> dispatch (Zoom 1.25));
   click "fit" (fun () -> dispatch Fit);
-  click "edit-system" (fun () -> dispatch Edit);
+  click "edit-system" (fun () ->
+    dispatch Edit;
+    (get "system-heading")##focus);
   let toggle_add_body () =
     dispatch Toggle_form;
     if (model ()).form_open then (select "body-kind")##focus
@@ -1472,4 +1495,9 @@ let bind ~model ~probe_changed dispatch =
   on (get "planet-form") Dom_html.Event.submit (fun event ->
     Dom.preventDefault event;
     dispatch Add;
-    if not (model ()).form_open then (get "selected-name")##focus)
+    if not (model ()).form_open then (get "selected-name")##focus
+    else
+      Js.Opt.iter (document##querySelector (string "#planet-form [aria-invalid='true']:enabled"))
+        (fun field ->
+          if Js.to_string field##.id = "field-strength" then flag "magnetic-fields" "open" true;
+          field##focus))

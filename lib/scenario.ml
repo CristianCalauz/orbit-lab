@@ -312,6 +312,8 @@ let valid_name name = String.trim name <> "" && String.length name <= 40
 let valid_mass = within 1e-15 5.
 let valid_radius = within 1e-10 0.05
 let valid_spin_hours hours = hours = 0. || within 0.01 1e8 (abs_float hours)
+let mass_error = "Mass must be between 1e-15 and 5 M☉."
+let radius_error = "Body radius must be between 1e-10 and 0.05 AU."
 let spin_hours_error = "Enter 0 for no spin, or a period between 0.01 and 100,000,000 hours."
 
 let radius_of_size ~mass = function
@@ -345,8 +347,8 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
     Error (Printf.sprintf "The system can hold up to %d %s."
       (if tracer then tracer_limit else massive_limit) (if tracer then "tracers" else "massive bodies"))
   else if not (valid_name name) then Error "Enter a name between 1 and 40 bytes."
-  else if not tracer && not (valid_mass mass) then Error "Mass must be between 1e-15 and 5 M☉."
-  else if not tracer && not (valid_radius radius) then Error "Body radius must be between 1e-10 and 0.05 AU."
+  else if not tracer && not (valid_mass mass) then Error mass_error
+  else if not tracer && not (valid_radius radius) then Error radius_error
   else if not tracer && not (valid_spin_hours planet.spin_hours) then Error spin_hours_error
   else
     match orbit_primary current ~parent:planet.parent ~radius ~distance:planet.distance ~phase:planet.phase with
@@ -378,7 +380,7 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
 let set_body_properties current ~id ~mass ~spin ~phase ~magnetism size =
   match Array.find_opt (fun body -> body.id = id) current.bodies with
   | Some body when not (is_tracer body) && not (valid_mass mass) ->
-    Error "Mass must be between 1e-15 and 5 M☉."
+    Error mass_error
   | Some body when not (is_tracer body) && (not (Float.is_finite spin) || abs_float spin > spin_from_hours 0.01) ->
     Error spin_hours_error
   | Some body when not (is_tracer body) && (not (Float.is_finite phase) || abs_float phase > 2. *. Float.pi) ->
@@ -386,7 +388,7 @@ let set_body_properties current ~id ~mass ~spin ~phase ~magnetism size =
   | Some body when not (is_tracer body) ->
     let radius = radius_of_size ~mass size in
     if not (valid_radius radius) then
-      Error "Body radius must be between 1e-10 and 0.05 AU."
+      Error radius_error
     else (
       let neighbor = Array.find_opt (fun other ->
         other.id <> id && not (is_tracer other)

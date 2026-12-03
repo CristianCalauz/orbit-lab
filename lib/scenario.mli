@@ -45,6 +45,8 @@ val valid_name : string -> bool
 val valid_mass : float -> bool
 val valid_radius : float -> bool
 val valid_spin_hours : float -> bool
+val mass_error : string
+val radius_error : string
 val spin_hours_error : string
 val radius_of_size : mass:float -> size -> float
 val orbit_primary : system -> parent:int -> radius:float -> distance:float -> phase:float -> (Physics.body, string) result

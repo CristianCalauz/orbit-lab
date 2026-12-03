@@ -275,13 +275,18 @@ let draft_size draft =
   match draft.sizing with
   | Manual ->
     let* radius = parse_number "body radius" draft.radius in
-    Ok (Scenario.Radius radius)
+    if Scenario.valid_radius radius then Ok (Scenario.Radius radius)
+    else Error Scenario.radius_error
   | Layered | Recipe -> Result.map (fun recipe -> Scenario.Composition recipe) (draft_composition draft)
+
+let draft_mass draft =
+  let* mass = parse_number "mass" draft.mass in
+  if Scenario.valid_mass mass then Ok mass else Error Scenario.mass_error
 
 let draft_body draft =
   if draft.kind = Scenario.Tracer then Ok (0., Scenario.Radius 0.)
   else
-    let* mass = parse_number "mass" draft.mass in
+    let* mass = draft_mass draft in
     let* size = draft_size draft in
     Ok (mass, size)
 
@@ -326,10 +331,8 @@ let orbit_preview model =
   let* mass, size = draft_body draft in
   let radius = Scenario.radius_of_size ~mass size in
   let* () =
-    if draft.kind = Scenario.Tracer then Ok ()
-    else if not (Scenario.valid_mass mass) then Error "Mass must be between 1e-15 and 5 M☉."
-    else if not (Scenario.valid_radius radius) then Error "Body radius must be between 1e-10 and 0.05 AU."
-    else Ok ()
+    if draft.kind = Scenario.Tracer || Scenario.valid_radius radius then Ok ()
+    else Error Scenario.radius_error
   in
   let* distance, angle, shape = draft_path draft in
   let* primary = Scenario.orbit_primary model.system ~parent:draft.parent ~radius ~distance ~phase:angle in

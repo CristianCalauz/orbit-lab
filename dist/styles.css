@@ -199,6 +199,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .setup-share-panel a { justify-self: start; display: inline-flex; align-items: center; text-decoration: none; }
 .planet-form { margin-top: 0.95rem; display: grid; gap: 0.75rem; }
 .physical-fields { display: grid; gap: 0.75rem; }
+.physical-fields > .field-pair { align-items: start; }
+.field-feedback { display: grid; gap: 0.35rem; min-width: 0; }
 .recipe-fields { display: grid; gap: 0.65rem; min-inline-size: 0; margin: 0; padding: 0.7rem; border: 1px solid var(--border); border-radius: 0.58rem; background: #111d29; }
 .recipe-fields legend { padding-inline: 0.35rem; color: #edf2f7; font-size: 0.875rem; }
 .recipe-total { color: #ffd27f; font: 0.82rem var(--mono); }
@@ -981,6 +983,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .tidal-analysis .tidal-interval-range { inset-block: calc(50% - 0.35rem); }
 .tidal-analysis .tidal-content .button { min-height: 2.75rem; }
 .button:not(:disabled, .primary), input:not(:disabled, [type="range"], [type="checkbox"], [type="radio"]), select:not(:disabled) { border-color: var(--control-border); }
+:is(#planet-form, #recipe-editor-form, #simulation-seek) input[aria-invalid="true"] { border-color: #ffad9d; }
 :is(#playhead, #compare-playhead, #transfer-playhead, #transit-playhead, #accuracy-playhead, #accuracy-turnaround) {
   height: 2.75rem; margin: 0.1rem 0; background: linear-gradient(90deg, var(--accent) var(--progress, 0%), #526a80 var(--progress, 0%) var(--ready, 100%), #526a80 var(--ready, 100%)) center / 100% 0.4rem no-repeat;
 }

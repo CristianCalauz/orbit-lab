@@ -4,7 +4,7 @@ Build on the dark palette, mint accent, and large orbit plot. Make the first run
 
 ## Current scope
 
-Desktop is the current release target. The software checks cover keyboard and pointer use, desktop layouts and zoom, NVDA, offline and shared setups, and playback performance. Mobile-specific refinements and physical-phone acceptance are deferred. Desktop first-use feedback is still open.
+Desktop is the current release target. Release verification covers keyboard and pointer use, desktop layouts and zoom, NVDA, offline and shared setups, and playback performance. The owner’s first-use review follows the engineering handoff. Mobile-specific refinements and physical-phone acceptance are deferred.
 
 ## Where to start
 
@@ -32,7 +32,7 @@ In the v1.188.0 Sandbox, **Start simulation** sits below the first screen at 390
 - Apply the Sandbox patterns to Compare runs, Transfer lab, Transit lab, and Accuracy lab. Give repeated actions consistent labels, placement, and selected states. Check loading, empty, error, and invalid-input states as part of each view.
 - Use WCAG 2.2 AA as the accessibility target. Check ordinary text at 4.5:1 and essential controls and graphics at 3:1 against adjacent colours where applicable. Aim for 44 × 44 CSS pixels on primary touch controls and check dense controls against the AA target-size and spacing criteria. Verify reflow at 320 CSS pixels and text resize at 200%. [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
 - Run an automated accessibility scan alongside manual keyboard and NVDA checks. Test play and pause, finding a body, changing a field, seeking a chart value, and exporting a report. Check that Windows high contrast preserves focus indicators and chart controls.
-- Compare the Sandbox prototype with the current desktop build. Observe a first-time desktop run and record where the person hesitates or backtracks. Rerun shared-link and offline scenarios and compare startup and playback timing using the [existing browser benchmark](browser-benchmark.md).
+- Compare the Sandbox prototype with the current desktop build. Rerun shared-link and offline scenarios and compare startup and playback timing using the [existing browser benchmark](browser-benchmark.md).
 
 ## v1.189.0 verification
 
@@ -89,9 +89,15 @@ Three fresh Edge runs per build at 1440 × 960 on the reference Windows desktop 
 | v1.188.0 | 111.3 ms | 1,276.9 ms | 16.7 ms |
 | v1.190.0 | 86.9 ms | 1,171.2 ms | 16.7 ms |
 
-## Hands-on acceptance
+## v1.190.1 validation and focus
 
-First-use feedback is open on desktop. On the owner-only site, observe a first-time visitor running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Record where the visitor pauses, backtracks, or needs help.
+Playback speed shows 1×, 2×, and 4×. Negative and empty seeks show the same associated error and return focus to the time input. Returning to initial conditions moves focus to **System**. **Add body** places mass, radius, spin, and magnetic-field errors next to the inputs. An invalid submission focuses the first invalid field, opening the magnetic-field controls when needed. **Edit body** exposes its invalid values and descriptions to assistive technology. Corrections remove the old descriptions from the accessibility tree.
+
+Chrome and Edge verified adding a body after correcting its values, returning to setup, and restoring shared and offline scenarios. The focused axe scan found zero automated violations in the Add body form, Edit body dialog, and time controls at 1440 and 320 CSS pixels. A visual check confirmed that the edit error fits inside the narrow dialog.
+
+## First-use follow-up
+
+On the owner-only desktop site, try running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Note any step that takes a second attempt or needs more explanation. This review follows release verification.
 
 ### Deferred phone checks
 

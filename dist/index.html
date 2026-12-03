@@ -102,9 +102,9 @@
                 <summary>Playback options</summary>
                 <div class="playback-options-content">
                   <label class="field">Playback speed
-                    <select id="speed"><option value="1">1?</option><option value="2">2?</option><option value="4">4?</option></select>
+                    <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
                   </label>
-                  <form id="simulation-seek" class="simulation-seek">
+                  <form id="simulation-seek" class="simulation-seek" novalidate>
                     <label class="field" for="simulation-seek-time" id="simulation-seek-label">Go to time (yr)</label>
                     <div class="simulation-seek-fields">
                       <input id="simulation-seek-time" type="number" min="0" step="any" inputmode="decimal" aria-describedby="simulation-seek-note" disabled required>
@@ -151,7 +151,7 @@
         <aside class="sidebar">
           <section class="panel inspector-panel" aria-labelledby="system-heading">
             <div class="side-heading">
-              <h2 id="system-heading">System</h2>
+              <h2 id="system-heading" tabindex="-1">System</h2>
               <span class="body-count" id="body-count"></span>
             </div>
             <p class="scenario-description" id="scenario-description"></p>
@@ -235,7 +235,10 @@
               <p id="tracer-note" class="field-note" hidden>Tracers are massless points that respond to gravity.</p>
               <div id="physical-fields" class="physical-fields">
                 <div class="field-pair">
-                  <label class="field">Mass (M☉)<input id="planet-mass" type="number" step="any" inputmode="decimal" required></label>
+                  <div class="field-feedback">
+                    <label class="field">Mass (M☉)<input id="planet-mass" type="number" step="any" inputmode="decimal" aria-describedby="planet-mass-error" required></label>
+                    <p id="planet-mass-error" class="recipe-total" aria-live="polite" hidden></p>
+                  </div>
                   <label class="field">Sizing
                     <select id="planet-sizing">
                       <option value="manual">Set radius</option>
@@ -244,7 +247,10 @@
                     </select>
                   </label>
                 </div>
-                <label id="manual-radius" class="field">Body radius (AU)<input id="planet-radius" type="number" step="any" inputmode="decimal" required></label>
+                <div id="manual-radius" class="field-feedback">
+                  <label class="field">Body radius (AU)<input id="planet-radius" type="number" step="any" inputmode="decimal" aria-describedby="planet-radius-error" required></label>
+                  <p id="planet-radius-error" class="recipe-total" aria-live="polite" hidden></p>
+                </div>
                 <fieldset id="recipe-fields" class="recipe-fields" hidden disabled>
                   <legend>Composition by mass (%)</legend>
                   <div id="recipe-inputs" class="field-pair"></div>
@@ -284,7 +290,10 @@
                   </div>
                 </details>
                 <div class="field-pair">
-                  <label class="field">Spin period (hours)<input id="spin-hours" type="number" min="0" step="any" inputmode="decimal" value="0" required></label>
+                  <div class="field-feedback">
+                    <label class="field">Spin period (hours)<input id="spin-hours" type="number" min="0" step="any" inputmode="decimal" value="0" aria-describedby="spin-hint spin-error" required></label>
+                    <p id="spin-error" class="recipe-total" aria-live="polite" hidden></p>
+                  </div>
                   <label class="field">Spin direction
                     <select id="spin-direction">
                       <option value="counterclockwise">Counterclockwise</option>
@@ -292,7 +301,7 @@
                     </select>
                   </label>
                 </div>
-                <p class="field-note">Use 0 hours for a body with no spin.</p>
+                <p id="spin-hint" class="field-note">Use 0 hours for a body with no spin.</p>
                 <details id="magnetic-fields" class="magnetic-fields">
                   <summary>Magnetic field</summary>
                   <div class="magnetic-inputs">
@@ -302,9 +311,12 @@
                         <option value="dipole">Illustrative dipole</option>
                       </select>
                     </label>
-                    <label id="dipole-input" class="field" hidden>Surface equator strength (µT)
-                      <input id="field-strength" type="number" step="any" inputmode="decimal" disabled>
-                    </label>
+                    <div id="dipole-input" class="field-feedback" hidden>
+                      <label class="field">Surface equator strength (µT)
+                        <input id="field-strength" type="number" step="any" inputmode="decimal" aria-describedby="field-strength-error" disabled>
+                      </label>
+                      <p id="field-strength-error" class="recipe-total" aria-live="polite" hidden></p>
+                    </div>
                     <p class="field-note">Set the surface field strength directly to visualize a dipole.</p>
                     <details id="dynamo-estimate" class="dynamo-estimate" hidden>
                       <summary>Estimate from the core</summary>
@@ -587,8 +599,8 @@
                 <dl class="stats-grid">
                   <div class="stat"><dt>Current radius</dt><dd id="recipe-editor-radius"></dd></div>
                 </dl>
-                <label class="field">Mass (M☉)<input id="edit-mass" type="number" step="any" inputmode="decimal"></label>
-                <p id="edit-mass-error" class="recipe-total" aria-live="polite" hidden>Enter a mass from 1e-15 through 5 M☉.</p>
+                <label class="field">Mass (M☉)<input id="edit-mass" type="number" step="any" inputmode="decimal" aria-describedby="edit-mass-error"></label>
+                <p id="edit-mass-error" class="recipe-total" aria-live="polite" hidden></p>
                 <label class="field">Sizing
                   <select id="edit-sizing">
                     <option value="manual">Set radius</option>
@@ -599,8 +611,8 @@
                 <p id="edit-sizing-note" class="field-note" hidden></p>
                 <fieldset id="edit-radius-fields" class="recipe-fields" hidden disabled>
                   <legend>Manual radius</legend>
-                  <label class="field">Body radius (AU)<input id="edit-radius" type="number" step="any" inputmode="decimal"></label>
-                  <p id="edit-radius-error" class="recipe-total" aria-live="polite" hidden>Enter a radius from 1e-10 through 0.05 AU.</p>
+                  <label class="field">Body radius (AU)<input id="edit-radius" type="number" step="any" inputmode="decimal" aria-describedby="edit-radius-error"></label>
+                  <p id="edit-radius-error" class="recipe-total" aria-live="polite" hidden></p>
                   <dl id="edit-radius-estimate" class="stats-grid" hidden>
                     <div class="stat"><dt>Mean density</dt><dd id="edit-radius-density"></dd></div>
                   </dl>
@@ -631,7 +643,7 @@
                 <fieldset class="recipe-fields recipe-editor-rotation">
                   <legend>Rotation</legend>
                   <div class="field-pair">
-                    <label class="field">Period (h)<input id="edit-spin-hours" type="number" step="any" inputmode="decimal" aria-describedby="edit-spin-hint"></label>
+                    <label class="field">Period (h)<input id="edit-spin-hours" type="number" step="any" inputmode="decimal" aria-describedby="edit-spin-hint edit-spin-error"></label>
                     <label class="field">Direction
                       <select id="edit-spin-direction">
                         <option value="counterclockwise">Counterclockwise</option>
@@ -642,7 +654,7 @@
                   <p id="edit-spin-hint" class="field-note">Use 0 hours for no spin.</p>
                   <p id="edit-spin-error" class="recipe-total" aria-live="polite" hidden></p>
                   <div class="orientation-controls">
-                    <label class="field">Starting orientation (°)<input id="edit-orientation" type="number" step="any" inputmode="decimal" aria-describedby="edit-orientation-hint"></label>
+                    <label class="field">Starting orientation (°)<input id="edit-orientation" type="number" step="any" inputmode="decimal" aria-describedby="edit-orientation-hint edit-orientation-error"></label>
                     <span id="edit-orientation-preview" class="orientation-preview" aria-hidden="true"><span></span></span>
                   </div>
                   <p id="edit-orientation-hint" class="field-note">0° points right. Positive angles turn counterclockwise.</p>
@@ -659,8 +671,9 @@
                     </label>
                     <label id="edit-dipole-input" class="field" hidden>
                       Surface equator strength (µT)
-                      <input id="edit-field-strength" type="number" step="any" inputmode="decimal" disabled>
+                      <input id="edit-field-strength" type="number" step="any" inputmode="decimal" aria-describedby="edit-field-error" disabled>
                     </label>
+                    <p id="edit-field-error" class="recipe-total" aria-live="polite" hidden></p>
                     <dl id="edit-field-preview" hidden>
                       <div class="stat"><dt>At 2 body radii from center (equator)</dt><dd id="edit-field-two"></dd></div>
                     </dl>
@@ -689,7 +702,6 @@
                     </details>
                   </div>
                 </details>
-                <p id="edit-field-error" class="error" role="alert" hidden></p>
                 <p id="recipe-editor-error" class="error" role="alert" hidden></p>
                 <div class="recipe-editor-buttons">
                   <button id="recipe-editor-cancel" type="button" class="button">Cancel</button>
