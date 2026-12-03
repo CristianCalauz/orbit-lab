@@ -66,6 +66,10 @@ NVDA in Chrome announced the errors in Compare and Transfer, the retry buttons, 
 
 The labs restored usable defaults from invalid saved options. Transit explained that a flat light curve has no radius estimate. Accuracy marked an invalid force budget, explained when no run fit a valid budget, and offered a replay after a correction.
 
+## Desktop browser zoom
+
+Chrome and Edge passed the keyboard check at their native 200% browser zoom. The desktop viewport went from 1426 × 873 to 713 × 436 CSS pixels. The Sandbox orbit map was sticky at normal zoom with room to spare, and scrolled with the page at 200% and in a short desktop window. The Sandbox transport, Nacre’s interval selection and export controls, and all four lab transports kept visible, unobscured focus. Each checked page fit horizontally.
+
 ## Hands-on acceptance
 
 First-use feedback is open on desktop. On the owner-only site, observe a first-time visitor running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Record where the visitor pauses, backtracks, or needs help.
