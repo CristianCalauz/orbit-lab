@@ -144,6 +144,24 @@ type heat_interval_model_peaks =
 val heat_interval_model_peaks :
   span:int -> primary:synchronization -> comparison:synchronization -> heat_interval -> heat_interval_model_peaks
 
+type heat_duration_sample =
+  { duration_years : float
+  ; model_peaks : heat_interval_model_peaks
+  }
+
+val heat_duration_steps : int
+
+(** Model both strongest leads at evenly spaced lengths from zero to the
+    preview horizon. Return no sweep when the shared heat limit is unavailable. *)
+val heat_duration_sweep :
+  span:int -> primary:synchronization -> comparison:synchronization -> heat_duration_sample array option
+
+(** Export both lead magnitudes and the exact measured endpoints for each
+    duration. An absent lead leaves its three fields empty. *)
+val heat_duration_csv :
+  span:int -> body_id:int -> reference_id:int -> primary_seconds:float -> comparison_seconds:float ->
+  heat_duration_sample array -> string
+
 (** Energy for the given share of a positive available heat limit. *)
 val heat_target_joules : synchronization -> percent:float -> float option
 

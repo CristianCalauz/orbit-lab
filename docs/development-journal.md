@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Compare heat leads by interval length
+
+In `v1.183.0`, **Heat leads by interval length** samples 101 durations from zero to the forecast horizon. Each point uses the analytic turning point and the preview boundaries to find the strongest lead for each response. The chart and length CSV use the same samples. Either lead can set the exact measurement endpoints for the interval report and saved setup. The sweep is calculated when the panel is open and reused while the forecast span and responses stay the same. Chrome and Edge verified both curves, exact interval selection, a 320-pixel viewport, and byte-identical offline exports. In Nacre’s default preview, the 4-second response has its biggest sampled lead at a length of 9.33 years.
+
 ## 2026-12-03 Find the strongest heat leads between samples
 
 In `v1.182.0`, **Strongest modelled leads** checks the preview boundaries and the turning point of the heat difference. Each interval heat decreases exponentially as the start moves later. Differentiating multiplies each heat by its decay rate, so the turning point is the equal-heat start plus the heating-power crossing time. Nacre’s five-year primary lead peaks at about year 16.21 with responses of 2 and 4 seconds. **Use interval** selects the calculated endpoints for measurement, export, and sharing. Native tests checked both signs, limiting the preview, and unavailable peaks. Chrome and Edge verified the off-grid interval against the 501-point sweep and restored its exact endpoints offline.

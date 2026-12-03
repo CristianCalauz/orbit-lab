@@ -885,6 +885,47 @@
                                   <button id="tidal-lock-heat-interval-export" class="button small" type="button">Download interval CSV</button>
                                   <a id="tidal-lock-heat-interval-download" hidden download></a>
                                 </div>
+                                <details id="tidal-lock-heat-duration" class="tidal-forces" hidden>
+                                  <summary>Heat leads by interval length</summary>
+                                  <div class="tidal-content">
+                                    <p id="tidal-lock-heat-duration-unavailable" class="field-note" hidden>The heat comparison is unavailable over this preview.</p>
+                                    <div id="tidal-lock-heat-duration-content" class="tidal-reading" hidden>
+                                      <label class="field">Interval length
+                                        <input id="tidal-lock-heat-duration-step" type="range" min="0" max="100" step="1" value="10">
+                                        <output id="tidal-lock-heat-duration-length" for="tidal-lock-heat-duration-step"></output>
+                                      </label>
+                                      <figure class="tidal-forecast-figure">
+                                        <canvas id="tidal-lock-heat-duration-canvas" role="img" aria-label="Largest heat lead for each response by interval length, in joules. Use the interval length slider to select a sample."></canvas>
+                                        <figcaption>
+                                          <span>Primary lead (J)</span>
+                                          <span class="forecast-second">Second lead (J)</span>
+                                          <span class="forecast-interval-start">Selected length</span>
+                                        </figcaption>
+                                      </figure>
+                                      <p id="tidal-lock-heat-duration-tie" class="field-note" hidden>No lead is available at this length.</p>
+                                      <div class="field-pair">
+                                        <div id="tidal-lock-heat-duration-primary" class="tidal-reading" hidden>
+                                          <dl class="stat">
+                                            <dt>Primary</dt>
+                                            <dd id="tidal-lock-heat-duration-primary-heat"></dd>
+                                            <dd>Start at <span id="tidal-lock-heat-duration-primary-time"></span></dd>
+                                          </dl>
+                                          <button id="tidal-lock-heat-duration-primary-use" class="button small" type="button" aria-label="Measure the primary lead at this interval length">Use interval</button>
+                                        </div>
+                                        <div id="tidal-lock-heat-duration-second" class="tidal-reading" hidden>
+                                          <dl class="stat">
+                                            <dt>Second</dt>
+                                            <dd id="tidal-lock-heat-duration-second-heat"></dd>
+                                            <dd>Start at <span id="tidal-lock-heat-duration-second-time"></span></dd>
+                                          </dl>
+                                          <button id="tidal-lock-heat-duration-second-use" class="button small" type="button" aria-label="Measure the second lead at this interval length">Use interval</button>
+                                        </div>
+                                      </div>
+                                      <button id="tidal-lock-heat-duration-export" class="button small" type="button">Download length CSV</button>
+                                      <a id="tidal-lock-heat-duration-download" hidden download></a>
+                                    </div>
+                                  </div>
+                                </details>
                               </div>
                             </details>
                           </div>

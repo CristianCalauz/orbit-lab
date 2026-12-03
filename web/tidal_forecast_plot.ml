@@ -14,6 +14,8 @@ type interval_curve =
   ; largest_gap : float
   }
 
+type duration_curve = { samples : Tides.heat_duration_sample array; maximum : float }
+
 type curves =
   | Forecast of float option
   | Comparison of { relaxation_ratio : float; target : comparison_target option }
@@ -36,6 +38,7 @@ type curves =
       ; start_fraction : float option
       ; balance_fraction : float option
       }
+  | Duration_leads of duration_curve
 
 type t =
   { id : string
@@ -50,6 +53,7 @@ let comparison = create "tidal-lock-comparison-canvas"
 let heating_power = create ~left:65. "tidal-lock-power-canvas"
 let accumulated_heat = create ~left:65. "tidal-lock-heat-canvas"
 let interval_difference = create ~left:72. "tidal-lock-heat-interval-canvas"
+let duration_leads = create ~left:65. "tidal-lock-heat-duration-canvas"
 let canvas plot = Dom_html.getElementById_coerce plot.id Dom_html.CoerceTo.canvas |> Option.get
 let n = Js.number_of_float
 let right width = width -. 10.
@@ -94,6 +98,22 @@ let interval_curve ~span primary comparison interval =
     interval_curve_cache := Some (key, curve);
     curve
 
+let lead_magnitude = Option.fold ~none:0. ~some:(fun (_, gap) -> abs_float gap)
+let duration_curve_cache = ref None
+
+let duration_curve ~span primary comparison =
+  let key = span, primary, comparison in
+  match !duration_curve_cache with
+  | Some (cached, curve) when key = cached -> curve
+  | _ ->
+    let curve = Tides.heat_duration_sweep ~span ~primary ~comparison |> Option.map (fun samples ->
+      let maximum = Array.fold_left (fun largest { Tides.model_peaks; _ } ->
+        max largest (max (lead_magnitude model_peaks.primary_maximum)
+          (lead_magnitude model_peaks.comparison_maximum))) 0. samples in
+      { samples; maximum }) in
+    duration_curve_cache := Some (key, curve);
+    curve
+
 let draw plot ~span ~step ~end_label curves =
   let width, height = match plot.size with Some dimensions -> dimensions | None -> Plot.dimensions (canvas plot) in
   let ratio = Js.float_of_number Dom_html.window##.devicePixelRatio in
@@ -123,7 +143,9 @@ let draw plot ~span ~step ~end_label curves =
       ctx##.textAlign := Js.string "right";
       let grid =
         match curves with
-        | Heating_power { peak_watts = maximum; _ } | Accumulated_heat { limit_joules = maximum; _ } ->
+        | Duration_leads { maximum = 0.; _ } -> [ 0., "0" ]
+        | Heating_power { peak_watts = maximum; _ } | Accumulated_heat { limit_joules = maximum; _ }
+        | Duration_leads { maximum; _ } ->
           [ 0., "0"; 0.5, Printf.sprintf "%.2g" (0.5 *. maximum); 1., Printf.sprintf "%.2g" maximum ]
         | Interval_difference { curve = { largest_gap = 0.; _ }; _ } -> [ 0.5, "0" ]
         | Interval_difference { curve = { largest_gap; _ }; _ } ->
@@ -137,14 +159,14 @@ let draw plot ~span ~step ~end_label curves =
       ctx##fillText (Js.string end_label) (n (right width)) (n (height -. 6.));
       ctx##.textAlign := Js.string "left";
       ctx##fillText (Js.string "0") (n left) (n (height -. 6.));
-      let trace color pattern fraction =
+      let trace ?(count = segments) color pattern fraction =
         ctx##.strokeStyle := Js.string color;
         ctx##.lineWidth := n 1.7;
         Plot.set_dash ctx pattern;
         ctx##beginPath;
         ctx##moveTo (n (x 0.)) (n (y (fraction 0)));
-        for index = 1 to segments do
-          ctx##lineTo (n (x (progress index))) (n (y (fraction index)))
+        for index = 1 to count do
+          ctx##lineTo (n (x (float_of_int index /. float_of_int count))) (n (y (fraction index)))
         done;
         ctx##stroke
       in
@@ -167,6 +189,12 @@ let draw plot ~span ~step ~end_label curves =
          trace primary_color [||] heat;
          trace comparison_color [| 5.; 3. |] (fun index ->
            if index = 0 then 0. else -.expm1 (-2. *. end_time *. progress index *. relaxation_ratio))
+       | Duration_leads { samples; maximum } ->
+         let lead select index =
+           if maximum = 0. then 0. else lead_magnitude (select samples.(index).Tides.model_peaks) /. maximum in
+         trace ~count:Tides.heat_duration_steps primary_color [||] (lead (fun peaks -> peaks.Tides.primary_maximum));
+         trace ~count:Tides.heat_duration_steps comparison_color [| 5.; 3. |]
+           (lead (fun peaks -> peaks.Tides.comparison_maximum))
        | Interval_difference { curve; _ } ->
          ctx##.strokeStyle := Js.string "#ffd27f";
          ctx##.lineWidth := n 1.7;
@@ -176,6 +204,7 @@ let draw plot ~span ~step ~end_label curves =
       ctx##.lineWidth := n 1.;
       let cursor_fraction = match curves with
         | Interval_difference { start_fraction; _ } -> start_fraction
+        | Duration_leads _ -> Some (float_of_int step /. float_of_int Tides.heat_duration_steps)
         | _ -> Some (float_of_int step /. float_of_int Tides.preview_steps) in
       Plot.set_dash ctx [||];
       ctx##.strokeStyle := Js.string "#c7d5e2";
@@ -219,13 +248,14 @@ let draw plot ~span ~step ~end_label curves =
           ctx##fill in
         Option.iter (peak primary_color) curve.peaks.primary_peak;
         Option.iter (peak comparison_color) curve.peaks.comparison_peak
-      | Comparison { target; _ } -> Option.iter (mark_target "#ffad9d") target)
+      | Comparison { target; _ } -> Option.iter (mark_target "#ffad9d") target
+      | Duration_leads _ -> ())
 
-let step_at plot (event : Dom_html.mouseEvent Js.t) =
+let step_at ?(steps = Tides.preview_steps) plot (event : Dom_html.mouseEvent Js.t) =
   let bounds = (canvas plot)##getBoundingClientRect in
   let width = Js.float_of_number bounds##.right -. Js.float_of_number bounds##.left in
   if width <= 80. then None
   else
     let column = Js.float_of_number event##.clientX -. Js.float_of_number bounds##.left in
     let progress = max 0. (min 1. ((column -. plot.left) /. (right width -. plot.left))) in
-    Some (int_of_float (Float.round (float_of_int Tides.preview_steps *. progress)))
+    Some (int_of_float (Float.round (float_of_int steps *. progress)))

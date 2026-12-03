@@ -51,6 +51,8 @@ type forecast_jump = { span : int; step : int }
 
 type response_plan = { planned_seconds : float; planned_heat_percent : float option }
 
+type duration_reading = { curve : Tidal_forecast_plot.duration_curve; selected : Tides.heat_duration_sample }
+
 type comparison_reading =
   { seconds : float
   ; model : Tides.synchronization
@@ -60,6 +62,7 @@ type comparison_reading =
   ; heat_interval : Tides.heat_interval option
   ; interval_peaks : Tides.heat_interval_peaks option
   ; interval_model_peaks : Tides.heat_interval_model_peaks option
+  ; duration_reading : duration_reading option
   ; interval_start_jump : forecast_jump option
   ; interval_end_jump : forecast_jump option
   ; primary_heat_jump : forecast_jump option
@@ -283,6 +286,38 @@ let render_interval_difference ~span ~primary ~comparison interval equal_interva
     hide "tidal-lock-heat-interval-curve-export" true;
     None
 
+let interval_time_label years = if years = 0. then "0 yr" else period_label years
+
+let show_interval_peak id peak =
+  hide id (Option.is_none peak);
+  show (id ^ "-heat") (quantity "J") (Option.map (fun (_, gap) -> abs_float gap) peak);
+  show (id ^ "-time") interval_time_label
+    (Option.map (fun ((window : Tides.heat_interval), _) -> window.start_years) peak)
+
+let render_heat_duration ~span ~primary ~comparison =
+  let panel = "tidal-lock-heat-duration" in
+  let visible = details_open "tidal-lock-heat-interval" in
+  hide panel (not visible);
+  if not (visible && details_open panel) then None
+  else
+    let curve = Tidal_forecast_plot.duration_curve ~span primary comparison in
+    hide (panel ^ "-unavailable") (Option.is_some curve);
+    hide (panel ^ "-content") (Option.is_none curve);
+    Option.map (fun (curve : Tidal_forecast_plot.duration_curve) ->
+      let slider = input (panel ^ "-step") in
+      let step = int_of_float (Js.float_of_number slider##.valueAsNumber) in
+      let selected = curve.samples.(step) in
+      let length = interval_time_label selected.duration_years in
+      set (panel ^ "-length") length;
+      attribute slider "aria-valuetext" length;
+      let peaks = selected.model_peaks in
+      show_interval_peak (panel ^ "-primary") peaks.primary_maximum;
+      show_interval_peak (panel ^ "-second") peaks.comparison_maximum;
+      hide (panel ^ "-tie") (Option.is_some peaks.primary_maximum || Option.is_some peaks.comparison_maximum);
+      let end_label = interval_time_label curve.samples.(Tides.heat_duration_steps).duration_years in
+      Tidal_forecast_plot.draw Tidal_forecast_plot.duration_leads ~span ~step ~end_label (Duration_leads curve);
+      { curve; selected }) curve
+
 let render_heat_interval ~span ~primary ~comparison ~years =
   let start = input "tidal-lock-heat-interval-start" and finish = input "tidal-lock-heat-interval-end" in
   let start_years = Js.float_of_number start##.valueAsNumber in
@@ -318,15 +353,10 @@ let render_heat_interval ~span ~primary ~comparison ~years =
   let comparison_maximum = Option.bind interval_model_peaks (fun peaks -> peaks.Tides.comparison_maximum) in
   hide "tidal-lock-heat-interval-peaks" (Option.is_none primary_peak && Option.is_none comparison_peak);
   hide "tidal-lock-heat-interval-model-peaks" (Option.is_none primary_maximum && Option.is_none comparison_maximum);
-  let show_peak id peak =
-    hide id (Option.is_none peak);
-    show (id ^ "-heat") (quantity "J") (Option.map (fun (_, gap) -> abs_float gap) peak);
-    show (id ^ "-time") (fun years -> if years = 0. then "0 yr" else period_label years)
-      (Option.map (fun ((window : Tides.heat_interval), _) -> window.start_years) peak) in
-  show_peak "tidal-lock-heat-interval-primary-peak" primary_peak;
-  show_peak "tidal-lock-heat-interval-second-peak" comparison_peak;
-  show_peak "tidal-lock-heat-interval-model-primary" primary_maximum;
-  show_peak "tidal-lock-heat-interval-model-second" comparison_maximum;
+  show_interval_peak "tidal-lock-heat-interval-primary-peak" primary_peak;
+  show_interval_peak "tidal-lock-heat-interval-second-peak" comparison_peak;
+  show_interval_peak "tidal-lock-heat-interval-model-primary" primary_maximum;
+  show_interval_peak "tidal-lock-heat-interval-model-second" comparison_maximum;
   hide "tidal-lock-heat-interval-equal" (Option.is_none equal_interval);
   disable "tidal-lock-heat-interval-balance" (Option.is_none equal_interval);
   show "tidal-lock-heat-interval-balance-time" (fun years -> if years = 0. then "0 yr" else period_label years)
@@ -495,6 +525,7 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
       render_locking_power ~span ~primary ~comparison:alternate ~step;
       let heat_interval, interval_start_jump, interval_end_jump, interval_peaks, interval_model_peaks =
         render_heat_interval ~span ~primary ~comparison:alternate ~years in
+      let duration_reading = render_heat_duration ~span ~primary ~comparison:alternate in
       let heat_target_percent, primary_heat_jump, second_heat_jump, peak_jump =
         render_locking_heat ~span ~primary ~comparison:alternate ~step ~heat_interval in
       if not synchronized then (
@@ -507,7 +538,8 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
         Tidal_forecast_plot.draw Tidal_forecast_plot.comparison ~span ~step ~end_label:(forecast_end_label ~span primary)
           (Comparison { relaxation_ratio; target }));
       Option.map (fun seconds -> { seconds; model = alternate; peak_jump; target_jump
-        ; heat_target_percent; heat_interval; interval_peaks; interval_model_peaks; interval_start_jump; interval_end_jump
+        ; heat_target_percent; heat_interval; interval_peaks; interval_model_peaks; duration_reading
+        ; interval_start_jump; interval_end_jump
         ; primary_heat_jump; second_heat_jump }) response))
 
 let render_locking ~span pair estimate =
@@ -826,7 +858,7 @@ let bind ~model ~view_changed dispatch =
   List.iter (fun id -> on (get id) (Dom_html.Event.make "toggle") (fun _ -> locking_changed ()))
     [ "orbit-inspector"; "tidal-locking"; "tidal-lock-response-plan"; "tidal-lock-comparison"; "tidal-lock-heating"; "tidal-forecast-curves" ];
   List.iter (fun id -> on (get id) (Dom_html.Event.make "toggle") (fun _ -> render (model ())))
-    [ "tidal-forces"; "tidal-lock-heat-interval" ];
+    [ "tidal-forces"; "tidal-lock-heat-interval"; "tidal-lock-heat-duration" ];
   List.iter (fun (plot, details) ->
     on (get plot.Tidal_forecast_plot.id) Dom_html.Event.click (fun event ->
       Option.iter seek_forecast (Tidal_forecast_plot.step_at plot event));
@@ -838,6 +870,16 @@ let bind ~model ~view_changed dispatch =
     ; Tidal_forecast_plot.accumulated_heat, "tidal-lock-comparison" ];
   Tidal_forecast_plot.observe_size Tidal_forecast_plot.interval_difference (fun () ->
     if details_open "tidal-lock-heat-interval" then render (model ()));
+  let duration_step = "tidal-lock-heat-duration-step" in
+  let duration_plot = Tidal_forecast_plot.duration_leads in
+  attribute (input duration_step) "max" (string_of_int Tides.heat_duration_steps);
+  on (input duration_step) Dom_html.Event.input (fun _ -> render (model ()));
+  on (get duration_plot.id) Dom_html.Event.click (fun event ->
+    Option.iter (fun step ->
+      set_input duration_step (string_of_int step);
+      render (model ())) (Tidal_forecast_plot.step_at ~steps:Tides.heat_duration_steps duration_plot event));
+  Tidal_forecast_plot.observe_size duration_plot (fun () ->
+    if details_open "tidal-lock-heat-duration" && details_open "tidal-lock-heat-interval" then render (model ()));
   let seek_jump jump =
     if jump.span <> !preview_span then (
       preview_span := jump.span;
@@ -901,6 +943,13 @@ let bind ~model ~view_changed dispatch =
     | _ -> () in
   click "tidal-lock-heat-interval-model-primary-use" (use_interval_model_peak (fun peaks -> peaks.Tides.primary_maximum));
   click "tidal-lock-heat-interval-model-second-use" (use_interval_model_peak (fun peaks -> peaks.Tides.comparison_maximum));
+  let use_duration_peak select () =
+    match !locking with
+    | Some { comparison = Some { duration_reading = Some { selected; _ }; _ }; _ } ->
+      Option.iter (fun (interval, _) -> set_interval interval) (select selected.model_peaks)
+    | _ -> () in
+  click "tidal-lock-heat-duration-primary-use" (use_duration_peak (fun peaks -> peaks.Tides.primary_maximum));
+  click "tidal-lock-heat-duration-second-use" (use_duration_peak (fun peaks -> peaks.Tides.comparison_maximum));
   click "tidal-lock-heat-interval-move" (fun () ->
     match !locking with
     | Some { elapsed_years; comparison = Some { heat_interval = Some interval; _ }; _ } ->
@@ -951,6 +1000,14 @@ let bind ~model ~view_changed dispatch =
       download_csv ~link_id:"tidal-lock-heat-interval-curve-download" ~filename:"orbit-lab-tidal-heat-curve.csv"
         (Tides.heat_interval_sweep_csv ~span:preview_span ~body_id ~reference_id
            ~primary:(response_seconds, forecast) ~comparison:(seconds, model) interval)
+    | _ -> ());
+  click "tidal-lock-heat-duration-export" (fun () ->
+    match !locking with
+    | Some { body_id; reference_id; response_seconds; preview_span
+           ; comparison = Some { seconds; duration_reading = Some { curve; _ }; _ }; _ } ->
+      download_csv ~link_id:"tidal-lock-heat-duration-download" ~filename:"orbit-lab-tidal-heat-duration.csv"
+        (Tides.heat_duration_csv ~span:preview_span ~body_id ~reference_id ~primary_seconds:response_seconds
+           ~comparison_seconds:seconds curve.samples)
     | _ -> ());
   List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ ->
     staged_locking := None;

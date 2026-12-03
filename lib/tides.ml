@@ -354,6 +354,25 @@ let heat_interval_model_peaks ~span ~primary ~comparison interval =
     List.fold_left measure empty [ 0.; min horizon turning_point; horizon ]
   | _ -> empty
 
+type heat_duration_sample =
+  { duration_years : float
+  ; model_peaks : heat_interval_model_peaks
+  }
+
+let heat_duration_steps = 100
+
+let heat_duration_sweep ~span ~primary ~comparison =
+  let horizon = relaxation_times_at_step ~span preview_steps *. primary.relaxation_years in
+  match heat_limit_joules primary, heat_limit_joules comparison with
+  | Some first, Some second when first = second && positive horizon ->
+    Some (Array.init (heat_duration_steps + 1) (fun step ->
+      let fraction = float_of_int step /. float_of_int heat_duration_steps in
+      let duration_years = fraction *. horizon in
+      let model_peaks =
+        heat_interval_model_peaks ~span ~primary ~comparison { start_years = 0.; end_years = duration_years } in
+      { duration_years; model_peaks }))
+  | _ -> None
+
 type heat_difference_peak = { peak_years : float; comparison_minus_primary_joules : float }
 
 let peak_heat_difference primary comparison =
@@ -410,6 +429,23 @@ let heat_interval_sweep_csv ~span ~body_id ~reference_id ~primary:(primary_secon
     Printf.bprintf csv "%d,%d,%.17g,%.17g,%d,%.17g,%s,%.17g,%s\r\n"
       body_id reference_id primary_seconds comparison_seconds step sample_start_years finish duration
       (heat_interval_cells result)) samples;
+  Buffer.contents csv
+
+let heat_duration_csv ~span ~body_id ~reference_id ~primary_seconds ~comparison_seconds samples =
+  let csv = Buffer.create 17_000 in
+  Buffer.add_string csv
+    "body_id,reference_body_id,primary_response_seconds,comparison_response_seconds,preview_span,\
+     duration_step,interval_duration_years,primary_peak_start_years,primary_peak_end_years,primary_lead_j,\
+     comparison_peak_start_years,comparison_peak_end_years,comparison_lead_j\r\n";
+  let append_peak = function
+    | Some (interval, gap) -> Printf.bprintf csv ",%.17g,%.17g,%.17g" interval.start_years interval.end_years (abs_float gap)
+    | None -> Buffer.add_string csv ",,," in
+  Array.iteri (fun step { duration_years; model_peaks } ->
+    Printf.bprintf csv "%d,%d,%.17g,%.17g,%d,%d,%.17g"
+      body_id reference_id primary_seconds comparison_seconds span step duration_years;
+    append_peak model_peaks.primary_maximum;
+    append_peak model_peaks.comparison_maximum;
+    Buffer.add_string csv "\r\n") samples;
   Buffer.contents csv
 
 let forecast_csv ?(span = default_preview_span) ~body_id ~reference_id ~response_seconds model =

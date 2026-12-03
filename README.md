@@ -128,6 +128,8 @@ The interval difference chart plots the second response’s heat minus the prima
 
 Open **Strongest modelled leads** to include starts between chart samples. The model compares the preview boundaries with the point where the slope of the heat difference is zero. Use **Use interval** to measure the calculated start and end and export that interval’s exact endpoints.
 
+**Heat leads by interval length** compares those strongest leads across 101 lengths from zero to the forecast horizon. Use the slider or select a point on the chart to inspect both leads and their best start times. **Use interval** measures the chosen lead at its listed endpoints. **Download length CSV** records both leads and endpoints for every sampled length.
+
 **Download curve CSV** exports a row for each of the 501 sampled starts, with both interval endpoints, the chosen length, both heat totals, and their signed difference. If the interval cannot be represented at a sampled start, the start remains in the file and the unavailable fields are blank.
 
 The interval readout shows which response generated more heat and by how many joules. **Download interval CSV** saves a single row with both body IDs, response settings, exact start and end times, both heat totals, and the signed difference. A positive difference means the second response generated more heat.
@@ -1336,6 +1338,10 @@ Export the interval endpoints, both heat totals, and their signed difference for
 
 Mark and open the strongest sampled lead for each response. Verify both peaks against the curve CSV, including changes in span and equal responses.
 
-### v1.182 · Find the strongest heat leads between samples (current)
+### v1.182 · Find the strongest heat leads between samples
 
 Solve for the maximum modeled lead within the preview. Verify an interior turning point, a preview boundary, reversed responses, and the exported interval after offline restoration.
+
+### v1.183 · Compare heat leads by interval length (current)
+
+Sweep the interval length and solve for the strongest lead each response reaches within the preview. Verify the graph, keyboard selection, the exported endpoints, and changes to the forecast span.

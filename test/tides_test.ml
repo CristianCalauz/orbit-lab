@@ -281,7 +281,33 @@ let test_heating_power_crossing () =
     && no_peak (model_peaks ~span:5 primary primary measured)
     && no_peak (model_peaks ~span:5 primary faster (interval 0.))
     && no_peak (model_peaks ~span:5 primary (forecast { body with spin = 0. } 4.) measured))
-    "unrepresentable shifts and unavailable or equal heats should omit the affected peaks"
+    "unrepresentable shifts and unavailable or equal heats should omit the affected peaks";
+  let sweep span comparison = Tides.heat_duration_sweep ~span ~primary ~comparison in
+  let samples = Option.get (sweep 5 faster) in
+  let narrow = Option.get (sweep 1 faster) in
+  let final_sample = samples.(Tides.heat_duration_steps) in
+  let sample = samples.(20) in
+  require (Array.length samples = 101 && samples.(0).duration_years = 0. && no_peak samples.(0).model_peaks
+    && final_sample.duration_years = 5. *. tau && sample.duration_years = tau
+    && narrow.(100).model_peaks = model_peaks ~span:1 primary faster (interval sample.duration_years)
+    && sample.model_peaks = model_peaks ~span:5 primary faster (interval sample.duration_years)
+    && Array.for_all (fun sample -> no_peak sample.Tides.model_peaks) (Option.get (sweep 5 primary))
+    && sweep 5 (forecast { body with spin = 1e200 } 4.) = None)
+    "the duration sweep should measure each length from zero to the preview horizon and respect the chosen span";
+  let csv = Tides.heat_duration_csv ~span:5 ~body_id:body.id ~reference_id:reference.id
+    ~primary_seconds:2. ~comparison_seconds:4. samples in
+  let rows = String.split_on_char '\n' csv |> List.map String.trim |> Array.of_list in
+  let row cells = Array.of_list (String.split_on_char ',' cells) in
+  let first = row rows.(1) and selected = row rows.(21) in
+  let matches offset (window, gap) =
+    float_of_string selected.(offset) = window.Tides.start_years
+    && float_of_string selected.(offset + 1) = window.end_years
+    && float_of_string selected.(offset + 2) = abs_float gap in
+  require (Array.length rows = 103 && Array.length first = 13 && Array.sub first 7 6 = Array.make 6 ""
+    && selected.(4) = "5" && selected.(5) = "20" && float_of_string selected.(6) = sample.duration_years
+    && matches 7 (Option.get sample.model_peaks.primary_maximum)
+    && matches 10 (Option.get sample.model_peaks.comparison_maximum))
+    "the duration CSV should use the sweep's exact endpoints, positive lead magnitudes and empty fields for ties"
 
 let test_forecast_series () =
   let start = Tides.forecast_fractions 0. in
