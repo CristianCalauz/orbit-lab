@@ -24,11 +24,25 @@ val ingredients : recipe -> (ingredient * int) list
 val layers : recipe -> layers option
 val core_radius_fraction : layers -> float
 
-type inventory = { known : (ingredient * float) list; unknown : float }
-val inventory : mass:float -> recipe option -> inventory
-val combine : inventory -> inventory -> inventory
+type element = Fe | Ni | Si | C | Mg | O | S | Ca | Al | H | He
 
-type element = Fe | Ni | Si | C | Mg | O
+type elemental_reference = Earth_bulk | Solar_photosphere | Moon_silicate
+val reference_key : elemental_reference -> string
+val reference_of_key : string -> elemental_reference option
+
+type inventory =
+  { known : (ingredient * float) list
+  ; elemental : (element * float) list
+  ; other : float
+  ; unknown : float
+  }
+
+(** The chart inventory for the reference's stated scope, with fractions scaled by [mass]. *)
+val reference_inventory : mass:float -> elemental_reference -> inventory
+(** Whole-body inventory from an editable recipe or a whole-body reference. *)
+val inventory : ?reference:elemental_reference -> mass:float -> recipe option -> inventory
+val combine : inventory -> inventory -> inventory
+val portion : float -> inventory -> inventory
 
 (** Known masses of the catalog's elements in the inventory's units.
     Minerals contribute their ideal stoichiometric shares. *)
@@ -39,3 +53,5 @@ val radius_au : mass:float -> recipe -> float
 val bulk_density : mass:float -> radius:float -> float
 val kilometers : float -> float
 val kilograms : float -> float
+val au_of_kilometers : float -> float
+val solar_masses_of_kilograms : float -> float

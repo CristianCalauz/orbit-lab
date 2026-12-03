@@ -35,17 +35,18 @@ let () =
   let initial = Scenario.initial preset in
   let system = { initial with recipes = []; magnetism = [] } in
   let csv = System_csv.snapshot ~system ~preset ~frame:600 ~time:5. rows in
-  let properties = Printf.sprintf ",%.17g,mass_radius,,none,,unspecified,unspecified,0,0,0,0,0,0,1\r\n"
+  let properties = Printf.sprintf ",%.17g,mass_radius,,none,,unspecified,unspecified,0,0,0,0,0,0,1,0,0,0,0\r\n"
     (Materials.bulk_density ~mass:0.5 ~radius:0.03125) in
   let expected =
     "scenario,frame,time_years,body_id,body_name,body_type,mass_solar,radius_au,x_au,y_au,vx_au_per_year,vy_au_per_year"
     ^ ",density_g_cm3,density_basis,spin_period_hours,spin_direction,surface_field_microtesla,surface_field_model"
     ^ ",composition_basis,known_iron_mass_fraction,known_nickel_mass_fraction,known_silicon_mass_fraction"
-    ^ ",known_carbon_mass_fraction,known_magnesium_mass_fraction,known_oxygen_mass_fraction,unknown_mass_fraction\r\n"
+    ^ ",known_carbon_mass_fraction,known_magnesium_mass_fraction,known_oxygen_mass_fraction,unknown_mass_fraction"
+    ^ ",known_sulfur_mass_fraction,known_calcium_mass_fraction,known_aluminum_mass_fraction,other_elements_mass_fraction\r\n"
     ^ "large-belt,600,5,2,\"Glacé, \"\"🌑\"\"\",planet,0.5,0.03125,0.125,-0.25,1.5,-1.75" ^ properties
     ^ "large-belt,600,5,3,\"' =1+1\",planet,0.5,0.03125,0.125,-0.25,1.5,-1.75" ^ properties
     ^ "large-belt,600,5,4,\"'\tWorld\",planet,0.5,0.03125,0.125,-0.25,1.5,-1.75" ^ properties
-    ^ "large-belt,600,5,5,\"Tracer\",tracer,0,0,0.125,-0.25,1.5,-1.75" ^ String.make 14 ',' ^ "\r\n" in
+    ^ "large-belt,600,5,5,\"Tracer\",tracer,0,0,0.125,-0.25,1.5,-1.75" ^ String.make 18 ',' ^ "\r\n" in
   require (csv.filename = "orbit-lab-large-belt-frame-600-bodies.csv") "the filename identifies the preset and frame";
   require (csv.contents = expected) "the snapshot preserves numeric fields, order, and quoted names";
   let preset = Scenario.Interior_demo in
@@ -62,14 +63,22 @@ let () =
   let forsterite_mass = 140.691 in
   exported_fractions ~basis:"recipe" csv
     [ 0.325; 0.; 0.675 *. 28.085 /. forsterite_mass; 0.
-    ; 0.675 *. 48.61 /. forsterite_mass; 0.675 *. 63.996 /. forsterite_mass; 0. ];
+    ; 0.675 *. 48.61 /. forsterite_mass; 0.675 *. 63.996 /. forsterite_mass; 0.; 0.; 0.; 0.; 0. ];
   let quartz_blend = Result.get_ok (Materials.make_recipe [ Quartz, 7500; Silicon, 2500 ]) in
   let remnant_inventory =
     Materials.combine (Materials.inventory ~mass:0.125 (Some quartz_blend)) (Materials.inventory ~mass:0.375 None)
   in
   let csv = System_csv.snapshot ~system ~preset ~frame:128 ~time:1. [ row ~remnant_inventory "remnant" (world 8 "Remnant") ] in
   exported_fractions ~basis:"merger_inventory" csv
-    [ 0.; 0.; 0.0625 +. 0.1875 *. 28.085 /. 60.083; 0.; 0.; 0.1875 *. 31.998 /. 60.083; 0.75 ]
+    [ 0.; 0.; 0.0625 +. 0.1875 *. 28.085 /. 60.083; 0.; 0.; 0.1875 *. 31.998 /. 60.083
+    ; 0.75; 0.; 0.; 0.; 0. ];
+  let preset = Scenario.Solar in
+  let system = Scenario.initial preset in
+  let export body = System_csv.snapshot ~system ~preset ~frame:0 ~time:0. [ row "body" body ] in
+  exported_fractions ~basis:"bulk_reference" (export system.bodies.(1))
+    [ 0.32; 0.0182; 0.161; 0.; 0.154; 0.297; 0.; 0.00635; 0.0171; 0.0159; 0.01045 ];
+  exported_fractions ~basis:"unspecified" (export system.bodies.(0))
+    [ 0.; 0.; 0.; 0.; 0.; 0.; 1.; 0.; 0.; 0.; 0. ]
 
 let () =
   let preset = Scenario.Interior_demo in

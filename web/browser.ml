@@ -96,9 +96,12 @@ let render_elemental_shares ~bar ~shares ~mass (inventory : Materials.inventory)
   let element_name = function
     | Materials.Fe -> "Iron" | Ni -> "Nickel" | Si -> "Silicon"
     | C -> "Carbon" | Mg -> "Magnesium" | O -> "Oxygen"
+    | S -> "Sulfur" | Ca -> "Calcium" | Al -> "Aluminum"
+    | H -> "Hydrogen" | He -> "Helium"
   in
   let known = List.map (fun (element, mass) -> element_name element, mass)
-    (Materials.elemental_masses inventory) in
+    (Materials.elemental_masses inventory)
+    |> List.stable_sort (fun (_, first) (_, second) -> Float.compare second first) in
   let bar = get bar and shares = get shares in
   text bar "";
   text shares "";
@@ -120,7 +123,7 @@ let render_elemental_shares ~bar ~shares ~mass (inventory : Materials.inventory)
       add row label;
       add row value;
       add shares row))
-    (known @ [ "Unknown", inventory.unknown ])
+    (known @ [ "Other elements", inventory.other; "Unknown", inventory.unknown ])
 
 let last_elemental_preview = ref None
 
@@ -667,15 +670,32 @@ let body_type_at model ~experiment body =
 
 let last_elemental_composition = ref None
 
-let render_elemental_composition (body : body) recipe remnant =
+let render_elemental_composition (body : body) recipe reference remnant =
   if details_open "elemental-composition" then (
     let mass = if Option.is_some remnant then body.mass else 1. in
-    let key = Some (mass, recipe, remnant) in
+    let key = Some (mass, recipe, reference, remnant) in
     if !last_elemental_composition <> key then (
-      let inventory = match remnant with
-        | Some inventory -> inventory
-        | None -> Materials.inventory ~mass recipe
-      in
+      let inventory, basis, source = match remnant, reference with
+        | Some inventory, _ -> inventory, "Impact inventory · shares of total mass", None
+        | None, Some Materials.Earth_bulk ->
+          Materials.reference_inventory ~mass Earth_bulk, "Bulk Earth estimate · shares of total mass",
+          Some ("McDonough (2003), Table 3", "https://www.geol.umd.edu/~rudnick/PDF/McDonough_TOG_2003.pdf")
+        | None, Some Solar_photosphere ->
+          Materials.reference_inventory ~mass Solar_photosphere, "Solar photosphere · shares of surface-layer mass",
+          Some ("Asplund, Amarsi & Grevesse (2021)", "https://arxiv.org/abs/2105.01661")
+        | None, Some Moon_silicate ->
+          Materials.reference_inventory ~mass Moon_silicate, "Lunar silicate estimate · shares of crust and mantle mass",
+          Some ("O’Neill model in Charlier et al. (2018), Table 1", "https://orbi.uliege.be/bitstream/2268/240256/1/Charlier%20et%20al%202018%20LMO.pdf#page=3")
+        | None, None ->
+          Materials.inventory ~mass recipe,
+          (if Option.is_some recipe then "Recipe · shares of total mass" else "Composition unavailable · shares of total mass"),
+          None in
+      set "elemental-basis" basis;
+      attribute (get "elemental-shares") "aria-label" basis;
+      hide "elemental-source" (Option.is_none source);
+      Option.iter (fun (label, url) ->
+        attribute (get "elemental-source") "href" url;
+        set "elemental-source" label) source;
       render_elemental_shares ~bar:"elemental-bar" ~shares:"elemental-shares" ~mass inventory;
       last_elemental_composition := key))
 
@@ -708,6 +728,10 @@ let render_inspector model (sample : sample) ~experiment setup =
         match followed_body model sample with
         | Some target when body.id <> target.id ->
           "Distance to " ^ target.name, distance body.position target.position
+        | _ when (model.preset = Scenario.Solar || model.preset = Scenario.Moon_demo)
+                 && Array.length sample.bodies = 2 && Array.for_all (fun body -> not (is_tracer body)) sample.bodies ->
+          let other = sample.bodies.(if sample.bodies.(0).id = body.id then 1 else 0) in
+          "Distance to " ^ other.name, distance body.position other.position
         | _ -> "Distance from origin", norm body.position
       in
       set "selected-distance-label" distance_label;
@@ -730,7 +754,8 @@ let render_inspector model (sample : sample) ~experiment setup =
       in
       set "selected-spin" rotation;
       let recipe = List.assoc_opt body.id model.system.recipes in
-      if not tracer then render_elemental_composition body recipe remnant;
+      let reference = List.assoc_opt body.id model.system.elemental_references in
+      if not tracer then render_elemental_composition body recipe reference remnant;
       render_interior model body recipe;
       hide "selected-recipe" (Option.is_none recipe && Option.is_none remnant);
       (match remnant, recipe with
@@ -739,6 +764,9 @@ let render_inspector model (sample : sample) ~experiment setup =
           let ingredients =
             List.map (fun (element, mass) -> (Materials.describe element).symbol ^ " " ^ fraction mass) inventory.known
           in
+          let referenced = List.fold_left (fun total (_, mass) -> total +. mass) inventory.other inventory.elemental in
+          let ingredients =
+            if referenced > 0. then ingredients @ [ "Reference composition " ^ fraction referenced ] else ingredients in
           let ingredients = if inventory.unknown > 0. then ingredients @ [ "Unknown " ^ fraction inventory.unknown ] else ingredients in
           set "selected-ingredients" (String.concat " · " ingredients)
         | None, None -> ()

@@ -9,6 +9,15 @@ let () =
   let frames = trajectory ~duration:8. ~intervals:960 ~max_step:(1. /. 960.) initial in
   require (Array.length frames = 961 && frames.(960).time = 8.) "wrong timeline length";
   require (frames.(0).bodies = initial) "timeline must start at its initial state";
+  let separation frame =
+    Materials.kilometers (distance frame.bodies.(0).position frame.bodies.(1).position) in
+  require (abs_float (separation frames.(0) -. 147_095_000.) < 10_000.) "Earth should start near perihelion";
+  let aphelion = Array.fold_left (fun far frame -> max far (separation frame)) 0. frames in
+  require (abs_float (aphelion -. 152_100_000.) < 20_000.) "Earth should reach aphelion";
+  let speed = norm (subtract initial.(1).velocity initial.(0).velocity) in
+  let kilometers_per_second = Materials.kilometers speed /. (365.25 *. 86_400.) in
+  require (abs_float (kilometers_per_second -. 30.29) < 0.02) "perihelion speed should match the Earth reference";
+  require (abs_float (spin_hours initial.(1).spin -. 23.9345) < 1e-12) "Earth should use sidereal spin";
   let final = frames.(960) in
   require (distance initial.(1).position final.bodies.(1).position < 0.005)
     "Earth should complete about eight orbits";
@@ -16,7 +25,7 @@ let () =
     (fun frame ->
       require (norm (momentum frame.bodies) < 1e-12) "momentum conservation failed";
       let relative_error = abs_float ((frame.energy -. frames.(0).energy) /. frames.(0).energy) in
-      require (relative_error < 1e-7) "circular orbit energy drift exceeded tolerance")
+      require (relative_error < 1e-7) "Earth orbit energy drift exceeded tolerance")
     frames;
   let binary = (Scenario.initial Scenario.Binary).bodies in
   let binary_next = step ~dt:0.01 binary in

@@ -303,7 +303,14 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .elemental-content [data-element="carbon"] { --element-color: #dfa5ce; }
 .elemental-content [data-element="magnesium"] { --element-color: #ebca7c; }
 .elemental-content [data-element="oxygen"] { --element-color: #79cdd8; }
+.elemental-content [data-element="sulfur"] { --element-color: #ffd27f; }
+.elemental-content [data-element="calcium"] { --element-color: #c0a8e8; }
+.elemental-content [data-element="aluminum"] { --element-color: #a5bed0; }
+.elemental-content [data-element="hydrogen"] { --element-color: #79cdd8; }
+.elemental-content [data-element="helium"] { --element-color: #efa477; }
+.elemental-content [data-element="other elements"] { --element-color: #8ebba9; }
 .elemental-content [data-element="unknown"] { --element-color: #8495a9; }
+.elemental-source { color: #bdddff; justify-self: start; }
 .orbit-classification { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.35rem; }
 .orbit-classification strong { color: var(--accent); font-size: 0.9rem; }
 .orbit-classification span { color: var(--muted); font-size: 0.8rem; }

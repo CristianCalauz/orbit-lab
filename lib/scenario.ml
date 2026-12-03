@@ -6,6 +6,7 @@ type kind = Star | Planet | Moon | Asteroid | Tracer
 type system =
   { bodies : body array
   ; recipes : (int * Materials.recipe) list
+  ; elemental_references : (int * Materials.elemental_reference) list
   ; magnetism : (int * Magnetism.settings) list
   ; kinds : (int * kind) list
   }
@@ -66,7 +67,7 @@ let label = function
   | Flyby_demo -> "Gravity assist"
 
 let description = function
-  | Solar -> "A nearly circular Earth orbit. Add another planet to see how it changes the system."
+  | Solar -> "A two-body model of Earth's nearly circular orbit. Body markers are enlarged."
   | Binary -> "Two stars of comparable mass orbit their shared center of mass."
   | Encounter -> "Two heavy planets start on nearby orbits and pull each other off course."
   | Composition_demo -> "These two planets have the same mass. Select either to inspect how its recipe affects its density and size."
@@ -100,8 +101,8 @@ let orbit ?(shape = Orbit_shape.circular) around ~distance ~phase (body : body) 
   let position, velocity = Orbit_shape.initial_state shape ~around ~mass:body.mass ~distance ~phase in
   { body with position; velocity }
 
-let system ?(recipes = []) ?(magnetism = []) ?(kinds = []) bodies =
-  { bodies = recenter bodies; recipes; magnetism; kinds }
+let system ?(recipes = []) ?(elemental_references = []) ?(magnetism = []) ?(kinds = []) bodies =
+  { bodies = recenter bodies; recipes; elemental_references; magnetism; kinds }
 
 let recipe parts =
   match Materials.make_recipe parts with
@@ -130,7 +131,7 @@ let belt ~large =
   system ~kinds (Array.concat [ [| sun; giant |]; asteroids; tracers ])
 
 let lagrange =
-  { bodies = Lagrange.initial_bodies (); recipes = []; magnetism = []
+  { bodies = Lagrange.initial_bodies (); recipes = []; elemental_references = []; magnetism = []
   ; kinds = [ Lagrange.primary_id, Star; Lagrange.secondary_id, Planet
             ; Lagrange.l1_probe_id, Tracer; Lagrange.l4_probe_id, Tracer ] }
 
@@ -143,13 +144,25 @@ let flyby =
 
 let flyby_baseline system = system = flyby
 
+let revision = function Solar | Moon_demo -> 2 | _ -> 1
+
+let earth id =
+  let mass = Materials.solar_masses_of_kilograms 5.9722e24 in
+  let radius = Materials.au_of_kilometers 6371. in
+  { (body id "Earth" mass radius) with spin = spin_from_hours 23.9345 }
+
+let at_periapsis primary ~axis_km ~eccentricity ~phase secondary =
+  let shape = Result.get_ok (Orbit_shape.make ~eccentricity ~direction:Counterclockwise) in
+  let distance = Materials.au_of_kilometers axis_km *. (1. -. eccentricity) in
+  orbit ~shape primary ~distance ~phase secondary
+
 let initial = function
   | Lagrange_demo -> { lagrange with bodies = Array.copy lagrange.bodies }
   | Flyby_demo -> { flyby with bodies = Array.copy flyby.bodies }
   | Solar ->
-    let sun = body 0 "Sun" 1. 0.00465 in
-    let earth = { (body 1 "Earth" 0.000003003 0.0000426) with spin = spin_from_hours 24. } in
-    system ~kinds:[ 0, Star ] [| sun; orbit sun ~distance:1. ~phase:0.4 earth |]
+    let sun = { (body 0 "Sun" 1. (Materials.au_of_kilometers 695_700.)) with spin = spin_from_hours 609.12 } in
+    let earth = at_periapsis sun ~axis_km:149_598_000. ~eccentricity:0.0167 ~phase:0.4 (earth 1) in
+    system ~kinds:[ 0, Star ] ~elemental_references:[ 0, Solar_photosphere; 1, Earth_bulk ] [| sun; earth |]
   | Binary ->
     let primary = body 0 "Aster" 1. 0.00465 in
     system ~kinds:[ 0, Star; 1, Star ]
@@ -175,10 +188,12 @@ let initial = function
        ; planet 2 "Silicon-rich" (0.4 +. Float.pi) silicon_rich
       |]
   | Moon_demo ->
-    let earth = { (body 0 "Earth" 0.000003003 0.0000426) with spin = spin_from_hours 24. } in
-    let moon = { (body 1 "Moon" 0.00000003694 0.00001161) with spin = spin_from_hours 655.72 } in
-    let distance = 384_400. /. Materials.kilometers 1. in
-    system ~kinds:[ 1, Moon ] [| earth; orbit earth ~distance ~phase:0. moon |]
+    let earth = earth 0 in
+    let mass = Materials.solar_masses_of_kilograms 7.346e22 in
+    let radius = Materials.au_of_kilometers 1737.4 in
+    let moon = { (body 1 "Moon" mass radius) with spin = spin_from_hours 655.72 } in
+    let moon = at_periapsis earth ~axis_km:384_400. ~eccentricity:0.0549 ~phase:0. moon in
+    system ~kinds:[ 1, Moon ] ~elemental_references:[ 0, Earth_bulk; 1, Moon_silicate ] [| earth; moon |]
   | (Tidal_demo | Tidal_lock_demo) as preset ->
     let planet = body 0 "Haven" 0.000003003 0.0000426 in
     let moon = body 1 "Nacre" 0.00000003694 0.00001161 in
@@ -239,6 +254,18 @@ let initial = function
        ; orbit ~shape sun ~distance:0.7 ~phase:0.5 (body 1 "Ellipse" 3e-8 0.00004)
        ; orbit sun ~distance:2.9 ~phase:2.2 (body 2 "Circle" 3e-8 0.00004)
       |]
+
+let legacy_initial = function
+  | Solar ->
+    let sun = body 0 "Sun" 1. 0.00465 in
+    let earth = { (body 1 "Earth" 0.000003003 0.0000426) with spin = spin_from_hours 24. } in
+    system ~kinds:[ 0, Star ] [| sun; orbit sun ~distance:1. ~phase:0.4 earth |]
+  | Moon_demo ->
+    let earth = { (body 0 "Earth" 0.000003003 0.0000426) with spin = spin_from_hours 24. } in
+    let moon = { (body 1 "Moon" 0.00000003694 0.00001161) with spin = spin_from_hours 655.72 } in
+    let distance = 384_400. /. Materials.kilometers 1. in
+    system ~kinds:[ 1, Moon ] [| earth; orbit earth ~distance ~phase:0. moon |]
+  | preset -> initial preset
 
 let timeline preset system =
   let period = shortest_period system.bodies in
@@ -345,7 +372,8 @@ let add ?(shape = Orbit_shape.circular) ?(magnetism = Magnetism.none) current (p
         let magnetism =
           if settings = Magnetism.none then current.magnetism else (id, settings) :: current.magnetism
         in
-        Ok (system ~recipes ~magnetism ~kinds:((id, planet.kind) :: current.kinds) updated)
+        Ok (system ~recipes ~elemental_references:current.elemental_references
+          ~magnetism ~kinds:((id, planet.kind) :: current.kinds) updated)
 
 let set_body_properties current ~id ~mass ~spin ~phase ~magnetism size =
   match Array.find_opt (fun body -> body.id = id) current.bodies with
@@ -383,7 +411,10 @@ let set_body_properties current ~id ~mass ~spin ~phase ~magnetism size =
             List.map (fun (key, saved) -> key, if key = id then settings else saved) current.magnetism
           else (id, settings) :: current.magnetism
         in
-        Ok { current with bodies; recipes; magnetism })
+        let elemental_references =
+          if Option.is_none recipe then current.elemental_references
+          else List.remove_assoc id current.elemental_references in
+        Ok { current with bodies; recipes; elemental_references; magnetism })
   | _ -> Error "Only a massive body in the starting system can be edited."
 
 let remove current ~id =
@@ -393,4 +424,5 @@ let remove current ~id =
       current.bodies |> Array.to_list |> List.filter (fun body -> body.id <> id) |> Array.of_list
     in
     system ~recipes:(List.remove_assoc id current.recipes)
+      ~elemental_references:(List.remove_assoc id current.elemental_references)
       ~magnetism:(List.remove_assoc id current.magnetism) ~kinds:(List.remove_assoc id current.kinds) bodies

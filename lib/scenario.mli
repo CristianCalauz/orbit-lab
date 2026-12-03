@@ -4,6 +4,7 @@ type kind = Star | Planet | Moon | Asteroid | Tracer
 type system =
   { bodies : Physics.body array
   ; recipes : (int * Materials.recipe) list
+  ; elemental_references : (int * Materials.elemental_reference) list
   ; magnetism : (int * Magnetism.settings) list
   ; kinds : (int * kind) list
   }
@@ -28,7 +29,9 @@ val key : preset -> string
 val of_key : string -> preset option
 val label : preset -> string
 val description : preset -> string
+val revision : preset -> int
 val initial : preset -> system
+val legacy_initial : preset -> system
 val lagrange_baseline : system -> bool
 val flyby_baseline : system -> bool
 val timeline : preset -> system -> timeline

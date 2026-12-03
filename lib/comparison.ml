@@ -36,7 +36,8 @@ let reference =
     ; parent = star; distance = 1.24; phase = 72.; spin_hours = 0.
     }
   in
-  match Scenario.add (Scenario.initial Solar) planet with
+  (* The mass-v1 experiment shares exact frames from this original circular setup. *)
+  match Scenario.add (Scenario.legacy_initial Solar) planet with
   | Ok system -> system.bodies
   | Error message -> invalid_arg message
 

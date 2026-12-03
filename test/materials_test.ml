@@ -185,6 +185,9 @@ let test_assign_recipe () =
   require ((Option.get (Materials.layers assigned)).core_share = 2275 && saved.recipe_edit = None
     && { after with radius = before.radius } = before && after.radius <> before.radius && saved.draft == source.draft)
     "the first recipe should update the radius on the same body and preserve the other draft";
+  require (not (List.mem_assoc 1 saved.system.elemental_references)
+    && List.assoc_opt 0 saved.system.elemental_references = Some Materials.Solar_photosphere)
+    "an applied recipe should replace only the edited body's reference";
   let capped = make Scenario.Large_belt |> apply (Select 1) in
   let updated = capped |> apply Open_recipe_editor |> apply (Set_recipe_sizing Recipe)
     |> apply (Change_recipe (Percentage Iron, "100")) |> apply Save_recipe in
@@ -207,12 +210,14 @@ let test_mass_edit () =
   require (invalid.system == source.system
     && (Option.get invalid.recipe_edit).recipe_error = Some "Mass must be between 1e-15 and 5 M☉.")
     "an invalid mass should leave the system intact";
-  let pending = changed "0.000006006" in
+  let pending = changed (Printf.sprintf "%.17g" (2. *. before.mass)) in
   require ((update pending Close_recipe_editor).system == source.system) "cancel should discard a mass edit";
   let saved = update pending Save_recipe in
   let body = saved.initial.bodies.(0) in
   require (body.mass = 2. *. before.mass && { body with mass = before.mass } = before)
     "editing mass at a manual radius should retain the radius, identity, and initial state";
+  require (saved.system.elemental_references = source.system.elemental_references)
+    "editing measured mass should preserve the reference proportions";
   require (saved.timeline = Scenario.timeline source.preset saved.system
     && saved.timeline.max_step < source.timeline.max_step && saved.maneuvers = [ maneuver ])
     "mass edits should refresh the integration step and preserve planned frames";
@@ -220,6 +225,26 @@ let test_mass_edit () =
   let new_step = Physics.step ~dt:0.0001 saved.initial.bodies in
   require (Physics.distance old_step.(1).velocity new_step.(1).velocity > 1e-5)
     "the edited mass should change the Moon's simulated acceleration"
+
+let test_reference_inventory () =
+  let open Materials in
+  let earth = inventory ~reference:Earth_bulk ~mass:2. None in
+  let remnant = combine earth (inventory ~mass:3. None) in
+  let debris = portion 0.25 remnant in
+  let elements = elemental_masses debris in
+  require (abs_float (List.assoc Fe elements -. 0.16) < 1e-12
+    && abs_float (debris.other -. 0.005225) < 1e-12 && debris.unknown = 0.75)
+    "an impact should preserve known elements, other elements, and unknown mass in the correct proportions";
+  require (abs_float (List.fold_left (fun sum (_, mass) -> sum +. mass)
+    (debris.other +. debris.unknown) elements -. 1.25) < 1e-12)
+    "reference and unknown inventories should account for all debris mass";
+  let silicates = reference_inventory ~mass:1. Moon_silicate in
+  let elements = elemental_masses silicates in
+  require (abs_float (List.assoc O elements -. 0.434226) < 1e-12
+    && abs_float (List.fold_left (fun sum (_, mass) -> sum +. mass) silicates.other elements -. 1.) < 1e-12)
+    "lunar silicate shares should include oxygen and sum to one";
+  require ((inventory ~reference:Moon_silicate ~mass:2. None).unknown = 2.)
+    "the silicate reference provides no whole-body inventory"
 
 let () =
   test_calculation ();
@@ -230,4 +255,5 @@ let () =
   test_edit_overlap ();
   test_convert_mix ();
   test_assign_recipe ();
-  test_mass_edit ()
+  test_mass_edit ();
+  test_reference_inventory ()

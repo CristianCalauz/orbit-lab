@@ -75,26 +75,75 @@ let core_radius_fraction { core; mantle; core_share } =
   let mantle_volume = specific_volume mantle (recipe_total - core_share) in
   Float.cbrt (core_volume /. (core_volume +. mantle_volume))
 
-type inventory = { known : (ingredient * float) list; unknown : float }
+type element = Fe | Ni | Si | C | Mg | O | S | Ca | Al | H | He
 
-let inventory ~mass = function
-  | None -> { known = []; unknown = mass }
+let elements = [ Fe; Ni; Si; C; Mg; O; S; Ca; Al; H; He ]
+
+type elemental_reference = Earth_bulk | Solar_photosphere | Moon_silicate
+
+let reference_key = function
+  | Earth_bulk -> "earth-bulk"
+  | Solar_photosphere -> "solar-photosphere"
+  | Moon_silicate -> "moon-silicate"
+
+let reference_of_key = function
+  | "earth-bulk" -> Some Earth_bulk
+  | "solar-photosphere" -> Some Solar_photosphere
+  | "moon-silicate" -> Some Moon_silicate
+  | _ -> None
+
+type inventory =
+  { known : (ingredient * float) list
+  ; elemental : (element * float) list
+  ; other : float
+  ; unknown : float
+  }
+
+let reference_inventory ~mass reference =
+  let fractions, other =
+    match reference with
+    | Earth_bulk ->
+      (* McDonough (2003), Table 3. Smaller constituents are grouped. *)
+      [ Fe, 0.32; O, 0.297; Si, 0.161; Mg, 0.154; Ni, 0.0182
+      ; Ca, 0.0171; Al, 0.0159; S, 0.00635 ], 0.01045
+    | Solar_photosphere ->
+      (* Asplund, Amarsi & Grevesse (2021), present-day surface mass fractions. *)
+      [ H, 0.7438; He, 0.2423 ], 0.0139
+    | Moon_silicate ->
+      (* O'Neill (1991) model in Charlier et al. (2018), Table 1. Convert
+         the oxides to elemental mass and normalize by their 100.16 total. *)
+      [ O, 0.434226; Mg, 0.211330; Si, 0.208144; Fe, 0.096232
+      ; Ca, 0.023547; Al, 0.020608 ], 0.005913
+  in
+  { known = []; elemental = List.map (fun (element, share) -> element, mass *. share) fractions
+  ; other = mass *. other; unknown = 0.
+  }
+
+let inventory ?reference ~mass = function
+  | None when reference = Some Earth_bulk -> reference_inventory ~mass Earth_bulk
+  | None -> { known = []; elemental = []; other = 0.; unknown = mass }
   | Some recipe ->
     { known = List.map (fun (ingredient, parts) -> ingredient, mass *. fraction parts) recipe.parts
-    ; unknown = 0.
+    ; elemental = []; other = 0.; unknown = 0.
     }
 
 let combine a b =
-  let mass element inventory = Option.value (List.assoc_opt element inventory.known) ~default:0. in
-  { known = List.filter_map
-      (fun element ->
-        let total = mass element a +. mass element b in
-        if total = 0. then None else Some (element, total))
-      catalog
-  ; unknown = a.unknown +. b.unknown
+  let merge keys first second =
+    let mass key parts = Option.value (List.assoc_opt key parts) ~default:0. in
+    List.filter_map (fun key ->
+      let total = mass key first +. mass key second in
+      if total = 0. then None else Some (key, total)) keys
+  in
+  { known = merge catalog a.known b.known
+  ; elemental = merge elements a.elemental b.elemental
+  ; other = a.other +. b.other; unknown = a.unknown +. b.unknown
   }
 
-type element = Fe | Ni | Si | C | Mg | O
+let portion share inventory =
+  let scale parts = List.map (fun (key, mass) -> key, mass *. share) parts in
+  { known = scale inventory.known; elemental = scale inventory.elemental
+  ; other = inventory.other *. share; unknown = inventory.unknown *. share
+  }
 
 let elemental_masses inventory =
   let mineral mass formula =
@@ -110,14 +159,14 @@ let elemental_masses inventory =
     | Carbon -> [ C, mass ]
     | Quartz -> mineral mass [ Si, 28.085; O, 2. *. 15.999 ]
     | Forsterite -> mineral mass [ Mg, 2. *. 24.305; Si, 28.085; O, 4. *. 15.999 ])
-    inventory.known
+    inventory.known @ inventory.elemental
   in
   List.map (fun element ->
     let mass = List.fold_left (fun total (source, mass) ->
       if source = element then total +. mass else total) 0. contributions
     in
     element, mass)
-    [ Fe; Ni; Si; C; Mg; O ]
+    elements
 
 let density recipe =
   let volume_per_gram =
@@ -142,3 +191,5 @@ let bulk_density ~mass ~radius =
   kilograms mass /. volume_m3 /. 1000.
 
 let kilometers au = au *. au_meters /. 1000.
+let au_of_kilometers km = km *. 1000. /. au_meters
+let solar_masses_of_kilograms kg = kg /. solar_mass_kg

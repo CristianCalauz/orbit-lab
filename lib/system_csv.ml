@@ -37,21 +37,26 @@ let write_properties output system (body : Physics.body) =
     Printf.bprintf output ",%.17g,%s,%s,%s,%s,%s" density basis period direction strength field_model
 
 let write_composition output system (body : Physics.body) remnant_inventory =
-  if Physics.is_tracer body then Buffer.add_string output ",,,,,,,,"
+  if Physics.is_tracer body then Buffer.add_string output ",,,,,,,,,,,,"
   else (
     let basis, inventory =
       match remnant_inventory with
       | Some inventory -> "merger_inventory", inventory
       | None ->
         let recipe = List.assoc_opt body.id system.Scenario.recipes in
-        let basis = if Option.is_some recipe then "recipe" else "unspecified" in
-        basis, Materials.inventory ~mass:body.mass recipe
+        let reference = List.assoc_opt body.id system.elemental_references in
+        let basis =
+          if Option.is_some recipe then "recipe"
+          else if reference = Some Materials.Earth_bulk then "bulk_reference"
+          else "unspecified" in
+        basis, Materials.inventory ?reference ~mass:body.mass recipe
     in
     let known = Materials.elemental_masses inventory in
     let fraction element = List.assoc element known /. body.mass in
-    Printf.bprintf output ",%s,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g" basis
+    Printf.bprintf output ",%s,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g" basis
       (fraction Fe) (fraction Ni) (fraction Si) (fraction C) (fraction Mg) (fraction O)
-      (inventory.unknown /. body.mass))
+      (inventory.unknown /. body.mass) (fraction S) (fraction Ca) (fraction Al)
+      (inventory.other /. body.mass))
 
 let snapshot ~system ~preset ~frame ~time rows =
   let scenario = Scenario.key preset in
@@ -60,7 +65,8 @@ let snapshot ~system ~preset ~frame ~time rows =
     ("scenario,frame,time_years,body_id,body_name,body_type,mass_solar,radius_au,x_au,y_au,vx_au_per_year,vy_au_per_year"
      ^ ",density_g_cm3,density_basis,spin_period_hours,spin_direction,surface_field_microtesla,surface_field_model"
      ^ ",composition_basis,known_iron_mass_fraction,known_nickel_mass_fraction,known_silicon_mass_fraction"
-     ^ ",known_carbon_mass_fraction,known_magnesium_mass_fraction,known_oxygen_mass_fraction,unknown_mass_fraction\r\n");
+     ^ ",known_carbon_mass_fraction,known_magnesium_mass_fraction,known_oxygen_mass_fraction,unknown_mass_fraction"
+     ^ ",known_sulfur_mass_fraction,known_calcium_mass_fraction,known_aluminum_mass_fraction,other_elements_mass_fraction\r\n");
   List.iter (fun { kind; body; remnant_inventory } ->
     Printf.bprintf output "%s,%d,%.17g,%d,%s,%s,%.17g,%.17g,%.17g,%.17g,%.17g,%.17g"
       scenario frame time body.id (name_cell body.name) kind body.mass body.radius

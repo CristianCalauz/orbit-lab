@@ -114,20 +114,24 @@ let magnetism (settings : Magnetism.settings) =
     ]
 
 let body (system : Scenario.system) body =
+  let reference = Option.fold ~none:[] ~some:(fun value ->
+    [ "elemental_reference", `String (Materials.reference_key value) ])
+    (List.assoc_opt body.id system.elemental_references) in
   `Assoc
-    [ "id", `Int body.id; "name", `String body.name; "kind", `String (kind_key (Scenario.kind system body.id))
+    ([ "id", `Int body.id; "name", `String body.name; "kind", `String (kind_key (Scenario.kind system body.id))
     ; "mass", `Float body.mass; "radius", `Float body.radius
     ; "position", vector body.position; "velocity", vector body.velocity
     ; "spin", `Float body.spin; "phase", `Float body.phase
     ; "composition", nullable recipe (List.assoc_opt body.id system.recipes)
     ; "magnetism", nullable magnetism (List.assoc_opt body.id system.magnetism)
-    ]
+    ] @ reference)
 
 let encode ~compact setup =
   let built_in () =
     let base = Scenario.initial setup.preset in
     setup.system.bodies = base.bodies
     && List.sort compare setup.system.recipes = List.sort compare base.recipes
+    && List.sort compare setup.system.elemental_references = List.sort compare base.elemental_references
     && List.sort compare setup.system.magnetism = List.sort compare base.magnetism
     && Array.for_all (fun body -> Scenario.kind setup.system body.id = Scenario.kind base body.id) base.bodies
   in
@@ -135,6 +139,9 @@ let encode ~compact setup =
     if compact && built_in () then `Null
     else `List (Array.to_list (Array.map (body setup.system) setup.system.bodies))
   in
+  let preset_revision =
+    let revision = Scenario.revision setup.preset in
+    if bodies = `Null && revision <> 1 then [ "preset_revision", `Int revision ] else [] in
   let json : Yojson.Safe.t =
     let version =
       let encode_rotation = function
@@ -161,7 +168,8 @@ let encode ~compact setup =
       [ "preset", `String (Scenario.key setup.preset)
       ; "selected", `Int setup.selected; "frame", nullable (fun value -> `Int value) setup.frame
       ; "bodies", bodies
-      ] @ (if setup.magnetic_probe = default_magnetic_probe then [] else encode_magnetic_probe setup.magnetic_probe)
+      ] @ preset_revision
+      @ (if setup.magnetic_probe = default_magnetic_probe then [] else encode_magnetic_probe setup.magnetic_probe)
       @ Option.fold ~none:[] ~some:encode_tidal_telemetry setup.tidal_telemetry
       @ Option.fold ~none:[] ~some:encode_tidal_locking setup.tidal_locking)
   in
@@ -311,6 +319,18 @@ let read_body value =
   in
   let kind = find kind_key (string (read fields "kind")) kinds "Unknown body type." in
   let composition = option read_recipe (read fields "composition") in
+  let elemental_reference =
+    match List.assoc_opt "elemental_reference" fields with
+    | None -> None
+    | Some value ->
+      let reference = Materials.reference_of_key (string value) in
+      require (composition = None &&
+        (match reference with
+         | Some Materials.Earth_bulk -> kind = Planet
+         | Some Solar_photosphere -> kind = Star
+         | Some Moon_silicate -> kind = Moon
+         | None -> false)) "Invalid elemental reference for this body.";
+      reference in
   let field = option read_magnetism (read fields "magnetism") in
   require (body.id >= 0 && body.id <= max_body_id) "A body ID is out of range.";
   require (Scenario.valid_name body.name) "A body name must contain 1–40 bytes.";
@@ -329,17 +349,17 @@ let read_body value =
       require (settings.core = None || Option.is_some (Option.bind composition Materials.layers))
         "Dynamo assumptions require a layered body.")
       field);
-  body, kind, composition, field
+  body, kind, composition, elemental_reference, field
 
-let read_system preset = function
-  | `Null -> Scenario.initial preset
+let read_system preset revision = function
+  | `Null -> if revision = 1 then Scenario.legacy_initial preset else Scenario.initial preset
   | `List bodies ->
     let count = List.length bodies in
     require (count > 0 && count <= Scenario.massive_limit + Scenario.tracer_limit) "Invalid number of bodies.";
     let entries = List.map read_body bodies in
     let ids = Hashtbl.create count in
     let massive = ref 0 in
-    let bodies = Array.of_list (List.map (fun (body, _, _, _) ->
+    let bodies = Array.of_list (List.map (fun (body, _, _, _, _) ->
       require (not (Hashtbl.mem ids body.id)) "Body IDs must be unique.";
       Hashtbl.add ids body.id ();
       if not (is_tracer body) then incr massive;
@@ -347,10 +367,12 @@ let read_system preset = function
     require (!massive > 0 && !massive <= Scenario.massive_limit && count - !massive <= Scenario.tracer_limit)
       "The setup exceeds the massive-body or tracer limit.";
     require (overlap bodies = None) "Massive bodies overlap at the start.";
-    let recipes = List.filter_map (fun (body, _, recipe, _) -> Option.map (fun r -> body.id, r) recipe) entries in
-    let magnetism = List.filter_map (fun (body, _, _, field) -> Option.map (fun f -> body.id, f) field) entries in
-    let kinds = List.map (fun (body, kind, _, _) -> body.id, kind) entries in
-    { Scenario.bodies; recipes; magnetism; kinds }
+    let recipes = List.filter_map (fun (body, _, recipe, _, _) -> Option.map (fun r -> body.id, r) recipe) entries in
+    let elemental_references = List.filter_map (fun (body, _, _, reference, _) ->
+      Option.map (fun value -> body.id, value) reference) entries in
+    let magnetism = List.filter_map (fun (body, _, _, _, field) -> Option.map (fun f -> body.id, f) field) entries in
+    let kinds = List.map (fun (body, kind, _, _, _) -> body.id, kind) entries in
+    { Scenario.bodies; recipes; elemental_references; magnetism; kinds }
   | _ -> invalid "Expected a list of bodies."
 
 let read_maneuver value =
@@ -383,7 +405,9 @@ let decode input =
         | _ -> invalid "This setup version is unsupported."
       in
       let preset = find Scenario.key (string (read fields "preset")) Scenario.presets "Unknown scenario." in
-      let system = read_system preset (read fields "bodies") in
+      let revision = Option.fold ~none:1 ~some:int (List.assoc_opt "preset_revision" fields) in
+      require (revision = 1 || revision = Scenario.revision preset) "Unknown preset revision.";
+      let system = read_system preset revision (read fields "bodies") in
       let selected = int (read fields "selected") in
       let frame = option int (read fields "frame") in
       let intervals = (Scenario.timeline preset system).intervals in

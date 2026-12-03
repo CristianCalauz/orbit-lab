@@ -49,7 +49,7 @@ type t =
 let buffer length = Bigarray.Array1.create Bigarray.float64 Bigarray.c_layout length
 let width bodies = 1 + (4 * bodies)
 
-let create ?(maneuvers = []) ~duration ~intervals ~recipes (initial : sample) =
+let create ?(maneuvers = []) ?(elemental_references = []) ~duration ~intervals ~recipes (initial : sample) =
   let width = width (Array.length initial.bodies) in
   let data = buffer ((intervals + 1) * width) in
   let occupants = Hashtbl.create (Array.length initial.bodies) in
@@ -61,7 +61,8 @@ let create ?(maneuvers = []) ~duration ~intervals ~recipes (initial : sample) =
       data.{offset + 1} <- body.position.y;
       data.{offset + 2} <- body.velocity.x;
       data.{offset + 3} <- body.velocity.y;
-      let inventory = Materials.inventory ~mass:body.mass (List.assoc_opt body.id recipes) in
+      let reference = List.assoc_opt body.id elemental_references in
+      let inventory = Materials.inventory ?reference ~mass:body.mass (List.assoc_opt body.id recipes) in
       Hashtbl.add occupants body.id { slot = i; first_frame = 0; parent = None; inventory; successor = None })
     initial.bodies;
   let layout = { frame = 0; slots = Array.map Option.some initial.bodies; energy_change = 0. } in
@@ -144,14 +145,10 @@ let register track event =
   | Breakup { remnant; debris } ->
     let first, second, inventory = predecessors () in
     let debris_share = debris.mass /. (remnant.mass +. debris.mass) in
-    let portion share : Materials.inventory =
-      { known = List.map (fun (ingredient, mass) -> ingredient, mass *. share) inventory.known
-      ; unknown = inventory.unknown *. share }
-    in
     first.successor <- Some (event.frame, remnant.id);
     second.successor <- Some (event.frame, debris.id);
-    occupy ~parent:event.first.id ~slot:event.impact.first_slot (portion (1. -. debris_share)) remnant;
-    occupy ~parent:event.second.id ~slot:event.impact.second_slot (portion debris_share) debris
+    occupy ~parent:event.first.id ~slot:event.impact.first_slot (Materials.portion (1. -. debris_share) inventory) remnant;
+    occupy ~parent:event.second.id ~slot:event.impact.second_slot (Materials.portion debris_share inventory) debris
 
 let check_maneuvers ~start ~finish =
   let rec check expected = function

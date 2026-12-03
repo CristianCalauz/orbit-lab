@@ -17,6 +17,7 @@ let compare (original : Shared_setup.t) (restored : Shared_setup.t) =
     let first = original.system and second = restored.system in
     require (Scenario.kind first body.id = Scenario.kind second body.id
              && List.assoc_opt body.id first.recipes = List.assoc_opt body.id second.recipes
+             && List.assoc_opt body.id first.elemental_references = List.assoc_opt body.id second.elemental_references
              && List.assoc_opt body.id first.magnetism = List.assoc_opt body.id second.magnetism)
       "body metadata changed on restore")
     original.system.bodies
@@ -34,6 +35,15 @@ let test_roundtrip () =
     require (Shared_setup.encode ~compact:true (valid (Shared_setup.decode file)) = short)
       "the full preset file should still produce a compact link")
     Scenario.presets;
+  List.iter (fun (preset, separation) ->
+    let old = Printf.sprintf "{\"version\":1,\"preset\":\"%s\",\"selected\":1,\"frame\":128,\"bodies\":null}"
+      (Scenario.key preset) |> Shared_setup.decode |> valid in
+    let bodies = old.system.bodies in
+    require (old.frame = Some 128 && old.system.elemental_references = []
+      && abs_float (Physics.distance bodies.(0).position bodies.(1).position -. separation) < 1e-12)
+      "old compact saves should still restore their original circular orbit";
+    compare old (valid (Shared_setup.decode (Shared_setup.encode ~compact:true old))))
+    [ Scenario.Solar, 1.; Moon_demo, Materials.au_of_kilometers 384_400. ];
   let base = Scenario.initial Scenario.Solar in
   let recipe =
     match Materials.make_layers ~core:Iron ~mantle:Forsterite ~core_share:2750 with

@@ -604,7 +604,8 @@ let can_schedule_maneuver model =
 
 let start_run ?requested model =
   let { Scenario.duration; intervals; _ } = model.timeline in
-  let track = Replay.create ~maneuvers:model.maneuvers ~duration ~intervals ~recipes:model.system.recipes model.initial in
+  let track = Replay.create ~maneuvers:model.maneuvers ~duration ~intervals ~recipes:model.system.recipes
+    ~elemental_references:model.system.elemental_references model.initial in
   let playing = Option.is_none requested in
   let requested = match requested with Some (0, _) -> None | _ -> requested in
   replay { model with form_open = false; recipe_edit = None; error = None }

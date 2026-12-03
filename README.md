@@ -32,15 +32,19 @@ Choose **Share this trial** to copy a link to the selected draw. Opening the lin
 
 Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binary stars** and start the simulation to see both stars move around their shared center of mass. Try **Close encounter** to see a system where the initial circular orbit approximation breaks down.
 
+**Sun & Earth** starts near perihelion at 147.1 million km and reaches about 152.1 million km at aphelion. **Earth & Moon** starts at mean perigee and uses the Moon's mean orbital eccentricity of 0.0549. Both presets use planar two-body models with measured mean radii and sidereal rotation periods. The Sun uses a representative rotation period. Body markers on the map are enlarged for legibility. [NASA Earth fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html) · [NASA Moon fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) · [NASA Sun fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html)
+
 In **System**, use **Find body by name** and **Body type** to filter the bodies at the current frame. In **Large asteroid belt**, choose **Tracers** and search for **Belt 500** to inspect that tracer. **Clear** resets both filters and restores the list's previous tracer expansion.
 
 Use **Download bodies CSV** to export every match at the current frame, including tracers in a collapsed group. Each row includes the preset, frame, time in years, body ID, name, type, mass in solar masses, radius and position in AU, and velocity in AU per year. Positions and velocities use the simulation frame. The download's filename includes the preset and frame number.
 
-To see a selected body's elemental percentages on screen, open **Elemental breakdown** in the Inspector. The bar shows shares of the body's total mass alongside the percentages, including any unknown share. In **Layered world**, select **Strata** to compare its iron and forsterite recipe with the corresponding elemental shares. In **Glancing impact**, leave the breakdown open and scrub across contact to see the remnant's combined composition.
+To see a selected body's elemental percentages, open **Elemental breakdown** in the Inspector. Earth shows a bulk estimate by mass. The Sun shows mass shares for the photosphere. The Moon shows a crust-and-mantle estimate based on the O’Neill model, with oxide percentages converted to elemental mass shares and normalized. Each profile links to its source. [McDonough's bulk Earth estimate](https://www.geol.umd.edu/~rudnick/PDF/McDonough_TOG_2003.pdf) · [Asplund, Amarsi and Grevesse's solar abundances](https://arxiv.org/abs/2105.01661) · [Charlier et al., Table 1](https://orbi.uliege.be/bitstream/2268/240256/1/Charlier%20et%20al%202018%20LMO.pdf#page=3)
+
+In **Layered world**, select **Strata** to compare its iron and forsterite recipe with the corresponding elemental shares. In **Glancing impact**, leave the breakdown open and scrub across contact to see the remnant's combined composition.
 
 The body CSV also records density in g/cm³ and its basis, spin period in hours and direction, and surface field strength in microteslas and its model. A stationary body has direction `none` and a blank period. A configured surface field is an `illustrative_dipole`.
 
-The final eight columns give the composition basis, the known shares of iron, nickel, silicon, carbon, magnesium, and oxygen, and the unknown share. Each share is a fraction of the body's total mass from 0 to 1. The basis is `recipe` for saved composition, `merger_inventory` for the combined record of the colliding bodies, or `unspecified` when the full mass is unknown. Massless tracers and probes leave the physical property and composition fields blank.
+The composition fields give the basis, the known shares of iron, nickel, silicon, carbon, magnesium, and oxygen, and the unknown share. The appended fields record sulfur, calcium, aluminum, and other elements grouped by the reference model. The basis is `recipe`, `bulk_reference`, `merger_inventory`, or `unspecified`. Each share is a fraction of the body's total mass from 0 to 1. The Sun's photosphere and Moon's silicate estimates are available in the Inspector. Massless tracers and probes leave the physical property and composition fields blank.
 
 Quartz (SiO₂) and forsterite (Mg₂SiO₄) contribute elemental mass shares based on their ideal formulas and abridged standard atomic weights. A zero in a known element column means the recorded composition accounts for none of that element. [Quartz formula](https://pubchem.ncbi.nlm.nih.gov/compound/Quartz) · [Forsterite formula](https://handbookofmineralogy.org/pdfs/forsterite.pdf) · [CIAAW atomic weights](https://ciaaw.org/abridged-atomic-weights.htm)
 
@@ -80,7 +84,7 @@ Under **Rotation** in **Edit body**, change the spin period, direction, or start
 
 The merger model uses the revised spin to calculate a remnant's rotation. The remnant's marker starts along the contact direction.
 
-Choose **Set radius** to enter an explicit radius in AU and preview the mean density. The input starts at the current radius. Saving this mode clears the composition recipe and any core dynamo assumptions while retaining the configured illustrative field. In **Sun & Earth**, choose **Mixed recipe** or **Core + mantle** to give Earth its first composition and compare the resulting radius with its current size.
+Choose **Set radius** to enter an explicit radius in AU and preview the mean density. The input starts at the current radius. Saving this mode clears the composition recipe and any core dynamo assumptions while retaining the configured illustrative field. In **Sun & Earth**, choose **Mixed recipe** or **Core + mantle** to replace the bulk reference with a custom recipe and compare the resulting radius with Earth's measured size.
 
 The first switch between **Mixed recipe** and **Core + mantle** starts from the valid recipe in the other format when available. With two ingredients, the denser material starts in the core at its original mass share. With one ingredient, both layers start with that material and an equal split. With more than two, the editor suggests the two largest ingredients by mass and asks you to enter a core share. The dialog keeps each sizing draft until you save or cancel. Saving a mixed recipe clears the core's dynamo assumptions while retaining any configured illustrative field.
 
@@ -498,7 +502,7 @@ The coverage gap has its own 95% paired confidence interval. It uses Newcombe’
 
 The optional `magnetic_probe` object records the Inspector's probe view. Distance and pinned distance are measured in body radii on the 0.05-radius slider grid. Latitude is a whole number of degrees. Default views omit the object to keep preset links short.
 
-The link encodes the same setup in the URL fragment. An unmodified preset can use its preset key in place of a body list. Files allow up to 512 KiB, enough for the sandbox’s 32 massive bodies and 500 tracers. After opening a replay frame, the browser recomputes the trajectory and pauses at that frame. Invalid input is reported before replacing the current run.
+The link encodes the same setup in the URL fragment. An unmodified preset can use its preset key in place of a body list. The calibrated Earth presets also store `preset_revision: 2` in compact links, so older links restore their original starting conditions. Snapshots with an explicit body list store `elemental_reference` on bodies with a sourced profile. Files allow up to 512 KiB, enough for the sandbox’s 32 massive bodies and 500 tracers. After opening a replay frame, the browser recomputes the trajectory and pauses at that frame. Invalid input is reported before replacing the current run.
 
 Setups with the default view and no maneuvers use version 1 for mergers and version 2 for elastic rebounds. Version 3 records one planned maneuver and version 4 stores a sequence. Each entry records its saved frame, target body ID, and velocity increment in AU/year. Version 5 stores a custom rotating pair as two ordered starting body IDs, or records that the default rotating view was switched off. It carries the collision rule, maneuvers, and saved frame. Versions 1 through 4 restore their preset's default view.
 
@@ -1376,6 +1380,10 @@ Plot both best intervals against the forecast cursor and preview horizon. Verify
 
 Move the forecast cursor to either measured endpoint from the shared timeline. Verify preview extension, exact measurement retention when the optima change, and restoration offline.
 
-### v1.189 · Make playback and analysis easier to reach (current)
+### v1.189 · Make playback and analysis easier to reach
 
 Bring preset selection and playback above the orbit map. Add a skip link and direct time entry, make body placement available through both the map and the form, and give Nacre’s tidal comparison a wider layout. Align playback controls across the labs and check exact shared setup restoration, CSV exports, and the large-belt replay benchmark.
+
+### v1.190 · Calibrate the Earth presets (current)
+
+Use measured orbital parameters and sidereal rotation in **Sun & Earth** and **Earth & Moon**. Display sourced elemental estimates for Earth, the Sun, and the Moon. Preserve the starting conditions in older compact links and in the versioned mass comparison.

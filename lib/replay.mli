@@ -11,7 +11,9 @@ val remnant : event -> Physics.body option
 val products : event -> Physics.body list
 val buffer : int -> buffer
 val width : int -> int
-val create : ?maneuvers:Physics.maneuver list -> duration:float -> intervals:int -> recipes:(int * Materials.recipe) list -> Physics.sample -> t
+val create : ?maneuvers:Physics.maneuver list ->
+  ?elemental_references:(int * Materials.elemental_reference) list ->
+  duration:float -> intervals:int -> recipes:(int * Materials.recipe) list -> Physics.sample -> t
 val append : ?maneuvers:Physics.maneuver_event list -> t -> start:int -> impacts:(int * Physics.impact) list -> buffer -> bool
 val available : t -> int
 val intervals : t -> int

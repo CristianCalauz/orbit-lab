@@ -24,17 +24,16 @@ let test_moon () =
   let frames = trajectory ~duration ~intervals ~max_step system.bodies in
   let finer = trajectory ~duration ~intervals ~max_step:(max_step /. 2.) system.bodies in
   let period_days frames = 365.25 *. first_revolution frames in
-  let radius = norm (relative_moon frames.(0)) in
-  let reference = 365.25 *. sqrt (radius ** 3. /. (system.bodies.(0).mass +. system.bodies.(1).mass)) in
+  let axis = Materials.au_of_kilometers 384_400. in
+  let reference = 365.25 *. sqrt (axis ** 3. /. (system.bodies.(0).mass +. system.bodies.(1).mass)) in
   require (abs_float (period_days frames -. reference) < 0.01) "moon period disagrees with Kepler's law";
   require (abs_float (period_days frames -. 27.3217) < 0.1) "moon period should be near 27.32 days";
   require (abs_float (period_days frames -. period_days finer) < 0.01)
     "moon period did not converge with a smaller step";
-  Array.iter
-    (fun frame ->
-      require (abs_float (norm (relative_moon frame) /. radius -. 1.) < 0.001)
-        "moon orbit drifted more than 0.1% in radius")
-    frames
+  let perigee = Materials.kilometers (norm (relative_moon frames.(0))) in
+  let apogee = Array.fold_left (fun far frame -> max far (norm (relative_moon frame))) 0. frames in
+  require (abs_float (perigee -. 363_300.) < 50.) "the Moon should start near mean perigee";
+  require (abs_float (Materials.kilometers apogee -. 405_500.) < 200.) "the Moon should reach mean apogee"
 
 let test_tracers () =
   let system = Scenario.initial Scenario.Belt_demo in

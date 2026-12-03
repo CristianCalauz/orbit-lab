@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Calibrate the Earth presets
+
+In `v1.190.0`, **Sun & Earth** and **Earth & Moon** start at their closest approach in planar two-body models. The Inspector measures the distance to the companion body and the markers are enlarged so both bodies are visible. Native tests and desktop browser replays checked the near and far distances. Old compact links and the versioned mass comparison preserve their original starting conditions. [NASA Earth fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html) · [NASA Moon fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html)
+
+Elemental breakdown shows Earth’s bulk estimate, the Sun’s photospheric mass shares, and a lunar estimate for the crust and mantle. Whole-body CSV exports and simulated impacts can use Earth’s bulk shares. The two regional estimates are shown with their scope in the Inspector. [McDonough’s bulk Earth model](https://www.geol.umd.edu/~rudnick/PDF/McDonough_TOG_2003.pdf) · [Asplund et al. on solar abundances](https://arxiv.org/abs/2105.01661) · [Charlier et al., Table 1](https://orbi.uliege.be/bitstream/2268/240256/1/Charlier%20et%20al%202018%20LMO.pdf#page=3)
+
 ## 2026-12-03 Keep timeline and chart details visible in forced colours
 
 In `v1.189.3`, the Sandbox and lab playheads use native tracks and select menus use native arrows in forced colours. The canvas plots keep dark drawing surfaces so their labels remain readable with a light surrounding palette. Nacre’s selection outline stays visible when focus moves to another band, and the interval legend uses the same line patterns as its bands. Chrome and Edge verified both forced-colour palettes. [Design, usability, and accessibility plan](design-usability-accessibility-plan.md#v11893-forced-colours-verification)
