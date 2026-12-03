@@ -8,7 +8,7 @@ Add a dated entry when a milestone is completed or a decision changes the direct
 
 ## 2026-12-03 Keep timeline and chart details visible in forced colours
 
-In `v1.189.3`, the Sandbox and lab playheads use native tracks in forced colours. The canvas plots keep dark drawing surfaces so their labels remain readable with a light surrounding palette. Nacre’s selection outline stays visible when focus moves to another band, and the interval legend uses the same line patterns as its bands. Chrome and Edge verified both forced-colour palettes. [Design, usability, and accessibility plan](design-usability-accessibility-plan.md#v11893-forced-colours-verification)
+In `v1.189.3`, the Sandbox and lab playheads use native tracks and select menus use native arrows in forced colours. The canvas plots keep dark drawing surfaces so their labels remain readable with a light surrounding palette. Nacre’s selection outline stays visible when focus moves to another band, and the interval legend uses the same line patterns as its bands. Chrome and Edge verified both forced-colour palettes. [Design, usability, and accessibility plan](design-usability-accessibility-plan.md#v11893-forced-colours-verification)
 
 ## 2026-12-03 Defer phone acceptance
 

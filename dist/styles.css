@@ -1011,6 +1011,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 @media (forced-colors: active) {
   :is(a, button, input, select, summary, [tabindex="-1"]):focus-visible { outline-color: Highlight; }
   .mode-nav a[aria-current="page"] { text-decoration: underline; }
+  select { appearance: auto; background-image: none; padding-inline-end: 0.65rem; }
   .button[aria-pressed="true"], .body-entry[aria-pressed="true"] { border: 2px solid Highlight; }
   :is(#playhead, #compare-playhead, #transfer-playhead, #transit-playhead, #accuracy-playhead, #accuracy-turnaround):is(:enabled, :disabled) {
     appearance: auto;

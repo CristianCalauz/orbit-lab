@@ -72,7 +72,7 @@ Chrome and Edge passed the keyboard check at their native 200% browser zoom. The
 
 ## v1.189.3 forced-colours verification
 
-The playback scrubbers now use the browser’s native tracks in forced-colours mode. The current view has an underline. Nacre’s selected interval has a visible outline in addition to the keyboard focus on a band, and the legend matches the solid, dashed, and dotted band patterns. The orbit and chart canvases retain dark backgrounds behind their drawn labels and traces. [W3C forced-colours adjustments](https://www.w3.org/TR/css-color-adjust-1/#forced-colors-properties)
+Playback scrubbers and select menus use the browser’s native tracks and arrows in forced-colours mode. The current view has an underline. Nacre’s selected interval has a visible outline in addition to the keyboard focus on a band, and the legend matches the solid, dashed, and dotted band patterns. The orbit and chart canvases retain dark backgrounds behind their drawn labels and traces. [W3C forced-colours adjustments](https://www.w3.org/TR/css-color-adjust-1/#forced-colors-mode)
 
 Chrome and Edge passed keyboard playback, scrubbing, and Nacre’s endpoint and CSV workflows with both light and dark forced-colour emulation. Screenshots confirmed that the range tracks, selection outline, and canvas labels remain visible in both palettes.
 
