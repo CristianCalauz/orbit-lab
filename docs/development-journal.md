@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Compare the best intervals on one timeline
+
+In `v1.187.0`, the two best modelled intervals share a timeline with the forecast cursor. Its scale extends as far as the later interval end when that end is beyond the forecast preview. A dashed marker then shows where the preview ends. Selecting an interval band applies its exact measurement and highlights it on the timeline. Chrome and Edge verified the band positions against the CSV, the moving cursor, exact keyboard and pointer selection, and restoration of the cursor and selected interval offline.
+
 ## 2026-12-03 Compare and export the best modelled intervals
 
 In `v1.186.0`, the best modelled intervals show their start, end, duration, and both responses’ heat totals. A combined CSV records every available optimum with its leading response and signed heat difference. It uses the same interval measurement as the individual CSV, so each row can be checked by applying that interval. Chrome and Edge verified both rows against their individual exports, the single-row report when only one response leads, and a byte-identical offline export.

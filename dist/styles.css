@@ -267,6 +267,18 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .forecast-interval-second-peak::before { background: #74c9ff; }
 .tidal-forecast-figure .forecast-second::before { border-top: 2px dashed #74c9ff; }
 .tidal-forecast-figure .forecast-target::before { border-top: 2px dashed #ffad9d; }
+.tidal-interval-lanes { position: relative; display: grid; padding-block: 0.25rem; background: #0d1722; border-radius: 0.4rem; }
+.tidal-interval-lane { position: relative; min-height: 1.75rem; padding: 0; border: 0; border-radius: 0.25rem; background: transparent; cursor: pointer; }
+.tidal-interval-lane::before { content: ""; position: absolute; inset: 0.7rem 0; border-radius: 1rem; background: #28394a; }
+.tidal-interval-lane:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tidal-interval-range { position: absolute; inset-block: 0.55rem; inset-inline-start: var(--start); inline-size: var(--width); min-inline-size: 1px; border-radius: 0.2rem; background: #79f2c1; }
+.tidal-interval-lane-second .tidal-interval-range { background: #74c9ff; }
+.tidal-interval-lane[aria-current="true"] .tidal-interval-range { box-shadow: 0 0 0 2px #c7d5e2; }
+.tidal-interval-marker { position: absolute; inset-block: 0.2rem; inset-inline-start: var(--position); border-inline-start: 1px solid #c7d5e2; pointer-events: none; }
+.tidal-interval-marker-horizon { border-inline-start: 1px dashed #ffad9d; }
+.tidal-interval-axis { display: flex; justify-content: space-between; gap: 0.25rem; margin-top: 0.2rem; color: var(--muted); font-size: 0.75rem; }
+.tidal-interval-timeline .tidal-interval-second-key::before { border-color: #74c9ff; }
+.tidal-interval-timeline .tidal-interval-horizon-key::before { border-top: 2px dashed #ffad9d; }
 #tidal-lock-reduction[aria-invalid="true"], #tidal-lock-comparison-response[aria-invalid="true"],
 #tidal-lock-seek-years[aria-invalid="true"], #tidal-lock-plan-years[aria-invalid="true"],
 #tidal-lock-plan-heat-percent[aria-invalid="true"], #tidal-lock-plan-heat-joules[aria-invalid="true"],
