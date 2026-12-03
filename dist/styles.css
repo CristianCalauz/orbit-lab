@@ -1010,8 +1010,27 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 }
 @media (forced-colors: active) {
   :is(a, button, input, select, summary, [tabindex="-1"]):focus-visible { outline-color: Highlight; }
+  .mode-nav a[aria-current="page"] { text-decoration: underline; }
   .button[aria-pressed="true"], .body-entry[aria-pressed="true"] { border: 2px solid Highlight; }
+  :is(#playhead, #compare-playhead, #transfer-playhead, #transit-playhead, #accuracy-playhead, #accuracy-turnaround):is(:enabled, :disabled) {
+    appearance: auto;
+    background: revert;
+  }
+  :is(#playhead, #compare-playhead, #transfer-playhead, #transit-playhead, #accuracy-playhead, #accuracy-turnaround)::-webkit-slider-thumb { all: revert; }
+  :is(#playhead, #compare-playhead, #transfer-playhead, #transit-playhead, #accuracy-playhead, #accuracy-turnaround)::-moz-range-thumb { all: revert; }
+
+  /* Canvas labels and traces are painted for a dark background. */
+  :is(.space-frame, .maneuver-comparison-plot, .telemetry-graph) { forced-color-adjust: none; background: #0b121c; }
+  canvas:not(:where(.space-frame *, .maneuver-comparison-plot *, .telemetry-graph *)) {
+    forced-color-adjust: none;
+    background-color: #0d1722;
+  }
+
+  .tidal-interval-lane::before { border-block-start: 1px solid CanvasText; }
   .tidal-interval-range { border: 2px solid Highlight; }
   .tidal-interval-lane-second .tidal-interval-range { border-style: dashed; }
   .tidal-interval-lane-measured .tidal-interval-range { border-style: dotted; }
+  .tidal-interval-lane[aria-current="true"] .tidal-interval-range { outline: 2px solid CanvasText; outline-offset: 2px; }
+  .tidal-interval-timeline .tidal-interval-second-key::before { border-top-style: dashed; }
+  .tidal-interval-timeline .tidal-interval-measured-key::before { border-top-style: dotted; }
 }

@@ -70,6 +70,12 @@ The labs restored usable defaults from invalid saved options. Transit explained 
 
 Chrome and Edge passed the keyboard check at their native 200% browser zoom. The desktop viewport went from 1426 × 873 to 713 × 436 CSS pixels. The Sandbox orbit map was sticky at normal zoom with room to spare, and scrolled with the page at 200% and in a short desktop window. The Sandbox transport, Nacre’s interval selection and export controls, and all four lab transports kept visible, unobscured focus. Each checked page fit horizontally.
 
+## v1.189.3 forced-colours verification
+
+The playback scrubbers now use the browser’s native tracks in forced-colours mode. The current view has an underline. Nacre’s selected interval has a visible outline in addition to the keyboard focus on a band, and the legend matches the solid, dashed, and dotted band patterns. The orbit and chart canvases retain dark backgrounds behind their drawn labels and traces. [W3C forced-colours adjustments](https://www.w3.org/TR/css-color-adjust-1/#forced-colors-properties)
+
+Chrome and Edge passed keyboard playback, scrubbing, and Nacre’s endpoint and CSV workflows with both light and dark forced-colour emulation. Screenshots confirmed that the range tracks, selection outline, and canvas labels remain visible in both palettes.
+
 ## Hands-on acceptance
 
 First-use feedback is open on desktop. On the owner-only site, observe a first-time visitor running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Record where the visitor pauses, backtracks, or needs help.

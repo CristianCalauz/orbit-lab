@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Keep timeline and chart details visible in forced colours
+
+In `v1.189.3`, the Sandbox and lab playheads use native tracks in forced colours. The canvas plots keep dark drawing surfaces so their labels remain readable with a light surrounding palette. Nacre’s selection outline stays visible when focus moves to another band, and the interval legend uses the same line patterns as its bands. Chrome and Edge verified both forced-colour palettes. [Design, usability, and accessibility plan](design-usability-accessibility-plan.md#v11893-forced-colours-verification)
+
 ## 2026-12-03 Defer phone acceptance
 
 The interface plan now prioritises desktop. The phone checklist preserves the touch workflow, VoiceOver or TalkBack, and on-device benchmark for a later pass. First-use feedback can be gathered on the owner-only desktop release. [Design, usability, and accessibility plan](design-usability-accessibility-plan.md)
