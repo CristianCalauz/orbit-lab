@@ -58,6 +58,8 @@ type comparison_reading =
   ; target_jump : forecast_jump option
   ; heat_target_percent : float option
   ; heat_interval : Tides.heat_interval option
+  ; interval_start_jump : forecast_jump option
+  ; interval_end_jump : forecast_jump option
   ; primary_heat_jump : forecast_jump option
   ; second_heat_jump : forecast_jump option
   }
@@ -255,7 +257,7 @@ let render_locking_power ~span ~primary ~comparison ~step =
   set "tidal-lock-power-note" note;
   hide "tidal-lock-power-note" (note = "")
 
-let render_heat_interval ~primary ~comparison ~years =
+let render_heat_interval ~span ~primary ~comparison ~years =
   let start = input "tidal-lock-heat-interval-start" and finish = input "tidal-lock-heat-interval-end" in
   let start_years = Js.float_of_number start##.valueAsNumber in
   let end_years = Js.float_of_number finish##.valueAsNumber in
@@ -274,6 +276,20 @@ let render_heat_interval ~primary ~comparison ~years =
   set "tidal-lock-heat-interval-cursor" (if years = 0. then "0 yr" else period_label years);
   hide "tidal-lock-heat-interval-note" (note = "");
   hide "tidal-lock-heat-interval-results" (Option.is_none interval);
+  let endpoint_jump id label years =
+    let jump = Option.bind interval (fun _ -> nearest_jump ~span primary ~years) in
+    disable id (Option.is_none jump);
+    set_jump_label id ~span ~label jump;
+    jump in
+  let start_jump = endpoint_jump "tidal-lock-heat-interval-jump-start" "Jump to start" start_years in
+  let end_jump = endpoint_jump "tidal-lock-heat-interval-jump-end" "Jump to end" end_years in
+  let jump_note =
+    match interval, start_jump, end_jump with
+    | Some _, None, _ -> "Both endpoints are beyond the available forecast spans."
+    | Some _, Some _, None -> "The end is beyond the available forecast spans."
+    | _ -> "" in
+  set "tidal-lock-heat-interval-jump-note" jump_note;
+  hide "tidal-lock-heat-interval-jump-note" (jump_note = "");
   let result = Option.map (Tides.compare_interval_heat primary comparison) interval in
   show "tidal-lock-heat-interval-primary" (quantity "J") (Option.bind result (fun result -> result.Tides.primary_joules));
   show "tidal-lock-heat-interval-second" (quantity "J") (Option.bind result (fun result -> result.Tides.comparison_joules));
@@ -286,7 +302,7 @@ let render_heat_interval ~primary ~comparison ~years =
         (if gap > 0. then "Second" else "Primary") (quantity "J" (abs_float gap)) in
   set "tidal-lock-heat-interval-lead" lead;
   hide "tidal-lock-heat-interval-lead" (lead = "");
-  interval
+  interval, start_jump, end_jump
 
 let render_locking_heat ~span ~primary ~(comparison : Tides.synchronization) ~step ~heat_interval =
   let limit = Tides.heat_limit_joules primary in
@@ -419,7 +435,8 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
       render_column "primary" primary primary_target;
       render_column "alternate" alternate second_target;
       render_locking_power ~span ~primary ~comparison:alternate ~step;
-      let heat_interval = render_heat_interval ~primary ~comparison:alternate ~years in
+      let heat_interval, interval_start_jump, interval_end_jump =
+        render_heat_interval ~span ~primary ~comparison:alternate ~years in
       let heat_target_percent, primary_heat_jump, second_heat_jump, peak_jump =
         render_locking_heat ~span ~primary ~comparison:alternate ~step ~heat_interval in
       if not synchronized then (
@@ -432,7 +449,7 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
         Tidal_forecast_plot.draw Tidal_forecast_plot.comparison ~span ~step ~end_label:(forecast_end_label ~span primary)
           (Comparison { relaxation_ratio; target }));
       Option.map (fun seconds -> { seconds; model = alternate; peak_jump; target_jump
-        ; heat_target_percent; heat_interval; primary_heat_jump; second_heat_jump }) response))
+        ; heat_target_percent; heat_interval; interval_start_jump; interval_end_jump; primary_heat_jump; second_heat_jump }) response))
 
 let render_locking ~span pair estimate =
   let available = Option.is_some (massive_pair pair) in
@@ -781,6 +798,8 @@ let bind ~model ~view_changed dispatch =
   click "tidal-lock-heat-jump" (seek_comparison (fun reading -> reading.peak_jump));
   click "tidal-lock-heat-primary-jump" (seek_comparison (fun reading -> reading.primary_heat_jump));
   click "tidal-lock-heat-second-jump" (seek_comparison (fun reading -> reading.second_heat_jump));
+  click "tidal-lock-heat-interval-jump-start" (seek_comparison (fun reading -> reading.interval_start_jump));
+  click "tidal-lock-heat-interval-jump-end" (seek_comparison (fun reading -> reading.interval_end_jump));
   let use_cursor field () =
     match !locking with
     | Some { elapsed_years; comparison = Some _; _ } ->

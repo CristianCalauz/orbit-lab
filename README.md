@@ -116,6 +116,8 @@ Enter a **Target share of final heat (%)** below the accumulated heat chart to c
 
 Open **Heat in an interval** to measure how many joules each response generates between two elapsed times. Enter a time directly, or move the forecast cursor and press **Use cursor** beneath **Start** or **End**. The button takes the exact sampled time. The accumulated heat chart shades the part of the interval in view, and the calculation also accepts entered times beyond the preview. **Share setup** saves both times with the comparison.
 
+**Jump to start** and **Jump to end** move the forecast cursor to the nearest sample. An endpoint beyond the current preview offers to extend it to the smallest span that reaches that time. Each jump keeps both entered endpoints.
+
 The interval readout shows which response generated more heat and by how many joules. **Download interval CSV** saves a single row with both body IDs, response settings, exact start and end times, both heat totals, and the signed difference. A positive difference means the second response generated more heat.
 
 **Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes elapsed years, body IDs, responses, spin and heating readings, and heat remaining in joules. The spin reduction target and each time to reach it travel with the rows when available. The heat target columns record the percentage, target joules, and the exact crossing time in years for each response. Crossing times remain available beyond the plotted span. Unavailable readings have empty cells.
@@ -1294,6 +1296,10 @@ Capture either interval endpoint from the forecast cursor and show its current t
 
 Download one row with the exact interval, response settings, and both heat totals. Verify small and zero-width intervals, edits, and identical exports from saved setups offline.
 
-### v1.175 · Compare the heat difference within an interval (current)
+### v1.175 · Compare the heat difference within an interval
 
 Show which response generated more heat in the interval and append the signed difference to its CSV. Verify intervals where the lead changes, ties, and saved setups.
+
+### v1.176 · Jump to heat interval endpoints (current)
+
+Return to either endpoint on the forecast and extend the preview when needed. Verify the nearest sample, late endpoints, and that jumping preserves the measured interval and its export.

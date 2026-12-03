@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Jump to heat interval endpoints
+
+In `v1.176.0`, **Jump to start** and **Jump to end** move the forecast cursor to the closest sample. If the endpoint is outside the current preview, the jump expands to the smallest span that contains it. The interval retains its exact endpoints, so changing the cursor or sampled span preserves its heat totals and CSV.
+
+In Nacre’s comparison, a 160-year endpoint extends the preview from five to ten relaxation times and selects the sample at 159.92 years. Edge and Chrome verified exact and rounded jumps, keyboard activation, endpoints beyond the longest preview, the phone-width controls, and offline restoration.
+
 ## 2026-12-03 Compare the heat difference within an interval
 
 In `v1.175.0`, the interval readout identifies which response generates more heat and shows the difference in joules. The calculation uses the full-precision interval totals before display rounding. The CSV appends the signed difference, calculated as the second response’s heat minus the primary response’s heat.
