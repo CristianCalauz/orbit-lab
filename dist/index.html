@@ -926,7 +926,7 @@
                                       <details id="tidal-lock-heat-duration-model-best" class="tidal-forces" hidden>
                                         <summary>Best modelled lengths</summary>
                                         <div class="tidal-content">
-                                          <p class="field-note">Select a band to measure its interval.</p>
+                                          <p class="field-note">Select a modelled band to measure its interval.</p>
                                           <figure class="tidal-forecast-figure tidal-interval-timeline" aria-label="Best modelled intervals on a shared timeline">
                                             <div id="tidal-lock-heat-duration-model-timeline" class="tidal-interval-lanes">
                                               <button id="tidal-lock-heat-duration-model-timeline-primary" class="tidal-interval-lane" type="button" aria-label="Use the primary interval" hidden>
@@ -935,6 +935,9 @@
                                               <button id="tidal-lock-heat-duration-model-timeline-second" class="tidal-interval-lane tidal-interval-lane-second" type="button" aria-label="Use the second interval" hidden>
                                                 <span id="tidal-lock-heat-duration-model-timeline-second-range" class="tidal-interval-range" aria-hidden="true"></span>
                                               </button>
+                                              <div id="tidal-lock-heat-duration-model-timeline-measured" class="tidal-interval-lane tidal-interval-lane-measured" role="img" aria-label="Measured interval" hidden>
+                                                <span id="tidal-lock-heat-duration-model-timeline-measured-range" class="tidal-interval-range" aria-hidden="true"></span>
+                                              </div>
                                               <span id="tidal-lock-heat-duration-model-timeline-horizon" class="tidal-interval-marker tidal-interval-marker-horizon" aria-hidden="true" hidden></span>
                                               <span id="tidal-lock-heat-duration-model-timeline-cursor" class="tidal-interval-marker" aria-hidden="true"></span>
                                             </div>
@@ -945,10 +948,18 @@
                                             <figcaption>
                                               <span id="tidal-lock-heat-duration-model-timeline-primary-key" hidden>Primary interval</span>
                                               <span id="tidal-lock-heat-duration-model-timeline-second-key" class="tidal-interval-second-key" hidden>Second interval</span>
+                                              <span id="tidal-lock-heat-duration-model-timeline-measured-key" class="tidal-interval-measured-key" hidden>Measured interval</span>
                                               <span id="tidal-lock-heat-duration-model-timeline-cursor-key" class="forecast-interval-start"></span>
                                               <span id="tidal-lock-heat-duration-model-timeline-horizon-key" class="tidal-interval-horizon-key" hidden></span>
                                             </figcaption>
                                           </figure>
+                                          <div id="tidal-lock-heat-duration-model-timeline-jumps" class="tidal-reading" role="group" aria-label="Measured interval endpoints" hidden>
+                                            <div class="field-pair">
+                                              <button id="tidal-lock-heat-duration-model-timeline-jump-start" class="button small" type="button" aria-describedby="tidal-lock-heat-duration-model-timeline-jump-note" disabled>Jump to start</button>
+                                              <button id="tidal-lock-heat-duration-model-timeline-jump-end" class="button small" type="button" aria-describedby="tidal-lock-heat-duration-model-timeline-jump-note" disabled>Jump to end</button>
+                                            </div>
+                                            <p id="tidal-lock-heat-duration-model-timeline-jump-note" class="field-note" role="status" hidden></p>
+                                          </div>
                                           <div class="field-pair">
                                             <div id="tidal-lock-heat-duration-model-best-primary" class="tidal-reading" hidden>
                                               <dl class="stat">

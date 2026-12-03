@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Jump to measured endpoints from the timeline
+
+In `v1.188.0`, the shared timeline adds **Jump to start** and **Jump to end** for the current measurement. They use the same preview expansion and nearest-sample logic as the interval inspector. Expanding the preview can change the best modelled intervals, so the timeline shows the measured endpoints on a separate band whenever they differ from both optima. Chrome and Edge verified that jumping to Nacre’s year-142.50 endpoint expands the preview from five to ten relaxation times, keeps the interval CSV byte-identical, and restores the cursor and measurement offline.
+
 ## 2026-12-03 Compare the best intervals on one timeline
 
 In `v1.187.0`, the two best modelled intervals share a timeline with the forecast cursor. Its scale extends as far as the later interval end when that end is beyond the forecast preview. A dashed marker then shows where the preview ends. Selecting an interval band applies its exact measurement and highlights it on the timeline. Chrome and Edge verified the band positions against the CSV, the moving cursor, exact keyboard and pointer selection, and restoration of the cursor and selected interval offline.

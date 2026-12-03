@@ -288,41 +288,69 @@ let render_interval_difference ~span ~primary ~comparison interval equal_interva
 
 let interval_time_label years = if years = 0. then "0 yr" else period_label years
 
+let render_interval_jumps ~id ~span ~interval (start_jump, end_jump) =
+  let endpoint name label jump =
+    let button = id ^ "-jump-" ^ name in
+    disable button (Option.is_none jump);
+    set_jump_label button ~span ~label jump in
+  endpoint "start" "Jump to start" start_jump;
+  endpoint "end" "Jump to end" end_jump;
+  let note =
+    match interval, start_jump, end_jump with
+    | Some _, None, _ -> "Both endpoints are beyond the available forecast spans."
+    | Some _, Some _, None -> "The end is beyond the available forecast spans."
+    | _ -> "" in
+  set (id ^ "-jump-note") note;
+  hide (id ^ "-jump-note") (note = "")
+
 let show_interval_peak id peak =
   hide id (Option.is_none peak);
   show (id ^ "-heat") (quantity "J") (Option.map (fun (_, gap) -> abs_float gap) peak);
   show (id ^ "-time") interval_time_label
     (Option.map (fun ((window : Tides.heat_interval), _) -> window.start_years) peak)
 
-let render_best_interval_timeline ~horizon ~years ~heat_interval (peaks : Tides.heat_interval_model_peaks) =
+let render_best_interval_timeline ~span ~horizon ~years ~heat_interval ~jumps (peaks : Tides.heat_interval_model_peaks) =
   let timeline = "tidal-lock-heat-duration-model-timeline" in
-  let latest = Option.fold ~none:horizon ~some:(fun ((window : Tides.heat_interval), _) -> window.end_years) in
-  let finish = max horizon (max (latest peaks.primary_maximum) (latest peaks.comparison_maximum)) in
+  let primary = Option.map fst peaks.primary_maximum and second = Option.map fst peaks.comparison_maximum in
+  let measured = if heat_interval = primary || heat_interval = second then None else heat_interval in
+  let latest = Option.fold ~none:horizon ~some:(fun (window : Tides.heat_interval) -> window.end_years) in
+  let finish = List.fold_left (fun finish window -> max finish (latest window)) horizon [ primary; second; measured ] in
   let percent value = 100. *. (value /. finish) in
   let marker name time =
     attribute (get (timeline ^ "-" ^ name)) "style" (Printf.sprintf "--position: %.12g%%" (percent time)) in
-  let lane name response peak =
+  let place id (window : Tides.heat_interval) =
+    attribute (get (id ^ "-range")) "style" (Printf.sprintf "--start: %.12g%%; --width: %.12g%%"
+      (percent window.start_years) (percent (Tides.heat_interval_duration window))) in
+  let lane name response interval =
     let id = timeline ^ "-" ^ name in
-    hide id (Option.is_none peak);
-    hide (id ^ "-key") (Option.is_none peak);
-    Option.iter (fun ((window : Tides.heat_interval), _) ->
+    hide id (Option.is_none interval);
+    hide (id ^ "-key") (Option.is_none interval);
+    Option.iter (fun (window : Tides.heat_interval) ->
       let button = get id in
       attribute button "aria-label" (Printf.sprintf "Use the %s interval from %s to %s"
         response (interval_time_label window.start_years) (interval_time_label window.end_years));
       attribute button "aria-current" (string_of_bool (heat_interval = Some window));
-      attribute (get (id ^ "-range")) "style" (Printf.sprintf "--start: %.12g%%; --width: %.12g%%"
-        (percent window.start_years) (percent (Tides.heat_interval_duration window)))) peak in
-  lane "primary" "primary response’s" peaks.primary_maximum;
-  lane "second" "second response’s" peaks.comparison_maximum;
+      place id window) interval in
+  lane "primary" "primary response’s" primary;
+  lane "second" "second response’s" second;
+  let measured_id = timeline ^ "-measured" in
+  hide measured_id (Option.is_none measured);
+  hide (measured_id ^ "-key") (Option.is_none measured);
+  Option.iter (fun (window : Tides.heat_interval) ->
+    attribute (get measured_id) "aria-label" (Printf.sprintf "Measured interval from %s to %s"
+      (interval_time_label window.start_years) (interval_time_label window.end_years));
+    place measured_id window) measured;
   set (timeline ^ "-end") (interval_time_label finish);
   marker "cursor" years;
   set (timeline ^ "-cursor-key") ("Cursor at " ^ interval_time_label years);
   hide (timeline ^ "-horizon") (finish = horizon);
   hide (timeline ^ "-horizon-key") (finish = horizon);
   marker "horizon" horizon;
-  set (timeline ^ "-horizon-key") ("Preview ends at " ^ interval_time_label horizon)
+  set (timeline ^ "-horizon-key") ("Preview ends at " ^ interval_time_label horizon);
+  hide (timeline ^ "-jumps") (Option.is_none heat_interval);
+  render_interval_jumps ~id:timeline ~span ~interval:heat_interval jumps
 
-let render_heat_duration ~span ~primary ~comparison ~years ~heat_interval =
+let render_heat_duration ~span ~primary ~comparison ~years ~heat_interval ~jumps =
   let panel = "tidal-lock-heat-duration" in
   let visible = details_open "tidal-lock-heat-interval" in
   hide panel (not visible);
@@ -368,7 +396,7 @@ let render_heat_duration ~span ~primary ~comparison ~years ~heat_interval =
       show_interval_peak (panel ^ "-second") peaks.comparison_maximum;
       hide (panel ^ "-tie") (Option.is_some peaks.primary_maximum || Option.is_some peaks.comparison_maximum);
       let horizon = curve.samples.(Tides.heat_duration_steps).duration_years in
-      if details_open (panel ^ "-model-best") then render_best_interval_timeline ~horizon ~years ~heat_interval model_best;
+      if details_open (panel ^ "-model-best") then render_best_interval_timeline ~span ~horizon ~years ~heat_interval ~jumps model_best;
       let end_label = interval_time_label horizon in
       Tidal_forecast_plot.draw Tidal_forecast_plot.duration_leads ~span ~step ~end_label (Duration_leads curve);
       { curve; selected }) curve
@@ -416,20 +444,9 @@ let render_heat_interval ~span ~primary ~comparison ~years =
   disable "tidal-lock-heat-interval-balance" (Option.is_none equal_interval);
   show "tidal-lock-heat-interval-balance-time" (fun years -> if years = 0. then "0 yr" else period_label years)
     (Option.map (fun (interval : Tides.heat_interval) -> interval.start_years) equal_interval);
-  let endpoint_jump id label years =
-    let jump = Option.bind interval (fun _ -> nearest_jump ~span primary ~years) in
-    disable id (Option.is_none jump);
-    set_jump_label id ~span ~label jump;
-    jump in
-  let start_jump = endpoint_jump "tidal-lock-heat-interval-jump-start" "Jump to start" start_years in
-  let end_jump = endpoint_jump "tidal-lock-heat-interval-jump-end" "Jump to end" end_years in
-  let jump_note =
-    match interval, start_jump, end_jump with
-    | Some _, None, _ -> "Both endpoints are beyond the available forecast spans."
-    | Some _, Some _, None -> "The end is beyond the available forecast spans."
-    | _ -> "" in
-  set "tidal-lock-heat-interval-jump-note" jump_note;
-  hide "tidal-lock-heat-interval-jump-note" (jump_note = "");
+  let endpoint_jump years = Option.bind interval (fun _ -> nearest_jump ~span primary ~years) in
+  let start_jump = endpoint_jump start_years and end_jump = endpoint_jump end_years in
+  render_interval_jumps ~id:"tidal-lock-heat-interval" ~span ~interval (start_jump, end_jump);
   let result = Option.map (Tides.compare_interval_heat primary comparison) interval in
   show "tidal-lock-heat-interval-primary" (quantity "J") (Option.bind result (fun result -> result.Tides.primary_joules));
   show "tidal-lock-heat-interval-second" (quantity "J") (Option.bind result (fun result -> result.Tides.comparison_joules));
@@ -580,7 +597,8 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
       render_locking_power ~span ~primary ~comparison:alternate ~step;
       let heat_interval, interval_start_jump, interval_end_jump, interval_peaks, interval_model_peaks =
         render_heat_interval ~span ~primary ~comparison:alternate ~years in
-      let duration_reading = render_heat_duration ~span ~primary ~comparison:alternate ~years ~heat_interval in
+      let duration_reading = render_heat_duration ~span ~primary ~comparison:alternate ~years ~heat_interval
+        ~jumps:(interval_start_jump, interval_end_jump) in
       let heat_target_percent, primary_heat_jump, second_heat_jump, peak_jump =
         render_locking_heat ~span ~primary ~comparison:alternate ~step ~heat_interval in
       if not synchronized then (
@@ -965,8 +983,12 @@ let bind ~model ~view_changed dispatch =
   click "tidal-lock-heat-jump" (seek_comparison (fun reading -> reading.peak_jump));
   click "tidal-lock-heat-primary-jump" (seek_comparison (fun reading -> reading.primary_heat_jump));
   click "tidal-lock-heat-second-jump" (seek_comparison (fun reading -> reading.second_heat_jump));
-  click "tidal-lock-heat-interval-jump-start" (seek_comparison (fun reading -> reading.interval_start_jump));
-  click "tidal-lock-heat-interval-jump-end" (seek_comparison (fun reading -> reading.interval_end_jump));
+  let jump_to_interval_start = seek_comparison (fun reading -> reading.interval_start_jump) in
+  let jump_to_interval_end = seek_comparison (fun reading -> reading.interval_end_jump) in
+  click "tidal-lock-heat-interval-jump-start" jump_to_interval_start;
+  click "tidal-lock-heat-duration-model-timeline-jump-start" jump_to_interval_start;
+  click "tidal-lock-heat-interval-jump-end" jump_to_interval_end;
+  click "tidal-lock-heat-duration-model-timeline-jump-end" jump_to_interval_end;
   let use_cursor field () =
     match !locking with
     | Some { elapsed_years; comparison = Some _; _ } ->

@@ -138,6 +138,8 @@ Each modelled result shows the endpoints and the heat produced by both responses
 
 The shared timeline under **Best modelled lengths** puts both intervals on the same elapsed-year scale. It follows the forecast cursor and marks the preview horizon if an interval extends past it. Select either band to measure that interval at its exact endpoints.
 
+Use **Jump to start** and **Jump to end** under the shared timeline to move the cursor to the nearest forecast sample. The preview can expand to reach a later endpoint. If expanding it changes the modelled optima, the current measurement appears as a separate **Measured interval** band.
+
 **Download curve CSV** exports a row for each of the 501 sampled starts, with both interval endpoints, the chosen length, both heat totals, and their signed difference. If the interval cannot be represented at a sampled start, the start remains in the file and the unavailable fields are blank.
 
 The interval readout shows which response generated more heat and by how many joules. **Download interval CSV** saves a single row with both body IDs, response settings, exact start and end times, both heat totals, and the signed difference. A positive difference means the second response generated more heat.
@@ -1366,6 +1368,10 @@ Find the largest heat leads over all starts and lengths within the preview bound
 
 Show the complete heat comparison for both best intervals and export them together. Verify that each row matches its single-interval measurement and that changing the preview updates the report.
 
-### v1.187 · Compare the best intervals on one timeline (current)
+### v1.187 · Compare the best intervals on one timeline
 
 Plot both best intervals against the forecast cursor and preview horizon. Verify the interval positions, exact selection, the shortened preview, and restoration from a saved setup.
+
+### v1.188 · Jump to measured endpoints from the timeline (current)
+
+Move the forecast cursor to either measured endpoint from the shared timeline. Verify preview extension, exact measurement retention when the optima change, and restoration offline.
