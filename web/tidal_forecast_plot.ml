@@ -7,6 +7,12 @@ type comparison_target =
   ; second_time_fraction : float option
   }
 
+type interval_curve =
+  { differences : float option array
+  ; peaks : Tides.heat_interval_peaks
+  ; largest_gap : float
+  }
+
 type curves =
   | Forecast of float option
   | Comparison of { relaxation_ratio : float; target : comparison_target option }
@@ -25,9 +31,7 @@ type curves =
       ; interval_fraction : (float * float) option
       }
   | Interval_difference of
-      { primary : Tides.synchronization
-      ; comparison : Tides.synchronization
-      ; interval : Tides.heat_interval
+      { curve : interval_curve
       ; start_fraction : float option
       ; balance_fraction : float option
       }
@@ -71,10 +75,22 @@ let samples_for span =
 let exponential end_time rate index =
   if index = 0 then 1. else exp (-.end_time *. progress index *. rate)
 
-let interval_differences ~span primary comparison interval =
-  Tides.heat_interval_sweep ~span ~primary ~comparison interval
-  |> Array.map (fun sample ->
-    Option.bind sample.Tides.measurement (fun (_, result) -> result.Tides.comparison_minus_primary_joules))
+let interval_curve_cache = ref None
+
+let interval_curve ~span primary comparison interval =
+  let key = span, primary, comparison, Tides.heat_interval_duration interval in
+  match !interval_curve_cache with
+  | Some (cached, curve) when key = cached -> curve
+  | _ ->
+    let samples = Tides.heat_interval_sweep ~span ~primary ~comparison interval in
+    let peaks = Tides.heat_interval_sweep_peaks samples in
+    let differences = Array.map (fun sample ->
+      Option.bind sample.Tides.measurement (fun (_, result) -> result.Tides.comparison_minus_primary_joules)) samples in
+    let magnitude = Option.fold ~none:0. ~some:(fun peak -> abs_float peak.Tides.gap_joules) in
+    let largest_gap = max (magnitude peaks.primary_peak) (magnitude peaks.comparison_peak) in
+    let curve = { differences; peaks; largest_gap } in
+    interval_curve_cache := Some (key, curve);
+    curve
 
 let draw plot ~span ~step ~end_label curves =
   let width, height = match plot.size with Some dimensions -> dimensions | None -> Plot.dimensions (canvas plot) in
@@ -89,12 +105,10 @@ let draw plot ~span ~step ~end_label curves =
       let top = 11. and bottom = height -. 25. in
       let x progress = left +. ((right width -. left) *. progress) in
       let y fraction = bottom -. ((bottom -. top) *. fraction) in
-      let differences = match curves with
-        | Interval_difference { primary; comparison; interval; _ } ->
-          interval_differences ~span primary comparison interval
-        | _ -> [||] in
-      let largest_gap = Array.fold_left (fun largest gap ->
-        Option.fold ~none:largest ~some:(fun gap -> max largest (abs_float gap)) gap) 0. differences in
+      let gap_row curve gap =
+        let fraction = if curve.largest_gap = 0. then 0.5 else 0.5 +. 0.5 *. (gap /. curve.largest_gap) in
+        y fraction in
+      let sample_x step = x (float_of_int step /. float_of_int Tides.preview_steps) in
       (match curves with
        | Accumulated_heat { interval_fraction = Some (start, finish); _ } ->
          ctx##.fillStyle := Js.string "#24394f";
@@ -109,8 +123,8 @@ let draw plot ~span ~step ~end_label curves =
         match curves with
         | Heating_power { peak_watts = maximum; _ } | Accumulated_heat { limit_joules = maximum; _ } ->
           [ 0., "0"; 0.5, Printf.sprintf "%.2g" (0.5 *. maximum); 1., Printf.sprintf "%.2g" maximum ]
-        | Interval_difference _ when largest_gap = 0. -> [ 0.5, "0" ]
-        | Interval_difference _ ->
+        | Interval_difference { curve = { largest_gap = 0.; _ }; _ } -> [ 0.5, "0" ]
+        | Interval_difference { curve = { largest_gap; _ }; _ } ->
           [ 0., Printf.sprintf "%.2g" (-.largest_gap); 0.5, "0"; 1., Printf.sprintf "%+.2g" largest_gap ]
         | Forecast _ | Comparison _ -> [ 0., "0%"; 0.5, "50%"; 1., "100%" ] in
       List.iter (fun (fraction, label) ->
@@ -151,14 +165,12 @@ let draw plot ~span ~step ~end_label curves =
          trace primary_color [||] heat;
          trace comparison_color [| 5.; 3. |] (fun index ->
            if index = 0 then 0. else -.expm1 (-2. *. end_time *. progress index *. relaxation_ratio))
-       | Interval_difference _ ->
+       | Interval_difference { curve; _ } ->
          ctx##.strokeStyle := Js.string "#ffd27f";
          ctx##.lineWidth := n 1.7;
          Plot.set_dash ctx [||];
          Plot.stroke_path ctx ~first:0 ~last:Tides.preview_steps (fun index ->
-           Option.map (fun gap ->
-             let fraction = if largest_gap = 0. then 0.5 else 0.5 +. 0.5 *. (gap /. largest_gap) in
-             x (float_of_int index /. float_of_int Tides.preview_steps), y fraction) differences.(index)));
+           Option.map (fun gap -> sample_x index, gap_row curve gap) curve.differences.(index)));
       ctx##.lineWidth := n 1.;
       let cursor_fraction = match curves with
         | Interval_difference { start_fraction; _ } -> start_fraction
@@ -192,13 +204,19 @@ let draw plot ~span ~step ~end_label curves =
       | Accumulated_heat { peak_fraction; target; _ } ->
         Option.iter mark_column peak_fraction;
         Option.iter (mark_target "#b4a5ff") target
-      | Interval_difference { balance_fraction; _ } ->
+      | Interval_difference { curve; balance_fraction; _ } ->
         Option.iter (fun fraction ->
           let column = x fraction in
           mark "#b4a5ff" column top column bottom;
           ctx##.fillStyle := Js.string "#b4a5ff";
           Plot.circle ctx column (y 0.5) 3.5;
-          ctx##fill) balance_fraction
+          ctx##fill) balance_fraction;
+        let peak color (point : Tides.heat_interval_peak) =
+          ctx##.fillStyle := Js.string color;
+          Plot.circle ctx (sample_x point.step) (gap_row curve point.gap_joules) 3.5;
+          ctx##fill in
+        Option.iter (peak primary_color) curve.peaks.primary_peak;
+        Option.iter (peak comparison_color) curve.peaks.comparison_peak
       | Comparison { target; _ } -> Option.iter (mark_target "#ffad9d") target)
 
 let step_at plot (event : Dom_html.mouseEvent Js.t) =

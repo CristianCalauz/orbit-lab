@@ -454,7 +454,25 @@ let test_heat_interval_csv () =
     && float_of_string longer.(501).(6) > float_of_string longer.(501).(5)
     && narrow.(1).(6) <> "" && narrow.(2).(5) = rows.(2).(5) && narrow.(2).(6) = ""
     && Array.sub narrow.(2) 8 3 = [| ""; ""; "" |])
-    "the sweep should preserve common starts across previews and retain rows when the interval cannot move"
+    "the sweep should preserve common starts across previews and retain rows when the interval cannot move";
+  let samples = Tides.heat_interval_sweep ~span:5 ~primary ~comparison early in
+  let peaks = Tides.heat_interval_sweep_peaks samples in
+  let first = Option.get peaks.primary_peak and second = Option.get peaks.comparison_peak in
+  let gaps = Array.sub rows 1 (Array.length rows - 1) in
+  require (first.step = 61 && second.step = 0
+    && float_of_string rows.(first.step + 1).(10) = first.gap_joules
+    && float_of_string rows.(second.step + 1).(10) = second.gap_joules
+    && Array.for_all (fun row ->
+      let gap = float_of_string row.(10) in
+      first.gap_joules <= gap && gap <= second.gap_joules) gaps
+    && first.interval.start_years = float_of_string rows.(first.step + 1).(5)
+    && first.interval.end_years = float_of_string rows.(first.step + 1).(6))
+    "both largest leads should point to the exact intervals in the sampled export";
+  let ties = Tides.heat_interval_sweep_peaks [| samples.(0); samples.(0) |] in
+  let equal = Tides.heat_interval_sweep_peaks (Tides.heat_interval_sweep ~span:5 ~primary ~comparison:primary early) in
+  require (ties.primary_peak = None && (Option.get ties.comparison_peak).step = 0
+    && equal.primary_peak = None && equal.comparison_peak = None)
+    "tied peak values should select the earliest sample and a tied curve should have no leader"
 
 let test_spin_reduction_target () =
   let demo = Scenario.initial Scenario.Tidal_lock_demo in

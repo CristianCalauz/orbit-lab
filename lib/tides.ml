@@ -165,6 +165,24 @@ let heat_interval_sweep ~span ~primary ~comparison interval =
       (move_heat_interval interval ~start_years:sample_start_years) in
     { sample_start_years; measurement })
 
+type heat_interval_peak = { step : int; interval : heat_interval; gap_joules : float }
+
+type heat_interval_peaks =
+  { primary_peak : heat_interval_peak option
+  ; comparison_peak : heat_interval_peak option
+  }
+
+let heat_interval_sweep_peaks samples =
+  let primary = ref None and comparison = ref None in
+  Array.iteri (fun step sample ->
+    match sample.measurement with
+    | Some (interval, { comparison_minus_primary_joules = Some gap_joules; _ }) when gap_joules <> 0. ->
+      let peak = if gap_joules < 0. then primary else comparison in
+      let exceeds = Option.fold ~none:true ~some:(fun old -> abs_float gap_joules > abs_float old.gap_joules) !peak in
+      if exceeds then peak := Some { step; interval; gap_joules }
+    | _ -> ()) samples;
+  { primary_peak = !primary; comparison_peak = !comparison }
+
 let equal_heat_interval primary comparison interval =
   let short = min primary.relaxation_years comparison.relaxation_years in
   let long = max primary.relaxation_years comparison.relaxation_years in

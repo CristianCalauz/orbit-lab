@@ -117,6 +117,17 @@ type heat_interval_sample =
 val heat_interval_sweep :
   span:int -> primary:synchronization -> comparison:synchronization -> heat_interval -> heat_interval_sample array
 
+type heat_interval_peak = { step : int; interval : heat_interval; gap_joules : float }
+
+type heat_interval_peaks =
+  { primary_peak : heat_interval_peak option
+  ; comparison_peak : heat_interval_peak option
+  }
+
+(** The largest sampled lead for each response. Use the earliest sample when
+    two positions give the same lead and omit a peak when that response never leads. *)
+val heat_interval_sweep_peaks : heat_interval_sample array -> heat_interval_peaks
+
 (** Place a positive-length interval where two distinct responses with the
     same available spin energy generate equal heat. *)
 val equal_heat_interval : synchronization -> synchronization -> heat_interval -> heat_interval option

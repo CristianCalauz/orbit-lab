@@ -58,6 +58,7 @@ type comparison_reading =
   ; target_jump : forecast_jump option
   ; heat_target_percent : float option
   ; heat_interval : Tides.heat_interval option
+  ; interval_peaks : Tides.heat_interval_peaks option
   ; interval_start_jump : forecast_jump option
   ; interval_end_jump : forecast_jump option
   ; primary_heat_jump : forecast_jump option
@@ -265,18 +266,21 @@ let render_interval_difference ~span ~primary ~comparison interval equal_interva
   let fraction (interval : Tides.heat_interval) =
     if interval.start_years <= horizon then Some (interval.start_years /. horizon) else None in
   match interval with
-  | Some interval when interval_curve_available primary interval ->
+  | Some interval when details_open "tidal-lock-heat-interval" && interval_curve_available primary interval ->
     let start_fraction = fraction interval in
     let balance_fraction = Option.bind equal_interval fraction in
+    let curve = Tidal_forecast_plot.interval_curve ~span primary comparison interval in
     hide "tidal-lock-heat-interval-figure" false;
     hide "tidal-lock-heat-interval-curve-export" false;
     hide "tidal-lock-heat-interval-start-key" (Option.is_none start_fraction);
     hide "tidal-lock-heat-interval-balance-key" (Option.is_none balance_fraction);
     Tidal_forecast_plot.draw Tidal_forecast_plot.interval_difference ~span ~step:0 ~end_label:(period_label horizon)
-      (Interval_difference { primary; comparison; interval; start_fraction; balance_fraction })
+      (Interval_difference { curve; start_fraction; balance_fraction });
+    Some curve.peaks
   | _ ->
     hide "tidal-lock-heat-interval-figure" true;
-    hide "tidal-lock-heat-interval-curve-export" true
+    hide "tidal-lock-heat-interval-curve-export" true;
+    None
 
 let render_heat_interval ~span ~primary ~comparison ~years =
   let start = input "tidal-lock-heat-interval-start" and finish = input "tidal-lock-heat-interval-end" in
@@ -303,7 +307,17 @@ let render_heat_interval ~span ~primary ~comparison ~years =
     (Option.map Tides.heat_interval_duration interval);
   hide "tidal-lock-heat-interval-move-note" (Option.is_none interval || Option.is_some moved);
   let equal_interval = Option.bind interval (Tides.equal_heat_interval primary comparison) in
-  render_interval_difference ~span ~primary ~comparison interval equal_interval;
+  let interval_peaks = render_interval_difference ~span ~primary ~comparison interval equal_interval in
+  let primary_peak = Option.bind interval_peaks (fun peaks -> peaks.Tides.primary_peak) in
+  let comparison_peak = Option.bind interval_peaks (fun peaks -> peaks.Tides.comparison_peak) in
+  hide "tidal-lock-heat-interval-peaks" (Option.is_none primary_peak && Option.is_none comparison_peak);
+  let show_peak id peak =
+    hide id (Option.is_none peak);
+    show (id ^ "-heat") (quantity "J") (Option.map (fun point -> abs_float point.Tides.gap_joules) peak);
+    show (id ^ "-time") (fun years -> if years = 0. then "0 yr" else period_label years)
+      (Option.map (fun point -> point.Tides.interval.start_years) peak) in
+  show_peak "tidal-lock-heat-interval-primary-peak" primary_peak;
+  show_peak "tidal-lock-heat-interval-second-peak" comparison_peak;
   hide "tidal-lock-heat-interval-equal" (Option.is_none equal_interval);
   disable "tidal-lock-heat-interval-balance" (Option.is_none equal_interval);
   show "tidal-lock-heat-interval-balance-time" (fun years -> if years = 0. then "0 yr" else period_label years)
@@ -337,7 +351,7 @@ let render_heat_interval ~span ~primary ~comparison ~years =
     | _ -> "" in
   set "tidal-lock-heat-interval-lead" lead;
   hide "tidal-lock-heat-interval-lead" (lead = "");
-  interval, start_jump, end_jump
+  interval, start_jump, end_jump, interval_peaks
 
 let render_locking_heat ~span ~primary ~(comparison : Tides.synchronization) ~step ~heat_interval =
   let limit = Tides.heat_limit_joules primary in
@@ -470,7 +484,7 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
       render_column "primary" primary primary_target;
       render_column "alternate" alternate second_target;
       render_locking_power ~span ~primary ~comparison:alternate ~step;
-      let heat_interval, interval_start_jump, interval_end_jump =
+      let heat_interval, interval_start_jump, interval_end_jump, interval_peaks =
         render_heat_interval ~span ~primary ~comparison:alternate ~years in
       let heat_target_percent, primary_heat_jump, second_heat_jump, peak_jump =
         render_locking_heat ~span ~primary ~comparison:alternate ~step ~heat_interval in
@@ -484,7 +498,8 @@ let render_locking_comparison ~span ~forecast_at ~primary ~primary_target ~years
         Tidal_forecast_plot.draw Tidal_forecast_plot.comparison ~span ~step ~end_label:(forecast_end_label ~span primary)
           (Comparison { relaxation_ratio; target }));
       Option.map (fun seconds -> { seconds; model = alternate; peak_jump; target_jump
-        ; heat_target_percent; heat_interval; interval_start_jump; interval_end_jump; primary_heat_jump; second_heat_jump }) response))
+        ; heat_target_percent; heat_interval; interval_peaks; interval_start_jump; interval_end_jump
+        ; primary_heat_jump; second_heat_jump }) response))
 
 let render_locking ~span pair estimate =
   let available = Option.is_some (massive_pair pair) in
@@ -861,6 +876,15 @@ let bind ~model ~view_changed dispatch =
       Option.iter write_interval (Tides.move_heat_interval interval ~start_years);
       seek_forecast step
     | _ -> ());
+  let jump_to_interval_peak select () =
+    match !locking with
+    | Some { comparison = Some { interval_peaks = Some peaks; _ }; _ } ->
+      Option.iter (fun (point : Tides.heat_interval_peak) ->
+        write_interval point.interval;
+        seek_forecast point.step) (select peaks)
+    | _ -> () in
+  click "tidal-lock-heat-interval-primary-peak-jump" (jump_to_interval_peak (fun peaks -> peaks.Tides.primary_peak));
+  click "tidal-lock-heat-interval-second-peak-jump" (jump_to_interval_peak (fun peaks -> peaks.Tides.comparison_peak));
   click "tidal-lock-heat-interval-move" (fun () ->
     match !locking with
     | Some { elapsed_years; comparison = Some { heat_interval = Some interval; _ }; _ } ->

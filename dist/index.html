@@ -835,6 +835,27 @@
                                       <p>Click the chart to set the interval start.</p>
                                     </figcaption>
                                   </figure>
+                                  <div id="tidal-lock-heat-interval-peaks" class="tidal-reading" hidden>
+                                    <p class="field-note">Largest sampled leads</p>
+                                    <div class="field-pair">
+                                      <div id="tidal-lock-heat-interval-primary-peak" class="tidal-reading" hidden>
+                                        <dl class="stat">
+                                          <dt class="forecast-interval-primary-peak">Primary</dt>
+                                          <dd id="tidal-lock-heat-interval-primary-peak-heat"></dd>
+                                          <dd id="tidal-lock-heat-interval-primary-peak-time"></dd>
+                                        </dl>
+                                        <button id="tidal-lock-heat-interval-primary-peak-jump" class="button small" type="button" aria-label="Jump to primary heat lead">Jump</button>
+                                      </div>
+                                      <div id="tidal-lock-heat-interval-second-peak" class="tidal-reading" hidden>
+                                        <dl class="stat">
+                                          <dt class="forecast-interval-second-peak">Second</dt>
+                                          <dd id="tidal-lock-heat-interval-second-peak-heat"></dd>
+                                          <dd id="tidal-lock-heat-interval-second-peak-time"></dd>
+                                        </dl>
+                                        <button id="tidal-lock-heat-interval-second-peak-jump" class="button small" type="button" aria-label="Jump to second heat lead">Jump</button>
+                                      </div>
+                                    </div>
+                                  </div>
                                   <button id="tidal-lock-heat-interval-curve-export" class="button small" type="button" hidden>Download curve CSV</button>
                                   <a id="tidal-lock-heat-interval-curve-download" hidden download></a>
                                   <button id="tidal-lock-heat-interval-export" class="button small" type="button">Download interval CSV</button>
