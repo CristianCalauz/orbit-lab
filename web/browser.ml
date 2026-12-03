@@ -30,6 +30,13 @@ let on node event f =
 
 let click id f = on (get id) Dom_html.Event.click (fun _ -> f ())
 
+let simulation_skip target =
+  let skip = get "skip-simulation" in
+  attribute skip "href" ("#" ^ target);
+  on skip Dom_html.Event.click (fun event ->
+    Dom.preventDefault event;
+    (get target)##focus)
+
 let download_csv ~link_id ~filename contents =
   let link = Dom_html.getElementById_coerce link_id Dom_html.CoerceTo.a |> Option.get in
   let window = Dom_html.window in
@@ -320,14 +327,24 @@ let render_orbit model =
     set "orbit-period" (period_label estimate.period);
     Orbit_preview_plot.draw shape angle
 
+let picking_orbit = ref false
+
+let set_orbit_picker active =
+  picking_orbit := active;
+  hide "orbit-pick-panel" (not active);
+  flag Plot.element "data-picking-orbit" active;
+  attribute (get "orbit-pick-position") "aria-pressed" (string_of_bool active);
+  if active then set "orbit-pick-hint" "Select the starting point in the orbit view."
+
 let render_form model setup =
   let open_ = setup && model.form_open in
+  if not open_ && !picking_orbit then set_orbit_picker false;
   hide "planet-form" (not open_);
   hide "add-planet" (not setup);
   hide "edit-system" setup;
   let at_capacity = not (Scenario.can_add model.system Scenario.Planet || Scenario.can_add model.system Scenario.Tracer) in
   disable "add-planet" (not open_ && at_capacity);
-  set "add-planet" (if open_ then "Cancel" else "+ Add body");
+  set "add-planet" (if open_ then "Cancel" else "Add body");
   attribute (get "add-planet") "aria-expanded" (string_of_bool open_);
   if open_ then (
     let draft = model.draft in
@@ -428,6 +445,8 @@ let render_timeline model (sample : sample) setup =
     | Replay replay -> replay.index, Session.last replay, replay.playing, not (Replay.complete replay.track), Option.is_some replay.requested
   in
   hide "run-progress" (not calculating);
+  set "replay-announcement"
+    (if setup then "" else if restoring then "Restoring shared frame" else if calculating then "Calculating orbits" else "Replay ready");
   if calculating then set "run-progress"
     (Printf.sprintf "%s · %d%% ready" (if restoring then "Restoring shared frame" else "Calculating orbits") (100 * last / planned));
   disable "share-setup" restoring;
@@ -442,6 +461,13 @@ let render_timeline model (sample : sample) setup =
   disable "restart" (setup || (index = 0 && not playing));
   disable "step" (setup || index = last);
   disable "playhead" (setup || last = 0);
+  let seek_unavailable = setup || last = 0 in
+  disable "simulation-seek-time" seek_unavailable;
+  disable "simulation-seek-go" seek_unavailable;
+  set "simulation-seek-label" ("Go to time (" ^ snd (time_unit model) ^ ")");
+  if seek_unavailable then set "simulation-seek-note" "Start the simulation to seek a saved frame."
+  else if index = 0 && Js.to_string (input "simulation-seek-time")##.value = "" then
+    set "simulation-seek-note" "Enter elapsed time to jump to the nearest saved frame.";
   let playhead = get "playhead" in
   attribute playhead "max" (string_of_int planned);
   attribute playhead "aria-valuetext" (time model sample.time);
@@ -1109,6 +1135,7 @@ let render model =
   let rebuilt = model.initial.bodies != !last_bodies || topology_frame <> previous_frame
     || not (same_track track previous_track) || experiment <> !last_experiment in
   if rebuilt then (
+    if model.initial.bodies != !last_bodies then flag "body-filters" "open" (count > 8);
     last_bodies := model.initial.bodies;
     last_body_topology := (track, topology_frame);
     last_experiment := experiment;
@@ -1324,14 +1351,34 @@ let bind ~model ~probe_changed dispatch =
   click "zoom-in" (fun () -> dispatch (Zoom 1.25));
   click "fit" (fun () -> dispatch Fit);
   click "edit-system" (fun () -> dispatch Edit);
-  click "add-planet" (fun () -> dispatch Toggle_form);
+  let toggle_add_body () =
+    dispatch Toggle_form;
+    if (model ()).form_open then (select "body-kind")##focus
+    else (get "add-planet")##focus in
+  click "add-planet" toggle_add_body;
+  click "cancel-place-body" toggle_add_body;
+  click "orbit-pick-position" (fun () ->
+    if (model ()).form_open then (
+      set_orbit_picker (not !picking_orbit);
+      if !picking_orbit then (get "orbit-heading")##focus));
+  click "orbit-pick-cancel" (fun () ->
+    set_orbit_picker false;
+    (get "orbit-pick-position")##focus);
   click "reuse-recipe" (fun () ->
     if Option.is_some (Session.reusable_recipe (model ())) then (
       dispatch Use_recipe;
       (select "planet-sizing")##focus));
   click "remove-body" (fun () -> dispatch (Remove (model ()).selected));
-  on (get Plot.element) Dom_html.Event.click
-    (fun event -> Option.iter (fun id -> dispatch (Select id)) (Plot.pick (model ()) event));
+  on (get Plot.element) Dom_html.Event.click (fun event ->
+    let state = model () in
+    if !picking_orbit then
+      match Plot.orbit_position state ~parent:state.draft.parent event with
+      | None -> set "orbit-pick-hint" "Choose a point away from the reference body."
+      | Some (distance, angle) ->
+        set_orbit_picker false;
+        dispatch (Pick_orbit_position (distance, angle));
+        (input "orbit-distance")##focus
+    else Option.iter (fun id -> dispatch (Select id)) (Plot.pick state event));
   Plot.observe_size ~model;
   on Dom_html.window Dom_html.Event.resize (fun _ -> Plot.draw (model ()));
   on (select "scenario") Dom_html.Event.change
@@ -1358,6 +1405,29 @@ let bind ~model ~probe_changed dispatch =
     (fun _ -> dispatch (Change (Orbit_direction, get_select "orbit-direction")));
   on (input "playhead") Dom_html.Event.input
     (fun _ -> Option.iter (fun index -> dispatch (Seek index)) (int_of_string_opt (Js.to_string (input "playhead")##.value)));
+  let seek_time = input "simulation-seek-time" in
+  on seek_time Dom_html.Event.input (fun _ ->
+    flag_node seek_time "aria-invalid" false;
+    set "simulation-seek-note" "Enter elapsed time to jump to the nearest saved frame.");
+  on (get "simulation-seek") Dom_html.Event.submit (fun event ->
+    Dom.preventDefault event;
+    let state = model () in
+    match state.mode with
+    | Setup -> ()
+    | Replay run ->
+      let scale, _ = time_unit state in
+      let years = Js.float_of_number seek_time##.valueAsNumber /. scale in
+      let last = Session.last run in
+      let limit = Replay.time_at run.track last in
+      if Float.is_finite years && years >= 0. && years <= limit then (
+        let index = min last (int_of_float (Float.round (years /. state.timeline.duration *. float_of_int state.timeline.intervals))) in
+        dispatch (Seek index);
+        flag_node seek_time "aria-invalid" false;
+        set "simulation-seek-note" ("At " ^ time state (Replay.time_at run.track index)))
+      else (
+        attribute seek_time "aria-invalid" "true";
+        set "simulation-seek-note" ("Choose a time from zero to " ^ time state limit ^ ".");
+        seek_time##focus));
   List.iter
     (fun (id, field) -> on (input id) Dom_html.Event.input (fun _ -> dispatch (Change (field, Js.to_string (input id)##.value))))
     [ "planet-name", Name; "planet-mass", Mass; "planet-radius", Radius; "orbit-distance", Distance
@@ -1371,4 +1441,7 @@ let bind ~model ~probe_changed dispatch =
         (fun _ -> dispatch (Change (field, string_of_bool (Js.to_bool checkbox##.checked)))))
     [ "core-liquid", Conducting_liquid; "core-convection", Convection ];
   on (select "orbit-parent") Dom_html.Event.change (fun _ -> dispatch (Change (Parent, get_select "orbit-parent")));
-  on (get "planet-form") Dom_html.Event.submit (fun event -> Dom.preventDefault event; dispatch Add)
+  on (get "planet-form") Dom_html.Event.submit (fun event ->
+    Dom.preventDefault event;
+    dispatch Add;
+    if not (model ()).form_open then (get "selected-name")##focus)

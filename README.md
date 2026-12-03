@@ -66,7 +66,7 @@ To change a velocity during a run, pause on a saved frame after the start and op
 
 Open **Compare with original** below a single maneuver, or **Compare maneuvers** for a sequence. Choose a maneuver to compare the full sequence to a reference run with only the earlier changes. The affected body’s two markers move with the playhead. **Largest separation** jumps to the widest gap from the chosen frame onward.
 
-The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned.
+The [roadmap](#development-roadmap) tracks planned versions and how to verify each one. The [development journal](docs/development-journal.md) records what changed, why we chose it, and what we learned. The [design, usability, and accessibility plan](docs/design-usability-accessibility-plan.md) records the interface goals, browser results, and checks that require a physical device or screen reader.
 
 To build a planet from elements and minerals, open **Add body**, select **Composition** under **Sizing**, and enter percentages by mass that add to 100%. The form previews the density and radius before placement. Open **Elemental preview** to see the resulting percentages and how they change as you edit a valid recipe. The preview also works with **Core + mantle**. The **Compare compositions** scenario shows two equal-mass planets side by side at the same radius scale.
 
@@ -1372,6 +1372,10 @@ Show the complete heat comparison for both best intervals and export them togeth
 
 Plot both best intervals against the forecast cursor and preview horizon. Verify the interval positions, exact selection, the shortened preview, and restoration from a saved setup.
 
-### v1.188 · Jump to measured endpoints from the timeline (current)
+### v1.188 · Jump to measured endpoints from the timeline
 
 Move the forecast cursor to either measured endpoint from the shared timeline. Verify preview extension, exact measurement retention when the optima change, and restoration offline.
+
+### v1.189 · Make playback and analysis easier to reach (current)
+
+Bring preset selection and playback above the orbit map. Add a skip link and direct time entry, make body placement available through both the map and the form, and give Nacre’s tidal comparison a wider layout. Align playback controls across the labs and check exact shared setup restoration, CSV exports, and the large-belt replay benchmark.

@@ -1,0 +1,56 @@
+# Orbit Lab design, usability, and accessibility plan
+
+Build on the dark palette, mint accent, and large orbit plot. Make the first run easy to start, keep playback and the selected body in view, and give detailed analysis enough space to read and operate.
+
+## Where to start
+
+In the v1.188.0 Sandbox, **Start simulation** sits below the first screen at 390 × 844 CSS pixels. In the 1440 × 900 desktop check, it took 13 Tab presses from the top of a fresh page to reach it. In Nacre’s inspector, **Best modelled lengths** sits six disclosures deep. At 320 pixels, its timeline is 128 pixels wide even though the page itself fits. These are the first three things to improve.
+
+## Sandbox and playback
+
+- Put preset selection and **Start simulation** together above or beside the orbit view. Keep **Play/Pause**, elapsed time, and scrubbing in one transport with a stable layout across setup, playback, and pause. Move camera and frame settings into a secondary group so they take less space on phones.
+- On a wide, tall screen, try a sticky orbit view and transport alongside the inspector. On narrow screens, use one page scroll and keep the transport nearby. Test sticky controls at short heights and high zoom so they leave keyboard focus visible. [W3C guidance on focus visibility](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html)
+- Add a **Skip to simulation controls** link. Make the scrubber’s hit area more generous and keep elapsed time and units in its accessible value. Pair it with **Step** and a direct time control so someone can seek with a keyboard or a tap. Announce changes such as replay ready or run failed without announcing every frame. [W3C slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/)
+- Give the first screen a stronger visual hierarchy. Use distinct page, panel, and active-control surfaces, fewer nested borders, a consistent spacing scale, and more readable labels. Reserve the mint accent for the main action and active selections. Use aligned numerals and consistent units for live readouts. Keep transitions brief and respect the user’s reduced-motion preference.
+
+**Done when** a new visitor can see the primary action at 390 × 844, run Sun & Earth, pause it, seek a frame, and select Earth with either touch or keyboard. Tab order follows the visible controls and focus remains visible while scrolling.
+
+## Body inspector and analysis
+
+- Lead the inspector with the selected body, its current frame, and the most useful readings. Group orbit, materials, rotation, and analysis by task. Put **Add body** and **Edit body** where users see the current system. Group placement inputs by starting position and velocity, put validation next to the relevant field, and support placement through form controls as well as the canvas. Return focus to the trigger or edited body after closing the form.
+- Give the tidal comparison a wider analysis area. Place response settings, the forecast cursor, interval endpoints, and the measurement summary together. Keep the best interval bands and their jump controls close to the chart, with sampled results and downloads easy to locate. Use Nacre as the first example before applying the pattern to other labs.
+- Give interactive charts an equivalent text view with the selected values, units, and meaningful events or extrema. Provide labelled buttons, native sliders, or a table for the actions available on the plot. Distinguish series with labels, line styles, or marker shapes as well as colour. [W3C guidance on text alternatives and colour](https://www.w3.org/TR/WCAG22/#perceivable)
+
+**Done when** a user can find Nacre’s heat comparison directly from the inspector, choose a best interval, jump to its endpoint, and export it through both pointer and keyboard workflows. Opening an existing shared setup still restores its body, frame, and interval.
+
+## Consistency and release checks
+
+- Apply the Sandbox patterns to Compare runs, Transfer lab, Transit lab, and Accuracy lab. Give repeated actions consistent labels, placement, and selected states. Check loading, empty, error, and invalid-input states as part of each view.
+- Use WCAG 2.2 AA as the accessibility target. Check ordinary text at 4.5:1 and essential controls and graphics at 3:1 against adjacent colours where applicable. Aim for 44 × 44 CSS pixels on primary touch controls and check dense controls against the AA target-size and spacing criteria. Verify reflow at 320 CSS pixels and text resize at 200%. [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+- Run an automated accessibility scan alongside manual keyboard and screen-reader checks. Start with NVDA on Windows and add a touch screen-reader pass on a physical phone. Use the same tasks for each pass, including play and pause, finding a body, changing a field, seeking a chart value, and exporting a report. Check that Windows high contrast preserves focus indicators and chart controls.
+- Before spreading the design, compare the Sandbox prototype with the current build at desktop and phone widths. Observe a first-time run, record where the person hesitates or backtracks, and use that evidence to adjust the layout. Rerun shared-link and offline scenarios and compare startup and playback timing using the [existing browser benchmark](browser-benchmark.md).
+
+## v1.189.0 verification
+
+- At 390 × 844, **Start simulation** moved from 860 to 319 CSS pixels down the page. The play button and scrubber each have 44-pixel hit areas. The first Tab reaches **Skip to simulation controls**. After activating it, one Tab reaches **Start simulation**.
+- Chrome and Edge verified play, pause, stepping the scrubber, seeking by elapsed time, selecting Earth, and returning focus after opening and closing **Add body** and **Edit body**. An emulated touch tap filled in the position fields on the map. The browser accessibility tree exposes the timeline’s name and physical time. Forced colours preserved the focus indicator, and the primary action remained visible with text at 200%. The orbit map stays alongside the inspector on tall desktop screens and scrolls with the page on short ones.
+- **Compare tidal heat** opens Nacre’s interval controls. At 320 pixels, the timeline grew from 128 to 231 pixels wide with no horizontal page scroll. All four labs also reflowed at 320 pixels. Keyboard and pointer checks covered the interval buttons and jumps. A saved setup restored its reference, response comparison, cursor, and exact CSV offline. The existing Transit export and Accuracy force-budget checks also passed. Two older fixtures, for the merger label and a Transfer control, failed at the same assertions on both builds.
+- Axe-core 4.14.0 found zero automated WCAG A/AA violations in the Sandbox, Nacre analysis, four labs, and Project page at 390 and 1440 pixels. Follow-up inspection checked the native recipe dialog, the populated Accuracy budget table, and gradient backgrounds flagged for review. The select text has a 16.17:1 contrast ratio against its background, and the shared control border has at least 3.49:1 against the adjacent raised surface. [Axe-core releases](https://github.com/dequelabs/axe-core/releases)
+
+The table compares median timings from three fresh Edge runs per build on Windows with a Ryzen 7 9800X3D. Each run used the 532-body Large asteroid belt at 1× speed and no page CPU throttling. The worker used 16,367,752 replay bytes on both builds.
+
+| Viewport | Build | First playback frame | Full replay ready | p95 display frame interval |
+| --- | --- | ---: | ---: | ---: |
+| 1440 × 960 | v1.188.0 | 94.2 ms | 1,086.1 ms | 16.7 ms |
+| 1440 × 960 | v1.189.0 | 84.9 ms | 935.7 ms | 16.8 ms |
+| 390 × 844 (emulated) | v1.188.0 | 88.7 ms | 1,073.7 ms | 16.8 ms |
+| 390 × 844 (emulated) | v1.189.0 | 79.4 ms | 928.9 ms | 16.8 ms |
+
+## Hands-on acceptance
+
+These checks are open. Use the existing owner-only site while signed in. Record the device, browser, assistive technology, and any action that required backtracking.
+
+1. On a physical phone in portrait, open the Sandbox and run **Sun & Earth**. Pause, drag the timeline, and use **Playback options** to go to 2 years. Select Earth. Return to setup and add a body using **Pick position on map**. Repeat one placement using the numeric fields.
+2. Choose the **Tidal lock** preset and select Nacre. Open **Compare tidal heat**, choose an interval under **Best modelled lengths**, jump to its end, and download its CSV. Use **Share setup** to save a file and open it offline. Check that the interval remains selected.
+3. Repeat the playback, selection, editing, and interval checks with desktop NVDA and with VoiceOver or TalkBack on the phone. Check the announced control names, time and units, replay status, invalid time feedback, and where focus returns after closing Edit body. Listen for unwanted announcements during playback.
+4. Open **Run the browser benchmark** from the Project page on the same phone. Run it three times in fresh page loads and save the CSVs. [Browser benchmark instructions](browser-benchmark.md)

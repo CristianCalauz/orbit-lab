@@ -339,15 +339,30 @@ let observe_size ~model =
       draw (model ())))
     (canvas ())
 
-let pick model (event : Dom_html.mouseEvent Js.t) =
-  match canvas () with
-  | None -> None
-  | Some canvas ->
+let click_view model (event : Dom_html.mouseEvent Js.t) =
+  Option.map (fun canvas ->
     let sample = Session.current model in
     let view = viewport (dimensions canvas) model sample in
     let bounds = canvas##getBoundingClientRect in
     let x = Js.float_of_number event##.clientX -. Js.float_of_number bounds##.left in
     let y = Js.float_of_number event##.clientY -. Js.float_of_number bounds##.top in
+    sample, view, x, y) (canvas ())
+
+let orbit_position model ~parent event =
+  Option.bind (click_view model event) (fun (sample, view, x, y) ->
+    if view.scale <= 0. then None
+    else Option.bind (Session.body_position sample parent) (fun position ->
+      let parent_x, parent_y = screen view position in
+      let dx = x -. parent_x and dy = parent_y -. y in
+      let distance = Float.hypot dx dy /. view.scale in
+      if distance <= 0. || not (Float.is_finite distance) then None
+      else
+        let rotation = Option.fold ~none:0. ~some:(fun (frame : Camera.frame) -> atan2 frame.axis.y frame.axis.x) view.rotation in
+        let degrees = mod_float ((atan2 dy dx +. rotation) *. (180. /. Float.pi)) 360. in
+        Some (distance, if degrees < 0. then degrees +. 360. else degrees)))
+
+let pick model event =
+  Option.bind (click_view model event) (fun (sample, view, x, y) ->
     Array.fold_left
       (fun candidate body ->
         let bx, by = screen view body.position in
@@ -359,4 +374,4 @@ let pick model (event : Dom_html.mouseEvent Js.t) =
           | Some (_, best_distance) when best_distance <= distance -> candidate
           | _ -> Some (body.id, distance))
       None sample.bodies
-    |> Option.map fst
+    |> Option.map fst)

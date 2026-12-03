@@ -856,8 +856,16 @@ let bind ~model ~view_changed dispatch =
     apply_staged_locking state;
     pending := None;
     locking := None;
-    if Js.Opt.test (panel##getAttribute (string "open")) then (
-      let bodies = (Session.current state).bodies in
+    let inspect_open = Js.Opt.test (panel##getAttribute (string "open")) in
+    let analysis_open = details_open "tidal-locking" in
+    let bodies = (Session.current state).bodies in
+    let selected = Array.find_opt (fun (body : Physics.body) -> body.id = state.selected) bodies in
+    let analysis_available = Option.fold ~none:false ~some:(fun body -> not (Physics.is_tracer body)) selected
+      && Array.exists (fun (body : Physics.body) -> body.id <> state.selected && not (Physics.is_tracer body)) bodies in
+    hide "tidal-locking" (not analysis_available);
+    hide "open-tidal-analysis" (not analysis_available);
+    attribute (get "open-tidal-analysis") "aria-expanded" (string_of_bool (analysis_available && analysis_open));
+    if inspect_open || (analysis_available && analysis_open) then (
       let candidates =
         Array.fold_right (fun (body : Physics.body) candidates ->
           if body.id = state.selected || Physics.is_tracer body then candidates else body :: candidates)
@@ -878,43 +886,53 @@ let bind ~model ~view_changed dispatch =
       let next_menu = Some (choices, chosen) in
       if !menu_state <> next_menu then (
         menu_state := next_menu;
-        let menu = select "orbit-reference" in
-        text menu "";
-        List.iter (fun (id, name) ->
-          let option = Dom_html.createOption document in
-          option##.value := string (string_of_int id);
-          text option name;
-          add menu option) choices;
-        Option.iter (fun id -> set_select "orbit-reference" (string_of_int id)) chosen);
+        List.iter (fun field ->
+          let menu = select field in
+          text menu "";
+          List.iter (fun (id, name) ->
+            let option = Dom_html.createOption document in
+            option##.value := string (string_of_int id);
+            text option name;
+            add menu option) choices;
+          Option.iter (fun id -> set_select field (string_of_int id)) chosen)
+          [ "orbit-reference"; "tidal-analysis-reference" ]);
       hide "orbit-reference-field" (candidates = []);
       let pair =
         Option.bind reference (fun reference ->
-          Array.find_opt (fun (body : Physics.body) -> body.id = state.selected) bodies
-          |> Option.map (fun body -> reference, body)) in
-      render_tides pair;
+          Option.map (fun body -> reference, body) selected) in
+      show "tidal-analysis-body" (fun ((reference : Physics.body), (body : Physics.body)) -> body.name ^ " relative to " ^ reference.name) pair;
       let estimate = Option.bind pair (fun (reference, body) ->
         Option.map (fun orbit -> reference, body, orbit) (Orbit_estimate.estimate ~reference body)) in
       locking := render_locking ~span:!preview_span pair estimate;
-      hide "orbit-elements" (Option.is_none estimate);
-      hide "orbit-inspector-empty" (Option.is_some estimate);
-      let can_plan = Option.is_some estimate && (state.mode = Setup || Session.can_schedule_maneuver state) in
-      hide "maneuver-planner" (not can_plan);
-      match estimate with
-      | Some (reference, body, orbit) ->
-        let proposed =
-          if can_plan && Js.Opt.test (planner##getAttribute (string "open"))
-          then render_planner state ~reference body else None
-        in
-        render_elements reference.name orbit ~proposed
-      | None ->
-        set "orbit-inspector-empty"
-          (if candidates = [] then "An estimate needs another massive body in this frame."
-           else "There isn’t enough separation to estimate an orbit in this frame."))
+      if inspect_open then (
+        render_tides pair;
+        hide "orbit-elements" (Option.is_none estimate);
+        hide "orbit-inspector-empty" (Option.is_some estimate);
+        let can_plan = Option.is_some estimate && (state.mode = Setup || Session.can_schedule_maneuver state) in
+        hide "maneuver-planner" (not can_plan);
+        match estimate with
+        | Some (reference, body, orbit) ->
+          let proposed =
+            if can_plan && Js.Opt.test (planner##getAttribute (string "open"))
+            then render_planner state ~reference body else None
+          in
+          render_elements reference.name orbit ~proposed
+        | None ->
+          set "orbit-inspector-empty"
+            (if candidates = [] then "An estimate needs another massive body in this frame."
+             else "There isn’t enough separation to estimate an orbit in this frame.")))
   in
   let locking_changed () =
     render (model ());
     view_changed ()
   in
+  click "open-tidal-analysis" (fun () ->
+    List.iter (fun id -> flag id "open" true)
+      [ "tidal-locking"; "tidal-lock-comparison"; "tidal-lock-heat-interval"
+      ; "tidal-lock-heat-duration"; "tidal-lock-heat-duration-model-best" ];
+    locking_changed ();
+    let target = if Option.is_some !locking then "tidal-interval-heading" else "tidal-analysis-heading" in
+    (get target)##focus);
   let seek_forecast step =
     staged_locking := None;
     set_input "tidal-lock-time" (string_of_int step);
@@ -1115,10 +1133,10 @@ let bind ~model ~view_changed dispatch =
     locking_changed ()))
     [ "tidal-lock-response"; "tidal-lock-time"; "tidal-lock-reduction"; "tidal-lock-comparison-response"; "tidal-lock-heat-target"
     ; "tidal-lock-heat-interval-start"; "tidal-lock-heat-interval-end" ];
-  on (select "orbit-reference") Dom_html.Event.change (fun _ ->
+  List.iter (fun field -> on (select field) Dom_html.Event.change (fun _ ->
     staged_locking := None;
-    preferred := int_of_string_opt (get_select "orbit-reference");
-    locking_changed ());
+    preferred := int_of_string_opt (get_select field);
+    locking_changed ())) [ "orbit-reference"; "tidal-analysis-reference" ];
   on planner (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
   let edit () = status ""; render (model ()) in
   on amount Dom_html.Event.input (fun _ -> edit ());
@@ -1140,7 +1158,7 @@ let bind ~model ~view_changed dispatch =
   let snapshot (state : Session.t) : Shared_setup.tidal_locking option =
     match !locking with
     | Some { body_id; reference_id; response_seconds; preview_span; reduction_percent; comparison; _ }
-      when body_id = state.selected && details_open "orbit-inspector" && details_open "tidal-locking" ->
+      when body_id = state.selected && details_open "tidal-locking" ->
       let step = int_of_string_opt (Js.to_string (input "tidal-lock-time")##.value) in
       let reduction_percent = Option.value reduction_percent ~default:Tides.default_reduction_percent in
       let comparison_seconds = Option.map (fun reading -> reading.seconds) comparison in

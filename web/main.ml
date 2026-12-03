@@ -104,11 +104,19 @@ let () =
   let query = Js.to_string Dom_html.window##.location##.search in
   match Transit.from_query query, Transfer.from_query query, Comparison.from_query query, Accuracy.from_query query with
   | Some setup, _, _, _ ->
+    Browser.simulation_skip "transit-transport";
     Transit_view.start ?coverage_trial:(Transit.coverage_trial_from_query setup query) setup
-  | None, Some setup, _, _ -> Transfer_view.start setup
-  | None, None, Some setup, _ -> Compare_view.start setup
-  | None, None, None, Some setup -> Accuracy_view.start setup
+  | None, Some setup, _, _ ->
+    Browser.simulation_skip "transfer-transport";
+    Transfer_view.start setup
+  | None, None, Some setup, _ ->
+    Browser.simulation_skip "compare-transport";
+    Compare_view.start setup
+  | None, None, None, Some setup ->
+    Browser.simulation_skip "accuracy-transport";
+    Accuracy_view.start setup
   | None, None, None, None ->
+    Browser.simulation_skip "simulation-controls";
     let fields = Query.parse query in
     let benchmark = List.assoc_opt "benchmark" fields = Some "1" in
     let preset = if benchmark then Scenario.Large_belt else

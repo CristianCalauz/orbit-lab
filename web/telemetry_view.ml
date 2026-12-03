@@ -105,6 +105,7 @@ let bind ~model ~view_changed dispatch =
     match model.mode with
     | Setup ->
       hide "telemetry-panel" true;
+      hide "inspect-telemetry" true;
       events_cache := None;
       active := None;
       roche_series := None;
@@ -117,6 +118,7 @@ let bind ~model ~view_changed dispatch =
       Telemetry_plot.reset ()
     | Replay replay ->
       hide "telemetry-panel" false;
+      hide "inspect-telemetry" false;
       (match !staged_tide with
        | Some view when Replay.complete replay.track ->
          staged_tide := None;

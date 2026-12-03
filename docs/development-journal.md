@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Bring playback and body analysis forward
+
+In `v1.189.0`, the Sandbox puts the preset, transport, and clock above the orbit map. The first Tab reaches a skip link that takes keyboard users to playback. The timeline supports arrow keys, single steps, and seeking by elapsed time. People can add a body with numerical inputs or tap the map to fill in the starting position. The inspector links directly to tidal analysis and replay telemetry. Compare, Transfer, Transit, and Accuracy put their playback actions before the plots.
+
+At 390 × 844 CSS pixels, **Start simulation** starts 319 pixels from the top. At 320 pixels, Nacre’s best-interval timeline is 231 pixels wide, up from 128. Chrome and Edge verified keyboard playback, direct time entry, body placement and editing, exact interval jumps and CSV exports, and saved-setup restoration from a local file. The three-run large-belt benchmark kept median p95 display intervals within 0.1 ms of the previous build. The verification details and the remaining physical-phone and screen-reader checks are in the [design, usability, and accessibility plan](design-usability-accessibility-plan.md).
+
 ## 2026-12-03 Jump to measured endpoints from the timeline
 
 In `v1.188.0`, the shared timeline adds **Jump to start** and **Jump to end** for the current measurement. They use the same preview expansion and nearest-sample logic as the interval inspector. Expanding the preview can change the best modelled intervals, so the timeline shows the measured endpoints on a separate band whenever they differ from both optima. Chrome and Edge verified that jumping to Nacre’s year-142.50 endpoint expands the preview from five to ten relaxation times, keeps the interval CSV byte-identical, and restores the cursor and measurement offline.

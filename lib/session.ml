@@ -85,6 +85,7 @@ type action =
   | Set_sizing of sizing
   | Set_kind of Scenario.kind
   | Change of field * string
+  | Pick_orbit_position of float * float
   | Apply_dynamo
   | Add
   | Remove of int
@@ -673,6 +674,10 @@ let update model action =
   | Set_sizing sizing, Setup -> { model with draft = { model.draft with sizing }; error = None }
   | Set_kind kind, Setup -> change_kind model kind
   | Change (field, value), Setup -> { model with draft = edit_draft model.draft field value; error = None }
+  | Pick_orbit_position (distance, angle), Setup when model.form_open
+      && Float.is_finite distance && distance > 0. && Float.is_finite angle ->
+    let draft = { model.draft with distance = Printf.sprintf "%.17g" distance; angle = Printf.sprintf "%.17g" angle } in
+    { model with draft; error = None }
   | Apply_dynamo, Setup ->
     (match draft_dynamo model.draft (draft_spin model.draft) with
      | Ok estimate -> { model with draft = with_dynamo_estimate model.draft estimate; error = None }

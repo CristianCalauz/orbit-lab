@@ -10,6 +10,7 @@
     <script defer src="orbit.js"></script>
   </head>
   <body>
+    <a id="skip-simulation" class="skip-link" href="#simulation-controls">Skip to simulation controls</a>
     <div id="app" class="app-shell">
       <header class="masthead">
         <div class="identity">
@@ -50,228 +51,101 @@
               <a id="benchmark-download" hidden download></a>
             </div>
           </section>
-          <section class="panel space" aria-labelledby="orbit-heading">
-            <div class="space-toolbar">
+          <section class="panel space sandbox-stage" aria-labelledby="orbit-heading">
+            <div class="space-toolbar sandbox-heading">
               <div class="space-heading">
-                <h2 id="orbit-heading">Orbit view</h2>
-                <span id="plot-status" class="status">Setup</span>
+                <h2 id="orbit-heading" tabindex="-1">Orbit view</h2>
+                <span id="plot-status" class="status" role="status">Setup</span>
               </div>
-              <div class="view-actions">
-                <button id="rotate-frame" type="button" class="button small" aria-pressed="false" hidden>Rotating view</button>
-                <button id="follow" type="button" class="button small" aria-pressed="false" title="Center the view on the selected body">Follow</button>
-                <button id="trails" type="button" class="button small" aria-pressed="true">Trails</button>
-                <button id="zoom-out" type="button" class="button small zoom" aria-label="Zoom out">−</button>
-                <button id="fit" type="button" class="button small" title="Fit initial orbits">Fit</button>
-                <button id="zoom-in" type="button" class="button small zoom" aria-label="Zoom in">+</button>
-              </div>
+              <label class="field scenario-field">Preset
+                <select id="scenario">
+                  <option value="solar">Sun &amp; Earth</option>
+                  <option value="binary">Binary stars</option>
+                  <option value="encounter">Close encounter</option>
+                  <option value="composition">Compare compositions</option>
+                  <option value="moon">Earth &amp; Moon</option>
+                  <option value="tidal">Tidal encounter</option>
+                  <option value="tidal-lock">Tidal locking</option>
+                  <option value="belt">Asteroid belt</option>
+                  <option value="large-belt">Large asteroid belt</option>
+                  <option value="impact">Glancing impact</option>
+                  <option value="fragmentation">High-speed impact</option>
+                  <option value="interior">Layered world</option>
+                  <option value="eccentric">Eccentric orbits</option>
+                  <option value="lagrange">Lagrange points</option>
+                  <option value="flyby">Gravity assist</option>
+                </select>
+              </label>
             </div>
-            <div id="rotation-controls" class="rotation-controls" role="group" aria-label="Rotating frame bodies" hidden>
-              <label class="field">Primary<select id="rotation-primary"></select></label>
-              <label class="field">Secondary<select id="rotation-secondary"></select></label>
-              <button id="rotation-swap" class="button small" type="button" title="Reverse the frame’s x-axis">Swap bodies</button>
-              <p id="rotation-unavailable" class="field-note" role="status" hidden>The pair is unavailable at this frame. The plot uses the simulation frame.</p>
+            <section id="simulation-controls" class="sandbox-transport" aria-labelledby="timeline-heading" tabindex="-1">
+              <div class="timeline-heading">
+                <h3 id="timeline-heading">Timeline</h3>
+                <output id="sim-time" class="clock" for="playhead" aria-live="off">0.00 yr</output>
+              </div>
+              <div class="transport-buttons">
+                <button id="play" type="button" class="button primary">Start simulation</button>
+                <button id="restart" type="button" class="button" disabled>Restart</button>
+                <button id="step" type="button" class="button" aria-label="Step forward one frame" disabled>Step</button>
+              </div>
+              <p id="run-progress" class="run-progress" hidden></p>
+              <p id="replay-announcement" class="visually-hidden" role="status"></p>
+              <p id="run-error" class="error run-progress" role="alert" hidden></p>
+              <div class="playhead-region">
+                <input id="playhead" type="range" min="0" max="960" value="0" aria-label="Simulation time" aria-describedby="sim-time" disabled>
+                <div id="impact-markers" class="impact-markers" role="group" aria-label="Impact markers"></div>
+                <div id="maneuver-markers" class="impact-markers"></div>
+              </div>
+              <div class="ticks" aria-hidden="true">
+                <span id="timeline-tick-0">0 yr</span><span id="timeline-tick-1">2 yr</span><span id="timeline-tick-2">4 yr</span><span id="timeline-tick-3">6 yr</span><span id="timeline-tick-4">8 yr</span>
+              </div>
+              <details id="playback-options" class="workspace-options">
+                <summary>Playback options</summary>
+                <div class="playback-options-content">
+                  <label class="field">Playback speed
+                    <select id="speed"><option value="1">1?</option><option value="2">2?</option><option value="4">4?</option></select>
+                  </label>
+                  <form id="simulation-seek" class="simulation-seek">
+                    <label class="field" for="simulation-seek-time" id="simulation-seek-label">Go to time (yr)</label>
+                    <div class="simulation-seek-fields">
+                      <input id="simulation-seek-time" type="number" min="0" step="any" inputmode="decimal" aria-describedby="simulation-seek-note" disabled required>
+                      <button id="simulation-seek-go" type="submit" class="button" disabled>Go to time</button>
+                    </div>
+                    <p id="simulation-seek-note" class="field-note" role="status">Start the simulation to seek a saved frame.</p>
+                  </form>
+                </div>
+              </details>
+            </section>
+            <div id="orbit-pick-panel" class="orbit-pick-panel" hidden>
+              <p id="orbit-pick-hint" class="field-note" role="status">Select the starting point in the orbit view.</p>
+              <button id="orbit-pick-cancel" class="button small" type="button">Cancel picking</button>
             </div>
             <div class="space-frame">
               <canvas id="orbit-grid" aria-hidden="true"></canvas>
-              <canvas id="orbit-canvas" aria-label="Orbital positions. Select a body from the system list to inspect it.">
+              <canvas id="orbit-canvas" role="img" aria-label="Orbital positions. Select a body in System to read its position and speed in the Inspector.">
                 Use the inspector to read a body’s orbital position.
               </canvas>
               <span id="reference-frame" class="reference-frame">Simulation frame</span>
             </div>
-          </section>
-          <section id="lagrange-panel" class="panel lagrange-panel" aria-labelledby="lagrange-heading" hidden>
-            <div class="timeline-heading">
-              <h2 id="lagrange-heading">Distance from equilibrium</h2>
-              <button id="lagrange-end" type="button" class="button small" disabled>End of run</button>
-            </div>
-            <dl class="stats-grid lagrange-readings">
-              <div class="stat"><dt><i class="lagrange-l1" aria-hidden="true"></i>L1 probe</dt><dd id="lagrange-l1">—</dd></div>
-              <div class="stat"><dt><i class="lagrange-l4" aria-hidden="true"></i>L4 probe</dt><dd id="lagrange-l4">—</dd></div>
-            </dl>
-            <p class="field-note">The rotating view keeps Sun and Giant on the same axis. The rings mark the unperturbed points.</p>
-          </section>
-          <section class="panel timeline" aria-labelledby="timeline-heading">
-            <div class="timeline-heading">
-              <h2 id="timeline-heading">Timeline</h2>
-              <span id="sim-time" class="clock">0.00 yr</span>
-            </div>
-            <p id="run-progress" class="run-progress" role="status" hidden></p>
-            <p id="run-error" class="error run-progress" role="alert" hidden></p>
-            <div class="playhead-region">
-              <input id="playhead" type="range" min="0" max="960" value="0" aria-label="Simulation time" disabled>
-              <div id="impact-markers" class="impact-markers" aria-label="Impact markers"></div>
-              <div id="maneuver-markers" class="impact-markers"></div>
-            </div>
-            <div class="ticks" aria-hidden="true">
-              <span id="timeline-tick-0">0 yr</span><span id="timeline-tick-1">2 yr</span><span id="timeline-tick-2">4 yr</span><span id="timeline-tick-3">6 yr</span><span id="timeline-tick-4">8 yr</span>
-            </div>
-            <div class="transport">
-              <div class="transport-buttons">
-                <button id="play" type="button" class="button primary">Start simulation</button>
-                <button id="restart" type="button" class="button" disabled>Restart</button>
-                <button id="step" type="button" class="button" disabled>Step</button>
-              </div>
-              <label class="speed-control">Speed
-                <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
-              </label>
-            </div>
-            <section id="scheduled-maneuver" class="scheduled-maneuver" aria-labelledby="scheduled-maneuver-heading" hidden>
-              <h3 id="scheduled-maneuver-heading">Scheduled maneuvers</h3>
-              <ol id="scheduled-maneuver-list" class="scheduled-maneuver-list"></ol>
-              <p id="scheduled-maneuver-help" class="field-note" hidden>Pause after the last maneuver to add another.</p>
-              <details id="maneuver-comparison" class="maneuver-comparison" hidden>
-                <summary id="maneuver-comparison-title">Compare with original</summary>
-                <div class="maneuver-comparison-content">
-                  <div id="maneuver-comparison-scope" class="maneuver-comparison-content" hidden>
-                    <label class="field">Compare from
-                      <select id="maneuver-comparison-choice"></select>
-                    </label>
-                    <p class="field-note">The reference keeps the earlier maneuvers. The modified path includes the full sequence.</p>
-                  </div>
-                  <p id="maneuver-comparison-status" class="field-note" role="status" hidden></p>
-                  <div id="maneuver-comparison-readings" class="maneuver-comparison-content" hidden>
-                    <figure class="maneuver-comparison-figure">
-                      <div class="maneuver-comparison-plot">
-                        <canvas id="maneuver-comparison-traces" aria-hidden="true"></canvas>
-                        <canvas id="maneuver-comparison-cursor" role="img" aria-label="Original and modified paths of the maneuver target on a shared scale, with positions at the timeline playhead"></canvas>
-                      </div>
-                      <figcaption class="maneuver-comparison-key">
-                        <span id="maneuver-comparison-reference-label" class="original">Original trajectory</span>
-                        <span id="maneuver-comparison-modified-label" class="modified">With maneuver</span>
-                      </figcaption>
-                    </figure>
-                    <dl class="stats-grid">
-                      <div class="stat"><dt>Separation at playhead</dt><dd id="maneuver-comparison-distance">—</dd></div>
-                      <div class="stat">
-                        <dt>Largest separation</dt>
-                        <dd><button id="maneuver-comparison-widest" class="telemetry-jump" type="button" disabled><span id="maneuver-comparison-peak">—</span><span id="maneuver-comparison-time"></span></button></dd>
-                      </div>
-                    </dl>
-                    <p id="maneuver-comparison-gap" class="field-note" hidden></p>
-                  </div>
+            <div class="stage-footer">
+              <a href="#inspector-heading">Inspect selected body</a>
+              <details id="sandbox-view-settings" class="workspace-options">
+                <summary>View settings</summary>
+                <div class="view-actions">
+                  <button id="rotate-frame" type="button" class="button small" aria-pressed="false" hidden>Rotating view</button>
+                  <button id="follow" type="button" class="button small" aria-pressed="false" title="Center the view on the selected body">Follow</button>
+                  <button id="trails" type="button" class="button small" aria-pressed="true">Trails</button>
+                  <button id="zoom-out" type="button" class="button small zoom" aria-label="Zoom out">−</button>
+                  <button id="fit" type="button" class="button small" title="Fit initial orbits">Fit</button>
+                  <button id="zoom-in" type="button" class="button small zoom" aria-label="Zoom in">+</button>
+                </div>
+                <div id="rotation-controls" class="rotation-controls" role="group" aria-label="Rotating frame bodies" hidden>
+                  <label class="field">Primary<select id="rotation-primary"></select></label>
+                  <label class="field">Secondary<select id="rotation-secondary"></select></label>
+                  <button id="rotation-swap" class="button small" type="button" title="Reverse the frame’s x-axis">Swap bodies</button>
+                  <p id="rotation-unavailable" class="field-note" role="status" hidden>The pair is unavailable at this frame. The plot uses the simulation frame.</p>
                 </div>
               </details>
-            </section>
-            <section id="impact-section" class="impact-section" aria-labelledby="impact-heading" hidden>
-              <h3 id="impact-heading">Impacts</h3>
-              <ul id="impact-list" class="impact-list"></ul>
-            </section>
-          </section>
-          <section id="flyby-panel" class="panel flyby-panel" aria-labelledby="flyby-heading" hidden>
-            <div class="timeline-heading">
-              <h2 id="flyby-heading">Gravity assist</h2>
-              <button id="flyby-approach" class="button small" type="button" disabled>Approach</button>
             </div>
-            <p id="flyby-start-hint" class="field-note">Start the simulation to compare two probes passing opposite sides of Giant.</p>
-            <div id="flyby-results" hidden>
-              <p class="field-note flyby-note">Speeds in km/s. Approach and departure use the dashed ring around Giant. The arrow shows Giant’s motion.</p>
-              <div class="flyby-cards">
-                <section class="flyby-card" aria-labelledby="flyby-behind-heading">
-                  <h3 id="flyby-behind-heading"><i class="flyby-behind" aria-hidden="true"></i>Behind Giant</h3>
-                  <table aria-labelledby="flyby-behind-heading">
-                    <thead><tr><th scope="col">Relative to</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Change</th></tr></thead>
-                    <tbody>
-                      <tr><th scope="row">Sun</th><td id="flyby-behind-sun-in">—</td><td id="flyby-behind-sun-out">—</td><td id="flyby-behind-sun-delta">—</td></tr>
-                      <tr><th scope="row">Giant</th><td id="flyby-behind-giant-in">—</td><td id="flyby-behind-giant-out">—</td><td id="flyby-behind-giant-delta">—</td></tr>
-                    </tbody>
-                  </table>
-                  <p class="field-note flyby-live">At playhead <strong id="flyby-behind-live-sun">—</strong> Sun <span aria-hidden="true">·</span> <strong id="flyby-behind-live-giant">—</strong> Giant</p>
-                  <div class="flyby-jumps">
-                    <button id="flyby-behind-closest" type="button" class="button small" disabled>Closest pass<span id="flyby-behind-closest-distance">—</span></button>
-                    <button id="flyby-behind-departure" type="button" class="button small" disabled>Departure</button>
-                  </div>
-                </section>
-                <section class="flyby-card" aria-labelledby="flyby-ahead-heading">
-                  <h3 id="flyby-ahead-heading"><i class="flyby-ahead" aria-hidden="true"></i>Ahead of Giant</h3>
-                  <table aria-labelledby="flyby-ahead-heading">
-                    <thead><tr><th scope="col">Relative to</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Change</th></tr></thead>
-                    <tbody>
-                      <tr><th scope="row">Sun</th><td id="flyby-ahead-sun-in">—</td><td id="flyby-ahead-sun-out">—</td><td id="flyby-ahead-sun-delta">—</td></tr>
-                      <tr><th scope="row">Giant</th><td id="flyby-ahead-giant-in">—</td><td id="flyby-ahead-giant-out">—</td><td id="flyby-ahead-giant-delta">—</td></tr>
-                    </tbody>
-                  </table>
-                  <p class="field-note flyby-live">At playhead <strong id="flyby-ahead-live-sun">—</strong> Sun <span aria-hidden="true">·</span> <strong id="flyby-ahead-live-giant">—</strong> Giant</p>
-                  <div class="flyby-jumps">
-                    <button id="flyby-ahead-closest" type="button" class="button small" disabled>Closest pass<span id="flyby-ahead-closest-distance">—</span></button>
-                    <button id="flyby-ahead-departure" type="button" class="button small" disabled>Departure</button>
-                  </div>
-                </section>
-              </div>
-            </div>
-          </section>
-          <section id="telemetry-panel" class="panel telemetry" aria-labelledby="telemetry-heading" hidden>
-            <div class="telemetry-toolbar">
-              <div>
-                <h2 id="telemetry-heading">Replay telemetry</h2>
-                <p id="telemetry-series" class="field-note"></p>
-              </div>
-              <div class="telemetry-controls">
-                <label class="field">Measurement
-                  <select id="telemetry-metric">
-                    <option value="speed">Orbital speed</option>
-                    <option value="separation">Body separation</option>
-                    <option value="tide">Near-side tide</option>
-                    <option value="energy">Energy drift</option>
-                  </select>
-                </label>
-                <label id="telemetry-target-field" class="field" hidden>Reference body
-                  <select id="telemetry-target"></select>
-                </label>
-              </div>
-            </div>
-            <div id="telemetry-graph" class="telemetry-graph">
-              <canvas id="telemetry-trace" aria-hidden="true"></canvas>
-              <canvas id="telemetry-cursor" role="img" aria-label="Measurement over the replay timeline"></canvas>
-            </div>
-            <p id="telemetry-empty" class="field-note telemetry-empty" hidden></p>
-            <dl class="telemetry-readout">
-              <div class="stat"><dt>At playhead</dt><dd id="telemetry-current">—</dd></div>
-              <div class="stat">
-                <dt>Lowest saved value</dt>
-                <dd><button id="telemetry-low" class="telemetry-jump" type="button" disabled><span id="telemetry-low-value">—</span><span id="telemetry-low-time"></span></button></dd>
-              </div>
-              <div class="stat">
-                <dt>Highest saved value</dt>
-                <dd><button id="telemetry-high" class="telemetry-jump" type="button" disabled><span id="telemetry-high-value">—</span><span id="telemetry-high-time"></span></button></dd>
-              </div>
-            </dl>
-            <div class="telemetry-actions">
-              <button id="telemetry-pin" class="button small" type="button" disabled>Pin current frame</button>
-              <button id="telemetry-export" class="button small" type="button" disabled>Download CSV</button>
-              <a id="telemetry-download" hidden download></a>
-            </div>
-            <section id="telemetry-pin-panel" class="telemetry-pin-panel" aria-labelledby="telemetry-pin-heading" hidden>
-              <div class="telemetry-pin-heading">
-                <h3 id="telemetry-pin-heading">Pinned frame</h3>
-                <button id="telemetry-jump-pin" class="button small" type="button">Jump to pin</button>
-                <button id="telemetry-clear-pin" class="button small" type="button">Clear pin</button>
-              </div>
-              <dl class="stats-grid">
-                <div class="stat"><dt id="telemetry-pin-time"></dt><dd id="telemetry-pin-value">—</dd></div>
-                <div class="stat"><dt>Change since pin</dt><dd id="telemetry-pin-delta">—</dd></div>
-              </dl>
-              <p id="telemetry-pin-gap" class="field-note" hidden>A reading is unavailable at one of the two frames.</p>
-            </section>
-            <details id="telemetry-encounters" class="encounter-finder" hidden>
-              <summary>Find close approaches</summary>
-              <div class="encounter-content">
-                <label class="field">Distance threshold (AU)
-                  <input id="telemetry-encounter-distance" type="number" min="0" step="any" value="0.1" aria-describedby="telemetry-encounter-help">
-                </label>
-                <p class="field-note" id="telemetry-encounter-help">Blue bands mark consecutive saved frames at or below the threshold.</p>
-                <p id="telemetry-encounter-status" class="field-note" role="status"></p>
-                <ol id="telemetry-encounter-list" class="encounter-list" aria-label="Close approach passes"></ol>
-              </div>
-            </details>
-            <details id="telemetry-roche-passes" class="encounter-finder" hidden>
-              <summary>Fluid Roche passages</summary>
-              <div class="encounter-content">
-                <p class="field-note">Blue bands mark saved frames at or inside the fluid Roche distance. Times marked ≈ interpolate between saved frames.</p>
-                <p id="telemetry-roche-pass-status" class="field-note" role="status"></p>
-                <ol id="telemetry-roche-list" class="encounter-list" aria-label="Fluid Roche passages"></ol>
-              </div>
-            </details>
-            <p id="telemetry-help" class="field-note">Click the chart or use the timeline slider to seek.</p>
           </section>
         </div>
         <aside class="sidebar">
@@ -280,32 +154,11 @@
               <h2 id="system-heading">System</h2>
               <span class="body-count" id="body-count"></span>
             </div>
-            <select id="scenario" aria-label="Scenario">
-              <option value="solar">Sun &amp; Earth</option>
-              <option value="binary">Binary stars</option>
-              <option value="encounter">Close encounter</option>
-              <option value="composition">Compare compositions</option>
-              <option value="moon">Earth &amp; Moon</option>
-              <option value="tidal">Tidal encounter</option>
-              <option value="tidal-lock">Tidal locking</option>
-              <option value="belt">Asteroid belt</option>
-              <option value="large-belt">Large asteroid belt</option>
-              <option value="impact">Glancing impact</option>
-              <option value="fragmentation">High-speed impact</option>
-              <option value="interior">Layered world</option>
-              <option value="eccentric">Eccentric orbits</option>
-              <option value="lagrange">Lagrange points</option>
-              <option value="flyby">Gravity assist</option>
-            </select>
             <p class="scenario-description" id="scenario-description"></p>
-            <label class="field collision-field">Impact outcome
-              <select id="collision-rule">
-                <option value="merge">Merge bodies</option>
-                <option value="elastic">Elastic rebound</option>
-                <option value="fragmentation">Fragment when fast</option>
-              </select>
-            </label>
-            <div class="body-filters">
+            <button id="add-planet" type="button" class="button add-planet" aria-controls="planet-form" aria-expanded="false">Add body</button>
+            <button id="edit-system" type="button" class="button add-planet" hidden>Edit initial conditions</button>
+            <details id="body-filters" class="body-filters">
+              <summary>Find and filter bodies</summary>
               <label class="field">Find body by name
                 <input id="body-search" type="search" autocomplete="off" spellcheck="false" aria-controls="body-list tracer-list">
               </label>
@@ -324,7 +177,7 @@
                 </label>
                 <button id="clear-body-search" class="button" type="button" aria-label="Clear body filters" hidden>Clear</button>
               </div>
-            </div>
+            </details>
             <div class="body-list-actions">
               <p id="body-search-status" class="field-note" role="status"></p>
               <button id="bodies-export" class="button small" type="button" title="Download matching bodies at the current frame" disabled>Download bodies CSV</button>
@@ -342,8 +195,16 @@
               </div>
               <div id="comparison-bodies" class="comparison-bodies"></div>
             </section>
-            <button id="add-planet" type="button" class="button add-planet" aria-controls="planet-form" aria-expanded="false">+ Add body</button>
-            <button id="edit-system" type="button" class="button add-planet" hidden>Edit initial conditions</button>
+            <details class="workspace-options">
+              <summary>Collision settings</summary>
+              <label class="field collision-field">Impact outcome
+                <select id="collision-rule">
+                  <option value="merge">Merge bodies</option>
+                  <option value="elastic">Elastic rebound</option>
+                  <option value="fragmentation">Fragment when fast</option>
+                </select>
+              </label>
+            </details>
             <div class="setup-actions">
               <button id="share-setup" type="button" class="button small" aria-expanded="false" aria-controls="setup-share-panel">Share setup</button>
               <button id="open-setup" type="button" class="button small">Open setup file</button>
@@ -465,11 +326,16 @@
                   </div>
                 </details>
               </div>
-              <label class="field">Orbit around<select id="orbit-parent"></select></label>
-              <div class="field-pair">
-                <label class="field"><span id="orbit-distance-label">Orbit radius (AU)</span><input id="orbit-distance" type="number" step="any" inputmode="decimal" required></label>
-                <label class="field"><span id="orbit-angle-label">Starting angle (°)</span><input id="orbit-angle" type="number" step="any" inputmode="decimal" required></label>
-              </div>
+              <fieldset class="orbit-position">
+                <legend>Starting orbit</legend>
+                <label class="field">Orbit around<select id="orbit-parent"></select></label>
+                <div class="field-pair">
+                  <label class="field"><span id="orbit-distance-label">Orbit radius (AU)</span><input id="orbit-distance" type="number" step="any" inputmode="decimal" aria-describedby="orbit-preview-error" required></label>
+                  <label class="field"><span id="orbit-angle-label">Starting angle (°)</span><input id="orbit-angle" type="number" step="any" inputmode="decimal" aria-describedby="orbit-preview-error" required></label>
+                </div>
+                <p id="orbit-preview-error" class="field-note" hidden></p>
+                <button id="orbit-pick-position" class="button small" type="button" aria-controls="orbit-pick-panel" aria-pressed="false">Pick a point on the orbit view</button>
+              </fieldset>
               <details class="orbit-fields">
                 <summary>Orbit shape</summary>
                 <div class="orbit-inputs">
@@ -483,7 +349,6 @@
                     </label>
                   </div>
                   <p id="orbit-shape-help" class="field-note">Use 0 for a circle. An ellipse starts at its closest point to its primary.</p>
-                  <p id="orbit-preview-error" class="field-note" hidden></p>
                   <figure id="orbit-preview" class="orbit-preview" hidden>
                     <canvas id="orbit-preview-canvas" width="320" height="148" aria-hidden="true"></canvas>
                     <figcaption><span class="primary-point" id="orbit-preview-primary"></span><span class="start-point">Starting point</span></figcaption>
@@ -497,15 +362,18 @@
                 </div>
               </details>
               <p id="form-error" class="error" role="alert" hidden></p>
-              <button id="place-body" type="submit" class="button primary">Place body</button>
+              <div class="inspector-actions">
+                <button id="place-body" type="submit" class="button primary">Place body</button>
+                <button id="cancel-place-body" type="button" class="button">Cancel</button>
+              </div>
             </form>
           </section>
           <section class="panel inspector-panel data-panel" aria-labelledby="inspector-heading">
             <div class="side-heading">
-              <h2 id="inspector-heading">Inspector</h2>
+              <h2 id="inspector-heading" tabindex="-1">Inspector</h2>
               <span id="inspector-time" class="body-count">0.00 yr</span>
             </div>
-            <div class="selection-name"><span id="selected-swatch" class="swatch" aria-hidden="true"></span><h3 id="selected-name"></h3><span id="selected-kind" class="body-count"></span></div>
+            <div class="selection-name"><span id="selected-swatch" class="swatch" aria-hidden="true"></span><h3 id="selected-name" tabindex="-1"></h3><span id="selected-kind" class="body-count"></span></div>
             <dl class="stats-grid">
               <div class="stat"><dt>Speed</dt><dd id="selected-speed"></dd></div>
               <div class="stat"><dt id="selected-distance-label">Distance from system center</dt><dd id="selected-distance"></dd></div>
@@ -519,9 +387,13 @@
             <dl id="selected-recipe" class="body-recipe" hidden>
               <div class="stat"><dt>Composition by mass</dt><dd id="selected-ingredients"></dd></div>
             </dl>
-            <div id="recipe-actions" class="recipe-actions" hidden>
+            <div id="recipe-actions" class="recipe-actions inspector-actions" hidden>
               <button id="edit-recipe" type="button" class="button small" aria-haspopup="dialog" aria-controls="recipe-editor">Edit body</button>
               <button id="reuse-recipe" type="button" class="button small" aria-controls="planet-form" hidden>Use recipe in Add body</button>
+            </div>
+            <div class="inspector-actions" role="group" aria-label="Analysis views">
+              <button id="open-tidal-analysis" class="button small" type="button" aria-controls="tidal-locking" aria-expanded="false" hidden>Compare tidal heat</button>
+              <a id="inspect-telemetry" href="#telemetry-heading" class="button small" hidden>Replay telemetry</a>
             </div>
             <details id="elemental-composition" class="elemental-composition" hidden>
               <summary>Elemental breakdown</summary>
@@ -644,418 +516,6 @@
                         <p id="tidal-roche-status" class="field-note"></p>
                         <p class="field-note">The Roche estimate assumes a small fluid satellite in a circular, synchronous orbit.</p>
                       </div>
-                    </div>
-                  </div>
-                </details>
-                <details id="tidal-locking" class="tidal-forces" hidden>
-                  <summary>Tidal locking forecast</summary>
-                  <div class="tidal-content">
-                    <p class="field-note">The forecast uses a fixed, nearly circular orbit and a uniform spherical body.</p>
-                    <label class="field">Tidal response k₂Δt (s)
-                      <input id="tidal-lock-response" type="number" step="any" inputmode="decimal" value="1" aria-describedby="tidal-lock-response-help">
-                    </label>
-                    <p id="tidal-lock-response-help" class="field-note">Multiply the Love number k₂ by the assumed time lag Δt.</p>
-                    <label class="field">Forecast span (relaxation times)
-                      <select id="tidal-lock-span">
-                        <option value="1">1</option>
-                        <option value="5" selected>5</option>
-                        <option value="10">10</option>
-                        <option value="20">20</option>
-                        <option value="50">50</option>
-                      </select>
-                    </label>
-                    <p id="tidal-lock-unavailable" class="field-note" hidden></p>
-                    <div id="tidal-lock-results" class="tidal-reading" hidden>
-                      <dl class="stats-grid">
-                        <div class="stat"><dt>Starting spin</dt><dd id="tidal-lock-start"></dd></div>
-                        <div class="stat"><dt>Synchronous spin</dt><dd id="tidal-lock-target"></dd></div>
-                        <div class="stat"><dt>Time to target</dt><dd id="tidal-lock-target-time"></dd></div>
-                        <div class="stat"><dt>Predicted spin</dt><dd id="tidal-lock-prediction"></dd></div>
-                      </dl>
-                      <label class="field">Reduce spin difference (%)
-                        <input id="tidal-lock-reduction" type="number" step="any" inputmode="decimal" value="90" aria-describedby="tidal-lock-target-note">
-                      </label>
-                      <p id="tidal-lock-target-note" class="field-note" hidden></p>
-                      <button id="tidal-lock-jump" class="button small" type="button" disabled>Jump to target</button>
-                      <label class="field">Forecast time
-                        <input id="tidal-lock-time" type="range" min="0" max="500" step="1" value="0">
-                        <output id="tidal-lock-elapsed" for="tidal-lock-time"></output>
-                      </label>
-                      <form id="tidal-lock-seek-form" class="tidal-reading" novalidate>
-                        <label class="field">Elapsed time to inspect (yr)
-                          <input id="tidal-lock-seek-years" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-seek-note">
-                        </label>
-                        <p id="tidal-lock-seek-note" class="field-note" role="status" hidden></p>
-                        <button id="tidal-lock-seek-submit" class="button small" type="submit" disabled>Go to time</button>
-                      </form>
-                      <label class="field">Spin difference remaining
-                        <meter id="tidal-lock-remaining" min="0" max="100" value="100"></meter>
-                        <span id="tidal-lock-remaining-label"></span>
-                      </label>
-                      <details id="tidal-lock-response-plan" class="tidal-forces">
-                        <summary>Plan a tidal response</summary>
-                        <div class="tidal-content">
-                          <label class="field">Plan for
-                            <select id="tidal-lock-plan-goal">
-                              <option value="spin">Spin reduction</option>
-                              <option value="heat">Heat share (%)</option>
-                              <option value="energy">Heat amount (J)</option>
-                            </select>
-                          </label>
-                          <label id="tidal-lock-plan-heat-field" class="field" hidden>Share of final heat (%)
-                            <input id="tidal-lock-plan-heat-percent" type="number" min="0" max="100" step="any" inputmode="decimal" value="90" aria-describedby="tidal-lock-plan-note">
-                          </label>
-                          <label id="tidal-lock-plan-energy-field" class="field" hidden>Target heat (J)
-                            <input id="tidal-lock-plan-heat-joules" type="number" min="0" step="any" inputmode="text" aria-describedby="tidal-lock-plan-heat-limit tidal-lock-plan-note">
-                          </label>
-                          <p id="tidal-lock-plan-heat-limit" class="field-note" hidden></p>
-                          <label class="field"><span id="tidal-lock-plan-time-label">Reach the selected spin target by (yr)</span>
-                            <input id="tidal-lock-plan-years" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-plan-note">
-                          </label>
-                          <p id="tidal-lock-plan-note" class="field-note" role="status" hidden></p>
-                          <dl id="tidal-lock-plan-result" class="stats-grid" hidden>
-                            <div class="stat"><dt>Estimated response k₂Δt</dt><dd id="tidal-lock-plan-response"></dd></div>
-                            <div id="tidal-lock-plan-heat-result" class="stat" hidden><dt>Target heat</dt><dd id="tidal-lock-plan-heat"></dd></div>
-                            <div id="tidal-lock-plan-share-result" class="stat" hidden><dt>Approx. share of final heat</dt><dd id="tidal-lock-plan-share"></dd></div>
-                          </dl>
-                          <button id="tidal-lock-plan-use" class="button small" type="button" disabled>Use as second response</button>
-                        </div>
-                      </details>
-                      <details id="tidal-lock-comparison" class="tidal-forces">
-                        <summary>Compare tidal responses</summary>
-                        <div class="tidal-content">
-                          <label class="field">Comparison response k₂Δt (s)
-                            <input id="tidal-lock-comparison-response" type="number" step="any" inputmode="decimal" value="2" aria-describedby="tidal-lock-comparison-note">
-                          </label>
-                          <p id="tidal-lock-comparison-note" class="field-note" role="status" hidden></p>
-                          <table id="tidal-lock-comparison-table" class="tidal-comparison" hidden>
-                            <caption>Spin and heating at <span id="tidal-lock-comparison-elapsed"></span></caption>
-                            <thead>
-                              <tr><th scope="col">Reading</th><th scope="col">Primary</th><th scope="col">Second</th></tr>
-                            </thead>
-                            <tbody>
-                              <tr><th scope="row">Time to target</th><td id="tidal-compare-primary-target"></td><td id="tidal-compare-alternate-target"></td></tr>
-                              <tr><th scope="row">Spin difference remaining</th><td id="tidal-compare-primary-remaining"></td><td id="tidal-compare-alternate-remaining"></td></tr>
-                              <tr><th scope="row">Heating power (W)</th><td id="tidal-compare-primary-power"></td><td id="tidal-compare-alternate-power"></td></tr>
-                              <tr><th scope="row">Heat generated (J)</th><td id="tidal-compare-primary-heat"></td><td id="tidal-compare-alternate-heat"></td></tr>
-                              <tr><th scope="row">Heat left (J)</th><td id="tidal-compare-primary-heat-left"></td><td id="tidal-compare-alternate-heat-left"></td></tr>
-                            </tbody>
-                          </table>
-                          <button id="tidal-lock-second-jump" class="button small" type="button" hidden>Jump to second target</button>
-                          <p id="tidal-lock-second-target-note" class="field-note" hidden></p>
-                          <figure id="tidal-lock-comparison-figure" class="tidal-forecast-figure" hidden>
-                            <canvas id="tidal-lock-comparison-canvas" role="img" aria-label="Spin difference remaining as a percentage of the starting difference for both responses at the same elapsed time. Colored dots mark when each response meets the target. Use the forecast time slider to move the cursor."></canvas>
-                            <figcaption>
-                              <span>Primary spin difference (% of start)</span>
-                              <span class="forecast-second">Second spin difference (% of start)</span>
-                              <span id="tidal-lock-comparison-target" class="forecast-target" hidden>Reduction target</span>
-                            </figcaption>
-                          </figure>
-                          <div id="tidal-lock-power" class="tidal-reading" hidden>
-                            <figure id="tidal-lock-power-figure" class="tidal-forecast-figure" hidden>
-                              <canvas id="tidal-lock-power-canvas" role="img" aria-label="Heating power in watts for both responses at the same elapsed time. Use the forecast time slider to move the cursor."></canvas>
-                              <figcaption>
-                                <span>Primary heating power (W)</span>
-                                <span class="forecast-second">Second heating power (W)</span>
-                                <span id="tidal-lock-power-crossing" class="forecast-target" hidden>Equal heating power</span>
-                              </figcaption>
-                            </figure>
-                            <p id="tidal-lock-power-note" class="field-note" hidden></p>
-                          </div>
-                          <div id="tidal-lock-heat" class="tidal-reading" hidden>
-                            <figure id="tidal-lock-heat-figure" class="tidal-forecast-figure" hidden>
-                              <canvas id="tidal-lock-heat-canvas" role="img" aria-label="Accumulated heat in joules for both responses. A vertical line marks the peak heat difference. Dots mark heat target crossings. A shaded band marks the visible part of a measured interval. Use the forecast time slider to move the cursor."></canvas>
-                              <figcaption>
-                                <span>Primary accumulated heat (J)</span>
-                                <span class="forecast-second">Second accumulated heat (J)</span>
-                                <span id="tidal-lock-heat-gap-key" class="forecast-target" hidden>Peak heat difference</span>
-                                <span id="tidal-lock-heat-target-key" class="forecast-heat-target" hidden>Heat target</span>
-                                <span id="tidal-lock-heat-interval-key" class="forecast-heat-interval" hidden>Measured interval</span>
-                              </figcaption>
-                            </figure>
-                            <p id="tidal-lock-heat-note" class="field-note"></p>
-                            <p id="tidal-lock-heat-gap" class="field-note" hidden></p>
-                            <button id="tidal-lock-heat-jump" class="button small" type="button" hidden>Jump to peak difference</button>
-                            <label id="tidal-lock-heat-target-field" class="field" hidden>Target share of final heat (%)
-                              <input id="tidal-lock-heat-target" type="number" min="0" max="100" step="any" inputmode="decimal" aria-describedby="tidal-lock-heat-target-note">
-                            </label>
-                            <p id="tidal-lock-heat-target-note" class="field-note" role="status" hidden>Enter a heat share greater than 0 and less than 100.</p>
-                            <div id="tidal-lock-heat-target-results" class="tidal-reading" hidden>
-                              <dl class="stats-grid">
-                                <div class="stat"><dt>Target heat</dt><dd id="tidal-lock-heat-target-joules"></dd></div>
-                                <div class="stat"><dt>Primary reaches target</dt><dd id="tidal-lock-heat-primary-time"></dd></div>
-                                <div class="stat"><dt>Second reaches target</dt><dd id="tidal-lock-heat-second-time"></dd></div>
-                              </dl>
-                              <button id="tidal-lock-heat-primary-jump" class="button small" type="button" hidden>Jump to primary heat target</button>
-                              <button id="tidal-lock-heat-second-jump" class="button small" type="button" hidden>Jump to second heat target</button>
-                            </div>
-                            <details id="tidal-lock-heat-interval" class="tidal-forces">
-                              <summary>Heat in an interval</summary>
-                              <div class="tidal-content">
-                                <p class="field-note">Forecast cursor at <span id="tidal-lock-heat-interval-cursor"></span></p>
-                                <div class="field-pair">
-                                  <div class="tidal-reading">
-                                    <label class="field">Start (yr)
-                                      <input id="tidal-lock-heat-interval-start" type="number" min="0" step="any" inputmode="decimal" value="0" aria-describedby="tidal-lock-heat-interval-note">
-                                    </label>
-                                    <button id="tidal-lock-heat-interval-use-start" class="button small" type="button" aria-label="Use cursor for interval start" aria-describedby="tidal-lock-heat-interval-cursor">Use cursor</button>
-                                  </div>
-                                  <div class="tidal-reading">
-                                    <label class="field">End (yr)
-                                      <input id="tidal-lock-heat-interval-end" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-heat-interval-note">
-                                    </label>
-                                    <button id="tidal-lock-heat-interval-use-end" class="button small" type="button" aria-label="Use cursor for interval end" aria-describedby="tidal-lock-heat-interval-cursor">Use cursor</button>
-                                  </div>
-                                </div>
-                                <p id="tidal-lock-heat-interval-note" class="field-note" role="status" hidden></p>
-                                <div id="tidal-lock-heat-interval-results" class="tidal-reading" hidden>
-                                  <p id="tidal-lock-heat-interval-duration-label" class="field-note">Interval length <span id="tidal-lock-heat-interval-duration"></span></p>
-                                  <button id="tidal-lock-heat-interval-move" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-duration-label tidal-lock-heat-interval-move-note" disabled>Start interval at cursor</button>
-                                  <p id="tidal-lock-heat-interval-move-note" class="field-note" role="status" hidden>The interval length is outside the numeric range at this cursor time.</p>
-                                  <div id="tidal-lock-heat-interval-equal" class="tidal-reading" hidden>
-                                    <p class="field-note">Equal heat starts near <span id="tidal-lock-heat-interval-balance-time"></span></p>
-                                    <button id="tidal-lock-heat-interval-balance" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-balance-time" disabled>Move to equal heat</button>
-                                  </div>
-                                  <div class="field-pair">
-                                    <button id="tidal-lock-heat-interval-jump-start" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-jump-note" disabled>Jump to start</button>
-                                    <button id="tidal-lock-heat-interval-jump-end" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-jump-note" disabled>Jump to end</button>
-                                  </div>
-                                  <p id="tidal-lock-heat-interval-jump-note" class="field-note" role="status" hidden></p>
-                                  <dl class="stats-grid">
-                                    <div class="stat"><dt>Primary heat</dt><dd id="tidal-lock-heat-interval-primary"></dd></div>
-                                    <div class="stat"><dt>Second heat</dt><dd id="tidal-lock-heat-interval-second"></dd></div>
-                                  </dl>
-                                  <p id="tidal-lock-heat-interval-lead" class="field-note" hidden></p>
-                                  <figure id="tidal-lock-heat-interval-figure" class="tidal-forecast-figure" hidden>
-                                    <canvas id="tidal-lock-heat-interval-canvas" role="img" aria-label="Heat difference by interval start. Positive values favor the second response. Use the forecast cursor and Start interval at cursor to choose a start with the keyboard."></canvas>
-                                    <figcaption>
-                                      <span class="forecast-interval-difference">Second minus primary (J)</span>
-                                      <span id="tidal-lock-heat-interval-start-key" class="forecast-interval-start" hidden>Selected start</span>
-                                      <span id="tidal-lock-heat-interval-balance-key" class="forecast-heat-target" hidden>Equal heat</span>
-                                      <p>Click the chart to set the interval start.</p>
-                                    </figcaption>
-                                  </figure>
-                                  <div id="tidal-lock-heat-interval-peaks" class="tidal-reading" hidden>
-                                    <p class="field-note">Largest sampled leads</p>
-                                    <div class="field-pair">
-                                      <div id="tidal-lock-heat-interval-primary-peak" class="tidal-reading" hidden>
-                                        <dl class="stat">
-                                          <dt class="forecast-interval-primary-peak">Primary</dt>
-                                          <dd id="tidal-lock-heat-interval-primary-peak-heat"></dd>
-                                          <dd id="tidal-lock-heat-interval-primary-peak-time"></dd>
-                                        </dl>
-                                        <button id="tidal-lock-heat-interval-primary-peak-jump" class="button small" type="button" aria-label="Jump to primary heat lead">Jump</button>
-                                      </div>
-                                      <div id="tidal-lock-heat-interval-second-peak" class="tidal-reading" hidden>
-                                        <dl class="stat">
-                                          <dt class="forecast-interval-second-peak">Second</dt>
-                                          <dd id="tidal-lock-heat-interval-second-peak-heat"></dd>
-                                          <dd id="tidal-lock-heat-interval-second-peak-time"></dd>
-                                        </dl>
-                                        <button id="tidal-lock-heat-interval-second-peak-jump" class="button small" type="button" aria-label="Jump to second heat lead">Jump</button>
-                                      </div>
-                                    </div>
-                                  </div>
-                                  <details id="tidal-lock-heat-interval-model-peaks" class="tidal-forces" hidden>
-                                    <summary>Strongest modelled leads</summary>
-                                    <div class="tidal-content">
-                                      <p class="field-note">Calculated for the interval length across the full preview, including between chart samples.</p>
-                                      <div class="field-pair">
-                                        <div id="tidal-lock-heat-interval-model-primary" class="tidal-reading" hidden>
-                                          <dl class="stat">
-                                            <dt class="forecast-interval-primary-peak">Primary</dt>
-                                            <dd id="tidal-lock-heat-interval-model-primary-heat"></dd>
-                                            <dd id="tidal-lock-heat-interval-model-primary-time"></dd>
-                                          </dl>
-                                          <button id="tidal-lock-heat-interval-model-primary-use" class="button small" type="button" aria-label="Use interval for the strongest modelled primary lead">Use interval</button>
-                                        </div>
-                                        <div id="tidal-lock-heat-interval-model-second" class="tidal-reading" hidden>
-                                          <dl class="stat">
-                                            <dt class="forecast-interval-second-peak">Second</dt>
-                                            <dd id="tidal-lock-heat-interval-model-second-heat"></dd>
-                                            <dd id="tidal-lock-heat-interval-model-second-time"></dd>
-                                          </dl>
-                                          <button id="tidal-lock-heat-interval-model-second-use" class="button small" type="button" aria-label="Use interval for the strongest modelled second lead">Use interval</button>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </details>
-                                  <button id="tidal-lock-heat-interval-curve-export" class="button small" type="button" hidden>Download curve CSV</button>
-                                  <a id="tidal-lock-heat-interval-curve-download" hidden download></a>
-                                  <button id="tidal-lock-heat-interval-export" class="button small" type="button">Download interval CSV</button>
-                                  <a id="tidal-lock-heat-interval-download" hidden download></a>
-                                </div>
-                                <details id="tidal-lock-heat-duration" class="tidal-forces" hidden>
-                                  <summary>Heat leads by interval length</summary>
-                                  <div class="tidal-content">
-                                    <p id="tidal-lock-heat-duration-unavailable" class="field-note" hidden>The heat comparison is unavailable over this preview.</p>
-                                    <div id="tidal-lock-heat-duration-content" class="tidal-reading" hidden>
-                                      <label class="field">Interval length
-                                        <input id="tidal-lock-heat-duration-step" type="range" min="0" max="100" step="1" value="10">
-                                        <output id="tidal-lock-heat-duration-length" for="tidal-lock-heat-duration-step"></output>
-                                      </label>
-                                      <figure class="tidal-forecast-figure">
-                                        <canvas id="tidal-lock-heat-duration-canvas" role="img" aria-label="Largest heat lead for each response by interval length, in joules. Dots mark the best sampled lengths. Use the slider or a jump button to select a length."></canvas>
-                                        <figcaption>
-                                          <span>Primary lead (J)</span>
-                                          <span class="forecast-second">Second lead (J)</span>
-                                          <span class="forecast-interval-start">Selected length</span>
-                                        </figcaption>
-                                      </figure>
-                                      <div id="tidal-lock-heat-duration-best" class="tidal-reading" hidden>
-                                        <p class="field-note">Best sampled lengths</p>
-                                        <div class="field-pair">
-                                          <div id="tidal-lock-heat-duration-best-primary" class="tidal-reading" hidden>
-                                            <dl class="stat">
-                                              <dt class="forecast-interval-primary-peak">Primary</dt>
-                                              <dd id="tidal-lock-heat-duration-best-primary-length"></dd>
-                                              <dd id="tidal-lock-heat-duration-best-primary-heat"></dd>
-                                            </dl>
-                                            <button id="tidal-lock-heat-duration-best-primary-jump" class="button small" type="button" aria-label="Jump to the best sampled primary length">Jump</button>
-                                          </div>
-                                          <div id="tidal-lock-heat-duration-best-second" class="tidal-reading" hidden>
-                                            <dl class="stat">
-                                              <dt class="forecast-interval-second-peak">Second</dt>
-                                              <dd id="tidal-lock-heat-duration-best-second-length"></dd>
-                                              <dd id="tidal-lock-heat-duration-best-second-heat"></dd>
-                                            </dl>
-                                            <button id="tidal-lock-heat-duration-best-second-jump" class="button small" type="button" aria-label="Jump to the best sampled second length">Jump</button>
-                                          </div>
-                                        </div>
-                                      </div>
-                                      <details id="tidal-lock-heat-duration-model-best" class="tidal-forces" hidden>
-                                        <summary>Best modelled lengths</summary>
-                                        <div class="tidal-content">
-                                          <p class="field-note">Select a modelled band to measure its interval.</p>
-                                          <figure class="tidal-forecast-figure tidal-interval-timeline" aria-label="Best modelled intervals on a shared timeline">
-                                            <div id="tidal-lock-heat-duration-model-timeline" class="tidal-interval-lanes">
-                                              <button id="tidal-lock-heat-duration-model-timeline-primary" class="tidal-interval-lane" type="button" aria-label="Use the primary interval" hidden>
-                                                <span id="tidal-lock-heat-duration-model-timeline-primary-range" class="tidal-interval-range" aria-hidden="true"></span>
-                                              </button>
-                                              <button id="tidal-lock-heat-duration-model-timeline-second" class="tidal-interval-lane tidal-interval-lane-second" type="button" aria-label="Use the second interval" hidden>
-                                                <span id="tidal-lock-heat-duration-model-timeline-second-range" class="tidal-interval-range" aria-hidden="true"></span>
-                                              </button>
-                                              <div id="tidal-lock-heat-duration-model-timeline-measured" class="tidal-interval-lane tidal-interval-lane-measured" role="img" aria-label="Measured interval" hidden>
-                                                <span id="tidal-lock-heat-duration-model-timeline-measured-range" class="tidal-interval-range" aria-hidden="true"></span>
-                                              </div>
-                                              <span id="tidal-lock-heat-duration-model-timeline-horizon" class="tidal-interval-marker tidal-interval-marker-horizon" aria-hidden="true" hidden></span>
-                                              <span id="tidal-lock-heat-duration-model-timeline-cursor" class="tidal-interval-marker" aria-hidden="true"></span>
-                                            </div>
-                                            <div class="tidal-interval-axis" aria-hidden="true">
-                                              <span>0 yr</span>
-                                              <span id="tidal-lock-heat-duration-model-timeline-end"></span>
-                                            </div>
-                                            <figcaption>
-                                              <span id="tidal-lock-heat-duration-model-timeline-primary-key" hidden>Primary interval</span>
-                                              <span id="tidal-lock-heat-duration-model-timeline-second-key" class="tidal-interval-second-key" hidden>Second interval</span>
-                                              <span id="tidal-lock-heat-duration-model-timeline-measured-key" class="tidal-interval-measured-key" hidden>Measured interval</span>
-                                              <span id="tidal-lock-heat-duration-model-timeline-cursor-key" class="forecast-interval-start"></span>
-                                              <span id="tidal-lock-heat-duration-model-timeline-horizon-key" class="tidal-interval-horizon-key" hidden></span>
-                                            </figcaption>
-                                          </figure>
-                                          <div id="tidal-lock-heat-duration-model-timeline-jumps" class="tidal-reading" role="group" aria-label="Measured interval endpoints" hidden>
-                                            <div class="field-pair">
-                                              <button id="tidal-lock-heat-duration-model-timeline-jump-start" class="button small" type="button" aria-describedby="tidal-lock-heat-duration-model-timeline-jump-note" disabled>Jump to start</button>
-                                              <button id="tidal-lock-heat-duration-model-timeline-jump-end" class="button small" type="button" aria-describedby="tidal-lock-heat-duration-model-timeline-jump-note" disabled>Jump to end</button>
-                                            </div>
-                                            <p id="tidal-lock-heat-duration-model-timeline-jump-note" class="field-note" role="status" hidden></p>
-                                          </div>
-                                          <div class="field-pair">
-                                            <div id="tidal-lock-heat-duration-model-best-primary" class="tidal-reading" hidden>
-                                              <dl class="stat">
-                                                <dt class="forecast-interval-primary-peak">Primary lead</dt>
-                                                <dd id="tidal-lock-heat-duration-model-best-primary-heat"></dd>
-                                                <dt>Length</dt>
-                                                <dd id="tidal-lock-heat-duration-model-best-primary-length"></dd>
-                                                <dd>Start at <span id="tidal-lock-heat-duration-model-best-primary-time"></span></dd>
-                                                <dd>End at <span id="tidal-lock-heat-duration-model-best-primary-end"></span></dd>
-                                                <dt>Primary heat</dt>
-                                                <dd id="tidal-lock-heat-duration-model-best-primary-primary-heat"></dd>
-                                                <dt>Second heat</dt>
-                                                <dd id="tidal-lock-heat-duration-model-best-primary-comparison-heat"></dd>
-                                              </dl>
-                                              <button id="tidal-lock-heat-duration-model-best-primary-use" class="button small" type="button" aria-label="Use the best modelled primary interval">Use interval</button>
-                                            </div>
-                                            <div id="tidal-lock-heat-duration-model-best-second" class="tidal-reading" hidden>
-                                              <dl class="stat">
-                                                <dt class="forecast-interval-second-peak">Second lead</dt>
-                                                <dd id="tidal-lock-heat-duration-model-best-second-heat"></dd>
-                                                <dt>Length</dt>
-                                                <dd id="tidal-lock-heat-duration-model-best-second-length"></dd>
-                                                <dd>Start at <span id="tidal-lock-heat-duration-model-best-second-time"></span></dd>
-                                                <dd>End at <span id="tidal-lock-heat-duration-model-best-second-end"></span></dd>
-                                                <dt>Primary heat</dt>
-                                                <dd id="tidal-lock-heat-duration-model-best-second-primary-heat"></dd>
-                                                <dt>Second heat</dt>
-                                                <dd id="tidal-lock-heat-duration-model-best-second-comparison-heat"></dd>
-                                              </dl>
-                                              <button id="tidal-lock-heat-duration-model-best-second-use" class="button small" type="button" aria-label="Use the best modelled second interval">Use interval</button>
-                                            </div>
-                                          </div>
-                                          <button id="tidal-lock-heat-duration-model-best-export" class="button small" type="button">Download best intervals CSV</button>
-                                          <a id="tidal-lock-heat-duration-model-best-download" hidden download></a>
-                                        </div>
-                                      </details>
-                                      <p id="tidal-lock-heat-duration-tie" class="field-note" hidden>No lead is available at this length.</p>
-                                      <div class="field-pair">
-                                        <div id="tidal-lock-heat-duration-primary" class="tidal-reading" hidden>
-                                          <dl class="stat">
-                                            <dt>Primary</dt>
-                                            <dd id="tidal-lock-heat-duration-primary-heat"></dd>
-                                            <dd>Start at <span id="tidal-lock-heat-duration-primary-time"></span></dd>
-                                          </dl>
-                                          <button id="tidal-lock-heat-duration-primary-use" class="button small" type="button" aria-label="Measure the primary lead at this interval length">Use interval</button>
-                                        </div>
-                                        <div id="tidal-lock-heat-duration-second" class="tidal-reading" hidden>
-                                          <dl class="stat">
-                                            <dt>Second</dt>
-                                            <dd id="tidal-lock-heat-duration-second-heat"></dd>
-                                            <dd>Start at <span id="tidal-lock-heat-duration-second-time"></span></dd>
-                                          </dl>
-                                          <button id="tidal-lock-heat-duration-second-use" class="button small" type="button" aria-label="Measure the second lead at this interval length">Use interval</button>
-                                        </div>
-                                      </div>
-                                      <button id="tidal-lock-heat-duration-export" class="button small" type="button">Download length CSV</button>
-                                      <a id="tidal-lock-heat-duration-download" hidden download></a>
-                                    </div>
-                                  </div>
-                                </details>
-                              </div>
-                            </details>
-                          </div>
-                          <button id="tidal-lock-comparison-export" class="button small" type="button" hidden>Download comparison CSV</button>
-                          <a id="tidal-lock-comparison-download" hidden download></a>
-                        </div>
-                      </details>
-                      <details id="tidal-lock-heating" class="tidal-forces">
-                        <summary>Heating and torque</summary>
-                        <div class="tidal-content">
-                          <p class="field-note">Heat comes from damping the spin difference in the fixed-orbit forecast. Positive torque acts counterclockwise.</p>
-                          <dl class="stats-grid">
-                            <div class="stat"><dt>Spin torque</dt><dd id="tidal-heat-torque"></dd></div>
-                            <div class="stat"><dt>Heating power</dt><dd id="tidal-heat-power"></dd></div>
-                            <div class="stat"><dt>Heat generated</dt><dd id="tidal-heat-total"></dd></div>
-                            <div class="stat"><dt>Heat left</dt><dd id="tidal-heat-left"></dd></div>
-                          </dl>
-                        </div>
-                      </details>
-                      <details id="tidal-forecast-curves" class="tidal-forces">
-                        <summary>Forecast curves</summary>
-                        <div class="tidal-content">
-                          <p id="tidal-forecast-synchronous" class="field-note" hidden>The starting spin is already synchronous.</p>
-                          <figure id="tidal-forecast-figure" class="tidal-forecast-figure">
-                            <canvas id="tidal-forecast-canvas" role="img" aria-label="Fractions of spin difference, heating power, and accumulated heat over forecast time. A dashed line marks an in-range reduction target. Use the forecast time slider to move the cursor."></canvas>
-                            <figcaption>
-                              <span class="forecast-spin">Spin difference (% of start)</span>
-                              <span class="forecast-power">Heating power (% of start)</span>
-                              <span class="forecast-heat">Heat generated (% of limit)</span>
-                              <span id="tidal-forecast-target-key" class="forecast-target" hidden>Reduction target</span>
-                            </figcaption>
-                          </figure>
-                          <button id="tidal-forecast-export" class="button small" type="button">Download forecast CSV</button>
-                          <a id="tidal-forecast-download" hidden download></a>
-                        </div>
-                      </details>
                     </div>
                   </div>
                 </details>
@@ -1237,6 +697,594 @@
             </dialog>
           </section>
         </aside>
+        <div class="sandbox-analysis">
+          <details id="tidal-locking" class="panel tidal-analysis" hidden>
+            <summary id="tidal-analysis-heading">Tidal locking forecast</summary>
+            <div class="tidal-content">
+              <p id="tidal-analysis-body" class="analysis-body"></p>
+              <p class="field-note">The forecast uses a fixed, nearly circular orbit and a uniform spherical body.</p>
+              <div class="tidal-analysis-settings">
+                <label class="field">Reference body<select id="tidal-analysis-reference"></select></label>
+                <label class="field">Tidal response k₂Δt (s)
+                  <input id="tidal-lock-response" type="number" step="any" inputmode="decimal" value="1" aria-describedby="tidal-lock-response-help">
+                </label>
+                <label class="field">Forecast span (relaxation times)
+                  <select id="tidal-lock-span">
+                    <option value="1">1</option>
+                    <option value="5" selected>5</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                    <option value="50">50</option>
+                  </select>
+                </label>
+              </div>
+              <p id="tidal-lock-response-help" class="field-note">Multiply the Love number k₂ by the assumed time lag Δt.</p>
+              <p id="tidal-lock-unavailable" class="field-note" hidden></p>
+              <div id="tidal-lock-results" class="tidal-reading" hidden>
+                <dl class="stats-grid">
+                  <div class="stat"><dt>Starting spin</dt><dd id="tidal-lock-start"></dd></div>
+                  <div class="stat"><dt>Synchronous spin</dt><dd id="tidal-lock-target"></dd></div>
+                  <div class="stat"><dt>Time to target</dt><dd id="tidal-lock-target-time"></dd></div>
+                  <div class="stat"><dt>Predicted spin</dt><dd id="tidal-lock-prediction"></dd></div>
+                </dl>
+                <label class="field">Reduce spin difference (%)
+                  <input id="tidal-lock-reduction" type="number" step="any" inputmode="decimal" value="90" aria-describedby="tidal-lock-target-note">
+                </label>
+                <p id="tidal-lock-target-note" class="field-note" hidden></p>
+                <button id="tidal-lock-jump" class="button small" type="button" disabled>Jump to target</button>
+                <label class="field">Forecast time
+                  <input id="tidal-lock-time" type="range" min="0" max="500" step="1" value="0">
+                  <output id="tidal-lock-elapsed" for="tidal-lock-time"></output>
+                </label>
+                <form id="tidal-lock-seek-form" class="tidal-reading" novalidate>
+                  <label class="field">Elapsed time to inspect (yr)
+                    <input id="tidal-lock-seek-years" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-seek-note">
+                  </label>
+                  <p id="tidal-lock-seek-note" class="field-note" role="status" hidden></p>
+                  <button id="tidal-lock-seek-submit" class="button small" type="submit" disabled>Go to time</button>
+                </form>
+                <label class="field">Spin difference remaining
+                  <meter id="tidal-lock-remaining" min="0" max="100" value="100"></meter>
+                  <span id="tidal-lock-remaining-label"></span>
+                </label>
+                <details id="tidal-lock-response-plan" class="tidal-forces">
+                  <summary>Plan a tidal response</summary>
+                  <div class="tidal-content">
+                    <label class="field">Plan for
+                      <select id="tidal-lock-plan-goal">
+                        <option value="spin">Spin reduction</option>
+                        <option value="heat">Heat share (%)</option>
+                        <option value="energy">Heat amount (J)</option>
+                      </select>
+                    </label>
+                    <label id="tidal-lock-plan-heat-field" class="field" hidden>Share of final heat (%)
+                      <input id="tidal-lock-plan-heat-percent" type="number" min="0" max="100" step="any" inputmode="decimal" value="90" aria-describedby="tidal-lock-plan-note">
+                    </label>
+                    <label id="tidal-lock-plan-energy-field" class="field" hidden>Target heat (J)
+                      <input id="tidal-lock-plan-heat-joules" type="number" min="0" step="any" inputmode="text" aria-describedby="tidal-lock-plan-heat-limit tidal-lock-plan-note">
+                    </label>
+                    <p id="tidal-lock-plan-heat-limit" class="field-note" hidden></p>
+                    <label class="field"><span id="tidal-lock-plan-time-label">Reach the selected spin target by (yr)</span>
+                      <input id="tidal-lock-plan-years" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-plan-note">
+                    </label>
+                    <p id="tidal-lock-plan-note" class="field-note" role="status" hidden></p>
+                    <dl id="tidal-lock-plan-result" class="stats-grid" hidden>
+                      <div class="stat"><dt>Estimated response k₂Δt</dt><dd id="tidal-lock-plan-response"></dd></div>
+                      <div id="tidal-lock-plan-heat-result" class="stat" hidden><dt>Target heat</dt><dd id="tidal-lock-plan-heat"></dd></div>
+                      <div id="tidal-lock-plan-share-result" class="stat" hidden><dt>Approx. share of final heat</dt><dd id="tidal-lock-plan-share"></dd></div>
+                    </dl>
+                    <button id="tidal-lock-plan-use" class="button small" type="button" disabled>Use as second response</button>
+                  </div>
+                </details>
+                <details id="tidal-lock-comparison" class="tidal-forces">
+                  <summary>Compare tidal responses</summary>
+                  <div class="tidal-content">
+                    <label class="field">Comparison response k₂Δt (s)
+                      <input id="tidal-lock-comparison-response" type="number" step="any" inputmode="decimal" value="2" aria-describedby="tidal-lock-comparison-note">
+                    </label>
+                    <p id="tidal-lock-comparison-note" class="field-note" role="status" hidden></p>
+                    <table id="tidal-lock-comparison-table" class="tidal-comparison" hidden>
+                      <caption>Spin and heating at <span id="tidal-lock-comparison-elapsed"></span></caption>
+                      <thead>
+                        <tr><th scope="col">Reading</th><th scope="col">Primary</th><th scope="col">Second</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><th scope="row">Time to target</th><td id="tidal-compare-primary-target"></td><td id="tidal-compare-alternate-target"></td></tr>
+                        <tr><th scope="row">Spin difference remaining</th><td id="tidal-compare-primary-remaining"></td><td id="tidal-compare-alternate-remaining"></td></tr>
+                        <tr><th scope="row">Heating power (W)</th><td id="tidal-compare-primary-power"></td><td id="tidal-compare-alternate-power"></td></tr>
+                        <tr><th scope="row">Heat generated (J)</th><td id="tidal-compare-primary-heat"></td><td id="tidal-compare-alternate-heat"></td></tr>
+                        <tr><th scope="row">Heat left (J)</th><td id="tidal-compare-primary-heat-left"></td><td id="tidal-compare-alternate-heat-left"></td></tr>
+                      </tbody>
+                    </table>
+                    <button id="tidal-lock-second-jump" class="button small" type="button" hidden>Jump to second target</button>
+                    <p id="tidal-lock-second-target-note" class="field-note" hidden></p>
+                    <figure id="tidal-lock-comparison-figure" class="tidal-forecast-figure" hidden>
+                      <canvas id="tidal-lock-comparison-canvas" role="img" aria-label="Spin difference remaining as a percentage of the starting difference for both responses at the same elapsed time. Colored dots mark when each response meets the target. Use the forecast time slider to move the cursor."></canvas>
+                      <figcaption>
+                        <span>Primary spin difference (% of start)</span>
+                        <span class="forecast-second">Second spin difference (% of start)</span>
+                        <span id="tidal-lock-comparison-target" class="forecast-target" hidden>Reduction target</span>
+                      </figcaption>
+                    </figure>
+                    <div id="tidal-lock-power" class="tidal-reading" hidden>
+                      <figure id="tidal-lock-power-figure" class="tidal-forecast-figure" hidden>
+                        <canvas id="tidal-lock-power-canvas" role="img" aria-label="Heating power in watts for both responses at the same elapsed time. Use the forecast time slider to move the cursor."></canvas>
+                        <figcaption>
+                          <span>Primary heating power (W)</span>
+                          <span class="forecast-second">Second heating power (W)</span>
+                          <span id="tidal-lock-power-crossing" class="forecast-target" hidden>Equal heating power</span>
+                        </figcaption>
+                      </figure>
+                      <p id="tidal-lock-power-note" class="field-note" hidden></p>
+                    </div>
+                    <div id="tidal-lock-heat" class="tidal-reading" hidden>
+                      <figure id="tidal-lock-heat-figure" class="tidal-forecast-figure" hidden>
+                        <canvas id="tidal-lock-heat-canvas" role="img" aria-label="Accumulated heat in joules for both responses. A vertical line marks the peak heat difference. Dots mark heat target crossings. A shaded band marks the visible part of a measured interval. Use the forecast time slider to move the cursor."></canvas>
+                        <figcaption>
+                          <span>Primary accumulated heat (J)</span>
+                          <span class="forecast-second">Second accumulated heat (J)</span>
+                          <span id="tidal-lock-heat-gap-key" class="forecast-target" hidden>Peak heat difference</span>
+                          <span id="tidal-lock-heat-target-key" class="forecast-heat-target" hidden>Heat target</span>
+                          <span id="tidal-lock-heat-interval-key" class="forecast-heat-interval" hidden>Measured interval</span>
+                        </figcaption>
+                      </figure>
+                      <p id="tidal-lock-heat-note" class="field-note"></p>
+                      <p id="tidal-lock-heat-gap" class="field-note" hidden></p>
+                      <button id="tidal-lock-heat-jump" class="button small" type="button" hidden>Jump to peak difference</button>
+                      <label id="tidal-lock-heat-target-field" class="field" hidden>Target share of final heat (%)
+                        <input id="tidal-lock-heat-target" type="number" min="0" max="100" step="any" inputmode="decimal" aria-describedby="tidal-lock-heat-target-note">
+                      </label>
+                      <p id="tidal-lock-heat-target-note" class="field-note" role="status" hidden>Enter a heat share greater than 0 and less than 100.</p>
+                      <div id="tidal-lock-heat-target-results" class="tidal-reading" hidden>
+                        <dl class="stats-grid">
+                          <div class="stat"><dt>Target heat</dt><dd id="tidal-lock-heat-target-joules"></dd></div>
+                          <div class="stat"><dt>Primary reaches target</dt><dd id="tidal-lock-heat-primary-time"></dd></div>
+                          <div class="stat"><dt>Second reaches target</dt><dd id="tidal-lock-heat-second-time"></dd></div>
+                        </dl>
+                        <button id="tidal-lock-heat-primary-jump" class="button small" type="button" hidden>Jump to primary heat target</button>
+                        <button id="tidal-lock-heat-second-jump" class="button small" type="button" hidden>Jump to second heat target</button>
+                      </div>
+                      <details id="tidal-lock-heat-interval" class="tidal-forces">
+                        <summary id="tidal-interval-heading">Heat in an interval</summary>
+                        <div class="tidal-content">
+                          <p class="field-note">Forecast cursor at <span id="tidal-lock-heat-interval-cursor"></span></p>
+                          <div class="field-pair">
+                            <div class="tidal-reading">
+                              <label class="field">Start (yr)
+                                <input id="tidal-lock-heat-interval-start" type="number" min="0" step="any" inputmode="decimal" value="0" aria-describedby="tidal-lock-heat-interval-note">
+                              </label>
+                              <button id="tidal-lock-heat-interval-use-start" class="button small" type="button" aria-label="Use cursor for interval start" aria-describedby="tidal-lock-heat-interval-cursor">Use cursor</button>
+                            </div>
+                            <div class="tidal-reading">
+                              <label class="field">End (yr)
+                                <input id="tidal-lock-heat-interval-end" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-heat-interval-note">
+                              </label>
+                              <button id="tidal-lock-heat-interval-use-end" class="button small" type="button" aria-label="Use cursor for interval end" aria-describedby="tidal-lock-heat-interval-cursor">Use cursor</button>
+                            </div>
+                          </div>
+                          <p id="tidal-lock-heat-interval-note" class="field-note" role="status" hidden></p>
+                          <div id="tidal-lock-heat-interval-results" class="tidal-reading" hidden>
+                            <p id="tidal-lock-heat-interval-duration-label" class="field-note">Interval length <span id="tidal-lock-heat-interval-duration"></span></p>
+                            <button id="tidal-lock-heat-interval-move" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-duration-label tidal-lock-heat-interval-move-note" disabled>Start interval at cursor</button>
+                            <p id="tidal-lock-heat-interval-move-note" class="field-note" role="status" hidden>The interval length is outside the numeric range at this cursor time.</p>
+                            <div id="tidal-lock-heat-interval-equal" class="tidal-reading" hidden>
+                              <p class="field-note">Equal heat starts near <span id="tidal-lock-heat-interval-balance-time"></span></p>
+                              <button id="tidal-lock-heat-interval-balance" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-balance-time" disabled>Move to equal heat</button>
+                            </div>
+                            <div class="field-pair">
+                              <button id="tidal-lock-heat-interval-jump-start" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-jump-note" disabled>Jump to start</button>
+                              <button id="tidal-lock-heat-interval-jump-end" class="button small" type="button" aria-describedby="tidal-lock-heat-interval-jump-note" disabled>Jump to end</button>
+                            </div>
+                            <p id="tidal-lock-heat-interval-jump-note" class="field-note" role="status" hidden></p>
+                            <dl class="stats-grid">
+                              <div class="stat"><dt>Primary heat</dt><dd id="tidal-lock-heat-interval-primary"></dd></div>
+                              <div class="stat"><dt>Second heat</dt><dd id="tidal-lock-heat-interval-second"></dd></div>
+                            </dl>
+                            <p id="tidal-lock-heat-interval-lead" class="field-note" hidden></p>
+                            <figure id="tidal-lock-heat-interval-figure" class="tidal-forecast-figure" hidden>
+                              <canvas id="tidal-lock-heat-interval-canvas" role="img" aria-label="Heat difference by interval start. Positive values favor the second response. Use the forecast cursor and Start interval at cursor to choose a start with the keyboard."></canvas>
+                              <figcaption>
+                                <span class="forecast-interval-difference">Second minus primary (J)</span>
+                                <span id="tidal-lock-heat-interval-start-key" class="forecast-interval-start" hidden>Selected start</span>
+                                <span id="tidal-lock-heat-interval-balance-key" class="forecast-heat-target" hidden>Equal heat</span>
+                                <p>Click the chart to set the interval start.</p>
+                              </figcaption>
+                            </figure>
+                            <div id="tidal-lock-heat-interval-peaks" class="tidal-reading" hidden>
+                              <p class="field-note">Largest sampled leads</p>
+                              <div class="field-pair">
+                                <div id="tidal-lock-heat-interval-primary-peak" class="tidal-reading" hidden>
+                                  <dl class="stat">
+                                    <dt class="forecast-interval-primary-peak">Primary</dt>
+                                    <dd id="tidal-lock-heat-interval-primary-peak-heat"></dd>
+                                    <dd id="tidal-lock-heat-interval-primary-peak-time"></dd>
+                                  </dl>
+                                  <button id="tidal-lock-heat-interval-primary-peak-jump" class="button small" type="button" aria-label="Jump to primary heat lead">Jump</button>
+                                </div>
+                                <div id="tidal-lock-heat-interval-second-peak" class="tidal-reading" hidden>
+                                  <dl class="stat">
+                                    <dt class="forecast-interval-second-peak">Second</dt>
+                                    <dd id="tidal-lock-heat-interval-second-peak-heat"></dd>
+                                    <dd id="tidal-lock-heat-interval-second-peak-time"></dd>
+                                  </dl>
+                                  <button id="tidal-lock-heat-interval-second-peak-jump" class="button small" type="button" aria-label="Jump to second heat lead">Jump</button>
+                                </div>
+                              </div>
+                            </div>
+                            <details id="tidal-lock-heat-interval-model-peaks" class="tidal-forces" hidden>
+                              <summary>Strongest modelled leads</summary>
+                              <div class="tidal-content">
+                                <p class="field-note">Calculated for the interval length across the full preview, including between chart samples.</p>
+                                <div class="field-pair">
+                                  <div id="tidal-lock-heat-interval-model-primary" class="tidal-reading" hidden>
+                                    <dl class="stat">
+                                      <dt class="forecast-interval-primary-peak">Primary</dt>
+                                      <dd id="tidal-lock-heat-interval-model-primary-heat"></dd>
+                                      <dd id="tidal-lock-heat-interval-model-primary-time"></dd>
+                                    </dl>
+                                    <button id="tidal-lock-heat-interval-model-primary-use" class="button small" type="button" aria-label="Use interval for the strongest modelled primary lead">Use interval</button>
+                                  </div>
+                                  <div id="tidal-lock-heat-interval-model-second" class="tidal-reading" hidden>
+                                    <dl class="stat">
+                                      <dt class="forecast-interval-second-peak">Second</dt>
+                                      <dd id="tidal-lock-heat-interval-model-second-heat"></dd>
+                                      <dd id="tidal-lock-heat-interval-model-second-time"></dd>
+                                    </dl>
+                                    <button id="tidal-lock-heat-interval-model-second-use" class="button small" type="button" aria-label="Use interval for the strongest modelled second lead">Use interval</button>
+                                  </div>
+                                </div>
+                              </div>
+                            </details>
+                            <button id="tidal-lock-heat-interval-curve-export" class="button small" type="button" hidden>Download curve CSV</button>
+                            <a id="tidal-lock-heat-interval-curve-download" hidden download></a>
+                            <button id="tidal-lock-heat-interval-export" class="button small" type="button">Download interval CSV</button>
+                            <a id="tidal-lock-heat-interval-download" hidden download></a>
+                          </div>
+                          <details id="tidal-lock-heat-duration" class="tidal-forces" hidden>
+                            <summary>Heat leads by interval length</summary>
+                            <div class="tidal-content">
+                              <p id="tidal-lock-heat-duration-unavailable" class="field-note" hidden>The heat comparison is unavailable over this preview.</p>
+                              <div id="tidal-lock-heat-duration-content" class="tidal-reading" hidden>
+                                <label class="field">Interval length
+                                  <input id="tidal-lock-heat-duration-step" type="range" min="0" max="100" step="1" value="10">
+                                  <output id="tidal-lock-heat-duration-length" for="tidal-lock-heat-duration-step"></output>
+                                </label>
+                                <figure class="tidal-forecast-figure">
+                                  <canvas id="tidal-lock-heat-duration-canvas" role="img" aria-label="Largest heat lead for each response by interval length, in joules. Dots mark the best sampled lengths. Use the slider or a jump button to select a length."></canvas>
+                                  <figcaption>
+                                    <span>Primary lead (J)</span>
+                                    <span class="forecast-second">Second lead (J)</span>
+                                    <span class="forecast-interval-start">Selected length</span>
+                                  </figcaption>
+                                </figure>
+                                <div id="tidal-lock-heat-duration-best" class="tidal-reading" hidden>
+                                  <p class="field-note">Best sampled lengths</p>
+                                  <div class="field-pair">
+                                    <div id="tidal-lock-heat-duration-best-primary" class="tidal-reading" hidden>
+                                      <dl class="stat">
+                                        <dt class="forecast-interval-primary-peak">Primary</dt>
+                                        <dd id="tidal-lock-heat-duration-best-primary-length"></dd>
+                                        <dd id="tidal-lock-heat-duration-best-primary-heat"></dd>
+                                      </dl>
+                                      <button id="tidal-lock-heat-duration-best-primary-jump" class="button small" type="button" aria-label="Jump to the best sampled primary length">Jump</button>
+                                    </div>
+                                    <div id="tidal-lock-heat-duration-best-second" class="tidal-reading" hidden>
+                                      <dl class="stat">
+                                        <dt class="forecast-interval-second-peak">Second</dt>
+                                        <dd id="tidal-lock-heat-duration-best-second-length"></dd>
+                                        <dd id="tidal-lock-heat-duration-best-second-heat"></dd>
+                                      </dl>
+                                      <button id="tidal-lock-heat-duration-best-second-jump" class="button small" type="button" aria-label="Jump to the best sampled second length">Jump</button>
+                                    </div>
+                                  </div>
+                                </div>
+                                <details id="tidal-lock-heat-duration-model-best" class="tidal-forces" hidden>
+                                  <summary>Best modelled lengths</summary>
+                                  <div class="tidal-content">
+                                    <p class="field-note">Select a modelled band to measure its interval.</p>
+                                    <figure class="tidal-forecast-figure tidal-interval-timeline" aria-label="Best modelled intervals on a shared timeline">
+                                      <div id="tidal-lock-heat-duration-model-timeline" class="tidal-interval-lanes">
+                                        <button id="tidal-lock-heat-duration-model-timeline-primary" class="tidal-interval-lane" type="button" aria-label="Use the primary interval" hidden>
+                                          <span id="tidal-lock-heat-duration-model-timeline-primary-range" class="tidal-interval-range" aria-hidden="true"></span>
+                                        </button>
+                                        <button id="tidal-lock-heat-duration-model-timeline-second" class="tidal-interval-lane tidal-interval-lane-second" type="button" aria-label="Use the second interval" hidden>
+                                          <span id="tidal-lock-heat-duration-model-timeline-second-range" class="tidal-interval-range" aria-hidden="true"></span>
+                                        </button>
+                                        <div id="tidal-lock-heat-duration-model-timeline-measured" class="tidal-interval-lane tidal-interval-lane-measured" role="img" aria-label="Measured interval" hidden>
+                                          <span id="tidal-lock-heat-duration-model-timeline-measured-range" class="tidal-interval-range" aria-hidden="true"></span>
+                                        </div>
+                                        <span id="tidal-lock-heat-duration-model-timeline-horizon" class="tidal-interval-marker tidal-interval-marker-horizon" aria-hidden="true" hidden></span>
+                                        <span id="tidal-lock-heat-duration-model-timeline-cursor" class="tidal-interval-marker" aria-hidden="true"></span>
+                                      </div>
+                                      <div class="tidal-interval-axis" aria-hidden="true">
+                                        <span>0 yr</span>
+                                        <span id="tidal-lock-heat-duration-model-timeline-end"></span>
+                                      </div>
+                                      <figcaption>
+                                        <span id="tidal-lock-heat-duration-model-timeline-primary-key" hidden>Primary interval</span>
+                                        <span id="tidal-lock-heat-duration-model-timeline-second-key" class="tidal-interval-second-key" hidden>Second interval</span>
+                                        <span id="tidal-lock-heat-duration-model-timeline-measured-key" class="tidal-interval-measured-key" hidden>Measured interval</span>
+                                        <span id="tidal-lock-heat-duration-model-timeline-cursor-key" class="forecast-interval-start"></span>
+                                        <span id="tidal-lock-heat-duration-model-timeline-horizon-key" class="tidal-interval-horizon-key" hidden></span>
+                                      </figcaption>
+                                    </figure>
+                                    <div id="tidal-lock-heat-duration-model-timeline-jumps" class="tidal-reading" role="group" aria-label="Measured interval endpoints" hidden>
+                                      <div class="field-pair">
+                                        <button id="tidal-lock-heat-duration-model-timeline-jump-start" class="button small" type="button" aria-describedby="tidal-lock-heat-duration-model-timeline-jump-note" disabled>Jump to start</button>
+                                        <button id="tidal-lock-heat-duration-model-timeline-jump-end" class="button small" type="button" aria-describedby="tidal-lock-heat-duration-model-timeline-jump-note" disabled>Jump to end</button>
+                                      </div>
+                                      <p id="tidal-lock-heat-duration-model-timeline-jump-note" class="field-note" role="status" hidden></p>
+                                    </div>
+                                    <div class="field-pair">
+                                      <div id="tidal-lock-heat-duration-model-best-primary" class="tidal-reading" hidden>
+                                        <dl class="stat">
+                                          <dt class="forecast-interval-primary-peak">Primary lead</dt>
+                                          <dd id="tidal-lock-heat-duration-model-best-primary-heat"></dd>
+                                          <dt>Length</dt>
+                                          <dd id="tidal-lock-heat-duration-model-best-primary-length"></dd>
+                                          <dd>Start at <span id="tidal-lock-heat-duration-model-best-primary-time"></span></dd>
+                                          <dd>End at <span id="tidal-lock-heat-duration-model-best-primary-end"></span></dd>
+                                          <dt>Primary heat</dt>
+                                          <dd id="tidal-lock-heat-duration-model-best-primary-primary-heat"></dd>
+                                          <dt>Second heat</dt>
+                                          <dd id="tidal-lock-heat-duration-model-best-primary-comparison-heat"></dd>
+                                        </dl>
+                                        <button id="tidal-lock-heat-duration-model-best-primary-use" class="button small" type="button" aria-label="Use interval for the best modelled primary lead">Use interval</button>
+                                      </div>
+                                      <div id="tidal-lock-heat-duration-model-best-second" class="tidal-reading" hidden>
+                                        <dl class="stat">
+                                          <dt class="forecast-interval-second-peak">Second lead</dt>
+                                          <dd id="tidal-lock-heat-duration-model-best-second-heat"></dd>
+                                          <dt>Length</dt>
+                                          <dd id="tidal-lock-heat-duration-model-best-second-length"></dd>
+                                          <dd>Start at <span id="tidal-lock-heat-duration-model-best-second-time"></span></dd>
+                                          <dd>End at <span id="tidal-lock-heat-duration-model-best-second-end"></span></dd>
+                                          <dt>Primary heat</dt>
+                                          <dd id="tidal-lock-heat-duration-model-best-second-primary-heat"></dd>
+                                          <dt>Second heat</dt>
+                                          <dd id="tidal-lock-heat-duration-model-best-second-comparison-heat"></dd>
+                                        </dl>
+                                        <button id="tidal-lock-heat-duration-model-best-second-use" class="button small" type="button" aria-label="Use interval for the best modelled second lead">Use interval</button>
+                                      </div>
+                                    </div>
+                                    <button id="tidal-lock-heat-duration-model-best-export" class="button small" type="button">Download best intervals CSV</button>
+                                    <a id="tidal-lock-heat-duration-model-best-download" hidden download></a>
+                                  </div>
+                                </details>
+                                <p id="tidal-lock-heat-duration-tie" class="field-note" hidden>No lead is available at this length.</p>
+                                <div class="field-pair">
+                                  <div id="tidal-lock-heat-duration-primary" class="tidal-reading" hidden>
+                                    <dl class="stat">
+                                      <dt>Primary</dt>
+                                      <dd id="tidal-lock-heat-duration-primary-heat"></dd>
+                                      <dd>Start at <span id="tidal-lock-heat-duration-primary-time"></span></dd>
+                                    </dl>
+                                    <button id="tidal-lock-heat-duration-primary-use" class="button small" type="button" aria-label="Use interval for the primary lead at this length">Use interval</button>
+                                  </div>
+                                  <div id="tidal-lock-heat-duration-second" class="tidal-reading" hidden>
+                                    <dl class="stat">
+                                      <dt>Second</dt>
+                                      <dd id="tidal-lock-heat-duration-second-heat"></dd>
+                                      <dd>Start at <span id="tidal-lock-heat-duration-second-time"></span></dd>
+                                    </dl>
+                                    <button id="tidal-lock-heat-duration-second-use" class="button small" type="button" aria-label="Use interval for the second lead at this length">Use interval</button>
+                                  </div>
+                                </div>
+                                <button id="tidal-lock-heat-duration-export" class="button small" type="button">Download length CSV</button>
+                                <a id="tidal-lock-heat-duration-download" hidden download></a>
+                              </div>
+                            </div>
+                          </details>
+                        </div>
+                      </details>
+                    </div>
+                    <button id="tidal-lock-comparison-export" class="button small" type="button" hidden>Download comparison CSV</button>
+                    <a id="tidal-lock-comparison-download" hidden download></a>
+                  </div>
+                </details>
+                <details id="tidal-lock-heating" class="tidal-forces">
+                  <summary>Heating and torque</summary>
+                  <div class="tidal-content">
+                    <p class="field-note">Heat comes from damping the spin difference in the fixed-orbit forecast. Positive torque acts counterclockwise.</p>
+                    <dl class="stats-grid">
+                      <div class="stat"><dt>Spin torque</dt><dd id="tidal-heat-torque"></dd></div>
+                      <div class="stat"><dt>Heating power</dt><dd id="tidal-heat-power"></dd></div>
+                      <div class="stat"><dt>Heat generated</dt><dd id="tidal-heat-total"></dd></div>
+                      <div class="stat"><dt>Heat left</dt><dd id="tidal-heat-left"></dd></div>
+                    </dl>
+                  </div>
+                </details>
+                <details id="tidal-forecast-curves" class="tidal-forces">
+                  <summary>Forecast curves</summary>
+                  <div class="tidal-content">
+                    <p id="tidal-forecast-synchronous" class="field-note" hidden>The starting spin is already synchronous.</p>
+                    <figure id="tidal-forecast-figure" class="tidal-forecast-figure">
+                      <canvas id="tidal-forecast-canvas" role="img" aria-label="Fractions of spin difference, heating power, and accumulated heat over forecast time. A dashed line marks an in-range reduction target. Use the forecast time slider to move the cursor."></canvas>
+                      <figcaption>
+                        <span class="forecast-spin">Spin difference (% of start)</span>
+                        <span class="forecast-power">Heating power (% of start)</span>
+                        <span class="forecast-heat">Heat generated (% of limit)</span>
+                        <span id="tidal-forecast-target-key" class="forecast-target" hidden>Reduction target</span>
+                      </figcaption>
+                    </figure>
+                    <button id="tidal-forecast-export" class="button small" type="button">Download forecast CSV</button>
+                    <a id="tidal-forecast-download" hidden download></a>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </details>
+          <div class="sandbox-events" aria-label="Simulation events">
+            <section id="scheduled-maneuver" class="scheduled-maneuver" aria-labelledby="scheduled-maneuver-heading" hidden>
+              <h3 id="scheduled-maneuver-heading">Scheduled maneuvers</h3>
+              <ol id="scheduled-maneuver-list" class="scheduled-maneuver-list"></ol>
+              <p id="scheduled-maneuver-help" class="field-note" hidden>Pause after the last maneuver to add another.</p>
+              <details id="maneuver-comparison" class="maneuver-comparison" hidden>
+                <summary id="maneuver-comparison-title">Compare with original</summary>
+                <div class="maneuver-comparison-content">
+                  <div id="maneuver-comparison-scope" class="maneuver-comparison-content" hidden>
+                    <label class="field">Compare from
+                      <select id="maneuver-comparison-choice"></select>
+                    </label>
+                    <p class="field-note">The reference keeps the earlier maneuvers. The modified path includes the full sequence.</p>
+                  </div>
+                  <p id="maneuver-comparison-status" class="field-note" role="status" hidden></p>
+                  <div id="maneuver-comparison-readings" class="maneuver-comparison-content" hidden>
+                    <figure class="maneuver-comparison-figure">
+                      <div class="maneuver-comparison-plot">
+                        <canvas id="maneuver-comparison-traces" aria-hidden="true"></canvas>
+                        <canvas id="maneuver-comparison-cursor" role="img" aria-label="Original and modified paths of the maneuver target on a shared scale, with positions at the timeline playhead"></canvas>
+                      </div>
+                      <figcaption class="maneuver-comparison-key">
+                        <span id="maneuver-comparison-reference-label" class="original">Original trajectory</span>
+                        <span id="maneuver-comparison-modified-label" class="modified">With maneuver</span>
+                      </figcaption>
+                    </figure>
+                    <dl class="stats-grid">
+                      <div class="stat"><dt>Separation at playhead</dt><dd id="maneuver-comparison-distance">—</dd></div>
+                      <div class="stat">
+                        <dt>Largest separation</dt>
+                        <dd><button id="maneuver-comparison-widest" class="telemetry-jump" type="button" disabled><span id="maneuver-comparison-peak">—</span><span id="maneuver-comparison-time"></span></button></dd>
+                      </div>
+                    </dl>
+                    <p id="maneuver-comparison-gap" class="field-note" hidden></p>
+                  </div>
+                </div>
+              </details>
+            </section>
+            <section id="impact-section" class="impact-section" aria-labelledby="impact-heading" hidden>
+              <h3 id="impact-heading">Impacts</h3>
+              <ul id="impact-list" class="impact-list"></ul>
+            </section>
+          </div>
+          <section id="lagrange-panel" class="panel lagrange-panel" aria-labelledby="lagrange-heading" hidden>
+            <div class="timeline-heading">
+              <h2 id="lagrange-heading">Distance from equilibrium</h2>
+              <button id="lagrange-end" type="button" class="button small" disabled>End of run</button>
+            </div>
+            <dl class="stats-grid lagrange-readings">
+              <div class="stat"><dt><i class="lagrange-l1" aria-hidden="true"></i>L1 probe</dt><dd id="lagrange-l1">—</dd></div>
+              <div class="stat"><dt><i class="lagrange-l4" aria-hidden="true"></i>L4 probe</dt><dd id="lagrange-l4">—</dd></div>
+            </dl>
+            <p class="field-note">The rotating view keeps Sun and Giant on the same axis. The rings mark the unperturbed points.</p>
+          </section>
+          <section id="flyby-panel" class="panel flyby-panel" aria-labelledby="flyby-heading" hidden>
+            <div class="timeline-heading">
+              <h2 id="flyby-heading">Gravity assist</h2>
+              <button id="flyby-approach" class="button small" type="button" disabled>Approach</button>
+            </div>
+            <p id="flyby-start-hint" class="field-note">Start the simulation to compare two probes passing opposite sides of Giant.</p>
+            <div id="flyby-results" hidden>
+              <p class="field-note flyby-note">Speeds in km/s. Approach and departure use the dashed ring around Giant. The arrow shows Giant’s motion.</p>
+              <div class="flyby-cards">
+                <section class="flyby-card" aria-labelledby="flyby-behind-heading">
+                  <h3 id="flyby-behind-heading"><i class="flyby-behind" aria-hidden="true"></i>Behind Giant</h3>
+                  <table aria-labelledby="flyby-behind-heading">
+                    <thead><tr><th scope="col">Relative to</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Change</th></tr></thead>
+                    <tbody>
+                      <tr><th scope="row">Sun</th><td id="flyby-behind-sun-in">—</td><td id="flyby-behind-sun-out">—</td><td id="flyby-behind-sun-delta">—</td></tr>
+                      <tr><th scope="row">Giant</th><td id="flyby-behind-giant-in">—</td><td id="flyby-behind-giant-out">—</td><td id="flyby-behind-giant-delta">—</td></tr>
+                    </tbody>
+                  </table>
+                  <p class="field-note flyby-live">At playhead <strong id="flyby-behind-live-sun">—</strong> Sun <span aria-hidden="true">·</span> <strong id="flyby-behind-live-giant">—</strong> Giant</p>
+                  <div class="flyby-jumps">
+                    <button id="flyby-behind-closest" type="button" class="button small" disabled>Closest pass<span id="flyby-behind-closest-distance">—</span></button>
+                    <button id="flyby-behind-departure" type="button" class="button small" disabled>Departure</button>
+                  </div>
+                </section>
+                <section class="flyby-card" aria-labelledby="flyby-ahead-heading">
+                  <h3 id="flyby-ahead-heading"><i class="flyby-ahead" aria-hidden="true"></i>Ahead of Giant</h3>
+                  <table aria-labelledby="flyby-ahead-heading">
+                    <thead><tr><th scope="col">Relative to</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Change</th></tr></thead>
+                    <tbody>
+                      <tr><th scope="row">Sun</th><td id="flyby-ahead-sun-in">—</td><td id="flyby-ahead-sun-out">—</td><td id="flyby-ahead-sun-delta">—</td></tr>
+                      <tr><th scope="row">Giant</th><td id="flyby-ahead-giant-in">—</td><td id="flyby-ahead-giant-out">—</td><td id="flyby-ahead-giant-delta">—</td></tr>
+                    </tbody>
+                  </table>
+                  <p class="field-note flyby-live">At playhead <strong id="flyby-ahead-live-sun">—</strong> Sun <span aria-hidden="true">·</span> <strong id="flyby-ahead-live-giant">—</strong> Giant</p>
+                  <div class="flyby-jumps">
+                    <button id="flyby-ahead-closest" type="button" class="button small" disabled>Closest pass<span id="flyby-ahead-closest-distance">—</span></button>
+                    <button id="flyby-ahead-departure" type="button" class="button small" disabled>Departure</button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </section>
+          <section id="telemetry-panel" class="panel telemetry" aria-labelledby="telemetry-heading" hidden>
+            <div class="telemetry-toolbar">
+              <div>
+                <h2 id="telemetry-heading" tabindex="-1">Replay telemetry</h2>
+                <p id="telemetry-series" class="field-note"></p>
+              </div>
+              <div class="telemetry-controls">
+                <label class="field">Measurement
+                  <select id="telemetry-metric">
+                    <option value="speed">Orbital speed</option>
+                    <option value="separation">Body separation</option>
+                    <option value="tide">Near-side tide</option>
+                    <option value="energy">Energy drift</option>
+                  </select>
+                </label>
+                <label id="telemetry-target-field" class="field" hidden>Reference body
+                  <select id="telemetry-target"></select>
+                </label>
+              </div>
+            </div>
+            <div id="telemetry-graph" class="telemetry-graph">
+              <canvas id="telemetry-trace" aria-hidden="true"></canvas>
+              <canvas id="telemetry-cursor" role="img" aria-label="Measurement over the replay timeline"></canvas>
+            </div>
+            <p id="telemetry-empty" class="field-note telemetry-empty" hidden></p>
+            <dl class="telemetry-readout">
+              <div class="stat"><dt>At playhead</dt><dd id="telemetry-current">—</dd></div>
+              <div class="stat">
+                <dt>Lowest saved value</dt>
+                <dd><button id="telemetry-low" class="telemetry-jump" type="button" disabled><span id="telemetry-low-value">—</span><span id="telemetry-low-time"></span></button></dd>
+              </div>
+              <div class="stat">
+                <dt>Highest saved value</dt>
+                <dd><button id="telemetry-high" class="telemetry-jump" type="button" disabled><span id="telemetry-high-value">—</span><span id="telemetry-high-time"></span></button></dd>
+              </div>
+            </dl>
+            <div class="telemetry-actions">
+              <button id="telemetry-pin" class="button small" type="button" disabled>Pin current frame</button>
+              <button id="telemetry-export" class="button small" type="button" disabled>Download CSV</button>
+              <a id="telemetry-download" hidden download></a>
+            </div>
+            <section id="telemetry-pin-panel" class="telemetry-pin-panel" aria-labelledby="telemetry-pin-heading" hidden>
+              <div class="telemetry-pin-heading">
+                <h3 id="telemetry-pin-heading">Pinned frame</h3>
+                <button id="telemetry-jump-pin" class="button small" type="button">Jump to pin</button>
+                <button id="telemetry-clear-pin" class="button small" type="button">Clear pin</button>
+              </div>
+              <dl class="stats-grid">
+                <div class="stat"><dt id="telemetry-pin-time"></dt><dd id="telemetry-pin-value">—</dd></div>
+                <div class="stat"><dt>Change since pin</dt><dd id="telemetry-pin-delta">—</dd></div>
+              </dl>
+              <p id="telemetry-pin-gap" class="field-note" hidden>A reading is unavailable at one of the two frames.</p>
+            </section>
+            <details id="telemetry-encounters" class="encounter-finder" hidden>
+              <summary>Find close approaches</summary>
+              <div class="encounter-content">
+                <label class="field">Distance threshold (AU)
+                  <input id="telemetry-encounter-distance" type="number" min="0" step="any" value="0.1" aria-describedby="telemetry-encounter-help">
+                </label>
+                <p class="field-note" id="telemetry-encounter-help">Blue bands mark consecutive saved frames at or below the threshold.</p>
+                <p id="telemetry-encounter-status" class="field-note" role="status"></p>
+                <ol id="telemetry-encounter-list" class="encounter-list" aria-label="Close approach passes"></ol>
+              </div>
+            </details>
+            <details id="telemetry-roche-passes" class="encounter-finder" hidden>
+              <summary>Fluid Roche passages</summary>
+              <div class="encounter-content">
+                <p class="field-note">Blue bands mark saved frames at or inside the fluid Roche distance. Times marked ≈ interpolate between saved frames.</p>
+                <p id="telemetry-roche-pass-status" class="field-note" role="status"></p>
+                <ol id="telemetry-roche-list" class="encounter-list" aria-label="Fluid Roche passages"></ol>
+              </div>
+            </details>
+            <p id="telemetry-help" class="field-note">Click the chart or use the timeline slider to seek.</p>
+          </section>
+        </div>
       </main>
       <main id="comparison" class="comparison-workspace" hidden>
         <section class="panel compare-intro" aria-labelledby="compare-title">
@@ -1255,6 +1303,29 @@
         </section>
         <div class="workspace">
           <div class="simulation-column">
+            <section id="compare-transport" class="panel timeline" aria-labelledby="compare-timeline" tabindex="-1">
+              <div class="timeline-heading">
+                <h2 id="compare-timeline">Timeline</h2>
+                <output id="compare-time" class="clock" for="compare-playhead" aria-live="off">0.000 yr</output>
+              </div>
+              <p id="compare-progress" class="run-progress" role="status">Calculating both runs…</p>
+              <p id="compare-error" class="error run-progress" role="alert" hidden></p>
+              <div class="transport">
+                <div class="transport-buttons">
+                  <button id="compare-play" type="button" class="button primary" disabled>Play</button>
+                  <button id="compare-reset" type="button" class="button" disabled>Restart</button>
+                  <button id="compare-retry" type="button" class="button" hidden>Retry calculation</button>
+                </div>
+                <button id="compare-share" type="button" class="button" aria-expanded="false" aria-controls="compare-share-box" disabled>Share this frame</button>
+              </div>
+              <input id="compare-playhead" type="range" min="0" max="480" value="0" aria-label="Comparison time" aria-describedby="compare-time" disabled>
+              <div class="ticks" aria-hidden="true"><span>0 yr</span><span>0.75 yr</span><span>1.5 yr</span><span>2.25 yr</span><span>3 yr</span></div>
+              <div id="compare-share-box" class="compare-share-box" hidden>
+                <label class="field">Link to this setup and time<input id="compare-url" type="text" readonly></label>
+                <button id="compare-copy" type="button" class="button small">Copy link</button>
+                <p id="compare-share-status" class="field-note" role="status"></p>
+              </div>
+            </section>
             <section class="panel space" aria-labelledby="compare-orbits">
               <div class="space-toolbar">
                 <h2 id="compare-orbits">Earth’s path</h2>
@@ -1267,29 +1338,6 @@
                 <canvas id="compare-canvas" aria-label="Overlay of Earth’s trajectory in both runs, centered on each run’s star.">
                   Orbit measurements are shown in Compare at this time.
                 </canvas>
-              </div>
-            </section>
-            <section class="panel timeline" aria-labelledby="compare-timeline">
-              <div class="timeline-heading">
-                <h2 id="compare-timeline">Timeline</h2>
-                <output id="compare-time" class="clock" for="compare-playhead" aria-live="off">0.000 yr</output>
-              </div>
-              <p id="compare-progress" class="run-progress" role="status">Calculating both runs…</p>
-              <p id="compare-error" class="error run-progress" role="alert" hidden></p>
-              <input id="compare-playhead" type="range" min="0" max="480" value="0" aria-label="Comparison time" disabled>
-              <div class="ticks" aria-hidden="true"><span>0 yr</span><span>0.75 yr</span><span>1.5 yr</span><span>2.25 yr</span><span>3 yr</span></div>
-              <div class="transport">
-                <div class="transport-buttons">
-                  <button id="compare-play" type="button" class="button primary" disabled>Play</button>
-                  <button id="compare-reset" type="button" class="button" disabled>Back to start</button>
-                  <button id="compare-retry" type="button" class="button" hidden>Retry calculation</button>
-                </div>
-                <button id="compare-share" type="button" class="button" aria-expanded="false" aria-controls="compare-share-box" disabled>Share this frame</button>
-              </div>
-              <div id="compare-share-box" class="compare-share-box" hidden>
-                <label class="field">Link to this setup and time<input id="compare-url" type="text" readonly></label>
-                <button id="compare-copy" type="button" class="button small">Copy link</button>
-                <p id="compare-share-status" class="field-note" role="status"></p>
               </div>
             </section>
           </div>
@@ -1345,6 +1393,32 @@
         </section>
         <div class="workspace">
           <div class="simulation-column">
+            <section id="transfer-transport" class="panel timeline" aria-labelledby="transfer-timeline" tabindex="-1">
+              <div class="timeline-heading">
+                <h2 id="transfer-timeline">Timeline</h2>
+                <output id="transfer-time" class="clock" aria-live="off" for="transfer-playhead">0.0 d</output>
+              </div>
+              <p id="transfer-progress" class="run-progress" role="status">Calculating trajectory…</p>
+              <p id="transfer-error" class="error run-progress" role="alert" hidden>The transfer calculation stopped.</p>
+              <div class="transport">
+                <div class="transport-buttons">
+                  <button id="transfer-play" class="button primary" type="button" disabled>Play</button>
+                  <button id="transfer-retry" class="button" type="button" hidden>Retry calculation</button>
+                </div>
+                <button id="transfer-share" class="button" type="button" aria-expanded="false" aria-controls="transfer-share-box" disabled>Share this frame</button>
+              </div>
+              <input id="transfer-playhead" type="range" min="0" value="0" aria-label="Transfer time" aria-describedby="transfer-time" disabled>
+              <div class="experiment-moments">
+                <button id="transfer-departure" class="button small" type="button" disabled>Departure<span id="transfer-departure-time"></span></button>
+                <button id="transfer-arrive" class="button small" type="button" disabled>Arrival<span id="transfer-arrive-time"></span></button>
+                <button id="transfer-later" class="button small" type="button" disabled>Later<span id="transfer-later-time"></span></button>
+              </div>
+              <div id="transfer-share-box" class="compare-share-box" hidden>
+                <label class="field">Link to this transfer and time<input id="transfer-url" type="text" readonly></label>
+                <button id="transfer-copy" type="button" class="button small">Copy link</button>
+                <p id="transfer-share-status" class="field-note" role="status"></p>
+              </div>
+            </section>
             <section class="panel space" aria-labelledby="transfer-path">
               <div class="space-toolbar">
                 <h2 id="transfer-path">Flight path</h2>
@@ -1359,32 +1433,6 @@
                 <canvas id="transfer-canvas" role="img" aria-label="Starting and target orbits, the simulated probe trail, and the predicted orbit after arrival when the burn is adjusted.">
                   Compare the predicted orbit with the replay in the orbit comparison table.
                 </canvas>
-              </div>
-            </section>
-            <section class="panel timeline" aria-labelledby="transfer-timeline">
-              <div class="timeline-heading">
-                <h2 id="transfer-timeline">Timeline</h2>
-                <output id="transfer-time" class="clock" for="transfer-playhead">0.0 d</output>
-              </div>
-              <p id="transfer-progress" class="run-progress" role="status">Calculating trajectory…</p>
-              <p id="transfer-error" class="error run-progress" role="alert" hidden>The transfer calculation stopped.</p>
-              <input id="transfer-playhead" type="range" min="0" value="0" aria-label="Transfer time" disabled>
-              <div class="experiment-moments">
-                <button id="transfer-departure" class="button small" type="button" disabled>Departure<span id="transfer-departure-time"></span></button>
-                <button id="transfer-arrive" class="button small" type="button" disabled>Arrival<span id="transfer-arrive-time"></span></button>
-                <button id="transfer-later" class="button small" type="button" disabled>Later<span id="transfer-later-time"></span></button>
-              </div>
-              <div class="transport">
-                <div class="transport-buttons">
-                  <button id="transfer-play" class="button primary" type="button" disabled>Play</button>
-                  <button id="transfer-retry" class="button" type="button" hidden>Retry calculation</button>
-                </div>
-                <button id="transfer-share" class="button" type="button" aria-expanded="false" aria-controls="transfer-share-box" disabled>Share this frame</button>
-              </div>
-              <div id="transfer-share-box" class="compare-share-box" hidden>
-                <label class="field">Link to this transfer and time<input id="transfer-url" type="text" readonly></label>
-                <button id="transfer-copy" type="button" class="button small">Copy link</button>
-                <p id="transfer-share-status" class="field-note" role="status"></p>
               </div>
             </section>
           </div>
@@ -1463,6 +1511,30 @@
         </section>
         <div class="workspace">
           <div class="simulation-column">
+            <section id="transit-transport" class="panel timeline" aria-labelledby="transit-timeline-heading" tabindex="-1">
+              <div class="timeline-heading">
+                <h2 id="transit-timeline-heading">Time from conjunction</h2>
+                <output id="transit-time" class="clock" aria-live="off" for="transit-playhead">0.00 h</output>
+              </div>
+              <div class="transport">
+                <div class="transport-buttons">
+                  <button id="transit-play" class="button primary" type="button">Play</button>
+                  <button id="transit-restart" class="button" type="button">Restart</button>
+                </div>
+                <button id="transit-share" class="button" type="button" aria-expanded="false" aria-controls="transit-share-box">Share this frame</button>
+              </div>
+              <input id="transit-playhead" type="range" min="0" max="480" value="240" aria-label="Time from conjunction" aria-describedby="transit-time">
+              <div class="experiment-moments">
+                <button id="transit-ingress" class="button small" type="button">First dimming<span id="transit-ingress-time"></span></button>
+                <button id="transit-deepest" class="button small" type="button">Deepest<span id="transit-deepest-time"></span></button>
+                <button id="transit-egress" class="button small" type="button">Last dimming<span id="transit-egress-time"></span></button>
+              </div>
+              <div id="transit-share-box" class="compare-share-box" hidden>
+                <label class="field">Link to this observation<input id="transit-url" type="text" readonly></label>
+                <button id="transit-copy" type="button" class="button small">Copy link</button>
+                <p id="transit-share-status" class="field-note" role="status"></p>
+              </div>
+            </section>
             <section class="panel space" aria-labelledby="transit-sky-heading">
               <div class="space-toolbar"><h2 id="transit-sky-heading">View through the telescope</h2></div>
               <div class="transit-sky">
@@ -1729,30 +1801,6 @@
                 </div>
               </section>
             </details>
-            <section class="panel timeline" aria-labelledby="transit-timeline-heading">
-              <div class="timeline-heading">
-                <h2 id="transit-timeline-heading">Time from conjunction</h2>
-                <output id="transit-time" class="clock" for="transit-playhead">0.00 h</output>
-              </div>
-              <input id="transit-playhead" type="range" min="0" max="480" value="240" aria-label="Time from conjunction">
-              <div class="experiment-moments">
-                <button id="transit-ingress" class="button small" type="button">First dimming<span id="transit-ingress-time"></span></button>
-                <button id="transit-deepest" class="button small" type="button">Deepest<span id="transit-deepest-time"></span></button>
-                <button id="transit-egress" class="button small" type="button">Last dimming<span id="transit-egress-time"></span></button>
-              </div>
-              <div class="transport">
-                <div class="transport-buttons">
-                  <button id="transit-play" class="button primary" type="button">Play</button>
-                  <button id="transit-restart" class="button" type="button">Restart</button>
-                </div>
-                <button id="transit-share" class="button" type="button" aria-expanded="false" aria-controls="transit-share-box">Share this frame</button>
-              </div>
-              <div id="transit-share-box" class="compare-share-box" hidden>
-                <label class="field">Link to this observation<input id="transit-url" type="text" readonly></label>
-                <button id="transit-copy" type="button" class="button small">Copy link</button>
-                <p id="transit-share-status" class="field-note" role="status"></p>
-              </div>
-            </section>
           </div>
           <aside class="sidebar">
             <section class="panel inspector-panel" aria-labelledby="transit-observation">
@@ -1848,28 +1896,8 @@
             </label>
           </div>
         </section>
-        <div class="accuracy-grid" id="accuracy-charts">
-          <section class="panel space" aria-labelledby="accuracy-orbit-heading">
-            <div class="space-toolbar">
-              <h2 id="accuracy-orbit-heading">Orbital paths</h2>
-              <div class="compare-legend">
-                <span><i class="accuracy-reference-line"></i>Kepler reference</span>
-                <span><i class="accuracy-coarse-line"></i>Selected step</span>
-                <span><i></i>Half step</span>
-              </div>
-            </div>
-            <canvas id="accuracy-orbit" role="img" aria-label="Orbital paths with a marker at the current position for each run."></canvas>
-          </section>
-          <section class="panel space" aria-labelledby="accuracy-error-heading">
-            <div class="space-toolbar">
-              <h2 id="accuracy-error-heading">Position error over one orbit</h2>
-              <span id="accuracy-error-description" class="field-note">Distance from reference in km</span>
-            </div>
-            <canvas id="accuracy-error" role="img" aria-label="Distance from the Kepler reference over the selected run for both step sizes."></canvas>
-          </section>
-        </div>
         <div class="accuracy-grid">
-          <section class="panel timeline" aria-labelledby="accuracy-time-heading">
+          <section id="accuracy-transport" class="panel timeline" aria-labelledby="accuracy-time-heading" tabindex="-1">
             <div id="accuracy-turnaround-control" hidden>
               <div class="timeline-heading">
                 <label for="accuracy-turnaround">Turnaround time</label>
@@ -1879,18 +1907,18 @@
             </div>
             <div class="timeline-heading">
               <h2 id="accuracy-time-heading">Elapsed time</h2>
-              <output id="accuracy-time" class="clock" for="accuracy-playhead"></output>
+              <output id="accuracy-time" class="clock" aria-live="off" for="accuracy-playhead"></output>
             </div>
-            <input id="accuracy-playhead" type="range" min="0" max="120" value="0" aria-label="Elapsed time">
             <div class="transport">
               <div class="transport-buttons">
                 <button id="accuracy-play" class="button primary" type="button">Play</button>
-                <button id="accuracy-start" class="button" type="button">Start</button>
+                <button id="accuracy-start" class="button" type="button">Restart</button>
                 <button id="accuracy-peak" class="button" type="button">Peak error</button>
                 <button id="accuracy-end" class="button" type="button">Run end</button>
               </div>
               <button id="accuracy-share" class="button" type="button" aria-expanded="false" aria-controls="accuracy-share-box">Share this frame</button>
             </div>
+            <input id="accuracy-playhead" type="range" min="0" max="120" value="0" aria-label="Elapsed time" aria-describedby="accuracy-time">
             <div id="accuracy-share-box" class="compare-share-box" hidden>
               <label class="field">Link to this comparison<input id="accuracy-url" type="text" readonly></label>
               <button id="accuracy-copy" class="button small" type="button">Copy link</button>
@@ -1922,6 +1950,26 @@
               <span id="accuracy-export-count" class="field-note"></span>
               <a id="accuracy-download" hidden download></a>
             </div>
+          </section>
+        </div>
+        <div class="accuracy-grid" id="accuracy-charts">
+          <section class="panel space" aria-labelledby="accuracy-orbit-heading">
+            <div class="space-toolbar">
+              <h2 id="accuracy-orbit-heading">Orbital paths</h2>
+              <div class="compare-legend">
+                <span><i class="accuracy-reference-line"></i>Kepler reference</span>
+                <span><i class="accuracy-coarse-line"></i>Selected step</span>
+                <span><i></i>Half step</span>
+              </div>
+            </div>
+            <canvas id="accuracy-orbit" role="img" aria-label="Orbital paths with a marker at the current position for each run."></canvas>
+          </section>
+          <section class="panel space" aria-labelledby="accuracy-error-heading">
+            <div class="space-toolbar">
+              <h2 id="accuracy-error-heading">Position error over one orbit</h2>
+              <span id="accuracy-error-description" class="field-note">Distance from reference in km</span>
+            </div>
+            <canvas id="accuracy-error" role="img" aria-label="Distance from the Kepler reference over the selected run for both step sizes."></canvas>
           </section>
         </div>
         <section id="accuracy-replay-crossings" class="panel inspector-panel" aria-labelledby="accuracy-replay-crossings-title" hidden>
