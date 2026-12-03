@@ -107,6 +107,16 @@ type heat_interval_comparison =
     difference is available when both heat totals are finite. *)
 val compare_interval_heat : synchronization -> synchronization -> heat_interval -> heat_interval_comparison
 
+type heat_interval_sample =
+  { sample_start_years : float
+  ; measurement : (heat_interval * heat_interval_comparison) option
+  }
+
+(** Place the same interval at each of the 501 sampled start times. A sample
+    keeps its start time when the moved interval cannot be represented. *)
+val heat_interval_sweep :
+  span:int -> primary:synchronization -> comparison:synchronization -> heat_interval -> heat_interval_sample array
+
 (** Place a positive-length interval where two distinct responses with the
     same available spin energy generate equal heat. *)
 val equal_heat_interval : synchronization -> synchronization -> heat_interval -> heat_interval option
@@ -134,6 +144,11 @@ val peak_heat_difference : synchronization -> synchronization -> heat_difference
 (** Exports one interval with exact endpoints, both heat totals, and their signed difference. *)
 val heat_interval_csv :
   body_id:int -> reference_id:int -> primary:float * synchronization ->
+  comparison:float * synchronization -> heat_interval -> string
+
+(** Export both heat totals and the signed difference at every sampled interval start. *)
+val heat_interval_sweep_csv :
+  span:int -> body_id:int -> reference_id:int -> primary:float * synchronization ->
   comparison:float * synchronization -> heat_interval -> string
 
 (** Exports the 501 positions of the forecast slider over the chosen span in

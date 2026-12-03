@@ -71,11 +71,10 @@ let samples_for span =
 let exponential end_time rate index =
   if index = 0 then 1. else exp (-.end_time *. progress index *. rate)
 
-let interval_differences ~span (primary : Tides.synchronization) comparison interval =
-  Array.init (Tides.preview_steps + 1) (fun step ->
-    let start_years = Tides.relaxation_times_at_step ~span step *. primary.relaxation_years in
-    Option.bind (Tides.move_heat_interval interval ~start_years) (fun measured ->
-      (Tides.compare_interval_heat primary comparison measured).comparison_minus_primary_joules))
+let interval_differences ~span primary comparison interval =
+  Tides.heat_interval_sweep ~span ~primary ~comparison interval
+  |> Array.map (fun sample ->
+    Option.bind sample.Tides.measurement (fun (_, result) -> result.Tides.comparison_minus_primary_joules))
 
 let draw plot ~span ~step ~end_label curves =
   let width, height = match plot.size with Some dimensions -> dimensions | None -> Plot.dimensions (canvas plot) in

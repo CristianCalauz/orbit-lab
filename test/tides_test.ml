@@ -425,7 +425,36 @@ let test_heat_interval_csv () =
     "faster responses should lead early, swapping responses should invert the gap, and equal runs should tie";
   require (Array.sub zero 6 3 = [| "0"; "0"; "0" |] && Array.sub unavailable 6 3 = [| ""; ""; "" |]
     && difference primary (forecast extreme 4.) = None)
-    "interval export should distinguish a tie from unavailable values"
+    "interval export should distinguish a tie from unavailable values";
+  let sweep span interval =
+    Tides.heat_interval_sweep_csv ~span ~body_id:body.id ~reference_id:reference.id
+      ~primary:(2., primary) ~comparison:(4., comparison) interval
+    |> String.trim |> String.split_on_char '\n'
+    |> List.map (fun row -> Array.of_list (String.split_on_char ',' (String.trim row))) |> Array.of_list in
+  let rows = sweep 5 early in
+  require (Array.length rows = Tides.preview_steps + 2 && Array.for_all (fun row -> Array.length row = 11) rows
+    && rows.(0).(4) = "forecast_step" && rows.(0).(7) = "interval_duration_years"
+    && rows.(0).(10) = "comparison_minus_primary_heat_j")
+    "the sweep should include all 501 forecast positions and their column names";
+  for step = 0 to Tides.preview_steps do
+    let row = rows.(step + 1) in
+    let start_years = Tides.relaxation_times_at_step step *. primary.relaxation_years in
+    let end_years = start_years +. 5. in
+    let window = Option.get (Tides.heat_interval ~start_years ~end_years) in
+    let first = Option.get (Tides.heat_in_interval primary window) in
+    let second = Option.get (Tides.heat_in_interval comparison window) in
+    require (Array.sub row 0 4 = [| "1"; "0"; "2"; "4" |] && int_of_string row.(4) = step
+      && float_of_string row.(5) = start_years && float_of_string row.(6) = end_years && row.(7) = "5"
+      && float_of_string row.(8) = first && float_of_string row.(9) = second && float_of_string row.(10) = second -. first)
+      "each sample should export both endpoints and the exact heat calculations"
+  done;
+  let longer = sweep 10 early in
+  let narrow = sweep 5 (Option.get (Tides.heat_interval ~start_years:0. ~end_years:1e-30)) in
+  require (Array.sub longer.(51) 5 6 = Array.sub rows.(101) 5 6
+    && float_of_string longer.(501).(6) > float_of_string longer.(501).(5)
+    && narrow.(1).(6) <> "" && narrow.(2).(5) = rows.(2).(5) && narrow.(2).(6) = ""
+    && Array.sub narrow.(2) 8 3 = [| ""; ""; "" |])
+    "the sweep should preserve common starts across previews and retain rows when the interval cannot move"
 
 let test_spin_reduction_target () =
   let demo = Scenario.initial Scenario.Tidal_lock_demo in

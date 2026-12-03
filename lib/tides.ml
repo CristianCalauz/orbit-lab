@@ -153,6 +153,18 @@ let compare_interval_heat primary comparison interval =
     | _ -> None in
   { primary_joules; comparison_joules; comparison_minus_primary_joules }
 
+type heat_interval_sample =
+  { sample_start_years : float
+  ; measurement : (heat_interval * heat_interval_comparison) option
+  }
+
+let heat_interval_sweep ~span ~primary ~comparison interval =
+  Array.init (preview_steps + 1) (fun step ->
+    let sample_start_years = relaxation_times_at_step ~span step *. primary.relaxation_years in
+    let measurement = Option.map (fun moved -> moved, compare_interval_heat primary comparison moved)
+      (move_heat_interval interval ~start_years:sample_start_years) in
+    { sample_start_years; measurement })
+
 let equal_heat_interval primary comparison interval =
   let short = min primary.relaxation_years comparison.relaxation_years in
   let long = max primary.relaxation_years comparison.relaxation_years in
@@ -313,16 +325,40 @@ let append_remaining_heat csv model ~years =
   Buffer.add_char csv ',';
   Option.iter (Printf.bprintf csv "%.17g") (heat_remaining_after model ~years)
 
+let heat_interval_cells = function
+  | None -> ",,"
+  | Some result ->
+    let joules = Option.fold ~none:"" ~some:(Printf.sprintf "%.17g") in
+    Printf.sprintf "%s,%s,%s" (joules result.primary_joules) (joules result.comparison_joules)
+      (joules result.comparison_minus_primary_joules)
+
 let heat_interval_csv ~body_id ~reference_id ~primary:(primary_seconds, primary)
     ~comparison:(comparison_seconds, comparison) interval =
   let header = "body_id,reference_body_id,primary_response_seconds,comparison_response_seconds,\
     start_elapsed_years,end_elapsed_years,primary_interval_heat_j,comparison_interval_heat_j,\
     comparison_minus_primary_heat_j\r\n" in
   let result = compare_interval_heat primary comparison interval in
-  let joules = Option.fold ~none:"" ~some:(Printf.sprintf "%.17g") in
-  header ^ Printf.sprintf "%d,%d,%.17g,%.17g,%.17g,%.17g,%s,%s,%s\r\n"
+  header ^ Printf.sprintf "%d,%d,%.17g,%.17g,%.17g,%.17g,%s\r\n"
     body_id reference_id primary_seconds comparison_seconds interval.start_years interval.end_years
-    (joules result.primary_joules) (joules result.comparison_joules) (joules result.comparison_minus_primary_joules)
+    (heat_interval_cells (Some result))
+
+let heat_interval_sweep_csv ~span ~body_id ~reference_id ~primary:(primary_seconds, primary)
+    ~comparison:(comparison_seconds, comparison) interval =
+  let csv = Buffer.create 70_000 in
+  Buffer.add_string csv
+    "body_id,reference_body_id,primary_response_seconds,comparison_response_seconds,forecast_step,\
+     start_elapsed_years,end_elapsed_years,interval_duration_years,primary_interval_heat_j,\
+     comparison_interval_heat_j,comparison_minus_primary_heat_j\r\n";
+  let duration = heat_interval_duration interval in
+  let samples = heat_interval_sweep ~span ~primary ~comparison interval in
+  Array.iteri (fun step { sample_start_years; measurement } ->
+    let finish, result = match measurement with
+      | Some (moved, result) -> Printf.sprintf "%.17g" moved.end_years, Some result
+      | None -> "", None in
+    Printf.bprintf csv "%d,%d,%.17g,%.17g,%d,%.17g,%s,%.17g,%s\r\n"
+      body_id reference_id primary_seconds comparison_seconds step sample_start_years finish duration
+      (heat_interval_cells result)) samples;
+  Buffer.contents csv
 
 let forecast_csv ?(span = default_preview_span) ~body_id ~reference_id ~response_seconds model =
   let csv = Buffer.create 60_000 in

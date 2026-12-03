@@ -124,6 +124,8 @@ Use **Start interval at cursor** to move the whole interval to the current forec
 
 The interval difference chart plots the second response’s heat minus the primary response’s heat for each possible start across the preview. The curve uses the measured interval length. A marker shows where the lead changes. Select a start on the chart to move the interval and forecast cursor together.
 
+**Download curve CSV** exports a row for each of the 501 sampled starts, with both interval endpoints, the chosen length, both heat totals, and their signed difference. If the interval cannot be represented at a sampled start, the start remains in the file and the unavailable fields are blank.
+
 The interval readout shows which response generated more heat and by how many joules. **Download interval CSV** saves a single row with both body IDs, response settings, exact start and end times, both heat totals, and the signed difference. A positive difference means the second response generated more heat.
 
 **Download comparison CSV** exports both responses in columns at each of the 501 primary slider positions. Each row includes elapsed years, body IDs, responses, spin and heating readings, and heat remaining in joules. The spin reduction target and each time to reach it travel with the rows when available. The heat target columns record the percentage, target joules, and the exact crossing time in years for each response. Crossing times remain available beyond the plotted span. Unavailable readings have empty cells.
@@ -1318,6 +1320,10 @@ Keep the interval length while moving both endpoints to a new time. Verify that 
 
 Find where both tidal responses generate equal heat over the chosen duration. Verify the analytic result, the lead on either side, small rate differences, and offline restoration.
 
-### v1.179 · Plot the heat difference by interval start (current)
+### v1.179 · Plot the heat difference by interval start
 
 Plot the signed heat difference as the chosen interval moves along the forecast. Mark the selected start and equal-heat time, and verify chart selection, rescaling, and offline restoration.
+
+### v1.180 · Export the heat difference curve (current)
+
+Export the interval endpoints, both heat totals, and their signed difference for each forecast sample. Share the sampling logic with the chart and verify range changes and offline exports.

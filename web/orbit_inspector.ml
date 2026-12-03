@@ -257,20 +257,26 @@ let render_locking_power ~span ~primary ~comparison ~step =
   set "tidal-lock-power-note" note;
   hide "tidal-lock-power-note" (note = "")
 
+let interval_curve_available primary interval =
+  Tides.heat_interval_duration interval > 0. && Option.is_some (Tides.heat_limit_joules primary)
+
 let render_interval_difference ~span ~primary ~comparison interval equal_interval =
   let horizon = forecast_end_years ~span primary in
   let fraction (interval : Tides.heat_interval) =
     if interval.start_years <= horizon then Some (interval.start_years /. horizon) else None in
   match interval with
-  | Some interval when Tides.heat_interval_duration interval > 0. && Option.is_some (Tides.heat_limit_joules primary) ->
+  | Some interval when interval_curve_available primary interval ->
     let start_fraction = fraction interval in
     let balance_fraction = Option.bind equal_interval fraction in
     hide "tidal-lock-heat-interval-figure" false;
+    hide "tidal-lock-heat-interval-curve-export" false;
     hide "tidal-lock-heat-interval-start-key" (Option.is_none start_fraction);
     hide "tidal-lock-heat-interval-balance-key" (Option.is_none balance_fraction);
     Tidal_forecast_plot.draw Tidal_forecast_plot.interval_difference ~span ~step:0 ~end_label:(period_label horizon)
       (Interval_difference { primary; comparison; interval; start_fraction; balance_fraction })
-  | _ -> hide "tidal-lock-heat-interval-figure" true
+  | _ ->
+    hide "tidal-lock-heat-interval-figure" true;
+    hide "tidal-lock-heat-interval-curve-export" true
 
 let render_heat_interval ~span ~primary ~comparison ~years =
   let start = input "tidal-lock-heat-interval-start" and finish = input "tidal-lock-heat-interval-end" in
@@ -896,6 +902,15 @@ let bind ~model ~view_changed dispatch =
       download_csv ~link_id:"tidal-lock-heat-interval-download" ~filename:"orbit-lab-tidal-heat-interval.csv"
         (Tides.heat_interval_csv ~body_id ~reference_id ~primary:(response_seconds, forecast)
            ~comparison:(seconds, model) interval)
+    | _ -> ());
+  click "tidal-lock-heat-interval-curve-export" (fun () ->
+    match !locking with
+    | Some { body_id; reference_id; response_seconds; forecast; preview_span
+           ; comparison = Some { seconds; model; heat_interval = Some interval; _ }; _ }
+      when interval_curve_available forecast interval ->
+      download_csv ~link_id:"tidal-lock-heat-interval-curve-download" ~filename:"orbit-lab-tidal-heat-curve.csv"
+        (Tides.heat_interval_sweep_csv ~span:preview_span ~body_id ~reference_id
+           ~primary:(response_seconds, forecast) ~comparison:(seconds, model) interval)
     | _ -> ());
   List.iter (fun id -> on (input id) Dom_html.Event.input (fun _ ->
     staged_locking := None;
