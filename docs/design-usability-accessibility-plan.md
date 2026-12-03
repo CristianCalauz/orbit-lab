@@ -76,6 +76,19 @@ Playback scrubbers and select menus use the browser’s native tracks and arrows
 
 Chrome and Edge passed keyboard playback, scrubbing, and Nacre’s endpoint and CSV workflows with both light and dark forced-colour emulation. Screenshots confirmed that the range tracks, selection outline, and canvas labels remain visible in both palettes.
 
+## v1.190.0 desktop release recheck
+
+Chrome and Edge repeated the Sandbox keyboard and pointer controls, body selection and editing, Nacre’s interval jumps and CSV, the four lab transports, 320-pixel reflow, 200% text, and forced colours. With network access disabled in an open tab, importing the downloaded Nacre setup restored the selected body, exact interval endpoints, and saved cursor. The regenerated interval CSV matched byte for byte. Compare and Transfer also restored saved frames and measurements from local files. Worker failure and recovery checks passed in Sandbox, Compare, and Transfer.
+
+NVDA captured Sandbox playback, time seeking, Earth editing, Nacre’s interval export, and the four lab slider names and units on the current build across several runs. The full repeat was inconclusive because the Windows speech capture sometimes repeated the whole document focus sequence or missed it. The earlier desktop screen-reader verification above records the last end-to-end pass.
+
+Three fresh Edge runs per build at 1440 × 960 on the reference Windows desktop used the 532-body Large asteroid belt at 1×. The run order alternated between the pre-redesign build and the current release. Both used the worker and the same 16,367,752-byte replay buffer.
+
+| Build | Median time to first playback frame | Median time to full replay | Median p95 display frame interval |
+| --- | ---: | ---: | ---: |
+| v1.188.0 | 111.3 ms | 1,276.9 ms | 16.7 ms |
+| v1.190.0 | 86.9 ms | 1,171.2 ms | 16.7 ms |
+
 ## Hands-on acceptance
 
 First-use feedback is open on desktop. On the owner-only site, observe a first-time visitor running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Record where the visitor pauses, backtracks, or needs help.
