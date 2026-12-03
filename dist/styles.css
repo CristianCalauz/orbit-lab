@@ -250,7 +250,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .tidal-comparison td { font-variant-numeric: tabular-nums; }
 .tidal-forecast-figure { margin: 0; min-width: 0; }
 #tidal-forecast-canvas, #tidal-lock-comparison-canvas,
-#tidal-lock-power-canvas, #tidal-lock-heat-canvas { display: block; width: 100%; height: 9rem; border-radius: 0.4rem; background: #0d1722; cursor: crosshair; }
+#tidal-lock-power-canvas, #tidal-lock-heat-canvas, #tidal-lock-heat-interval-canvas { display: block; width: 100%; height: 9rem; border-radius: 0.4rem; background: #0d1722; cursor: crosshair; }
 .tidal-forecast-figure figcaption { display: grid; gap: 0.25rem; margin-top: 0.5rem; color: var(--muted); font-size: 0.75rem; }
 .tidal-forecast-figure figcaption span { display: flex; align-items: center; gap: 0.45rem; }
 .tidal-forecast-figure figcaption span::before { content: ""; width: 0.9rem; border-top: 2px solid #79f2c1; }
@@ -258,6 +258,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .tidal-forecast-figure .forecast-heat::before { border-top: 2px dotted #b4a5ff; }
 .tidal-forecast-figure .forecast-heat-target::before { border-top: 2px dashed #b4a5ff; }
 .tidal-forecast-figure .forecast-heat-interval::before { height: 0.55rem; border: 0; background: #24394f; }
+.tidal-forecast-figure .forecast-interval-difference::before { border-color: #ffd27f; }
+.tidal-forecast-figure .forecast-interval-start::before { border-color: #c7d5e2; }
 .tidal-forecast-figure .forecast-second::before { border-top: 2px dashed #74c9ff; }
 .tidal-forecast-figure .forecast-target::before { border-top: 2px dashed #ffad9d; }
 #tidal-lock-reduction[aria-invalid="true"], #tidal-lock-comparison-response[aria-invalid="true"],

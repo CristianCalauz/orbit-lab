@@ -257,6 +257,21 @@ let render_locking_power ~span ~primary ~comparison ~step =
   set "tidal-lock-power-note" note;
   hide "tidal-lock-power-note" (note = "")
 
+let render_interval_difference ~span ~primary ~comparison interval equal_interval =
+  let horizon = forecast_end_years ~span primary in
+  let fraction (interval : Tides.heat_interval) =
+    if interval.start_years <= horizon then Some (interval.start_years /. horizon) else None in
+  match interval with
+  | Some interval when Tides.heat_interval_duration interval > 0. && Option.is_some (Tides.heat_limit_joules primary) ->
+    let start_fraction = fraction interval in
+    let balance_fraction = Option.bind equal_interval fraction in
+    hide "tidal-lock-heat-interval-figure" false;
+    hide "tidal-lock-heat-interval-start-key" (Option.is_none start_fraction);
+    hide "tidal-lock-heat-interval-balance-key" (Option.is_none balance_fraction);
+    Tidal_forecast_plot.draw Tidal_forecast_plot.interval_difference ~span ~step:0 ~end_label:(period_label horizon)
+      (Interval_difference { primary; comparison; interval; start_fraction; balance_fraction })
+  | _ -> hide "tidal-lock-heat-interval-figure" true
+
 let render_heat_interval ~span ~primary ~comparison ~years =
   let start = input "tidal-lock-heat-interval-start" and finish = input "tidal-lock-heat-interval-end" in
   let start_years = Js.float_of_number start##.valueAsNumber in
@@ -282,6 +297,7 @@ let render_heat_interval ~span ~primary ~comparison ~years =
     (Option.map Tides.heat_interval_duration interval);
   hide "tidal-lock-heat-interval-move-note" (Option.is_none interval || Option.is_some moved);
   let equal_interval = Option.bind interval (Tides.equal_heat_interval primary comparison) in
+  render_interval_difference ~span ~primary ~comparison interval equal_interval;
   hide "tidal-lock-heat-interval-equal" (Option.is_none equal_interval);
   disable "tidal-lock-heat-interval-balance" (Option.is_none equal_interval);
   show "tidal-lock-heat-interval-balance-time" (fun years -> if years = 0. then "0 yr" else period_label years)
@@ -779,7 +795,8 @@ let bind ~model ~view_changed dispatch =
     | _ -> set_select "tidal-lock-span" (string_of_int !preview_span));
   List.iter (fun id -> on (get id) (Dom_html.Event.make "toggle") (fun _ -> locking_changed ()))
     [ "orbit-inspector"; "tidal-locking"; "tidal-lock-response-plan"; "tidal-lock-comparison"; "tidal-lock-heating"; "tidal-forecast-curves" ];
-  on (get "tidal-forces") (Dom_html.Event.make "toggle") (fun _ -> render (model ()));
+  List.iter (fun id -> on (get id) (Dom_html.Event.make "toggle") (fun _ -> render (model ())))
+    [ "tidal-forces"; "tidal-lock-heat-interval" ];
   List.iter (fun (plot, details) ->
     on (get plot.Tidal_forecast_plot.id) Dom_html.Event.click (fun event ->
       Option.iter seek_forecast (Tidal_forecast_plot.step_at plot event));
@@ -789,6 +806,8 @@ let bind ~model ~view_changed dispatch =
     ; Tidal_forecast_plot.comparison, "tidal-lock-comparison"
     ; Tidal_forecast_plot.heating_power, "tidal-lock-comparison"
     ; Tidal_forecast_plot.accumulated_heat, "tidal-lock-comparison" ];
+  Tidal_forecast_plot.observe_size Tidal_forecast_plot.interval_difference (fun () ->
+    if details_open "tidal-lock-heat-interval" then render (model ()));
   let seek_jump jump =
     if jump.span <> !preview_span then (
       preview_span := jump.span;
@@ -822,11 +841,20 @@ let bind ~model ~view_changed dispatch =
     | _ -> () in
   click "tidal-lock-heat-interval-use-start" (use_cursor "tidal-lock-heat-interval-start");
   click "tidal-lock-heat-interval-use-end" (use_cursor "tidal-lock-heat-interval-end");
-  let set_interval (interval : Tides.heat_interval) =
-    staged_locking := None;
+  let write_interval (interval : Tides.heat_interval) =
     (input "tidal-lock-heat-interval-start")##.valueAsNumber := Js.number_of_float interval.start_years;
-    (input "tidal-lock-heat-interval-end")##.valueAsNumber := Js.number_of_float interval.end_years;
+    (input "tidal-lock-heat-interval-end")##.valueAsNumber := Js.number_of_float interval.end_years in
+  let set_interval interval =
+    staged_locking := None;
+    write_interval interval;
     locking_changed () in
+  on (get Tidal_forecast_plot.interval_difference.id) Dom_html.Event.click (fun event ->
+    match !locking, Tidal_forecast_plot.step_at Tidal_forecast_plot.interval_difference event with
+    | Some { forecast; preview_span; comparison = Some { heat_interval = Some interval; _ }; _ }, Some step ->
+      let start_years = Tides.relaxation_times_at_step ~span:preview_span step *. forecast.relaxation_years in
+      Option.iter write_interval (Tides.move_heat_interval interval ~start_years);
+      seek_forecast step
+    | _ -> ());
   click "tidal-lock-heat-interval-move" (fun () ->
     match !locking with
     | Some { elapsed_years; comparison = Some { heat_interval = Some interval; _ }; _ } ->

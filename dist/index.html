@@ -826,6 +826,15 @@
                                     <div class="stat"><dt>Second heat</dt><dd id="tidal-lock-heat-interval-second"></dd></div>
                                   </dl>
                                   <p id="tidal-lock-heat-interval-lead" class="field-note" hidden></p>
+                                  <figure id="tidal-lock-heat-interval-figure" class="tidal-forecast-figure" hidden>
+                                    <canvas id="tidal-lock-heat-interval-canvas" role="img" aria-label="Heat difference by interval start. Positive values favor the second response. Use the forecast cursor and Start interval at cursor to choose a start with the keyboard."></canvas>
+                                    <figcaption>
+                                      <span class="forecast-interval-difference">Second minus primary (J)</span>
+                                      <span id="tidal-lock-heat-interval-start-key" class="forecast-interval-start" hidden>Selected start</span>
+                                      <span id="tidal-lock-heat-interval-balance-key" class="forecast-heat-target" hidden>Equal heat</span>
+                                      <p>Click the chart to set the interval start.</p>
+                                    </figcaption>
+                                  </figure>
                                   <button id="tidal-lock-heat-interval-export" class="button small" type="button">Download interval CSV</button>
                                   <a id="tidal-lock-heat-interval-download" hidden download></a>
                                 </div>
