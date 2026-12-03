@@ -373,6 +373,26 @@ let heat_duration_sweep ~span ~primary ~comparison =
       { duration_years; model_peaks }))
   | _ -> None
 
+type heat_duration_peak = { duration_step : int; lead_joules : float }
+
+type heat_duration_peaks =
+  { primary_duration_peak : heat_duration_peak option
+  ; comparison_duration_peak : heat_duration_peak option
+  }
+
+let heat_duration_sweep_peaks samples =
+  let primary = ref None and comparison = ref None in
+  let consider best duration_step = function
+    | None -> ()
+    | Some (_, gap) ->
+      let lead_joules = abs_float gap in
+      let previous = Option.fold ~none:0. ~some:(fun peak -> peak.lead_joules) !best in
+      if lead_joules > previous then best := Some { duration_step; lead_joules } in
+  Array.iteri (fun step sample ->
+    consider primary step sample.model_peaks.primary_maximum;
+    consider comparison step sample.model_peaks.comparison_maximum) samples;
+  { primary_duration_peak = !primary; comparison_duration_peak = !comparison }
+
 type heat_difference_peak = { peak_years : float; comparison_minus_primary_joules : float }
 
 let peak_heat_difference primary comparison =

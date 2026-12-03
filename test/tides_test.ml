@@ -307,7 +307,26 @@ let test_heating_power_crossing () =
     && selected.(4) = "5" && selected.(5) = "20" && float_of_string selected.(6) = sample.duration_years
     && matches 7 (Option.get sample.model_peaks.primary_maximum)
     && matches 10 (Option.get sample.model_peaks.comparison_maximum))
-    "the duration CSV should use the sweep's exact endpoints, positive lead magnitudes and empty fields for ties"
+    "the duration CSV should use the sweep's exact endpoints, positive lead magnitudes and empty fields for ties";
+  let best = Tides.heat_duration_sweep_peaks samples in
+  let primary_best = Option.get best.primary_duration_peak and second_best = Option.get best.comparison_duration_peak in
+  let lead_at peak column = float_of_string (row rows.(peak.Tides.duration_step + 1)).(column) in
+  let all_rows = Array.sub rows 1 (Array.length samples) in
+  require (primary_best.duration_step = 100 && second_best.duration_step = 7
+    && primary_best.lead_joules = lead_at primary_best 9 && second_best.lead_joules = lead_at second_best 12
+    && Array.for_all (fun cells ->
+      let values = row cells in
+      let no_larger column peak = values.(column) = "" || float_of_string values.(column) <= peak.Tides.lead_joules in
+      no_larger 9 primary_best && no_larger 12 second_best) all_rows)
+    "the best lengths should agree with the largest lead in each exported column";
+  let tied_lengths = Tides.heat_duration_sweep_peaks [| samples.(0); sample; sample |] in
+  let equal_responses = Tides.heat_duration_sweep_peaks (Option.get (sweep 5 primary)) in
+  let only_primary = Tides.heat_duration_sweep_peaks (Option.get (sweep 1 (forecast body 2e-6))) in
+  require ((Option.get tied_lengths.primary_duration_peak).duration_step = 1
+    && (Option.get tied_lengths.comparison_duration_peak).duration_step = 1
+    && equal_responses.primary_duration_peak = None && equal_responses.comparison_duration_peak = None
+    && Option.is_some only_primary.primary_duration_peak && only_primary.comparison_duration_peak = None)
+    "the best lengths should favor the first tie and omit any response without a lead"
 
 let test_forecast_series () =
   let start = Tides.forecast_fractions 0. in

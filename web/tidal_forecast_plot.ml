@@ -14,7 +14,11 @@ type interval_curve =
   ; largest_gap : float
   }
 
-type duration_curve = { samples : Tides.heat_duration_sample array; maximum : float }
+type duration_curve =
+  { samples : Tides.heat_duration_sample array
+  ; best_lengths : Tides.heat_duration_peaks
+  ; maximum : float
+  }
 
 type curves =
   | Forecast of float option
@@ -67,6 +71,7 @@ let observe_size plot refresh =
 
 let segments = 100
 let progress point = float_of_int point /. float_of_int segments
+let duration_progress step = float_of_int step /. float_of_int Tides.heat_duration_steps
 let samples_by_span = Hashtbl.create 5
 let samples_for span =
   match Hashtbl.find_opt samples_by_span span with
@@ -107,10 +112,10 @@ let duration_curve ~span primary comparison =
   | Some (cached, curve) when key = cached -> curve
   | _ ->
     let curve = Tides.heat_duration_sweep ~span ~primary ~comparison |> Option.map (fun samples ->
-      let maximum = Array.fold_left (fun largest { Tides.model_peaks; _ } ->
-        max largest (max (lead_magnitude model_peaks.primary_maximum)
-          (lead_magnitude model_peaks.comparison_maximum))) 0. samples in
-      { samples; maximum }) in
+      let best_lengths = Tides.heat_duration_sweep_peaks samples in
+      let magnitude = Option.fold ~none:0. ~some:(fun peak -> peak.Tides.lead_joules) in
+      let maximum = max (magnitude best_lengths.primary_duration_peak) (magnitude best_lengths.comparison_duration_peak) in
+      { samples; best_lengths; maximum }) in
     duration_curve_cache := Some (key, curve);
     curve
 
@@ -189,7 +194,7 @@ let draw plot ~span ~step ~end_label curves =
          trace primary_color [||] heat;
          trace comparison_color [| 5.; 3. |] (fun index ->
            if index = 0 then 0. else -.expm1 (-2. *. end_time *. progress index *. relaxation_ratio))
-       | Duration_leads { samples; maximum } ->
+       | Duration_leads { samples; maximum; _ } ->
          let lead select index =
            if maximum = 0. then 0. else lead_magnitude (select samples.(index).Tides.model_peaks) /. maximum in
          trace ~count:Tides.heat_duration_steps primary_color [||] (lead (fun peaks -> peaks.Tides.primary_maximum));
@@ -204,7 +209,7 @@ let draw plot ~span ~step ~end_label curves =
       ctx##.lineWidth := n 1.;
       let cursor_fraction = match curves with
         | Interval_difference { start_fraction; _ } -> start_fraction
-        | Duration_leads _ -> Some (float_of_int step /. float_of_int Tides.heat_duration_steps)
+        | Duration_leads _ -> Some (duration_progress step)
         | _ -> Some (float_of_int step /. float_of_int Tides.preview_steps) in
       Plot.set_dash ctx [||];
       ctx##.strokeStyle := Js.string "#c7d5e2";
@@ -249,7 +254,13 @@ let draw plot ~span ~step ~end_label curves =
         Option.iter (peak primary_color) curve.peaks.primary_peak;
         Option.iter (peak comparison_color) curve.peaks.comparison_peak
       | Comparison { target; _ } -> Option.iter (mark_target "#ffad9d") target
-      | Duration_leads _ -> ())
+      | Duration_leads { best_lengths; maximum; _ } ->
+        let dot color (peak : Tides.heat_duration_peak) =
+          ctx##.fillStyle := Js.string color;
+          Plot.circle ctx (x (duration_progress peak.duration_step)) (y (peak.lead_joules /. maximum)) 3.5;
+          ctx##fill in
+        Option.iter (dot primary_color) best_lengths.primary_duration_peak;
+        Option.iter (dot comparison_color) best_lengths.comparison_duration_peak)
 
 let step_at ?(steps = Tides.preview_steps) plot (event : Dom_html.mouseEvent Js.t) =
   let bounds = (canvas plot)##getBoundingClientRect in

@@ -130,6 +130,8 @@ Open **Strongest modelled leads** to include starts between chart samples. The m
 
 **Heat leads by interval length** compares those strongest leads across 101 lengths from zero to the forecast horizon. Use the slider or select a point on the chart to inspect both leads and their best start times. **Use interval** measures the chosen lead at its listed endpoints. **Download length CSV** records both leads and endpoints for every sampled length.
 
+**Best sampled lengths** marks the largest lead in each curve. Select **Jump** to inspect that length and **Use interval** to measure it. If two lengths produce the same maximum lead, the marker uses the shorter one.
+
 **Download curve CSV** exports a row for each of the 501 sampled starts, with both interval endpoints, the chosen length, both heat totals, and their signed difference. If the interval cannot be represented at a sampled start, the start remains in the file and the unavailable fields are blank.
 
 The interval readout shows which response generated more heat and by how many joules. **Download interval CSV** saves a single row with both body IDs, response settings, exact start and end times, both heat totals, and the signed difference. A positive difference means the second response generated more heat.
@@ -1342,6 +1344,10 @@ Mark and open the strongest sampled lead for each response. Verify both peaks ag
 
 Solve for the maximum modeled lead within the preview. Verify an interior turning point, a preview boundary, reversed responses, and the exported interval after offline restoration.
 
-### v1.183 · Compare heat leads by interval length (current)
+### v1.183 · Compare heat leads by interval length
 
 Sweep the interval length and solve for the strongest lead each response reaches within the preview. Verify the graph, keyboard selection, the exported endpoints, and changes to the forecast span.
+
+### v1.184 · Jump to the best sampled lengths (current)
+
+Mark the best length for each response on the duration chart and select it from the readout. Compare both markers with the CSV and verify ties, range changes, and keyboard activation.

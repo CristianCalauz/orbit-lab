@@ -310,6 +310,16 @@ let render_heat_duration ~span ~primary ~comparison =
       let length = interval_time_label selected.duration_years in
       set (panel ^ "-length") length;
       attribute slider "aria-valuetext" length;
+      let best_lengths = curve.best_lengths in
+      hide (panel ^ "-best") (Option.is_none best_lengths.primary_duration_peak
+        && Option.is_none best_lengths.comparison_duration_peak);
+      let show_best id peak =
+        hide id (Option.is_none peak);
+        show (id ^ "-length") interval_time_label
+          (Option.map (fun point -> curve.samples.(point.Tides.duration_step).duration_years) peak);
+        show (id ^ "-heat") (quantity "J") (Option.map (fun point -> point.Tides.lead_joules) peak) in
+      show_best (panel ^ "-best-primary") best_lengths.primary_duration_peak;
+      show_best (panel ^ "-best-second") best_lengths.comparison_duration_peak;
       let peaks = selected.model_peaks in
       show_interval_peak (panel ^ "-primary") peaks.primary_maximum;
       show_interval_peak (panel ^ "-second") peaks.comparison_maximum;
@@ -872,12 +882,20 @@ let bind ~model ~view_changed dispatch =
     if details_open "tidal-lock-heat-interval" then render (model ()));
   let duration_step = "tidal-lock-heat-duration-step" in
   let duration_plot = Tidal_forecast_plot.duration_leads in
+  let seek_duration_step step =
+    set_input duration_step (string_of_int step);
+    render (model ()) in
   attribute (input duration_step) "max" (string_of_int Tides.heat_duration_steps);
   on (input duration_step) Dom_html.Event.input (fun _ -> render (model ()));
   on (get duration_plot.id) Dom_html.Event.click (fun event ->
-    Option.iter (fun step ->
-      set_input duration_step (string_of_int step);
-      render (model ())) (Tidal_forecast_plot.step_at ~steps:Tides.heat_duration_steps duration_plot event));
+    Option.iter seek_duration_step (Tidal_forecast_plot.step_at ~steps:Tides.heat_duration_steps duration_plot event));
+  let seek_duration_peak select () =
+    match !locking with
+    | Some { comparison = Some { duration_reading = Some { curve; _ }; _ }; _ } ->
+      Option.iter (fun peak -> seek_duration_step peak.Tides.duration_step) (select curve.best_lengths)
+    | _ -> () in
+  click "tidal-lock-heat-duration-best-primary-jump" (seek_duration_peak (fun peaks -> peaks.Tides.primary_duration_peak));
+  click "tidal-lock-heat-duration-best-second-jump" (seek_duration_peak (fun peaks -> peaks.Tides.comparison_duration_peak));
   Tidal_forecast_plot.observe_size duration_plot (fun () ->
     if details_open "tidal-lock-heat-duration" && details_open "tidal-lock-heat-interval" then render (model ()));
   let seek_jump jump =

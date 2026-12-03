@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Jump to the best sampled lengths
+
+In `v1.184.0`, the duration chart marks the strongest lead for each response across the 101 sampled lengths. The readouts and **Jump** buttons use the same sampled rows as the CSV. If two lengths tie, the shorter length gets the marker. A response gets a marker only if it leads at one of the sampled lengths. Chrome and Edge verified the chart markers, keyboard jumps, and exact offline interval restoration. In Nacre’s default preview, the best sampled lengths are 133.26 years for the 2-second response and 9.33 years for the 4-second response.
+
 ## 2026-12-03 Compare heat leads by interval length
 
 In `v1.183.0`, **Heat leads by interval length** samples 101 durations from zero to the forecast horizon. Each point uses the analytic turning point and the preview boundaries to find the strongest lead for each response. The chart and length CSV use the same samples. Either lead can set the exact measurement endpoints for the interval report and saved setup. The sweep is calculated when the panel is open and reused while the forecast span and responses stay the same. Chrome and Edge verified both curves, exact interval selection, a 320-pixel viewport, and byte-identical offline exports. In Nacre’s default preview, the 4-second response has its biggest sampled lead at a length of 9.33 years.

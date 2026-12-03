@@ -895,13 +895,34 @@
                                         <output id="tidal-lock-heat-duration-length" for="tidal-lock-heat-duration-step"></output>
                                       </label>
                                       <figure class="tidal-forecast-figure">
-                                        <canvas id="tidal-lock-heat-duration-canvas" role="img" aria-label="Largest heat lead for each response by interval length, in joules. Use the interval length slider to select a sample."></canvas>
+                                        <canvas id="tidal-lock-heat-duration-canvas" role="img" aria-label="Largest heat lead for each response by interval length, in joules. Dots mark the best sampled lengths. Use the slider or a jump button to select a length."></canvas>
                                         <figcaption>
                                           <span>Primary lead (J)</span>
                                           <span class="forecast-second">Second lead (J)</span>
                                           <span class="forecast-interval-start">Selected length</span>
                                         </figcaption>
                                       </figure>
+                                      <div id="tidal-lock-heat-duration-best" class="tidal-reading" hidden>
+                                        <p class="field-note">Best sampled lengths</p>
+                                        <div class="field-pair">
+                                          <div id="tidal-lock-heat-duration-best-primary" class="tidal-reading" hidden>
+                                            <dl class="stat">
+                                              <dt class="forecast-interval-primary-peak">Primary</dt>
+                                              <dd id="tidal-lock-heat-duration-best-primary-length"></dd>
+                                              <dd id="tidal-lock-heat-duration-best-primary-heat"></dd>
+                                            </dl>
+                                            <button id="tidal-lock-heat-duration-best-primary-jump" class="button small" type="button" aria-label="Jump to the best sampled primary length">Jump</button>
+                                          </div>
+                                          <div id="tidal-lock-heat-duration-best-second" class="tidal-reading" hidden>
+                                            <dl class="stat">
+                                              <dt class="forecast-interval-second-peak">Second</dt>
+                                              <dd id="tidal-lock-heat-duration-best-second-length"></dd>
+                                              <dd id="tidal-lock-heat-duration-best-second-heat"></dd>
+                                            </dl>
+                                            <button id="tidal-lock-heat-duration-best-second-jump" class="button small" type="button" aria-label="Jump to the best sampled second length">Jump</button>
+                                          </div>
+                                        </div>
+                                      </div>
                                       <p id="tidal-lock-heat-duration-tie" class="field-note" hidden>No lead is available at this length.</p>
                                       <div class="field-pair">
                                         <div id="tidal-lock-heat-duration-primary" class="tidal-reading" hidden>

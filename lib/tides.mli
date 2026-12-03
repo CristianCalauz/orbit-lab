@@ -156,6 +156,17 @@ val heat_duration_steps : int
 val heat_duration_sweep :
   span:int -> primary:synchronization -> comparison:synchronization -> heat_duration_sample array option
 
+type heat_duration_peak = { duration_step : int; lead_joules : float }
+
+type heat_duration_peaks =
+  { primary_duration_peak : heat_duration_peak option
+  ; comparison_duration_peak : heat_duration_peak option
+  }
+
+(** Select each response's largest lead from the length sweep. Ties select
+    the first sample, and a response that never leads has no peak. *)
+val heat_duration_sweep_peaks : heat_duration_sample array -> heat_duration_peaks
+
 (** Export both lead magnitudes and the exact measured endpoints for each
     duration. An absent lead leaves its three fields empty. *)
 val heat_duration_csv :
