@@ -254,7 +254,34 @@ let test_heating_power_crossing () =
     && Tides.equal_heat_interval primary faster (interval 0.) = None
     && Tides.equal_heat_interval (forecast synchronous 2.) (forecast synchronous 4.) measured = None
     && Tides.equal_heat_interval primary (forecast { body with spin = 0. } 4.) measured = None)
-    "equal, zero-width, synchronous, and mismatched energy cases have no unique balance interval"
+    "equal, zero-width, synchronous, and mismatched energy cases have no unique balance interval";
+  let model_peaks ~span primary comparison interval =
+    Tides.heat_interval_model_peaks ~span ~primary ~comparison interval in
+  let peaks = model_peaks ~span:5 primary faster measured in
+  let first, first_gap = Option.get peaks.primary_maximum in
+  let second, second_gap = Option.get peaks.comparison_maximum in
+  let expected_peak = 0.5 *. tau *. log (2. *. (1. +. exp (-10. /. tau))) in
+  require (close first.start_years expected_peak && close (Tides.heat_interval_duration first) 5.
+    && first_gap = delta first.start_years && first_gap < delta (first.start_years -. 1.)
+    && first_gap < delta (first.start_years +. 1.) && first_gap < 0.
+    && second = measured && second_gap = delta 0. && second_gap > 0.)
+    "model peaks should find the interior turning point and the initial boundary";
+  let reversed = model_peaks ~span:5 faster primary measured in
+  let capped = model_peaks ~span:1 faster primary measured in
+  let boundary, gap = Option.get capped.comparison_maximum in
+  let outside_sample = Tides.relaxation_times_at_step ~span:5 61 *. tau in
+  require (reversed.primary_maximum = Some (second, -.second_gap)
+    && reversed.comparison_maximum = Some (first, -.first_gap)
+    && boundary.start_years = faster.relaxation_years && first.start_years > boundary.start_years
+    && 0. < gap && gap < -.first_gap && first_gap < delta outside_sample)
+    "reversing responses should reverse the peaks, and narrowing the preview should choose its boundary";
+  let short_preview = model_peaks ~span:1 primary faster (interval 1e-30) in
+  let no_peak responses = responses.Tides.primary_maximum = None && responses.Tides.comparison_maximum = None in
+  require (short_preview.primary_maximum = None && Option.is_some short_preview.comparison_maximum
+    && no_peak (model_peaks ~span:5 primary primary measured)
+    && no_peak (model_peaks ~span:5 primary faster (interval 0.))
+    && no_peak (model_peaks ~span:5 primary (forecast { body with spin = 0. } 4.) measured))
+    "unrepresentable shifts and unavailable or equal heats should omit the affected peaks"
 
 let test_forecast_series () =
   let start = Tides.forecast_fractions 0. in

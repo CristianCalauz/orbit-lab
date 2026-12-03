@@ -183,7 +183,7 @@ let heat_interval_sweep_peaks samples =
     | _ -> ()) samples;
   { primary_peak = !primary; comparison_peak = !comparison }
 
-let equal_heat_interval primary comparison interval =
+let equal_heat_interval_start primary comparison interval =
   let short = min primary.relaxation_years comparison.relaxation_years in
   let long = max primary.relaxation_years comparison.relaxation_years in
   let duration = heat_interval_duration interval in
@@ -210,8 +210,12 @@ let equal_heat_interval primary comparison interval =
       else
         let log_ratio = if log_gain >= -.log_epsilon then log_gain else log1p (exp log_gain) in
         short *. (0.5 *. log_ratio /. gap_fraction) in
-    move_heat_interval interval ~start_years
+    Some start_years
   | _ -> None
+
+let equal_heat_interval primary comparison interval =
+  Option.bind (equal_heat_interval_start primary comparison interval) (fun start_years ->
+    move_heat_interval interval ~start_years)
 
 let positive_heat_limit model =
   match heat_limit_joules model with
@@ -319,6 +323,36 @@ let heating_power_crossing_years primary comparison =
       if Float.is_finite relative_gap then log1p relative_gap else log long -. log short in
     let years = short *. (0.5 *. log_ratio /. (gap /. long)) in
     if positive years then Some years else None
+
+type heat_interval_model_peaks =
+  { primary_maximum : (heat_interval * float) option
+  ; comparison_maximum : (heat_interval * float) option
+  }
+
+let heat_interval_model_peaks ~span ~primary ~comparison interval =
+  let empty = { primary_maximum = None; comparison_maximum = None } in
+  let horizon = relaxation_times_at_step ~span preview_steps *. primary.relaxation_years in
+  match equal_heat_interval_start primary comparison interval, heating_power_crossing_years primary comparison with
+  | Some balance, Some power_crossing when positive horizon ->
+    (* The interval heats are exponentials with fixed coefficients. Their
+       derivatives multiply those coefficients by the rates, shifting the
+       equal-heat start by the same amount as the heating-power crossing. *)
+    let turning_point = balance +. power_crossing in
+    let measure peaks start_years =
+      match move_heat_interval interval ~start_years with
+      | None -> peaks
+      | Some window ->
+        let result = compare_interval_heat primary comparison window in
+        let exceeds current gap =
+          Option.fold ~none:true ~some:(fun (_, old_gap) -> abs_float gap > abs_float old_gap) current in
+        match result.comparison_minus_primary_joules with
+        | Some gap when gap < 0. && exceeds peaks.primary_maximum gap ->
+          { peaks with primary_maximum = Some (window, gap) }
+        | Some gap when gap > 0. && exceeds peaks.comparison_maximum gap ->
+          { peaks with comparison_maximum = Some (window, gap) }
+        | _ -> peaks in
+    List.fold_left measure empty [ 0.; min horizon turning_point; horizon ]
+  | _ -> empty
 
 type heat_difference_peak = { peak_years : float; comparison_minus_primary_joules : float }
 

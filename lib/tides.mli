@@ -132,6 +132,18 @@ val heat_interval_sweep_peaks : heat_interval_sample array -> heat_interval_peak
     same available spin energy generate equal heat. *)
 val equal_heat_interval : synchronization -> synchronization -> heat_interval -> heat_interval option
 
+type heat_interval_model_peaks =
+  { primary_maximum : (heat_interval * float) option
+  ; comparison_maximum : (heat_interval * float) option
+  }
+
+(** Strongest leads between the start and end of the preview, measured at
+    its boundaries and the analytic turning point. Each result includes the
+    interval and the signed difference in joules. As with [equal_heat_interval],
+    the responses must start with the same available spin energy. *)
+val heat_interval_model_peaks :
+  span:int -> primary:synchronization -> comparison:synchronization -> heat_interval -> heat_interval_model_peaks
+
 (** Energy for the given share of a positive available heat limit. *)
 val heat_target_joules : synchronization -> percent:float -> float option
 

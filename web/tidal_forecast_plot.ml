@@ -10,6 +10,7 @@ type comparison_target =
 type interval_curve =
   { differences : float option array
   ; peaks : Tides.heat_interval_peaks
+  ; model_peaks : Tides.heat_interval_model_peaks
   ; largest_gap : float
   }
 
@@ -84,11 +85,12 @@ let interval_curve ~span primary comparison interval =
   | _ ->
     let samples = Tides.heat_interval_sweep ~span ~primary ~comparison interval in
     let peaks = Tides.heat_interval_sweep_peaks samples in
+    let model_peaks = Tides.heat_interval_model_peaks ~span ~primary ~comparison interval in
     let differences = Array.map (fun sample ->
       Option.bind sample.Tides.measurement (fun (_, result) -> result.Tides.comparison_minus_primary_joules)) samples in
     let magnitude = Option.fold ~none:0. ~some:(fun peak -> abs_float peak.Tides.gap_joules) in
     let largest_gap = max (magnitude peaks.primary_peak) (magnitude peaks.comparison_peak) in
-    let curve = { differences; peaks; largest_gap } in
+    let curve = { differences; peaks; model_peaks; largest_gap } in
     interval_curve_cache := Some (key, curve);
     curve
 

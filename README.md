@@ -126,6 +126,8 @@ The interval difference chart plots the second response’s heat minus the prima
 
 **Largest sampled leads** marks the strongest advantage each response reaches in the current preview. Use **Jump** to select that exact interval and forecast sample. A response appears in the list when it leads at some sampled start.
 
+Open **Strongest modelled leads** to include starts between chart samples. The model compares the preview boundaries with the point where the slope of the heat difference is zero. Use **Use interval** to measure the calculated start and end and export that interval’s exact endpoints.
+
 **Download curve CSV** exports a row for each of the 501 sampled starts, with both interval endpoints, the chosen length, both heat totals, and their signed difference. If the interval cannot be represented at a sampled start, the start remains in the file and the unavailable fields are blank.
 
 The interval readout shows which response generated more heat and by how many joules. **Download interval CSV** saves a single row with both body IDs, response settings, exact start and end times, both heat totals, and the signed difference. A positive difference means the second response generated more heat.
@@ -1330,6 +1332,10 @@ Plot the signed heat difference as the chosen interval moves along the forecast.
 
 Export the interval endpoints, both heat totals, and their signed difference for each forecast sample. Share the sampling logic with the chart and verify range changes and offline exports.
 
-### v1.181 · Find the largest sampled heat leads (current)
+### v1.181 · Find the largest sampled heat leads
 
 Mark and open the strongest sampled lead for each response. Verify both peaks against the curve CSV, including changes in span and equal responses.
+
+### v1.182 · Find the strongest heat leads between samples (current)
+
+Solve for the maximum modeled lead within the preview. Verify an interior turning point, a preview boundary, reversed responses, and the exported interval after offline restoration.
