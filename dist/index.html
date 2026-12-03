@@ -698,12 +698,17 @@
                           <label class="field">Plan for
                             <select id="tidal-lock-plan-goal">
                               <option value="spin">Spin reduction</option>
-                              <option value="heat">Accumulated heat</option>
+                              <option value="heat">Heat share (%)</option>
+                              <option value="energy">Heat amount (J)</option>
                             </select>
                           </label>
                           <label id="tidal-lock-plan-heat-field" class="field" hidden>Share of final heat (%)
                             <input id="tidal-lock-plan-heat-percent" type="number" min="0" max="100" step="any" inputmode="decimal" value="90" aria-describedby="tidal-lock-plan-note">
                           </label>
+                          <label id="tidal-lock-plan-energy-field" class="field" hidden>Target heat (J)
+                            <input id="tidal-lock-plan-heat-joules" type="number" min="0" step="any" inputmode="text" aria-describedby="tidal-lock-plan-heat-limit tidal-lock-plan-note">
+                          </label>
+                          <p id="tidal-lock-plan-heat-limit" class="field-note" hidden></p>
                           <label class="field"><span id="tidal-lock-plan-time-label">Reach the selected spin target by (yr)</span>
                             <input id="tidal-lock-plan-years" type="number" min="0" step="any" inputmode="decimal" aria-describedby="tidal-lock-plan-note">
                           </label>
@@ -711,6 +716,7 @@
                           <dl id="tidal-lock-plan-result" class="stats-grid" hidden>
                             <div class="stat"><dt>Estimated response k₂Δt</dt><dd id="tidal-lock-plan-response"></dd></div>
                             <div id="tidal-lock-plan-heat-result" class="stat" hidden><dt>Target heat</dt><dd id="tidal-lock-plan-heat"></dd></div>
+                            <div id="tidal-lock-plan-share-result" class="stat" hidden><dt>Approx. share of final heat</dt><dd id="tidal-lock-plan-share"></dd></div>
                           </dl>
                           <button id="tidal-lock-plan-use" class="button small" type="button" disabled>Use as second response</button>
                         </div>

@@ -49,6 +49,8 @@ let render_tides pair =
 
 type forecast_jump = { span : int; step : int }
 
+type response_plan = { planned_seconds : float; planned_heat_percent : float option }
+
 type comparison_reading =
   { seconds : float
   ; model : Tides.synchronization
@@ -66,7 +68,7 @@ type locking_reading =
   ; forecast : Tides.synchronization
   ; preview_span : int
   ; reduction_percent : float option
-  ; planned_response : float option
+  ; planned_response : response_plan option
   ; target_jump : forecast_jump option
   ; comparison : comparison_reading option
   }
@@ -148,31 +150,57 @@ let render_response_plan ~forecast_at ~model ~response_seconds ~percent =
     let field = input "tidal-lock-plan-years" in
     let entered = number_entered field in
     let years = positive_response field in
-    let heat_goal = get_select "tidal-lock-plan-goal" = "heat" in
+    let choice = get_select "tidal-lock-plan-goal" in
+    let share_goal = choice = "heat" and energy_goal = choice = "energy" in
+    let heat_goal = share_goal || energy_goal in
     let heat_field = input "tidal-lock-plan-heat-percent" in
+    let energy_field = input "tidal-lock-plan-heat-joules" in
+    let energy_entered = number_entered energy_field in
+    let energy = positive_response energy_field in
+    let limit = if energy_goal then Option.bind (Tides.heat_limit_joules model)
+      (fun limit -> if limit > 0. then Some limit else None) else None in
     let goal, percent =
-      if heat_goal then
+      if energy_goal then
+        Tides.Heat_fraction, Option.bind energy (fun joules -> Tides.heat_target_percent model ~joules)
+      else if share_goal then
         let percent = Js.float_of_number heat_field##.valueAsNumber in
         Tides.Heat_fraction, (if Tides.valid_target_percent percent then Some percent else None)
       else Tides.Spin_reduction, percent in
-    let heat = if heat_goal then Option.bind percent (fun percent -> Tides.heat_target_joules model ~percent)
+    let heat = if energy_goal then energy
+      else if share_goal then Option.bind percent (fun percent -> Tides.heat_target_joules model ~percent)
       else None in
     let response =
       Option.bind years (fun years ->
         Option.bind percent (fun percent -> Tides.response_for_target ~goal model ~response_seconds ~percent ~years)) in
     let response = Option.bind response (fun seconds -> Option.map (fun _ -> seconds) (forecast_at seconds)) in
+    let energy_note () =
+      match limit, energy with
+      | Some limit, Some joules when joules >= limit -> "Enter a heat target below the heat limit."
+      | Some _, Some _ -> "This target is outside the forecast’s numeric range."
+      | Some _, None ->
+        if energy_entered then "Enter a finite heat target greater than zero." else ""
+      | _ -> "This forecast has no positive finite heat limit." in
     let note =
       match percent, years, response with
       | _ when Tides.is_synchronous model -> "The body starts synchronous."
-      | None, _, _ when heat_goal -> "Enter a heat share greater than 0 and less than 100."
+      | None, _, _ when energy_goal -> energy_note ()
+      | None, _, _ when share_goal -> "Enter a heat share greater than 0 and less than 100."
       | None, _, _ -> "Choose a spin reduction percentage first."
       | _, None, _ when entered -> "Enter a finite target time greater than zero."
       | _, Some _, None -> "The required response is outside the forecast’s numeric range."
       | _ -> "" in
     attribute field "aria-invalid" (string_of_bool (entered && Option.is_none years));
-    attribute heat_field "aria-invalid" (string_of_bool (heat_goal && Option.is_none percent));
+    attribute heat_field "aria-invalid" (string_of_bool (share_goal && Option.is_none percent));
+    attribute energy_field "aria-invalid" (string_of_bool (energy_goal && energy_entered && Option.is_none percent));
     set "tidal-lock-plan-time-label" (if heat_goal then "Reach the heat target by (yr)" else "Reach the selected spin target by (yr)");
-    hide "tidal-lock-plan-heat-field" (not heat_goal);
+    hide "tidal-lock-plan-heat-field" (not share_goal);
+    hide "tidal-lock-plan-energy-field" (not energy_goal);
+    let limit_note = match limit with
+      | Some limit when not (Tides.is_synchronous model) ->
+        "Heat limit " ^ quantity "J" limit ^ ". Scientific notation is accepted."
+      | _ -> "" in
+    set "tidal-lock-plan-heat-limit" limit_note;
+    hide "tidal-lock-plan-heat-limit" (limit_note = "");
     set "tidal-lock-plan-note" note;
     hide "tidal-lock-plan-note" (note = "");
     hide "tidal-lock-plan-result" (Option.is_none response);
@@ -180,7 +208,10 @@ let render_response_plan ~forecast_at ~model ~response_seconds ~percent =
     show "tidal-lock-plan-response" (quantity "s") response;
     hide "tidal-lock-plan-heat-result" (not heat_goal);
     show "tidal-lock-plan-heat" (quantity "J") heat;
-    response)
+    hide "tidal-lock-plan-share-result" (not energy_goal);
+    show "tidal-lock-plan-share" (Printf.sprintf "%.6g%%") percent;
+    Option.map (fun planned_seconds ->
+      { planned_seconds; planned_heat_percent = if heat_goal then percent else None }) response)
 
 let span_note subject jump =
   match jump with
@@ -504,6 +535,7 @@ let bind ~model ~view_changed dispatch =
     set_input "tidal-lock-time" (string_of_int step);
     set_input "tidal-lock-seek-years" "";
     set_input "tidal-lock-plan-years" "";
+    set_input "tidal-lock-plan-heat-joules" "";
     set_select "tidal-lock-plan-goal" "spin";
     (input "tidal-lock-plan-heat-percent")##.valueAsNumber := Js.number_of_float Tides.default_reduction_percent;
     (input "tidal-lock-reduction")##.valueAsNumber := Js.number_of_float reduction_percent;
@@ -700,13 +732,14 @@ let bind ~model ~view_changed dispatch =
   click "tidal-lock-heat-second-jump" (seek_comparison (fun reading -> reading.second_heat_jump));
   on (input "tidal-lock-plan-years") Dom_html.Event.input (fun _ -> render (model ()));
   on (input "tidal-lock-plan-heat-percent") Dom_html.Event.input (fun _ -> render (model ()));
+  on (input "tidal-lock-plan-heat-joules") Dom_html.Event.input (fun _ -> render (model ()));
   on (select "tidal-lock-plan-goal") Dom_html.Event.change (fun _ -> render (model ()));
   click "tidal-lock-plan-use" (fun () ->
-    Option.iter (fun seconds ->
+    Option.iter (fun plan ->
       staged_locking := None;
-      (input "tidal-lock-comparison-response")##.valueAsNumber := Js.number_of_float seconds;
-      if get_select "tidal-lock-plan-goal" = "heat" then
-        (input "tidal-lock-heat-target")##.value := (input "tidal-lock-plan-heat-percent")##.value;
+      (input "tidal-lock-comparison-response")##.valueAsNumber := Js.number_of_float plan.planned_seconds;
+      Option.iter (fun percent ->
+        (input "tidal-lock-heat-target")##.valueAsNumber := Js.number_of_float percent) plan.planned_heat_percent;
       flag "tidal-lock-comparison" "open" true;
       locking_changed ()) (Option.bind !locking (fun reading -> reading.planned_response)));
   click "tidal-forecast-export" (fun () ->

@@ -365,6 +365,24 @@ let test_spin_reduction_target () =
     && heat_response model 1. 100. deadline = None && heat_response model 1. 95. 0. = None
     && heat_response (forecast { body with spin = 1e200 } 1.) 1. 95. deadline = None)
     "heat targets need an attainable share, a positive deadline, and a finite energy limit";
+  let target_joules = 4e27 in
+  let percent_at joules = Tides.heat_target_percent model ~joules in
+  let percent = Option.get (percent_at target_joules) in
+  let energy_response = Option.get (heat_response model 1. percent 50.) in
+  let energy_model = forecast body energy_response in
+  let target_reading = Option.get (Tides.heating_after energy_model ~years:50.) in
+  require (close percent (100. *. target_joules /. limit)
+    && close (Option.get (Tides.heat_target_joules model ~percent)) target_joules
+    && close target_reading.heat_joules target_joules
+    && Option.get (percent_at (limit *. (1. -. 1e-12))) < 100.)
+    "an absolute heat target should round trip through the equivalent share and the applied response";
+  List.iter (fun joules -> require (percent_at joules = None)
+    "absolute heat targets must be positive, finite, and strictly below the heat limit")
+    [ 0.; -1.; nan; infinity; limit; 2. *. limit ];
+  let synchronous = forecast { body with spin = model.synchronous_spin } 1. in
+  require (Tides.heat_target_percent synchronous ~joules:target_joules = None
+    && Tides.heat_target_percent (forecast { body with spin = 1e200 } 1.) ~joules:target_joules = None)
+    "the energy target needs a positive finite heat limit";
   let heat_target ?span model = Tides.forecast_target ~goal:Tides.Heat_fraction ~preview_clock:(forecast body 1.)
     ?span model ~percent:90. in
   let primary_heat = Option.get (heat_target model) in

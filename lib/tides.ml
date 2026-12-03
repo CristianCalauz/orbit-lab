@@ -113,6 +113,12 @@ let heat_target_joules model ~percent =
   if not (valid_target_percent percent) || is_synchronous model then None
   else Option.map (fun limit -> limit *. (percent /. 100.)) (positive_heat_limit model)
 
+let heat_target_percent model ~joules =
+  if not (positive joules) || is_synchronous model then None
+  else Option.bind (positive_heat_limit model) (fun limit ->
+    let percent = (joules /. limit) *. 100. in
+    if joules < limit && valid_target_percent percent then Some percent else None)
+
 type response_goal = Spin_reduction | Heat_fraction
 
 let goal_scale model = function

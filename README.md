@@ -96,7 +96,7 @@ Use **Forecast span (relaxation times)** to choose 1, 5, 10, 20, or 50 primary r
 
 Enter a value in **Elapsed time to inspect (yr)** and choose **Go to time** to inspect the nearest forecast sample. The control offers to extend the span when needed, and the slider shows the elapsed time of the selected sample.
 
-Open **Plan a tidal response** to estimate the response needed to meet a goal by a chosen elapsed time. Choose **Spin reduction** to use the selected spin target, or **Accumulated heat** to enter a share of the eventual heat. The heat plan also shows the target energy in joules. **Use as second response** opens the comparison with the calculated response and copies the selected heat target when planning for heat.
+Open **Plan a tidal response** to estimate the response needed to meet a goal by a chosen elapsed time. Choose **Spin reduction** to use the selected spin target, or plan for accumulated heat with **Heat share (%)** or **Heat amount (J)**. A joule target must be positive and below the displayed heat limit. Enter an amount such as `4e27` to use scientific notation. **Use as second response** opens the comparison with the estimated response and copies the equivalent heat share for heat plans.
 
 For a spin target, heat target, or heat peak outside the current preview, **Extend and jump** chooses the smallest available span that includes the event. Target jumps seek the first sample that meets the target. The heat peak seeks the nearest sample. Events beyond all available spans keep their calculated times in the readout.
 
@@ -1266,6 +1266,10 @@ Estimate the tidal response needed to generate a chosen share of the final heat 
 
 Mark when each response reaches the same share of accumulated heat. Jump to the first qualifying sample, extend late previews, and share the selected target. Verify the crossings against the forward forecast, including legacy setups and synchronous starts.
 
-### v1.169 · Export the heat target with both responses (current)
+### v1.169 · Export the heat target with both responses
 
 Include the heat share, its energy in joules, and both exact crossing times in the comparison CSV. Keep the existing sample columns in place and verify late crossings, empty targets, and offline exports.
+
+### v1.170 · Plan a heat target in joules (current)
+
+Enter an energy and a deadline, show the available heat limit and equivalent share, and apply the response to the comparison. Verify scientific notation, limits, the forward forecast, and offline sharing.

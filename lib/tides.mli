@@ -83,6 +83,9 @@ val heat_limit_joules : synchronization -> float option
 (** Energy for the given share of a positive available heat limit. *)
 val heat_target_joules : synchronization -> percent:float -> float option
 
+(** Share of the heat limit for a positive energy strictly below that limit. *)
+val heat_target_percent : synchronization -> joules:float -> float option
+
 (** Positive torque acts counterclockwise. Heating is the energy dissipated
     by reducing the spin offset in the fixed orbit's co-rotating frame. *)
 val heating_after : synchronization -> years:float -> heating option

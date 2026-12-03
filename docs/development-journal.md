@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-03 Plan a heat target in joules
+
+In `v1.170.0`, the tidal planner accepts accumulated heat directly in joules. It displays the modeled heat limit and calculates the equivalent share, which lets the estimate use the same heat model as the comparison. Applying it copies the response and share, so existing setup links and CSVs can reproduce the heat target.
+
+For Nacre, `4e27` J is about 76.74% of the available heat. A 50-year deadline calls for a response of about 0.7774 s. Native tests checked the forward forecast and heat limits. Edge and Chrome verified scientific notation, 320 px layout, comparison export, and offline restoration.
+
 ## 2026-12-03 Export the heat target with both responses
 
 In `v1.169.0`, the tidal comparison CSV appends the selected heat share, target joules, and both exact crossing times to each of the 501 rows. The crossing times stay available when they fall beyond the selected span, so the export can reproduce the comparison even when the chart cannot show both events. The original columns keep their order.
