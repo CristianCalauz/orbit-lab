@@ -95,6 +95,10 @@ Playback speed shows 1×, 2×, and 4×. Negative and empty seeks show the same a
 
 Chrome and Edge verified adding a body after correcting its values, returning to setup, and restoring shared and offline scenarios. The focused axe scan found zero automated violations in the Add body form, Edit body dialog, and time controls at 1440 and 320 CSS pixels. A visual check confirmed that the edit error fits inside the narrow dialog.
 
+The legacy impact and Transfer checks also passed after their test fixtures used the current **Impact remnant** label and arrival-burn controls. They checked the impact timeline, remnant mass and spin, mass-weighted composition, the Transfer burn and coast solutions, and matching worker and offline results.
+
+NVDA announced the invalid mass field and its correction after a Windows Tab. Chrome and Edge also repeated the native 200% zoom check for Sandbox playback, Nacre’s interval controls, and all four lab transports. Three alternating desktop benchmark runs per build kept the same replay buffer and nearly identical median display intervals, from 16.8 ms in v1.190.0 to 16.7 ms in v1.190.1. Median time to the first playback frame was 113.4 ms before the patch and 105.9 ms after it.
+
 ## First-use follow-up
 
 On the owner-only desktop site, try running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Note any step that takes a second attempt or needs more explanation. This review follows release verification.
