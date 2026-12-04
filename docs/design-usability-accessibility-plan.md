@@ -155,6 +155,19 @@ Transfer uses four line patterns for the starting orbit, target orbit, predicted
 
 Chrome and Edge checked the drawn patterns and matching legends. Grayscale screenshots showed the distinctions in both labs. Transfer’s legend kept all four patterns in light and dark forced-colour emulation. Both adjusted views fit at 320 CSS pixels. The keyboard chart readings and saved replay checks also passed.
 
+### Chart playback performance
+
+The chart benchmark compared verified archives of v1.191.4 and v1.191.5 in headless Edge on Windows at 1440 × 960. Each lab ran six pairs of fresh browser sessions, reversing build order between pairs. Transfer used a 1.52 AU target and 65% arrival burn starting at frame 360. Accuracy used RK4 at eccentricity 0.8 with 120 steps per orbit over four orbits, starting at frame 30.
+
+Each run sampled three seconds of playback with the plots visible. Display intervals came from animation-frame callbacks. Update times measured main-thread playback callbacks that redrew the plots. The table reports the median of each build’s per-run 95th percentiles.
+
+| Lab | Display interval v1.191.4 | Display interval v1.191.5 | Update time v1.191.4 | Update time v1.191.5 |
+| --- | ---: | ---: | ---: | ---: |
+| Transfer | 16.8 ms | 16.7 ms | 2.50 ms | 2.50 ms |
+| Accuracy | 16.8 ms | 16.7 ms | 2.95 ms | 3.00 ms |
+
+Every run recorded 91 or 92 playback updates, and the initial measurements matched between builds for each fixture.
+
 ### Owner-only desktop release verification
 
 Authenticated Chrome and Edge sessions ran the same workflows against the local build and Site version 210. The first Tab reached the skip link, and the next Tab after activating it reached **Start simulation**. The Sandbox ran in its web worker, paused, and sought to **0.50 yr**. The keyboard path reached Earth’s Inspector, which showed **152.1 million km** and an eccentricity of `0.0167` in both builds.
