@@ -141,6 +141,14 @@ Nacre’s forecast time and interval length, Transit’s trial angle, Transfer�
 
 The chart checks exercised the two Nacre heat readings and interval endpoint, Transit’s two fit errors in ppm, and Compare’s largest separation and its time. The Nacre setup still restored its selected interval and exact CSV offline. The Edge axe scan reported zero automated WCAG A/AA violations in the Sandbox, Nacre analysis, four labs, and Project at 1440 CSS pixels.
 
+## v1.191.4 share and import feedback
+
+Empty copy and import messages stay available to assistive technology and take no space in the layout. In Chrome on Windows, NVDA announced **Link copied** on the first attempt, the manual copy instructions when clipboard access was rejected, and **Setup opened** after an offline Nacre import. Chrome and Edge exposed empty status regions for the four lab share panels, the Sandbox share panel, and the Sandbox importer. The Edge axe scan at 320 CSS pixels reported zero automated WCAG A/AA violations in all seven tested views.
+
+Chrome and Edge verified keyboard sharing in all four labs. With an accepting clipboard test double, **Copy link** sent the complete URL, confirmed the copy, and kept focus on the button. With a rejecting test double, it selected the complete URL, moved focus to the link field, and displayed the manual copy instructions.
+
+Each generated query reopened the local build with browser networking disabled. Compare restored the largest separation at frame 418. Transfer restored the inward coast with no arrival burn at frame 528. Transit restored the trial angle, overlay, noise and timing settings at frame 226. Accuracy restored both tolerance tracks and the half-step comparison at frame 155. Displayed readings matched before and after reopening. Transit’s photometry CSV and Accuracy’s crossings CSV matched byte for byte.
+
 ## First-use follow-up
 
 On the owner-only desktop site, try running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Note any step that takes a second attempt or needs more explanation. This review follows release verification.

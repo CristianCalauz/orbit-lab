@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-04 Announce copy and offline import feedback
+
+In `v1.191.4`, the share and import status regions are available before their first message. NVDA announced the copy confirmation, manual copy instructions, and an offline setup import. Chrome and Edge also reopened all four lab links from disk with networking disabled and regenerated the same Transit and Accuracy exports. [Share and import verification](design-usability-accessibility-plan.md#v11914-share-and-import-feedback)
+
 ## 2026-12-04 Read chart slider values once
 
 In `v1.191.3`, five analysis sliders keep their visual readouts and announce changes through the slider’s value. NVDA read Nacre’s change from the keyboard once after the fix. Chrome and Edge also verified that the values and units match the visible readings. [Chart slider verification](design-usability-accessibility-plan.md#v11913-chart-slider-announcements)
