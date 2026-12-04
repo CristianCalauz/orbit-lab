@@ -116,6 +116,14 @@ On Windows 11, NVDA 2026.3 in Chrome named both view controls and announced **Al
 
 Site version 206 serves the JavaScript, stylesheet, and solver worker verified locally. The site access list contains only the owner, and an unauthenticated request returns HTTP 401.
 
+## v1.191.2 playback focus at timeline boundaries
+
+When **Step** becomes unavailable at the last saved frame, focus moves to the timeline at that time. This also works if playback reaches the final frame while **Step** has focus. **Restart** returns to the first frame and moves focus to **Play**. Chrome and Edge reproduced the lost focus before the fix and verified both transfers after it. In Chrome, NVDA announced **Simulation time, 8.00 yr** after the final Step and **Play** after Restart.
+
+The desktop checks repeated all four lab transports, Nacre’s offline interval import and exact CSV, and the 32 Solar System browser checkpoints and exact offline restoration. Chrome also verified that reduced motion keeps scrolling immediate and that advancing frames leave the live replay status unchanged.
+
+Three desktop Edge runs per build used the 532-body Large asteroid belt. Both builds used a 16,367,752-byte worker replay and had a median p95 display interval of 16.7 ms. Median time to the first playback frame was 84.6 ms before the fix and 94.1 ms after it. Median time to the complete replay was 1,000.5 ms before the fix and 983.9 ms after it.
+
 ## First-use follow-up
 
 On the owner-only desktop site, try running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Note any step that takes a second attempt or needs more explanation. This review follows release verification.

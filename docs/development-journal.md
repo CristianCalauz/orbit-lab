@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-04 Keep keyboard focus at the ends of playback
+
+In `v1.191.2`, the Sandbox gives focus to the timeline when **Step** reaches the last saved frame and to **Play** when **Restart** returns to the first frame. Chrome and Edge confirmed the focus transfers. NVDA read the final time and the Play button. The desktop regression checks also covered the Solar System and Nacre offline replays. [Playback verification](design-usability-accessibility-plan.md#v11912-playback-focus-at-timeline-boundaries)
+
 ## 2026-12-04 Verify every saved Solar System frame
 
 The design plan now requires a second-pass accuracy check for numerical models and displayed scientific claims. Chrome and Edge matched all 7,688 Solar System positions to independent Horizons samples within the documented limits. The largest error was 0.754% for Mercury at frame 864. The native suite now covers the newly identified peak frames. We also verified the NASA Earth and Moon orbital figures and checked the three composition profiles against their source tables. In `v1.191.1`, the Earth Inspector links to the accessible Australian National University copy of McDonough’s paper. [Accuracy acceptance](design-usability-accessibility-plan.md#accuracy-acceptance) · [Full replay audit](solar-system-model.md#full-replay-audit)

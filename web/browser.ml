@@ -461,6 +461,12 @@ let render_rotation model sample =
   set "reference-frame" caption;
   attribute (get "reference-frame") "title" caption
 
+let disable_playback_control id unavailable ~fallback =
+  let control = get id in
+  if unavailable && Js.Opt.case document##.activeElement (fun () -> false) (fun active -> active == control)
+  then (get fallback)##focus;
+  flag_node control "disabled" unavailable
+
 let render_timeline model (sample : sample) setup =
   let planned = model.timeline.intervals in
   let index, last, playing, calculating, restoring =
@@ -482,9 +488,6 @@ let render_timeline model (sample : sample) setup =
   attribute (get "plot-status") "class" (if playing then "status playing" else "status");
   set "play" (if setup then "Start simulation" else if playing then "Pause" else "Play");
   disable "play" (setup && Array.length sample.bodies < 2);
-  disable "restart" (setup || (index = 0 && not playing));
-  disable "step" (setup || index = last);
-  disable "playhead" (setup || last = 0);
   let seek_unavailable = setup || last = 0 in
   disable "simulation-seek-time" seek_unavailable;
   disable "simulation-seek-go" seek_unavailable;
@@ -498,6 +501,10 @@ let render_timeline model (sample : sample) setup =
   let percent value = 100. *. float_of_int value /. float_of_int planned in
   attribute playhead "style" (Printf.sprintf "--progress:%.3f%%;--ready:%.3f%%" (percent index) (percent last));
   set_input "playhead" (string_of_int index);
+  disable_playback_control "playhead" seek_unavailable ~fallback:"play";
+  disable_playback_control "restart" (setup || (index = 0 && not playing)) ~fallback:"play";
+  disable_playback_control "step" (setup || index = last)
+    ~fallback:(if seek_unavailable then "play" else "playhead");
   set_select "speed" (string_of_int model.speed);
   attribute (get "trails") "aria-pressed" (string_of_bool model.trails);
   let followed = followed_body model sample in
