@@ -29,6 +29,8 @@ The independent comparison uses the raw Horizons XY coordinates relative to the 
 
 The [native test](../test/solar_system_test.ml) checks every checkpoint with the production integrator. Chrome and Edge repeated the comparison using the body CSV from the browser worker and restored the same coordinates using the compact link offline. Existing Sun & Earth setup links preserve their starting conditions.
 
+In three fresh desktop Edge benchmark runs, the median first playback frame arrived after 90.6 ms, the complete replay was ready after 106.6 ms, and the median 95th-percentile display interval was 16.7 ms. The replay buffer held 284,456 bytes. The existing 532-body belt also measured a median 95th-percentile display interval of 16.7 ms in both the preceding and new builds, across three alternating runs per build. [Browser benchmark method](browser-benchmark.md)
+
 To reproduce the reference vectors, request Horizons targets `10` and `1` through `8`, with centre `500@0`, `EPHEM_TYPE=VECTORS`, `REF_SYSTEM=ICRF`, `REF_PLANE=ECLIPTIC`, `VEC_CORR=NONE`, `VEC_TABLE=2`, `OUT_UNITS=AU-D`, and `CSV_FORMAT=YES`. Use the following values for `TLIST` in TDB.
 
 ```text
