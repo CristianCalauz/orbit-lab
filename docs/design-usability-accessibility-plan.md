@@ -149,6 +149,12 @@ Chrome and Edge verified keyboard sharing in all four labs. With an accepting cl
 
 Each generated query reopened the local build with browser networking disabled. Compare restored the largest separation at frame 418. Transfer restored the inward coast with no arrival burn at frame 528. Transit restored the trial angle, overlay, noise and timing settings at frame 226. Accuracy restored both tolerance tracks and the half-step comparison at frame 155. Displayed readings matched before and after reopening. Transit’s photometry CSV and Accuracy’s crossings CSV matched byte for byte.
 
+## v1.191.5 chart line patterns
+
+Transfer uses four line patterns for the starting orbit, target orbit, predicted arrival orbit, and probe path. Accuracy uses dashed selected-step and solid half-step lines in its orbit, error, and turnaround charts. Its Kepler reference and convergence guides are dotted. Leapfrog stays solid and RK4 stays dashed in the convergence and eccentricity views, whichever solver is selected.
+
+Chrome and Edge checked the drawn patterns and matching legends. Grayscale screenshots showed the distinctions in both labs. Transfer’s legend kept all four patterns in light and dark forced-colour emulation. Both adjusted views fit at 320 CSS pixels. The keyboard chart readings and saved replay checks also passed.
+
 ## First-use follow-up
 
 On the owner-only desktop site, try running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Note any step that takes a second attempt or needs more explanation. This review follows release verification.

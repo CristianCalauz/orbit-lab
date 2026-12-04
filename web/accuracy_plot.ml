@@ -3,10 +3,12 @@ open Orbit
 
 let n = Js.number_of_float
 let coarse_color = "#ffd27f"
+let coarse_pattern = [| 7.; 4. |]
 let fine_color = "#79f2c1"
 let reference_color = "#b3c8de"
 let sweep_color = "#82c2ff"
 let rk4_color = "#fa97be"
+let rk4_pattern = [| 6.; 4. |]
 
 let path ctx ~last color pattern point =
   ctx##.strokeStyle := Js.string color;
@@ -61,9 +63,9 @@ let orbit (result : Accuracy.result) ~retrace ~frame =
     let coarse index = screen (coarse_position index) in
     let fine index = screen (fine_position index) in
     let exact index = screen result.reference.(index) in
-    path ctx ~last coarse_color [||] (fun index -> Some (coarse index));
     path ctx ~last fine_color [||] (fun index -> Some (fine index));
-    path ctx ~last:Accuracy.intervals_per_orbit reference_color [| 3.; 6. |] (fun index -> Some (exact index));
+    path ctx ~last coarse_color coarse_pattern (fun index -> Some (coarse index));
+    path ctx ~last:Accuracy.intervals_per_orbit reference_color [| 2.; 4. |] (fun index -> Some (exact index));
     marker ctx "#fff1b8" 5. (star_x, star_y);
     marker ctx reference_color 6. (exact reference_frame);
     marker ctx coarse_color 4.5 (coarse frame);
@@ -122,8 +124,8 @@ let error_chart (result : Accuracy.result) ~metric ~return_view ~retrace ~frame 
       label (Printf.sprintf "%.0f d" (Accuracy.elapsed_days index)) px (height -. 10.))
       (List.init (sections + 1) (fun section -> section * last / sections));
     let series sample index = Option.map (fun value -> x index, y value) (sample index) in
-    path ctx ~last coarse_color [||] (series coarse);
     path ctx ~last fine_color [||] (series fine);
+    path ctx ~last coarse_color coarse_pattern (series coarse);
     ctx##.lineWidth := n 1.;
     ctx##.strokeStyle := Js.string reference_color;
     Plot.set_dash ctx [| 3.; 3. |];
@@ -213,14 +215,14 @@ let turnaround_chart samples ~turnaround =
     Plot.set_dash ctx [| 3.; 3. |];
     Plot.line ctx (x turnaround) top (x turnaround) bottom;
     Plot.set_dash ctx [||];
-    let series color select =
+    let series color pattern select =
       let point (sample : Accuracy.turnaround_sample) =
         x sample.turn_frame, y (final_position (select sample)) in
-      path ctx ~last color [||] (fun index -> Some (point samples.(index)));
+      path ctx ~last color pattern (fun index -> Some (point samples.(index)));
       Array.iter (fun (sample : Accuracy.turnaround_sample) ->
         marker ctx color (if sample.turn_frame = turnaround then 5.5 else 3.) (point sample)) samples in
-    series coarse_color (fun sample -> sample.coarse_end);
-    series fine_color (fun sample -> sample.fine_end))
+    series fine_color [||] (fun sample -> sample.fine_end);
+    series coarse_color coarse_pattern (fun sample -> sample.coarse_end))
 
 let eccentricity_chart samples ~component ~active =
   Plot.draw_on "accuracy-eccentricity-chart" (fun ctx width height ->
@@ -266,13 +268,13 @@ let eccentricity_chart samples ~component ~active =
     Plot.set_dash ctx [| 3.; 3. |];
     Plot.line ctx (x active) top (x active) bottom;
     Plot.set_dash ctx [||];
-    let series color peaks =
+    let series color pattern peaks =
       let point (sample : Accuracy.kepler_eccentricity_sample) = x sample.shape, y (scaled (peaks sample)) in
-      path ctx ~last color [||] (fun index -> Some (point samples.(index)));
+      path ctx ~last color pattern (fun index -> Some (point samples.(index)));
       Array.iter (fun (sample : Accuracy.kepler_eccentricity_sample) ->
         marker ctx color (if sample.shape = active then 5.5 else 3.5) (point sample)) samples in
-    series sweep_color (fun sample -> sample.leapfrog_peaks);
-    series rk4_color (fun sample -> sample.rk4_peaks))
+    series sweep_color [||] (fun sample -> sample.leapfrog_peaks);
+    series rk4_color rk4_pattern (fun sample -> sample.rk4_peaks))
 
 let tolerance_chart (leapfrog, rk4) ~horizon ~limit =
   Plot.draw_on "accuracy-tolerance-chart" (fun ctx width height ->
@@ -335,7 +337,7 @@ let tolerance_chart (leapfrog, rk4) ~horizon ~limit =
       path ctx ~last:(2 * length - 1) color dash step;
       Array.iter (fun point -> marker ctx color 3.5 (plot point)) points in
     series sweep_color [||] leapfrog;
-    series rk4_color [| 6.; 4. |] rk4)
+    series rk4_color rk4_pattern rk4)
 
 let draw_horizon_bars id samples ~active =
   Plot.draw_on id (fun ctx width height ->
@@ -853,10 +855,11 @@ let convergence samples ~other_samples ~solver ~horizon ~axis ~objective ~select
         Plot.set_dash ctx [||])) force_budget;
     let point index = sample_x solver index, y measured.(index) in
     let other_point index = sample_x other_solver index, y other.(index) in
+    let pattern = function Accuracy.Leapfrog -> [||] | Accuracy.Rk4 -> rk4_pattern in
     if position then
-      path ctx ~last reference_color [| 5.; 5. |] (fun index -> Some (sample_x solver index, y (guide index)));
-    path ctx ~last other_color [||] (fun index -> Some (other_point index));
-    path ctx ~last color [||] (fun index -> Some (point index));
+      path ctx ~last reference_color [| 2.; 4. |] (fun index -> Some (sample_x solver index, y (guide index)));
+    path ctx ~last other_color (pattern other_solver) (fun index -> Some (other_point index));
+    path ctx ~last color (pattern solver) (fun index -> Some (point index));
     Array.iteri (fun index (sample : Accuracy.convergence_sample) ->
       marker ctx other_color 3.5 (other_point index);
       let color, radius =

@@ -1990,7 +1990,7 @@
             <div class="space-toolbar">
               <h2 id="accuracy-orbit-heading">Orbital paths</h2>
               <div class="compare-legend">
-                <span><i class="accuracy-reference-line"></i>Kepler reference</span>
+                <span><i class="accuracy-reference-dotted"></i>Kepler reference</span>
                 <span><i class="accuracy-coarse-line"></i>Selected step</span>
                 <span><i></i>Half step</span>
               </div>
@@ -2000,9 +2000,13 @@
           <section class="panel space" aria-labelledby="accuracy-error-heading">
             <div class="space-toolbar">
               <h2 id="accuracy-error-heading">Position error over one orbit</h2>
-              <span id="accuracy-error-description" class="field-note">Distance from reference in km</span>
+              <div class="compare-legend">
+                <span><i class="accuracy-coarse-line" aria-hidden="true"></i>Selected step</span>
+                <span><i aria-hidden="true"></i>Half step</span>
+              </div>
             </div>
             <canvas id="accuracy-error" role="img" aria-label="Distance from the Kepler reference over the selected run for both step sizes."></canvas>
+            <p id="accuracy-error-description" class="field-note accuracy-sweep-axis">Distance from reference in km</p>
           </section>
         </div>
         <section id="accuracy-replay-crossings" class="panel inspector-panel" aria-labelledby="accuracy-replay-crossings-title" hidden>
@@ -2289,7 +2293,7 @@
               <h2 id="accuracy-eccentricity-heading">Peak error by eccentricity</h2>
               <div class="compare-legend">
                 <span><i class="accuracy-measured-line"></i>Leapfrog</span>
-                <span><i class="accuracy-rk4-line"></i>RK4</span>
+                <span><i class="accuracy-rk4-dashed-line"></i>RK4</span>
               </div>
               <label class="field accuracy-sweep-control">Position component
                 <select id="accuracy-eccentricity-component">
@@ -2352,7 +2356,7 @@
               </label>
               <div class="compare-legend">
                 <span><i class="accuracy-measured-line"></i>Leapfrog</span>
-                <span><i class="accuracy-tolerance-rk4-line"></i>RK4</span>
+                <span><i class="accuracy-rk4-dashed-line"></i>RK4</span>
                 <span><i class="accuracy-reference-line"></i>Current tolerance</span>
               </div>
             </div>
@@ -3038,8 +3042,8 @@
               </div>
               <div class="compare-legend">
                 <span><i class="accuracy-measured-line"></i>Leapfrog</span>
-                <span><i class="accuracy-rk4-line"></i>RK4</span>
-                <span id="accuracy-guide-key"><i class="accuracy-reference-line"></i><span id="accuracy-order-guide">Second-order guide</span></span>
+                <span><i class="accuracy-rk4-dashed-line"></i>RK4</span>
+                <span id="accuracy-guide-key"><i class="accuracy-reference-dotted"></i><span id="accuracy-order-guide">Second-order guide</span></span>
                 <span id="accuracy-budget-key" hidden><i class="accuracy-budget-line"></i>Error budget</span>
                 <span id="accuracy-force-key" hidden><i class="accuracy-force-line"></i>Force budget</span>
               </div>

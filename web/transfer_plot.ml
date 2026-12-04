@@ -22,20 +22,20 @@ let draw (plan : Transfer.plan) track ~draw_forecast ~frame =
     ctx##clearRect (n 0.) (n 0.) (n width) (n height);
     Plot.grid ctx view;
     let cx, cy = Plot.screen view origin in
-    let orbit color radius =
+    let orbit color pattern radius =
       ctx##.strokeStyle := Js.string color;
       ctx##.lineWidth := n 1.25;
+      Plot.set_dash ctx pattern;
       Plot.circle ctx cx cy (radius *. view.scale);
       ctx##stroke
     in
-    Plot.set_dash ctx [| 5.; 4. |];
-    orbit "#8296ac" Transfer.parking_radius;
-    orbit "#b9a7ff" plan.radius;
+    orbit "#8296ac" [| 5.; 4. |] Transfer.parking_radius;
+    orbit "#b9a7ff" [| 2.; 5. |] plan.radius;
     if draw_forecast then Option.iter (fun forecast ->
       let points = Orbit_estimate.curve forecast in
       ctx##.strokeStyle := Js.string "#ffd27f";
       ctx##.lineWidth := n 1.5;
-      Plot.set_dash ctx [| 2.; 5. |];
+      Plot.set_dash ctx [| 6.; 3.; 2.; 3. |];
       Plot.stroke_path ctx ~first:0 ~last:(Array.length points - 1)
         (fun index -> Some (Plot.screen view points.(index)))) plan.forecast;
     Plot.set_dash ctx [||];

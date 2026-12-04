@@ -450,7 +450,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 #accuracy-turnaround-control label { font-weight: 650; }
 #accuracy-orbit, #accuracy-error { display: block; width: 100%; height: clamp(15rem, 30vw, 22rem); background: #0d1620; }
 .compare-legend .accuracy-reference-line { border-top: 2px dashed #b3c8de; }
-.compare-legend .accuracy-coarse-line { border-top-color: #ffd27f; }
+.compare-legend .accuracy-reference-dotted { border-top: 2px dotted #b3c8de; }
+.compare-legend .accuracy-coarse-line { border-top: 2px dashed #ffd27f; }
 .compare-legend .accuracy-measured-line { border-top-color: #82c2ff; }
 .compare-legend .accuracy-rk4-line { border-top-color: #fa97be; }
 .compare-legend .accuracy-budget-line { border-top: 2px dashed #c4a6ff; }
@@ -469,7 +470,7 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 #accuracy-turnaround-sweep .space { display: flex; flex-direction: column; }
 #accuracy-turnaround-chart { flex: 1; min-height: clamp(13rem, 24vw, 18rem); }
 #accuracy-phase, #accuracy-eccentricity-sweep, #accuracy-tolerance-curve, #accuracy-horizon-sweep, #accuracy-crossings, #accuracy-exposure-sweep, #accuracy-force-exposure, #accuracy-share-horizons, #accuracy-share-horizon-sweep, #accuracy-share-horizon-curve { align-items: start; }
-.compare-legend .accuracy-tolerance-rk4-line { border-top: 2px dashed #fa97be; }
+.compare-legend .accuracy-rk4-dashed-line { border-top: 2px dashed #fa97be; }
 .accuracy-tolerance-curve-table button { font-family: var(--mono); text-align: center; white-space: normal; }
 .accuracy-tolerance-work { display: grid; justify-items: end; gap: 0.2rem; }
 #accuracy-phase[data-matched] { grid-template-columns: minmax(0, 1fr); }
@@ -717,8 +718,11 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 #transfer-arrival-amount { grid-column: 1 / -1; width: 100%; margin: 0; min-height: 1.75rem; accent-color: var(--accent); cursor: ew-resize; }
 .transfer-burn-buttons { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .compare-legend .transfer-parking-line { border-top: 2px dashed #8296ac; }
-.compare-legend .transfer-target-line { border-top: 2px dashed #b9a7ff; }
-.compare-legend .transfer-forecast-line { border-top: 2px dotted #ffd27f; }
+.compare-legend .transfer-target-line { border-top: 2px dotted #b9a7ff; }
+.compare-legend .transfer-forecast-line {
+  border-top-color: #ffd27f;
+  mask-image: repeating-linear-gradient(to right, black 0 6px, transparent 6px 9px, black 9px 11px, transparent 11px 14px);
+}
 .experiment-moments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin: 0.85rem 0; }
 .experiment-moments button { display: grid; justify-items: start; gap: 0.2rem; white-space: normal; }
 .experiment-moments span { color: var(--muted); font: 0.76rem var(--mono); }
