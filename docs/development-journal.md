@@ -6,6 +6,12 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-04 Show Earth's ellipse and model the Solar System
+
+In `v1.191.0`, the **Sun & Earth** map marks perihelion and aphelion and the Inspector tracks the change in distance. Earth's eccentricity is 0.0167, so the minor axis is about 0.014% shorter than the major axis. The new **Solar System** preset starts from 1 January 2026 TDB and lets the Sun and all eight planetary systems perturb one another. The default view fits all planets. **Inner planets** zooms in on Mercury, Venus, Earth, and Mars.
+
+Native tests, Chrome, and Edge checked the calculated positions against 32 independent Horizons checkpoints across five years. Mercury had the largest discrepancy at 0.657% of the projected distance from the Sun. The exact compact replay restored offline. [Solar System model and validation](solar-system-model.md)
+
 ## 2026-12-03 Put validation beside the affected control
 
 In `v1.190.1`, invalid mass, radius, spin, or dipole strength appears beside its field when adding a body. The error is available as the field’s accessible description and clears after correction. The Add body form focuses the first invalid field on submission. Playback uses the same inline feedback for negative and empty seeks, and **Edit initial conditions** returns focus to **System**. Chrome and Edge verified correction, focus, playback, sharing, and offline restoration. The owner’s first-use review follows the desktop release checks. [Design, usability, and accessibility plan](design-usability-accessibility-plan.md#v11901-validation-and-focus)

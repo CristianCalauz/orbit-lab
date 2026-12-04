@@ -720,6 +720,33 @@ let render_elemental_composition (body : body) recipe reference remnant =
       render_elemental_shares ~bar:"elemental-bar" ~shares:"elemental-shares" ~mass inventory;
       last_elemental_composition := key))
 
+let render_solar_distance model (sample : sample) selected =
+  let bodies = model.initial.bodies in
+  let estimate =
+    match Session.sun model.preset bodies, selected with
+    | Some original_sun, Some current ->
+      (match Session.sun model.preset sample.bodies, Array.find_opt (fun body -> body.id = current.id) bodies with
+       | Some sun, Some initial ->
+         (match Orbit_estimate.estimate ~reference:original_sun initial with
+          | Some { periapsis = Some near; apoapsis = Some far; eccentricity = Some eccentricity; _ }
+            when eccentricity >= 0.001 && far > near ->
+            Some (near, far, eccentricity, distance current.position sun.position)
+          | _ -> None)
+       | _ -> None)
+    | _ -> None
+  in
+  hide "solar-distance" (Option.is_none estimate);
+  Option.iter (fun (near, far, eccentricity, current) ->
+    let reading radius =
+      Printf.sprintf "%.4f AU · %.1f million km" radius (Materials.kilometers radius /. 1e6) in
+    set "solar-perihelion" (reading near);
+    set "solar-aphelion" (reading far);
+    set "solar-current-distance" (reading current);
+    set "solar-eccentricity" (Printf.sprintf "%.4f" eccentricity);
+    let fraction = max 0. (min 1. ((current -. near) /. (far -. near))) in
+    attribute (get "solar-distance-bar") "style" (Printf.sprintf "--distance:%.2f%%" (100. *. fraction)))
+    estimate
+
 let render_inspector model (sample : sample) ~experiment setup =
   let energy_change = energy_drift model in
   let drift =
@@ -734,6 +761,7 @@ let render_inspector model (sample : sample) ~experiment setup =
     (if Option.fold ~none:false ~some:(fun change -> abs_float change >= 0.5) energy_change
      then "large-drift" else "");
   let body = inspected_body model sample in
+  render_solar_distance model sample body;
   hide "elemental-composition" (Option.fold ~none:true ~some:is_tracer body);
   hide "recipe-actions" (not setup || Option.fold ~none:true ~some:is_tracer body);
   hide "reuse-recipe" (Option.is_none (Session.reusable_recipe model));
@@ -753,11 +781,17 @@ let render_inspector model (sample : sample) ~experiment setup =
                  && Array.length sample.bodies = 2 && Array.for_all (fun body -> not (is_tracer body)) sample.bodies ->
           let other = sample.bodies.(if sample.bodies.(0).id = body.id then 1 else 0) in
           "Distance to " ^ other.name, distance body.position other.position
-        | _ -> "Distance from origin", norm body.position
+        | _ ->
+          (match Session.sun model.preset sample.bodies with
+           | Some sun when body.id <> sun.id -> "Distance to Sun", distance body.position sun.position
+           | _ -> "Distance from origin", norm body.position)
       in
       set "selected-distance-label" distance_label;
       set "selected-distance" (length separation);
+      let planetary_model = model.preset = Scenario.Solar_system && body.id >= 1 && body.id <= 8 in
+      set "selected-mass-label" (if planetary_model then "Model mass" else "Mass");
       set "selected-mass" (numeric body.mass ^ " M☉");
+      set "selected-radius-label" (if planetary_model then "Planet radius" else "Body radius");
       set "selected-radius" (length body.radius);
       hide "radius-stat" tracer;
       hide "density-stat" tracer;
@@ -801,7 +835,7 @@ let render_inspector model (sample : sample) ~experiment setup =
       let label, value =
         match Body_properties.density model.system body with
         | Some (value, Composition) -> "Estimated density", value
-        | Some (value, Mass_radius) -> "Mean density", value
+        | Some (value, Mass_radius) -> (if planetary_model then "Model density" else "Mean density"), value
         | None -> "Mean density", 0.
       in
       set "selected-density-label" label;
@@ -1184,7 +1218,8 @@ let render model =
   let rebuilt = model.initial.bodies != !last_bodies || topology_frame <> previous_frame
     || not (same_track track previous_track) || experiment <> !last_experiment in
   if rebuilt then (
-    if model.initial.bodies != !last_bodies then flag "body-filters" "open" (count > 8);
+    if model.initial.bodies != !last_bodies then
+      flag "body-filters" "open" (count > 8 && model.preset <> Scenario.Solar_system);
     last_bodies := model.initial.bodies;
     last_body_topology := (track, topology_frame);
     last_experiment := experiment;
@@ -1192,10 +1227,16 @@ let render model =
     render_body_filters ();
     set "body-count" (Printf.sprintf "%d %s" count (if count = 1 then "body" else "bodies"));
     set_select "scenario" (Scenario.key model.preset);
+    let solar_system = model.preset = Scenario.Solar_system in
+    let sourced = solar_system && Scenario.solar_system_baseline model.system in
+    hide "open-solar-system" (model.preset <> Scenario.Solar);
+    hide "solar-epoch" (not sourced);
+    if sourced then set "solar-epoch-date" Planetary_ephemeris.epoch;
     set "scenario-description"
       (match model.preset, experiment with
        | Scenario.Lagrange_demo, Sandbox -> "Custom system based on the Lagrange points preset."
        | Scenario.Flyby_demo, Sandbox -> "Custom system based on the Gravity assist preset."
+       | Scenario.Solar_system, _ when not sourced -> "Custom system based on the Solar System preset."
        | _ -> Scenario.description model.preset);
     let scale, unit = time_unit model in
     for tick = 0 to 4 do
@@ -1203,6 +1244,14 @@ let render model =
       set (Printf.sprintf "timeline-tick-%d" tick) (Printf.sprintf "%.4g %s" value unit)
     done;
     render_comparison model);
+  let sun = Session.sun model.preset sample.bodies in
+  hide "solar-map-key" (Option.is_none sun);
+  let show_scales = model.preset = Scenario.Solar_system && Option.is_some sun in
+  hide "solar-map-controls" (not show_scales);
+  if show_scales then (
+    let follows_sun = model.followed = Some Planetary_ephemeris.sun_id in
+    attribute (get "solar-overview") "aria-pressed" (string_of_bool (follows_sun && model.zoom = 1.));
+    attribute (get "solar-inner") "aria-pressed" (string_of_bool (follows_sun && model.zoom = Session.solar_inner_zoom)));
   if not rebuilt && previous_selected <> !last_selected then
     List.iter (fun row ->
       let selected = row.body_id = model.selected in
@@ -1399,6 +1448,8 @@ let bind ~model ~probe_changed dispatch =
   click "zoom-out" (fun () -> dispatch (Zoom 0.8));
   click "zoom-in" (fun () -> dispatch (Zoom 1.25));
   click "fit" (fun () -> dispatch Fit);
+  click "solar-overview" (fun () -> dispatch (Fit_solar `All));
+  click "solar-inner" (fun () -> dispatch (Fit_solar `Inner));
   click "edit-system" (fun () ->
     dispatch Edit;
     (get "system-heading")##focus);

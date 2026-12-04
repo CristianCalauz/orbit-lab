@@ -14,6 +14,11 @@
  (libraries orbit))
 
 (test
+ (name solar_system_test)
+ (modules solar_system_test)
+ (libraries orbit))
+
+(test
  (name impacts_test)
  (modules impacts_test)
  (libraries orbit))

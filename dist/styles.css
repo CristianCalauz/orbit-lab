@@ -955,6 +955,21 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
 .stage-footer .view-actions { flex-wrap: wrap; }
 .stage-footer .view-actions .button { min-height: 2.75rem; min-width: 2.75rem; }
 .stage-footer .rotation-controls { margin-top: 0.65rem; padding: 0.65rem 0 0; }
+.solar-map-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.solar-map-controls .button { min-height: 2.75rem; }
+.solar-map-key { flex-basis: 100%; }
+#solar-epoch a { color: #bdddff; }
+#open-solar-system { display: inline-flex; align-items: center; margin-top: 0.45rem; text-decoration: none; }
+.solar-distance { margin: 0.65rem 0; padding: 0.65rem; border: 1px solid var(--border); border-radius: 0.58rem; background: #0d1620; }
+.solar-distance h4 { margin-bottom: 0.3rem; font-size: 0.9rem; }
+.solar-distance-bar { position: relative; height: 0.32rem; margin: 0.75rem 0.32rem; border-radius: 0.2rem; background: #526a80; }
+.solar-distance-bar::after {
+  content: ""; position: absolute; left: var(--distance, 0%); top: 50%; width: 0.6rem; height: 0.6rem;
+  border: 1px solid var(--accent); background: #101c27; transform: translate(-50%, -50%) rotate(45deg);
+}
+.solar-distance-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; }
+.solar-distance-values dt { color: var(--muted); font-size: 0.78rem; }
+.solar-distance-values dd { color: #edf2f7; font: 0.8rem var(--mono); overflow-wrap: anywhere; }
 .orbit-pick-panel { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.55rem 0.85rem; background: #19302d; }
 #orbit-canvas[data-picking-orbit] { cursor: crosshair; touch-action: manipulation; }
 #orbit-pick-position, #orbit-pick-cancel { min-height: 2.75rem; white-space: normal; }
@@ -1023,6 +1038,8 @@ select { appearance: none; padding-right: 2rem; background-image: linear-gradien
   .mode-nav a[aria-current="page"] { text-decoration: underline; }
   select { appearance: auto; background-image: none; padding-inline-end: 0.65rem; }
   .button[aria-pressed="true"], .body-entry[aria-pressed="true"] { border: 2px solid Highlight; }
+  .solar-distance-bar { background: CanvasText; forced-color-adjust: none; }
+  .solar-distance-bar::after { border-color: Highlight; background: Canvas; }
   :is(#playhead, #compare-playhead, #transfer-playhead, #transit-playhead, #accuracy-playhead, #accuracy-turnaround):is(:enabled, :disabled) {
     appearance: auto;
     background: revert;

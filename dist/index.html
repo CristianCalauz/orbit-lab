@@ -60,6 +60,7 @@
               <label class="field scenario-field">Preset
                 <select id="scenario">
                   <option value="solar">Sun &amp; Earth</option>
+                  <option value="solar-system">Solar System</option>
                   <option value="binary">Binary stars</option>
                   <option value="encounter">Close encounter</option>
                   <option value="composition">Compare compositions</option>
@@ -128,6 +129,10 @@
             </div>
             <div class="stage-footer">
               <a href="#inspector-heading">Inspect selected body</a>
+              <div id="solar-map-controls" class="solar-map-controls" role="group" aria-label="Solar System view" hidden>
+                <button id="solar-overview" type="button" class="button small" aria-pressed="true">All planets</button>
+                <button id="solar-inner" type="button" class="button small" aria-pressed="false">Inner planets</button>
+              </div>
               <details id="sandbox-view-settings" class="workspace-options">
                 <summary>View settings</summary>
                 <div class="view-actions">
@@ -145,6 +150,7 @@
                   <p id="rotation-unavailable" class="field-note" role="status" hidden>The pair is unavailable at this frame. The plot uses the simulation frame.</p>
                 </div>
               </details>
+              <p id="solar-map-key" class="field-note solar-map-key" hidden>Dashed paths show starting orbit estimates. Distances are to scale. Body markers are enlarged.</p>
             </div>
           </section>
         </div>
@@ -155,6 +161,8 @@
               <span class="body-count" id="body-count"></span>
             </div>
             <p class="scenario-description" id="scenario-description"></p>
+            <p id="solar-epoch" class="field-note" hidden>Starting states based on <strong id="solar-epoch-date"></strong>. <a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons</a></p>
+            <a id="open-solar-system" class="button small" href="?preset=solar-system" hidden>Open Solar System</a>
             <button id="add-planet" type="button" class="button add-planet" aria-controls="planet-form" aria-expanded="false">Add body</button>
             <button id="edit-system" type="button" class="button add-planet" hidden>Edit initial conditions</button>
             <details id="body-filters" class="body-filters">
@@ -386,11 +394,22 @@
               <span id="inspector-time" class="body-count">0.00 yr</span>
             </div>
             <div class="selection-name"><span id="selected-swatch" class="swatch" aria-hidden="true"></span><h3 id="selected-name" tabindex="-1"></h3><span id="selected-kind" class="body-count"></span></div>
+            <section id="solar-distance" class="solar-distance" aria-labelledby="solar-distance-heading" hidden>
+              <h4 id="solar-distance-heading">Distance from the Sun</h4>
+              <p class="field-note">The scale spans the near and far points of the starting orbit estimate.</p>
+              <div id="solar-distance-bar" class="solar-distance-bar" aria-hidden="true"></div>
+              <dl class="solar-distance-values">
+                <div><dt>Perihelion</dt><dd id="solar-perihelion"></dd></div>
+                <div><dt>Aphelion</dt><dd id="solar-aphelion"></dd></div>
+                <div><dt>Current distance</dt><dd id="solar-current-distance"></dd></div>
+                <div><dt>Eccentricity</dt><dd id="solar-eccentricity"></dd></div>
+              </dl>
+            </section>
             <dl class="stats-grid">
               <div class="stat"><dt>Speed</dt><dd id="selected-speed"></dd></div>
               <div class="stat"><dt id="selected-distance-label">Distance from system center</dt><dd id="selected-distance"></dd></div>
-              <div class="stat"><dt>Mass</dt><dd id="selected-mass"></dd></div>
-              <div id="radius-stat" class="stat"><dt>Body radius</dt><dd id="selected-radius"></dd></div>
+              <div class="stat"><dt id="selected-mass-label">Mass</dt><dd id="selected-mass"></dd></div>
+              <div id="radius-stat" class="stat"><dt id="selected-radius-label">Body radius</dt><dd id="selected-radius"></dd></div>
               <div id="density-stat" class="stat"><dt id="selected-density-label">Mean density</dt><dd id="selected-density"></dd></div>
               <div id="spin-stat" class="stat"><dt>Spin</dt><dd id="selected-spin"></dd></div>
               <div id="orientation-stat" class="stat" title="Counterclockwise from the positive x-axis in the simulation frame"><dt>Orientation</dt><dd id="selected-orientation"></dd></div>

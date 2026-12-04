@@ -34,6 +34,8 @@ Open [`dist/index.html`](dist/index.html) to run the bundled app. Choose **Binar
 
 **Sun & Earth** starts near perihelion at 147.1 million km and reaches about 152.1 million km at aphelion. **Earth & Moon** starts at mean perigee and uses the Moon's mean orbital eccentricity of 0.0549. Both presets use planar two-body models with measured mean radii and sidereal rotation periods. The Sun uses a representative rotation period. Body markers on the map are enlarged for legibility. [NASA Earth fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html) · [NASA Moon fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) · [NASA Sun fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html)
 
+In **Sun & Earth**, the map marks perihelion and aphelion on a to-scale ellipse. Move the playhead from zero to 0.5 years to see Earth's distance cross the range in the Inspector. Use **Open Solar System** to explore the Sun and eight interacting planetary systems, starting from JPL data for 1 January 2026 TDB. **Inner planets** zooms in while keeping distances to scale. [Solar System model and validation](docs/solar-system-model.md)
+
 In **System**, use **Find body by name** and **Body type** to filter the bodies at the current frame. In **Large asteroid belt**, choose **Tracers** and search for **Belt 500** to inspect that tracer. **Clear** resets both filters and restores the list's previous tracer expansion.
 
 Use **Download bodies CSV** to export every match at the current frame, including tracers in a collapsed group. Each row includes the preset, frame, time in years, body ID, name, type, mass in solar masses, radius and position in AU, and velocity in AU per year. Positions and velocities use the simulation frame. The download's filename includes the preset and frame number.
@@ -1384,6 +1386,10 @@ Move the forecast cursor to either measured endpoint from the shared timeline. V
 
 Bring preset selection and playback above the orbit map. Add a skip link and direct time entry, make body placement available through both the map and the form, and give Nacre’s tidal comparison a wider layout. Align playback controls across the labs and check exact shared setup restoration, CSV exports, and the large-belt replay benchmark.
 
-### v1.190 · Calibrate the Earth presets (current)
+### v1.190 · Calibrate the Earth presets
 
 Use measured orbital parameters and sidereal rotation in **Sun & Earth** and **Earth & Moon**. Display sourced elemental estimates for Earth, the Sun, and the Moon. Preserve the starting conditions in older compact links and in the versioned mass comparison.
+
+### v1.191 · Show Earth's ellipse and model the Solar System (current)
+
+Show the actual Earth distance range throughout playback. Add a dated, mutually gravitating Solar System preset and verify its five-year replay against independent JPL Horizons positions. [Solar System model and validation](docs/solar-system-model.md)

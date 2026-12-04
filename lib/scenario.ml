@@ -1,6 +1,6 @@
 open Physics
 
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Tidal_demo | Tidal_lock_demo | Belt_demo | Large_belt | Impact_demo | Fragmentation_demo | Interior_demo | Eccentric_demo | Lagrange_demo | Flyby_demo
+type preset = Solar | Solar_system | Binary | Encounter | Composition_demo | Moon_demo | Tidal_demo | Tidal_lock_demo | Belt_demo | Large_belt | Impact_demo | Fragmentation_demo | Interior_demo | Eccentric_demo | Lagrange_demo | Flyby_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -27,11 +27,12 @@ type planet =
   }
 
 let presets =
-  [ Solar; Binary; Encounter; Composition_demo; Moon_demo; Tidal_demo; Tidal_lock_demo; Belt_demo; Large_belt; Impact_demo
+  [ Solar; Solar_system; Binary; Encounter; Composition_demo; Moon_demo; Tidal_demo; Tidal_lock_demo; Belt_demo; Large_belt; Impact_demo
   ; Fragmentation_demo; Interior_demo; Eccentric_demo; Lagrange_demo; Flyby_demo ]
 
 let key = function
   | Solar -> "solar"
+  | Solar_system -> "solar-system"
   | Binary -> "binary"
   | Encounter -> "encounter"
   | Composition_demo -> "composition"
@@ -51,6 +52,7 @@ let of_key value = List.find_opt (fun preset -> key preset = value) presets
 
 let label = function
   | Solar -> "Sun & Earth"
+  | Solar_system -> "Solar System"
   | Binary -> "Binary stars"
   | Encounter -> "Close encounter"
   | Composition_demo -> "Compare compositions"
@@ -67,7 +69,8 @@ let label = function
   | Flyby_demo -> "Gravity assist"
 
 let description = function
-  | Solar -> "A two-body model of Earth's nearly circular orbit. Body markers are enlarged."
+  | Solar -> "A two-body model of Earth and the Sun."
+  | Solar_system -> "The Sun and eight planetary systems interact in one plane. The Earth marker represents the Earth–Moon barycentre."
   | Binary -> "Two stars of comparable mass orbit their shared center of mass."
   | Encounter -> "Two heavy planets start on nearby orbits and pull each other off course."
   | Composition_demo -> "These two planets have the same mass. Select either to inspect how its recipe affects its density and size."
@@ -103,6 +106,13 @@ let orbit ?(shape = Orbit_shape.circular) around ~distance ~phase (body : body) 
 
 let system ?(recipes = []) ?(elemental_references = []) ?(magnetism = []) ?(kinds = []) bodies =
   { bodies = recenter bodies; recipes; elemental_references; magnetism; kinds }
+
+let planetary_system =
+  let sun = Planetary_ephemeris.sun_id in
+  system ~kinds:[ sun, Star ] ~elemental_references:[ sun, Solar_photosphere ]
+    (Planetary_ephemeris.initial_bodies ())
+
+let solar_system_baseline (system : system) = system.bodies = planetary_system.bodies
 
 let recipe parts =
   match Materials.make_recipe parts with
@@ -163,6 +173,7 @@ let initial = function
     let sun = { (body 0 "Sun" 1. (Materials.au_of_kilometers 695_700.)) with spin = spin_from_hours 609.12 } in
     let earth = at_periapsis sun ~axis_km:149_598_000. ~eccentricity:0.0167 ~phase:0.4 (earth 1) in
     system ~kinds:[ 0, Star ] ~elemental_references:[ 0, Solar_photosphere; 1, Earth_bulk ] [| sun; earth |]
+  | Solar_system -> { planetary_system with bodies = Array.copy planetary_system.bodies }
   | Binary ->
     let primary = body 0 "Aster" 1. 0.00465 in
     system ~kinds:[ 0, Star; 1, Star ]
@@ -271,6 +282,7 @@ let timeline preset system =
   let period = shortest_period system.bodies in
   let normal_duration =
     match preset with
+    | Solar_system -> 5.
     | Moon_demo -> 180. /. 365.25
     | Tidal_demo -> 0.5 /. 365.25
     | Tidal_lock_demo -> 2. /. 365.25
@@ -283,7 +295,7 @@ let timeline preset system =
   let step_limit =
     match preset with
     | Impact_demo | Fragmentation_demo | Tidal_demo | Tidal_lock_demo -> 1. /. (365.25 *. 24. *. 60.)
-    | Lagrange_demo -> 1. /. 8192.
+    | Solar_system | Lagrange_demo -> 1. /. 8192.
     | Flyby_demo -> 1. /. 32768.
     | _ -> 1. /. 960.
   in

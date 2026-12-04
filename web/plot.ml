@@ -109,7 +109,7 @@ let stroke_path ctx ~first ~last position =
       draw (position frame)
     done)
 
-let grid ctx view =
+let grid ?(rings = true) ctx view =
   let cx = view.width *. 0.5 and cy = view.height *. 0.5 in
   ctx##.strokeStyle := Js.string "#233241";
   ctx##.lineWidth := n 1.;
@@ -119,11 +119,12 @@ let grid ctx view =
   let multiplier = List.find_opt (fun value -> value *. magnitude >= target) multipliers |> Option.value ~default:10. in
   let interval = multiplier *. magnitude in
   let unit = interval *. view.scale in
-  let rings = min 30 (int_of_float (Float.hypot cx cy /. unit) + 1) in
-  for i = 1 to rings do
-    circle ctx cx cy (float_of_int i *. unit);
-    ctx##stroke
-  done;
+  if rings then (
+    let count = min 30 (int_of_float (Float.hypot cx cy /. unit) + 1) in
+    for i = 1 to count do
+      circle ctx cx cy (float_of_int i *. unit);
+      ctx##stroke
+    done);
   line ctx cx 0. cx view.height;
   line ctx 0. cy view.width cy;
   ctx##.strokeStyle := Js.string "#5d758c";
@@ -143,8 +144,8 @@ let grid ctx view =
 
 let grid_key = ref None
 
-let draw_grid view ~pixel_ratio ~width ~height =
-  let key = view.width, view.height, view.scale, pixel_ratio in
+let draw_grid view ~rings ~pixel_ratio ~width ~height =
+  let key = view.width, view.height, view.scale, pixel_ratio, rings in
   if !grid_key <> Some key then (
     let layer = Dom_html.getElementById_coerce "orbit-grid" Dom_html.CoerceTo.canvas |> Option.get in
     if layer##.width <> width then layer##.width := width;
@@ -152,7 +153,7 @@ let draw_grid view ~pixel_ratio ~width ~height =
     let ctx = layer##getContext Dom_html._2d_ in
     ctx##setTransform (n pixel_ratio) (n 0.) (n 0.) (n pixel_ratio) (n 0.) (n 0.);
     ctx##clearRect (n 0.) (n 0.) (n view.width) (n view.height);
-    grid ctx view;
+    grid ~rings ctx view;
     grid_key := Some key)
 
 let trail_projection view track rotation ~first ~last =
@@ -272,6 +273,52 @@ let flyby_guides ctx view bodies =
         line ctx bx by tip_x tip_y) [ -0.004; 0.004 ])
   | _ -> ()
 
+let last_solar_paths = ref None
+
+let solar_paths model =
+  let bodies = model.Session.initial.bodies in
+  match !last_solar_paths with
+  | Some (old, paths) when old == bodies -> paths
+  | _ ->
+    let paths =
+      match Session.sun model.preset bodies with
+      | None -> []
+      | Some reference ->
+        Array.to_list bodies |> List.filter_map (fun body ->
+          match Orbit_estimate.estimate ~reference body with
+          | Some orbit when not (is_tracer body) && Option.is_some orbit.apoapsis ->
+            Some (body.id, orbit, Orbit_estimate.curve orbit)
+          | _ -> None)
+    in
+    last_solar_paths := Some (bodies, paths);
+    paths
+
+let solar_guides ctx view model (sample : sample) sun =
+  let at point = screen view (add sun.position point) in
+  List.iter (fun (id, (orbit : Orbit_estimate.t), points) ->
+    if Array.exists (fun body -> body.id = id) sample.bodies then (
+      let selected = model.Session.selected = id in
+      ctx##.strokeStyle := Js.string (if selected then "#75ccaf" else "#637e96");
+      ctx##.lineWidth := n (if selected then 1.45 else 1.);
+      set_dash ctx [| 4.; 5. |];
+      stroke_points ctx (fun draw -> Array.iter (fun point -> draw (Some (at point))) points);
+      set_dash ctx [||];
+      match orbit.periapsis, orbit.apoapsis, orbit.eccentricity with
+      | Some near, Some far, Some eccentricity when selected && eccentricity >= 0.001 && near *. view.scale > 36. ->
+        ctx##.font := Js.string label_font;
+        ctx##.fillStyle := Js.string "#b5dfd4";
+        ctx##.textAlign := Js.string "center";
+        List.iter (fun (label, offset) ->
+          let x, y = at (scale offset orbit.axis) in
+          if x >= 35. && x <= view.width -. 35. && y >= 17. && y <= view.height -. 8. then (
+            circle ctx x y 3.4;
+            ctx##stroke;
+            ctx##fillText (Js.string label) (n x) (n (y -. 9.))))
+          [ "Perihelion", near; "Aphelion", -.far ];
+        ctx##.textAlign := Js.string "left"
+      | _ -> ()))
+    (solar_paths model)
+
 let last_draw = ref None
 let observed_size = ref None
 
@@ -281,6 +328,7 @@ let draw model =
       let pixel_ratio = min 2. (max 1. (Js.float_of_number Dom_html.window##.devicePixelRatio)) in
       let sample = Session.current model in
       let experiment = Session.experiment model in
+      let sun = Session.sun model.preset sample.bodies in
       let probes = experiment <> Session.Sandbox in
       let size = match !observed_size with
         | Some (observed, size) when canvas == observed -> size
@@ -298,7 +346,7 @@ let draw model =
         last_draw := Some (canvas, sample, view, pixel_ratio, model.selected, model.trails, experiment);
         let width = int_of_float (view.width *. pixel_ratio) in
         let height = int_of_float (view.height *. pixel_ratio) in
-        draw_grid view ~pixel_ratio ~width ~height;
+        draw_grid view ~rings:(Option.is_none sun) ~pixel_ratio ~width ~height;
         if width <> canvas##.width then canvas##.width := width;
         if height <> canvas##.height then canvas##.height := height;
         let ctx = canvas##getContext Dom_html._2d_ in
@@ -308,6 +356,7 @@ let draw model =
          | Session.Lagrange, Some pair, Some _ -> equilibrium_points ctx view ~reverse:(pair.primary = Lagrange.secondary_id)
          | Session.Flyby, _, _ -> flyby_guides ctx view sample.bodies
          | _ -> ());
+        Option.iter (solar_guides ctx view model sample) sun;
         let crowded = Array.length sample.bodies > 100 in
         let notable body = not (is_tracer body) && (not crowded || body.mass >= 1e-8) in
         (match model.mode with
@@ -327,7 +376,10 @@ let draw model =
           (fun body ->
             let selected = body.id = model.selected in
             if probes || selected || not (is_tracer body) then
-              let show_label = (selected && not probes) || notable body in
+              let overview_inner =
+                model.preset = Scenario.Solar_system && model.zoom < 3.
+                && body.id >= 1 && body.id <= 4 in
+              let show_label = not overview_inner && ((selected && not probes) || notable body) in
               marker ctx view ~time:sample.time ~experiment ~selected ~show_label body)
           sample.bodies))
     (canvas ())

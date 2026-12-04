@@ -1,4 +1,4 @@
-type preset = Solar | Binary | Encounter | Composition_demo | Moon_demo | Tidal_demo | Tidal_lock_demo | Belt_demo | Large_belt | Impact_demo | Fragmentation_demo | Interior_demo | Eccentric_demo | Lagrange_demo | Flyby_demo
+type preset = Solar | Solar_system | Binary | Encounter | Composition_demo | Moon_demo | Tidal_demo | Tidal_lock_demo | Belt_demo | Large_belt | Impact_demo | Fragmentation_demo | Interior_demo | Eccentric_demo | Lagrange_demo | Flyby_demo
 type kind = Star | Planet | Moon | Asteroid | Tracer
 
 type system =
@@ -45,6 +45,7 @@ val valid_name : string -> bool
 val valid_mass : float -> bool
 val valid_radius : float -> bool
 val valid_spin_hours : float -> bool
+val solar_system_baseline : system -> bool
 val mass_error : string
 val radius_error : string
 val spin_hours_error : string

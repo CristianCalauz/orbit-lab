@@ -110,6 +110,7 @@ type action =
   | Set_rotation of int * int
   | Zoom of float
   | Fit
+  | Fit_solar of [ `Inner | `All ]
 
 let initial_sample bodies = { time = 0.; bodies; energy = energy bodies }
 
@@ -150,6 +151,14 @@ let default_rotation preset (system : Scenario.system) =
   if preset = Scenario.Lagrange_demo && Scenario.lagrange_baseline system then Camera.default_pair system.bodies
   else None
 
+let sun preset bodies =
+  match preset with
+  | Scenario.Solar | Solar_system ->
+    Array.find_opt (fun body -> body.id = Planetary_ephemeris.sun_id && body.name = "Sun") bodies
+  | _ -> None
+
+let solar_inner_zoom = 16.
+
 let make_system preset (system : Scenario.system) =
   let bodies = system.bodies in
   let lunar = preset = Scenario.Moon_demo in
@@ -158,6 +167,8 @@ let make_system preset (system : Scenario.system) =
   let selected =
     if Option.is_some rotation then Lagrange.l4_probe_id
     else if flyby then Flyby.probe_id Behind
+    else if preset = Solar_system && Array.exists (fun body -> body.id = Planetary_ephemeris.earth_id) bodies
+    then Planetary_ephemeris.earth_id
     else bodies.(if lunar then 0 else min 1 (Array.length bodies - 1)).id
   in
   { preset
@@ -175,7 +186,8 @@ let make_system preset (system : Scenario.system) =
   ; undo_velocity = None
   ; speed = 1
   ; trails = true
-  ; followed = (if lunar then Some selected else if flyby then Some Flyby.giant_id else None)
+  ; followed = (if lunar then Some selected else if flyby then Some Flyby.giant_id
+                else if preset = Solar_system then Option.map (fun body -> body.id) (sun preset bodies) else None)
   ; rotation
   ; zoom = 1.
   }
@@ -765,10 +777,16 @@ let update model action =
      | None -> model)
   | Zoom amount, _ -> { model with zoom = max 0.15 (min 32. (model.zoom *. amount)) }
   | Fit, _ -> { model with zoom = 1. }
+  | Fit_solar fit, _ when model.preset = Solar_system ->
+    let followed = Option.map (fun body -> body.id) (sun model.preset (current model).bodies) in
+    { model with followed; rotation = None; zoom = (if fit = `Inner then solar_inner_zoom else 1.) }
   | _ -> model
 
 let radial_extent ~rotating model =
   let bodies = model.initial.bodies in
+  let extent_from origin =
+    Array.fold_left (fun bound body -> max bound (distance origin body.position +. body.radius)) 1e-4 bodies
+  in
   let focus_bodies =
     match model.mode with
     | Replay value when Option.is_some (Option.bind model.followed (Replay.remnant_inventory value.track)) ->
@@ -782,7 +800,9 @@ let radial_extent ~rotating model =
       else None
     in
     let origin = match rotation with Some frame -> frame.origin | None -> { x = 0.; y = 0. } in
-    Array.fold_left (fun bound body -> max bound (distance origin body.position +. body.radius)) 1e-4 bodies
+    extent_from origin
+  | Some origin when model.preset = Solar_system && origin.id = Planetary_ephemeris.sun_id ->
+    extent_from origin.position
   | Some origin ->
     let closest =
       Array.fold_left
