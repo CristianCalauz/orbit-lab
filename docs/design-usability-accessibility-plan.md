@@ -135,6 +135,12 @@ The initial three-run comparison used cached v1.190.1 assets as its baseline. Th
 
 The median paired first-frame change was 4.3 ms faster for the belt and 1.8 ms slower for Sun & Earth. Individual pairs varied in both directions for each preset. All runs used the worker, with 16,367,752 replay bytes for the belt and 69,192 for Sun & Earth. [Benchmark instructions](browser-benchmark.md#reproduce-the-benchmark-with-nodejs)
 
+## v1.191.3 chart slider announcements
+
+Nacre’s forecast time and interval length, Transit’s trial angle, Transfer’s arrival burn strength, and Accuracy’s turnaround time each give the slider a formatted value with its units. The adjacent text stays visible without a live announcement. Chrome and Edge verified that arrow-key changes keep the slider value and text in sync. In Chrome on Windows, NVDA announced a change to **194.7 d** twice on v1.191.2 and once on v1.191.3. It also announced the updated Transfer burn strength of **99%** once.
+
+The chart checks exercised the two Nacre heat readings and interval endpoint, Transit’s two fit errors in ppm, and Compare’s largest separation and its time. The Nacre setup still restored its selected interval and exact CSV offline. The Edge axe scan reported zero automated WCAG A/AA violations in the Sandbox, Nacre analysis, four labs, and Project at 1440 CSS pixels.
+
 ## First-use follow-up
 
 On the owner-only desktop site, try running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Note any step that takes a second attempt or needs more explanation. This review follows release verification.

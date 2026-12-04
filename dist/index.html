@@ -767,7 +767,7 @@
                 <button id="tidal-lock-jump" class="button small" type="button" disabled>Jump to target</button>
                 <label class="field">Forecast time
                   <input id="tidal-lock-time" type="range" min="0" max="500" step="1" value="0">
-                  <output id="tidal-lock-elapsed" for="tidal-lock-time"></output>
+                  <output id="tidal-lock-elapsed" for="tidal-lock-time" aria-live="off"></output>
                 </label>
                 <form id="tidal-lock-seek-form" class="tidal-reading" novalidate>
                   <label class="field">Elapsed time to inspect (yr)
@@ -980,7 +980,7 @@
                               <div id="tidal-lock-heat-duration-content" class="tidal-reading" hidden>
                                 <label class="field">Interval length
                                   <input id="tidal-lock-heat-duration-step" type="range" min="0" max="100" step="1" value="10">
-                                  <output id="tidal-lock-heat-duration-length" for="tidal-lock-heat-duration-step"></output>
+                                  <output id="tidal-lock-heat-duration-length" for="tidal-lock-heat-duration-step" aria-live="off"></output>
                                 </label>
                                 <figure class="tidal-forecast-figure">
                                   <canvas id="tidal-lock-heat-duration-canvas" role="img" aria-label="Largest heat lead for each response by interval length, in joules. Dots mark the best sampled lengths. Use the slider or a jump button to select a length."></canvas>
@@ -1415,7 +1415,7 @@
             </label>
             <div class="transfer-burn-control">
               <label for="transfer-arrival-amount">Arrival burn strength</label>
-              <output id="transfer-arrival-percent" for="transfer-arrival-amount">100%</output>
+              <output id="transfer-arrival-percent" for="transfer-arrival-amount" aria-live="off">100%</output>
               <input id="transfer-arrival-amount" type="range" min="0" max="150" step="1" value="100">
               <div class="transfer-burn-buttons">
                 <button id="transfer-skip-burn" class="button small" type="button" aria-pressed="false">Skip burn</button>
@@ -1600,7 +1600,7 @@
               <canvas id="transit-sensitivity" role="img" aria-label="Whole-curve error by viewing angle for the two stellar models. Use the trial angle slider to read values or click the chart to select an angle."></canvas>
               <div class="transit-trial-data">
                 <label class="transit-trial-control" for="transit-trial-angle">Trial angle above orbital plane
-                  <output id="transit-trial-degrees" for="transit-trial-angle" class="clock"></output>
+                  <output id="transit-trial-degrees" for="transit-trial-angle" class="clock" aria-live="off"></output>
                 </label>
                 <input id="transit-trial-angle" type="range" min="0" max="80" value="0">
                 <dl class="compare-measurements transit-fit-grid">
@@ -1934,7 +1934,7 @@
             <div id="accuracy-turnaround-control" hidden>
               <div class="timeline-heading">
                 <label for="accuracy-turnaround">Turnaround time</label>
-                <output id="accuracy-turnaround-time" class="clock" for="accuracy-turnaround"></output>
+                <output id="accuracy-turnaround-time" class="clock" for="accuracy-turnaround" aria-live="off"></output>
               </div>
               <input id="accuracy-turnaround" type="range" min="1" max="120" value="120">
             </div>
