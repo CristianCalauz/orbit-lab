@@ -34,6 +34,15 @@ In the v1.188.0 Sandbox, **Start simulation** sits below the first screen at 390
 - Run an automated accessibility scan alongside manual keyboard and NVDA checks. Test play and pause, finding a body, changing a field, seeking a chart value, and exporting a report. Check that Windows high contrast preserves focus indicators and chart controls.
 - Compare the Sandbox prototype with the current desktop build. Rerun shared-link and offline scenarios and compare startup and playback timing using the [existing browser benchmark](browser-benchmark.md).
 
+## Accuracy acceptance
+
+Every release that adds or changes a numerical model, scientific claim, or displayed calculation needs a second pass before it is ready for review.
+
+- Record the primary source or derivation, units, reference frame or composition scope, and the assumptions that affect the result.
+- Compare the actual calculation against independent reference values. State the tolerance and exercise the range, including boundaries, extrema, and known failure cases. Put useful cases in the automated suite so later changes repeat the checks.
+- Check the values and labels in the running interface, including any associated chart and export. Repeat saved-setup and offline playback checks when the change affects reproducibility.
+- Record the largest observed differences, which cases were checked, and any verification still outstanding. [Solar System validation example](solar-system-model.md#full-replay-audit)
+
 ## v1.189.0 verification
 
 - At 390 × 844, **Start simulation** moved from 860 to 319 CSS pixels down the page. The play button and scrubber each have 44-pixel hit areas. The first Tab reaches **Skip to simulation controls**. After activating it, one Tab reaches **Start simulation**.

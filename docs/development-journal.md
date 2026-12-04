@@ -6,6 +6,10 @@ The first release, `v0.1.0`, established a browser sandbox for mutual gravity an
 
 Add a dated entry when a milestone is completed or a decision changes the direction of the project. Put the newest entry first. Record what changed, the reasoning or tradeoff worth remembering, what we verified, and what comes next. Add a commit or tag reference when it helps a reader find the work. Update the roadmap when scope, order, or completion criteria change.
 
+## 2026-12-04 Verify every saved Solar System frame
+
+The design plan now requires a second-pass accuracy check for numerical models and displayed scientific claims. Chrome and Edge matched all 7,688 Solar System positions to independent Horizons samples within the documented limits. The largest error was 0.754% for Mercury at frame 864. The native suite now covers the newly identified peak frames. We also verified the NASA Earth and Moon orbital figures and checked the three composition profiles against their source tables. In `v1.191.1`, the Earth Inspector links to the accessible Australian National University copy of McDonough’s paper. [Accuracy acceptance](design-usability-accessibility-plan.md#accuracy-acceptance) · [Full replay audit](solar-system-model.md#full-replay-audit)
+
 ## 2026-12-04 Show Earth's ellipse and model the Solar System
 
 In `v1.191.0`, the **Sun & Earth** map marks perihelion and aphelion and the Inspector tracks the change in distance. Earth's eccentricity is 0.0167, so the minor axis is about 0.014% shorter than the major axis. The new **Solar System** preset starts from 1 January 2026 TDB and lets the Sun and all eight planetary systems perturb one another. The default view fits all planets. **Inner planets** zooms in on Mercury, Venus, Earth, and Mars.
@@ -20,7 +24,7 @@ In `v1.190.1`, invalid mass, radius, spin, or dipole strength appears beside its
 
 In `v1.190.0`, **Sun & Earth** and **Earth & Moon** start at their closest approach in planar two-body models. The Inspector measures the distance to the companion body and the markers are enlarged so both bodies are visible. Native tests and desktop browser replays checked the near and far distances. Old compact links and the versioned mass comparison preserve their original starting conditions. [NASA Earth fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html) · [NASA Moon fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html)
 
-Elemental breakdown shows Earth’s bulk estimate, the Sun’s photospheric mass shares, and a lunar estimate for the crust and mantle. Whole-body CSV exports and simulated impacts can use Earth’s bulk shares. The two regional estimates are shown with their scope in the Inspector. [McDonough’s bulk Earth model](https://www.geol.umd.edu/~rudnick/PDF/McDonough_TOG_2003.pdf) · [Asplund et al. on solar abundances](https://arxiv.org/abs/2105.01661) · [Charlier et al., Table 1](https://orbi.uliege.be/bitstream/2268/240256/1/Charlier%20et%20al%202018%20LMO.pdf#page=3)
+Elemental breakdown shows Earth’s bulk estimate, the Sun’s photospheric mass shares, and a lunar estimate for the crust and mantle. Whole-body CSV exports and simulated impacts can use Earth’s bulk shares. The two regional estimates are shown with their scope in the Inspector. [McDonough’s bulk Earth model](https://www.mso.anu.edu.au/PSI/PSI_Meetings/Entries/2007/6/27_The_bulk_composition_of_the_Earth_%282%29_files/Treatise%20on%20Geochemistry%202003%20McDonough.pdf) · [Asplund et al. on solar abundances](https://arxiv.org/abs/2105.01661) · [Charlier et al., Table 1](https://orbi.uliege.be/bitstream/2268/240256/1/Charlier%20et%20al%202018%20LMO.pdf#page=3)
 
 ## 2026-12-03 Keep timeline and chart details visible in forced colours
 

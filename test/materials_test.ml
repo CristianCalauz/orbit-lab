@@ -228,6 +228,28 @@ let test_mass_edit () =
 
 let test_reference_inventory () =
   let open Materials in
+  let check_reference reference source expected remainder =
+    let inventory = reference_inventory ~mass:1. reference in
+    let elements = elemental_masses inventory in
+    List.iter (fun (element, fraction) ->
+      require (abs_float (List.assoc element elements -. fraction) < 1e-6)
+        ("Elemental mass fraction should match " ^ source))
+      expected;
+    let total = List.fold_left (fun sum (_, fraction) -> sum +. fraction) inventory.other elements in
+    require (abs_float (inventory.other -. remainder) < 1e-6 &&
+      abs_float (total -. 1.) < 1e-12 && inventory.unknown = 0.)
+      ("The reference composition should account for its full scope in " ^ source)
+  in
+  check_reference Earth_bulk "McDonough's bulk Earth table"
+    [ Fe, 0.32; O, 0.297; Si, 0.161; Mg, 0.154; Ni, 0.0182; Ca, 0.0171; Al, 0.0159; S, 0.00635 ]
+    0.01045;
+  check_reference Solar_photosphere "Asplund et al.'s photospheric mass fractions"
+    [ H, 0.7438; He, 0.2423 ] 0.0139;
+  (* O'Neill's oxide proportions in Charlier et al., converted using standard
+     atomic weights and divided by the 100.16% tabulated oxide total. *)
+  check_reference Moon_silicate "O'Neill's lunar silicate model"
+    [ O, 0.4342260919; Mg, 0.2113295732; Si, 0.2081437438; Fe, 0.0962323653
+    ; Ca, 0.0235472879; Al, 0.0206082132 ] 0.0059127248;
   let earth = inventory ~reference:Earth_bulk ~mass:2. None in
   let remnant = combine earth (inventory ~mass:3. None) in
   let debris = portion 0.25 remnant in
@@ -238,13 +260,10 @@ let test_reference_inventory () =
   require (abs_float (List.fold_left (fun sum (_, mass) -> sum +. mass)
     (debris.other +. debris.unknown) elements -. 1.25) < 1e-12)
     "reference and unknown inventories should account for all debris mass";
-  let silicates = reference_inventory ~mass:1. Moon_silicate in
-  let elements = elemental_masses silicates in
-  require (abs_float (List.assoc O elements -. 0.434226) < 1e-12
-    && abs_float (List.fold_left (fun sum (_, mass) -> sum +. mass) silicates.other elements -. 1.) < 1e-12)
-    "lunar silicate shares should include oxygen and sum to one";
-  require ((inventory ~reference:Moon_silicate ~mass:2. None).unknown = 2.)
-    "the silicate reference provides no whole-body inventory"
+  List.iter (fun reference ->
+    require ((inventory ~reference ~mass:2. None).unknown = 2.)
+      "Regional references leave the whole-body inventory unknown")
+    [ Solar_photosphere; Moon_silicate ]
 
 let () =
   test_calculation ();

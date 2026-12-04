@@ -700,7 +700,7 @@ let render_elemental_composition (body : body) recipe reference remnant =
         | Some inventory, _ -> inventory, "Impact inventory · shares of total mass", None
         | None, Some Materials.Earth_bulk ->
           Materials.reference_inventory ~mass Earth_bulk, "Bulk Earth estimate · shares of total mass",
-          Some ("McDonough (2003), Table 3", "https://www.geol.umd.edu/~rudnick/PDF/McDonough_TOG_2003.pdf")
+          Some ("McDonough (2003), Table 3", "https://www.mso.anu.edu.au/PSI/PSI_Meetings/Entries/2007/6/27_The_bulk_composition_of_the_Earth_%282%29_files/Treatise%20on%20Geochemistry%202003%20McDonough.pdf")
         | None, Some Solar_photosphere ->
           Materials.reference_inventory ~mass Solar_photosphere, "Solar photosphere · shares of surface-layer mass",
           Some ("Asplund, Amarsi & Grevesse (2021)", "https://arxiv.org/abs/2105.01661")

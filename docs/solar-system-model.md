@@ -14,24 +14,30 @@ The bodies represent planetary system barycentres. In particular, Earth stands f
 
 ## Checkpoints
 
-The independent comparison uses the raw Horizons XY coordinates relative to the Sun at 0.25, 1, 2.5 and 5 Julian years after the starting epoch. Each error is the separation between simulated and reference XY positions divided by the reference's projected heliocentric distance. The acceptance bound is 0.8% at all 32 checkpoints and 0.002% for the four Earth–Moon barycentre checkpoints. These are sampled five-year errors for the bundled preset.
+The original independent comparison used the raw Horizons XY coordinates relative to the Sun at 0.25, 1, 2.5 and 5 Julian years after the starting epoch. Each error is the separation between simulated and reference XY positions divided by the reference's projected heliocentric distance. The tolerances are 0.8% for each planetary system and 0.002% for the Earth–Moon barycentre.
 
-| Planetary system | Largest sampled XY error |
-| --- | ---: |
-| Mercury | 0.65696% |
-| Venus | 0.15947% |
-| Earth–Moon | 0.00053% |
-| Mars | 0.05107% |
-| Jupiter | 0.02551% |
-| Saturn | 0.09305% |
-| Uranus | 0.00211% |
-| Neptune | 0.04147% |
+## Full replay audit
 
-The [native test](../test/solar_system_test.ml) checks every checkpoint with the production integrator. Chrome and Edge repeated the comparison using the body CSV from the browser worker and restored the same coordinates using the compact link offline. Existing Sun & Earth setup links preserve their starting conditions.
+On 4 December 2026, local Chrome and Edge sessions exported all 961 saved frames from the release build’s Solar System worker replay. The audit subtracted the Sun’s XY position at each date and compared all 7,688 planetary positions with independently fetched Horizons coordinates. Both browsers gave the same maxima, and every saved position passed its tolerance.
+
+| Planetary system | Maximum XY error | Frame |
+| --- | ---: | ---: |
+| Mercury | 0.753752% | 864 |
+| Venus | 0.176001% | 909 |
+| Earth–Moon | 0.000910% | 829 |
+| Mars | 0.052014% | 392 |
+| Jupiter | 0.025892% | 549 |
+| Saturn | 0.094346% | 338 |
+| Uranus | 0.002274% | 0 |
+| Neptune | 0.041470% | 960 |
+
+The [native test](../test/solar_system_test.ml) now checks the original 32 positions and the additional worst-case frames with the production integrator. Chrome and Edge also verified the earlier compact-link and offline replay. These results apply to the projected positions of the bundled five-year preset at its saved times.
+
+The two-body Earth and Moon figures were also cross-checked against the NASA fact sheets. Earth’s perihelion and aphelion round to 147.1 and 152.1 million km in the app. The lunar preset uses the Moon’s **mean** apsides of about 363,300 and 405,500 km and its sidereal orbit period of about 27.32 days. The real lunar orbit varies over the year. [NASA Earth fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html) · [NASA Moon fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html)
 
 In three fresh desktop Edge benchmark runs, the median first playback frame arrived after 90.6 ms, the complete replay was ready after 106.6 ms, and the median 95th-percentile display interval was 16.7 ms. The replay buffer held 284,456 bytes. The existing 532-body belt also measured a median 95th-percentile display interval of 16.7 ms in both the preceding and new builds, across three alternating runs per build. [Browser benchmark method](browser-benchmark.md)
 
-To reproduce the reference vectors, request Horizons targets `10` and `1` through `8`, with centre `500@0`, `EPHEM_TYPE=VECTORS`, `REF_SYSTEM=ICRF`, `REF_PLANE=ECLIPTIC`, `VEC_CORR=NONE`, `VEC_TABLE=2`, `OUT_UNITS=AU-D`, and `CSV_FORMAT=YES`. Use the following values for `TLIST` in TDB.
+To reproduce the reference vectors, request Horizons targets `10` and `1` through `8`, with centre `500@0`, `EPHEM_TYPE=VECTORS`, `REF_SYSTEM=ICRF`, `REF_PLANE=ECLIPTIC`, `VEC_CORR=NONE`, `VEC_TABLE=2`, `OUT_UNITS=AU-D`, and `CSV_FORMAT=YES`. For all saved frames, use `START_TIME='JD2461041.5'`, `STOP_TIME='JD2462867.75'`, and `STEP_SIZE='960'`. For the original comparison, use the following values for `TLIST` in TDB.
 
 ```text
 2461041.5 2461132.8125 2461406.75 2461954.625 2462867.75

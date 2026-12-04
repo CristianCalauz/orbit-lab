@@ -25,6 +25,18 @@ let checkpoints =
            ; (3.112374540471, 18.89698259891); (29.18257289457, 6.233063377181) |]
   ]
 
+(* Additional reference points at the peak errors found by checking every
+   saved frame. Neptune's peak is already included at frame 960 above. *)
+let peak_checkpoints =
+  [ 864, 1, (-0.2621564594449216, 0.21187860004028292)
+  ; 909, 2, (-0.7011645732031427, 0.15515074794496367)
+  ; 829, 3, (-0.8098840938175519, -0.5974082302809153)
+  ; 392, 4, (1.0593633424963766, -0.8925290687985288)
+  ; 549, 5, (-5.3592121802660575, -1.0010452811178712)
+  ; 338, 6, (8.537176076773203, 3.729112725214824)
+  ; 0, 7, (9.880317975194274, 16.800015409817945)
+  ]
+
 let current_orbit reference body = Option.get (Orbit_estimate.estimate ~reference body)
 
 let () =
@@ -47,21 +59,22 @@ let () =
   require (duration = 5. && intervals = 960) "The preset covers five Julian years";
   let replay = trajectory ~duration ~intervals ~max_step world.bodies in
   let maxima = Array.make 8 0. in
-  List.iter (fun (frame, expected) ->
+  let compare frame id (x, y) =
     let sample = replay.(frame) in
     require (Array.length sample.bodies = 9) "All bodies remain on stable trajectories";
-    let sun = sample.bodies.(0).position in
-    Array.iteri (fun i (x, y) ->
-      let body = sample.bodies.(i + 1) in
-      let value = subtract body.position sun in
-      let relative_error = distance value { x; y } /. Float.hypot x y in
-      require (relative_error < 0.008)
-        (Printf.sprintf "%s at %.2f years differs from Horizons by %.4g%%"
-           body.name sample.time (relative_error *. 100.));
-      maxima.(i) <- max maxima.(i) relative_error)
-      expected)
+    let body = sample.bodies.(id) in
+    let sun = sample.bodies.(Planetary_ephemeris.sun_id).position in
+    let value = subtract body.position sun in
+    let relative_error = distance value { x; y } /. Float.hypot x y in
+    let limit = if id = Planetary_ephemeris.earth_id then 2e-5 else 0.008 in
+    require (relative_error < limit)
+      (Printf.sprintf "%s at frame %d differs from Horizons by %.4g%% (limit %.4g%%)"
+         body.name frame (relative_error *. 100.) (limit *. 100.));
+    maxima.(id - 1) <- max maxima.(id - 1) relative_error
+  in
+  List.iter (fun (frame, expected) -> Array.iteri (fun i point -> compare frame (i + 1) point) expected)
     checkpoints;
-  require (maxima.(2) < 2e-5) "The Earth–Moon barycentre stays within 0.002% of the measured projection";
+  List.iter (fun (frame, id, point) -> compare frame id point) peak_checkpoints;
   Array.iteri (fun i relative_error ->
     Printf.printf "%s %.5f%%\n" world.bodies.(i + 1).name (100. *. relative_error))
     maxima

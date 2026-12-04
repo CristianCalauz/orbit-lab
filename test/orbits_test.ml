@@ -20,6 +20,10 @@ let first_revolution frames =
 
 let test_moon () =
   let system = Scenario.initial Scenario.Moon_demo in
+  let moon = system.bodies.(1) in
+  require (abs_float (Materials.kilometers moon.radius -. 1737.4) < 0.01 &&
+    abs_float (spin_hours moon.spin -. 655.720) < 0.001)
+    "The Moon should use NASA's mean radius and sidereal spin";
   let { Scenario.duration; intervals; max_step } = Scenario.timeline Scenario.Moon_demo system in
   let frames = trajectory ~duration ~intervals ~max_step system.bodies in
   let finer = trajectory ~duration ~intervals ~max_step:(max_step /. 2.) system.bodies in
