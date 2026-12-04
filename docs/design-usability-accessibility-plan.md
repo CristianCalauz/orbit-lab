@@ -155,6 +155,14 @@ Transfer uses four line patterns for the starting orbit, target orbit, predicted
 
 Chrome and Edge checked the drawn patterns and matching legends. Grayscale screenshots showed the distinctions in both labs. Transfer’s legend kept all four patterns in light and dark forced-colour emulation. Both adjusted views fit at 320 CSS pixels. The keyboard chart readings and saved replay checks also passed.
 
+### Owner-only desktop release verification
+
+Authenticated Chrome and Edge sessions ran the same workflows against the local build and Site version 210. The first Tab reached the skip link, and the next Tab after activating it reached **Start simulation**. The Sandbox ran in its web worker, paused, and sought to **0.50 yr**. The keyboard path reached Earth’s Inspector, which showed **152.1 million km** and an eccentricity of `0.0167` in both builds.
+
+Starting from Tidal locking, the same keyboard sequence opened Nacre’s analysis, selected the primary modelled interval, jumped to its end, and downloaded a byte-identical 318-byte CSV in both environments. Transfer also ran in its worker and showed the same reading and forecast at frame 528. The browser’s default tab icon request returned HTTP 404. The app and worker requests succeeded.
+
+The deployed source revision also passed the native tests and browser compilation on GitHub. [Build and test run](https://github.com/CristianCalauz/orbit-lab/actions/runs/47323174492)
+
 ## First-use follow-up
 
 On the owner-only desktop site, try running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Note any step that takes a second attempt or needs more explanation. This review follows release verification.
