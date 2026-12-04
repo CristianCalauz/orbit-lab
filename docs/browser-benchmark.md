@@ -158,4 +158,16 @@ node tools/benchmark.mjs "/path/to/chromium" dist large-belt mobile 4
 
 The `mobile` profile uses a 390 × 844 CSS-pixel viewport at device scale factor 1. The last argument sets the DevTools page CPU throttling rate. The default is 1× with a 1440 × 960 desktop window.
 
-For a baseline, export the `dist` assets from the `v0.3.0` tag into a separate directory and pass that path with the `belt` preset. The script runs a temporary loopback server and keeps the temporary browser profile in the ignored `.qa` directory.
+The Node benchmark checks the playhead when the click returns and at subsequent animation-frame callbacks. The first-frame timing includes the wait until it observes the playhead advance.
+
+For a release comparison, export each build from its Git tag into a separate directory. For example, these commands run the v1.191.1 reference build with the large belt.
+
+```sh
+orbit_tag=v1.191.1
+orbit_benchmark_dir=".qa/benchmark-$orbit_tag"
+mkdir -p "$orbit_benchmark_dir"
+git archive "$orbit_tag" dist | tar -xf - -C "$orbit_benchmark_dir"
+node tools/benchmark.mjs "/path/to/chromium" "$orbit_benchmark_dir/dist" large-belt
+```
+
+Record both tags and alternate the run order within pairs. The script runs a temporary loopback server and creates a fresh browser profile under `.qa` for each run.

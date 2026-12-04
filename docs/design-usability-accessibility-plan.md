@@ -32,7 +32,7 @@ In the v1.188.0 Sandbox, **Start simulation** sits below the first screen at 390
 - Apply the Sandbox patterns to Compare runs, Transfer lab, Transit lab, and Accuracy lab. Give repeated actions consistent labels, placement, and selected states. Check loading, empty, error, and invalid-input states as part of each view.
 - Use WCAG 2.2 AA as the accessibility target. Check ordinary text at 4.5:1 and essential controls and graphics at 3:1 against adjacent colours where applicable. Aim for 44 × 44 CSS pixels on primary touch controls and check dense controls against the AA target-size and spacing criteria. Verify reflow at 320 CSS pixels and text resize at 200%. [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
 - Run an automated accessibility scan alongside manual keyboard and NVDA checks. Test play and pause, finding a body, changing a field, seeking a chart value, and exporting a report. Check that Windows high contrast preserves focus indicators and chart controls.
-- Compare the Sandbox prototype with the current desktop build. Rerun shared-link and offline scenarios and compare startup and playback timing using the [existing browser benchmark](browser-benchmark.md).
+- Compare the Sandbox prototype with the current desktop build. Rerun shared-link and offline scenarios and compare startup and playback timing using the [browser benchmark](browser-benchmark.md). Record the exact source revision of both builds.
 
 ## Accuracy acceptance
 
@@ -114,7 +114,7 @@ Chrome and Edge verified the Sun & Earth Inspector and the Solar System map cont
 
 On Windows 11, NVDA 2026.3 in Chrome named both view controls and announced **All planets** as selected on entry. After activating **Inspect selected body**, it read Earth’s perihelion, aphelion, current distance, and eccentricity of `0.0167` in browse mode. Browser checks also verified that the Sun & Earth replay reaches the displayed aphelion and that the Solar System’s saved frame restores with the same coordinates offline. The model notes record the independent JPL comparison across 7,688 projected positions and the limits of the 2D model. [Solar System model and validation](solar-system-model.md)
 
-Site version 206 serves the JavaScript, stylesheet, and solver worker verified locally. The site access list contains only the owner, and an unauthenticated request returns HTTP 401.
+Site version 206 served the JavaScript, stylesheet, and solver worker verified locally. The site access list contained only the owner, and an unauthenticated request returned HTTP 401.
 
 ## v1.191.2 playback focus at timeline boundaries
 
@@ -122,7 +122,18 @@ When **Step** becomes unavailable at the last saved frame, focus moves to the ti
 
 The desktop checks repeated all four lab transports, Nacre’s offline interval import and exact CSV, and the 32 Solar System browser checkpoints and exact offline restoration. Chrome also verified that reduced motion keeps scrolling immediate and that advancing frames leave the live replay status unchanged.
 
-Three desktop Edge runs per build used the 532-body Large asteroid belt. Both builds used a 16,367,752-byte worker replay and had a median p95 display interval of 16.7 ms. Median time to the first playback frame was 84.6 ms before the fix and 94.1 ms after it. Median time to the complete replay was 1,000.5 ms before the fix and 983.9 ms after it.
+### Playback timing with verified release builds
+
+The initial three-run comparison used cached v1.190.1 assets as its baseline. The repeat used Git archives from v1.191.1 and v1.191.2 and checked the assets against both tags. HTML, CSS, and the worker matched between the tags. Each row gives medians from eight fresh headless Edge sessions on the reference Windows desktop at 1440 × 960 without CPU throttling. Build order reversed between pairs.
+
+| Preset | Build | First playback frame | Full replay available | Playback frame interval p95 |
+| --- | --- | ---: | ---: | ---: |
+| Large asteroid belt | v1.191.1 | 91.3 ms | 1,052.0 ms | 16.8 ms |
+| Large asteroid belt | v1.191.2 | 82.2 ms | 1,018.2 ms | 16.7 ms |
+| Sun & Earth | v1.191.1 | 80.7 ms | 80.8 ms | 16.7 ms |
+| Sun & Earth | v1.191.2 | 83.1 ms | 83.2 ms | 16.8 ms |
+
+The median paired first-frame change was 4.3 ms faster for the belt and 1.8 ms slower for Sun & Earth. Individual pairs varied in both directions for each preset. All runs used the worker, with 16,367,752 replay bytes for the belt and 69,192 for Sun & Earth. [Benchmark instructions](browser-benchmark.md#reproduce-the-benchmark-with-nodejs)
 
 ## First-use follow-up
 

@@ -10,6 +10,8 @@ Add a dated entry when a milestone is completed or a decision changes the direct
 
 In `v1.191.2`, the Sandbox gives focus to the timeline when **Step** reaches the last saved frame and to **Play** when **Restart** returns to the first frame. Chrome and Edge confirmed the focus transfers. NVDA read the final time and the Play button. The desktop regression checks also covered the Solar System and Nacre offline replays. [Playback verification](design-usability-accessibility-plan.md#v11912-playback-focus-at-timeline-boundaries)
 
+The first timing comparison used an older cached build. A repeat from the exact v1.191.1 and v1.191.2 tags ran eight pairs for each of two presets. Desktop playback frame intervals stayed between 16.7 and 16.8 ms at p95. [Paired timing results](design-usability-accessibility-plan.md#playback-timing-with-verified-release-builds)
+
 ## 2026-12-04 Verify every saved Solar System frame
 
 The design plan now requires a second-pass accuracy check for numerical models and displayed scientific claims. Chrome and Edge matched all 7,688 Solar System positions to independent Horizons samples within the documented limits. The largest error was 0.754% for Mercury at frame 864. The native suite now covers the newly identified peak frames. We also verified the NASA Earth and Moon orbital figures and checked the three composition profiles against their source tables. In `v1.191.1`, the Earth Inspector links to the accessible Australian National University copy of McDonough’s paper. [Accuracy acceptance](design-usability-accessibility-plan.md#accuracy-acceptance) · [Full replay audit](solar-system-model.md#full-replay-audit)
