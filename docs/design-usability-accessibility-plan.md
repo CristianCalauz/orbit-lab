@@ -108,6 +108,14 @@ The legacy impact and Transfer checks also passed after their test fixtures used
 
 NVDA announced the invalid mass field and its correction after a Windows Tab. Chrome and Edge also repeated the native 200% zoom check for Sandbox playback, Nacre’s interval controls, and all four lab transports. Three alternating desktop benchmark runs per build kept the same replay buffer and nearly identical median display intervals, from 16.8 ms in v1.190.0 to 16.7 ms in v1.190.1. Median time to the first playback frame was 113.4 ms before the patch and 105.9 ms after it.
 
+## v1.191.1 orbital controls and accuracy
+
+Chrome and Edge verified the Sun & Earth Inspector and the Solar System map controls at native 200% browser zoom. Keyboard focus stayed visible during the switch between **All planets** and **Inner planets**, and the paused frame stayed the same. **Inspect selected body** moved focus to the Inspector heading. Both emulated forced-colour palettes kept the distance marker distinct from its track.
+
+On Windows 11, NVDA 2026.3 in Chrome named both view controls and announced **All planets** as selected on entry. After activating **Inspect selected body**, it read Earth’s perihelion, aphelion, current distance, and eccentricity of `0.0167` in browse mode. Browser checks also verified that the Sun & Earth replay reaches the displayed aphelion and that the Solar System’s saved frame restores with the same coordinates offline. The model notes record the independent JPL comparison across 7,688 projected positions and the limits of the 2D model. [Solar System model and validation](solar-system-model.md)
+
+Site version 206 serves the JavaScript, stylesheet, and solver worker verified locally. The site access list contains only the owner, and an unauthenticated request returns HTTP 401.
+
 ## First-use follow-up
 
 On the owner-only desktop site, try running Sun & Earth, finding Earth’s inspector, and finding and exporting a measured Nacre interval. Note any step that takes a second attempt or needs more explanation. This review follows release verification.
